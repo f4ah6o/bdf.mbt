@@ -2,14 +2,6 @@
 
 ## Unreleased
 
-### Fixed
-
-- ASCII DXF Japanese text without a codepage (or with the default ANSI_1252)
-  now uses the upstream conservative Shift-JIS detection. Valid UTF-8 and
-  modern DXF remain UTF-8; codepage declarations are read from header tags
-  rather than a substring in the first 8192 bytes. Binary DXF and other
-  legacy-codepage support are unchanged.
-
 ### Added
 
 - PPTX shape and picture click links to slides now use the selected output
@@ -150,13 +142,18 @@
 
 ### Fixed
 
+- ASCII DXF Japanese text without a codepage (or with the default ANSI_1252)
+  now uses conservative Shift-JIS detection based on upstream. Valid UTF-8 and
+  modern DXF remain UTF-8; codepage declarations are read from header tags
+  rather than a substring in the first 8192 bytes. Binary DXF and other
+  legacy-codepage support are unchanged.
+
 - DOCX body list labels now apply numbering-level run formatting over the
   paragraph mark, including level overrides, theme fonts and symbol bullets.
   Headers, footers and footnotes do not yet use this numbering path.
 
 - PPTX shapes, connectors and pictures preserve supported external click links
-  with bounds that follow their placement and rotation. Internal slide actions
-  are not yet converted.
+  with bounds that follow their placement and rotation.
 
 - draw.io non-curved connectors now use upstream-compatible rounded corners by
   default, respecting `rounded=0` and `arcSize`. Short segments limit corner
