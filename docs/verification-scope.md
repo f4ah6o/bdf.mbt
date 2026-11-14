@@ -111,8 +111,13 @@ separately authorized.
 - Concurrency: `group: pages-deploy`, `cancel-in-progress: false`, so a
   deployment that is already publishing is never interrupted.
 - Steps: checkout, setup Node.js, setup MoonBit, `moon update`, `npm ci`,
-  `npm run build:site`, `actions/upload-pages-artifact@v3`,
-  `actions/deploy-pages@v4`. No tests, no vlmkit, no benchmarks.
+  `npm run build:site`, `actions/upload-pages-artifact@v5`,
+  `actions/deploy-pages@v5`. No tests, no vlmkit, no benchmarks.
+
+The upload action's v5 default excludes hidden files from the Pages artifact;
+v3 did not. The workflow keeps the existing `path` input and does not enable
+hidden files. Check this explicitly if the site later needs a path such as
+`.well-known`; local verification does not perform a hosted deployment.
 
 `self-test` asserts that exactly one workflow is dispatchable, that it is this
 one, that it contains no test or quality-check command, and that no local gate
