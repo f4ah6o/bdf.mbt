@@ -22,7 +22,7 @@ pub struct Symbol {
 ///|
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
-  ["code39", "itf", "itf14", "nw7"]
+  ["ean13", "ean8", "upca", "code39", "itf", "itf14", "nw7"]
 }
 
 ///|
@@ -46,6 +46,9 @@ pub fn kind(name : String) -> String {
     normalized.push(lowered)
   }
   match String::from_array(normalized) {
+    "ean13" | "ean" | "jan" | "jan13" => "ean13"
+    "ean8" | "jan8" => "ean8"
+    "upca" | "upc" => "upca"
     "code39" => "code39"
     "itf" => "itf"
     "itf14" => "itf14"
@@ -122,6 +125,7 @@ fn code39_pattern(c : Char) -> String? {
 /// For ITF, each quiet unit is two modules. ITF pads odd-length input with a
 /// leading zero; ITF-14 computes or validates its check digit.
 /// NW-7 accepts A–D start/stop characters and defaults to A at both ends.
+/// EAN and UPC-A add or validate a GTIN check digit.
 ///
 /// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
@@ -161,6 +165,9 @@ pub fn encode(
   }
   if format == "itf" || format == "itf14" {
     return encode_itf(text, format == "itf14", quiet)
+  }
+  if format == "ean13" || format == "ean8" || format == "upca" {
+    return encode_ean(text, format, quiet)
   }
   if format == "nw7" {
     return encode_nw7(text, quiet)

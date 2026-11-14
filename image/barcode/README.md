@@ -1,6 +1,7 @@
 # Barcode: linear subset
 
-This package currently implements **Code 39, ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
+This package currently implements **EAN-13 (JAN), EAN-8, UPC-A, Code 39,
+ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
 scalable BDF drawing; the bounds include the quiet zone. Other symbologies,
@@ -21,6 +22,13 @@ ignores surrounding whitespace, and uses A–D as start/stop guards; when both
 guards are absent it adds A at each end. A guard appearing inside the data is
 invalid. Symbology names are normalized incrementally, without
 allocating a copy proportional to the input length.
+
+EAN-13, EAN-8 and UPC-A accept the complete GTIN or the digits without its
+check digit, which is added automatically. An incorrect supplied check digit
+is rejected. Their standard quiet zones differ by format; an explicit positive
+`quiet` overrides both sides and is capped at 64. Unlike upstream's default
+EAN/UPC drawings, these BDF paths and objects do **not** include human-readable
+digits. Applications that need those digits must draw them separately.
 
 Drawing coordinates and dimensions must be finite; negative dimensions are
 rejected (upstream permits them), while zero dimensions produce a degenerate

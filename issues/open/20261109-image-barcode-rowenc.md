@@ -68,9 +68,15 @@ QR（`moon-qrcode` で既に実装済み）。
 - `image/barcode` に ITF と ITF-14 を追加。奇数桁のゼロ埋め、ITF-14 の検査数字の生成・検証、quiet zone と BDF パスを提供する。上流 `a5e4d7a6` の実行結果を固定ベクタとして比較する。
 - `moon check image/barcode` と `moon test image/barcode` は js / wasm-gc / native の各ターゲットで成功し、テストは各 11 件成功。`moon info image/barcode --target js` に公開型の差分はなかった。
 - 描画座標の有限値検査を `is_nan` / `is_inf` で表現し、利用中の MoonBit toolchain でも既存の非有限値拒否を保つ。
-- EAN・Code 128 等、barcode MARK、rowenc、`form/pdfme` の共通化は残るため、この Issue は open のままとする。PDFMe の既存入力規則や描画は変更しない。
+- Code 128 等、barcode MARK、rowenc、`form/pdfme` の共通化は残るため、この Issue は open のままとする。PDFMe の既存入力規則や描画は変更しない。
 
 ## 2026-11-15 NW-7 スライス
 
 - NW-7 / Codabar の数字・記号と A–D guard、既定 guard、quiet zone を追加。上流 `a5e4d7a6` の実行結果と BDF object を検証する。
 - `moon test image/barcode` は js / wasm-gc / native の各ターゲットで 13 件成功。
+
+## 2026-11-15 EAN / UPC スライス
+
+- EAN-13（JAN）・EAN-8・UPC-A のバー列、GTIN 検査数字の生成・検証、format ごとの quiet zone を追加。上流 `a5e4d7a6` の実行結果を固定ベクタとして比較する。
+- `moon check image/barcode` と `moon test image/barcode` は js / wasm-gc / native の各ターゲットで成功し、テストは各 15 件成功。
+- 上流の既定描画にはバーの下に可読数字があるが、この実装の BDF path / object はバーだけを出力する。数字の描画は未実装であり、Issue 完了条件に含めて追跡する。

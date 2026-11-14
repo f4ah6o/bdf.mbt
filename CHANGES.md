@@ -6,6 +6,8 @@
 
 - The barcode encoder now supports ITF, ITF-14 and NW-7 (Codabar), including
   ITF-14 check digits and BDF vector output.
+- The barcode encoder supports EAN-13, EAN-8 and UPC-A bars with GTIN check
+  digits. Their BDF drawings do not yet include human-readable digits.
 
 - PPTX shape and picture click links to slides now use the selected output
   page numbers, including next, previous, first and last slide actions.

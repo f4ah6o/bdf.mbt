@@ -13,20 +13,7 @@ fn encode_itf(
     raise BarcodeError("barcode: ITF takes digits only")
   }
   if itf14 {
-    if chars.length() != 13 && chars.length() != 14 {
-      raise BarcodeError("barcode: ITF-14 takes 13 or 14 digits")
-    }
-    let mut sum = 0
-    for offset in 0..<13 {
-      let d = chars[12 - offset].to_int() - '0'.to_int()
-      sum += d * (if offset % 2 == 0 { 3 } else { 1 })
-    }
-    let check = ('0'.to_int() + (10 - sum % 10) % 10).unsafe_to_char()
-    if chars.length() == 13 {
-      chars.push(check)
-    } else if chars[13] != check {
-      raise BarcodeError("barcode: invalid ITF-14 check digit")
-    }
+    validate_gtin(chars, 14)
   }
   let digits : Array[Char] = []
   if chars.length() % 2 == 1 {

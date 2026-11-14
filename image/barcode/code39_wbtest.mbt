@@ -40,9 +40,9 @@ test "Code39 module pattern matches upstream vector" {
   assert_false(symbol.at(symbol.width(), 0))
   assert_false(symbol.at(10, -1))
   assert_false(symbol.at(10, 1))
-  assert_eq(kinds(), ["code39", "itf", "itf14", "nw7"])
+  assert_eq(kinds(), ["ean13", "ean8", "upca", "code39", "itf", "itf14", "nw7"])
   assert_eq(kind("Code_3 9"), "code39")
-  assert_eq(kind("ean13"), "")
+  assert_eq(kind("not-a-format"), "")
 }
 
 ///|
@@ -84,7 +84,7 @@ test "Code39 rejects empty and invalid payloads instead of misencoding" {
     assert_true(rejected, msg=value)
   }
   let unknown = try {
-    ignore(encode("ean13", "1"))
+    ignore(encode("not-a-format", "1"))
     false
   } catch {
     _ => true
