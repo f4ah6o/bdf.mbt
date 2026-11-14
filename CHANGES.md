@@ -142,6 +142,9 @@
 
 ### Fixed
 
+- Cancelling a lazy page mount now releases its host without clearing a newer
+  mount that has replaced it.
+
 - ASCII DXF Japanese text without a codepage (or with the default ANSI_1252)
   now uses conservative Shift-JIS detection based on upstream. Valid UTF-8 and
   modern DXF remain UTF-8; codepage declarations are read from header tags

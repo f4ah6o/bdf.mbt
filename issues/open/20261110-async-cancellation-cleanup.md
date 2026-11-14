@@ -3,8 +3,8 @@
 Status: open
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
-Branch: fix/20261110-pages-warnings
+Updated: 2026-11-15
+Branch: fix/20261110-async-cancellation
 
 ## 概要
 
@@ -49,9 +49,9 @@ MoonBit 0.1.20261104 の `moon check -p browser --target js` は次の 3 箇所�
 ## 受け入れ条件
 
 - [ ] `moon check -p browser --target js` が `fragile_catch_all` 0 件、エラー 0 件。
-- [ ] `moon test -p browser --target js` が 22/22 通る。
-- [ ] 既存の `child_restored` テストが失敗時の `restore` を引き続き検証する。
-- [ ] lazy page のキャンセルで `clear_host` が走ることをホストフィクスチャで検証する（未実装）。
+- [x] 現行 `moon test browser --target js` の 49 件が通る。
+- [x] 既存の `child_restored` テストが失敗時の `restore` を引き続き検証する。
+- [x] lazy page のキャンセルで `clear_host` が走ることをホストフィクスチャで検証する。
 - [ ] 変更をコミットして統合する（未コミット）。
 
 ## テスト計画
@@ -72,10 +72,13 @@ MoonBit 0.1.20261104 の `moon check -p browser --target js` は次の 3 箇所�
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes（lazy page のキャンセル時に残る表示を解消）
 
 ## 注記
 
 - 対象を絞った検査では変更前に 3 件、変更後に 0 件の警告を確認した。キャンセルを発生させる回帰テストは未実施。
 - 変更ファイル: `browser/browser.mbt`, `browser/prepare.mbt`, `browser/split.mbt`。
 - 修正候補は別ブランチにあり、キャンセル経路の再現テストを含めて統合前に検証する。
+- 2026-11-15: `paint_child` の restore を `defer` に、single / split の lazy page 待機を共通処理の `errdefer` に移した。`Promise::wait()` は中断不能なので `run_promise` と abort 対応の待機を使用し、キャンセルを待機中に伝播できるようにした。
+- 2026-11-15: ホストフィクスチャでキャンセル、通常エラー、成功、新しいページへの置き換えを検証。cleanup を除去するとキャンセルとエラーの 2 テストが失敗することを確認。`moon test browser --target js` は 49 件成功、既存 lazy page の Chromium 回帰と vlmkit `scan scroll` も成功した。
+- 2026-11-15: `moon check browser --target js` は 0 errors だが、今回の 3 箇所以外に後から追加された `viewer_controller.mbt:327` と `viewer_file.mbt:210` の `fragile_catch_all` が計 2 件残る。エラー情報を使う経路とページ再読込のキャンセル挙動を別途検討するため、本 Issue は open を維持。キャンセル時の表示復旧は利用者に影響するため `CHANGES.md` に記載した。

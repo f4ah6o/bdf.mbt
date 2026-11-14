@@ -53,8 +53,18 @@ extern "js" fn start_lazy_pages(
   #|}
 
 ///|
-extern "js" fn wait_lazy_pages(host : BrowserHost) -> @js_async.Promise[Int32] =
-  #|(host) => host[Symbol.for('f4ah6o.bdf.pageLayout')].lazy.ready
+extern "js" fn wait_lazy_pages(
+  host : BrowserHost,
+  signal : @js_async.AbortSignal,
+) -> @js_async.Promise[Int32] =
+  #|(host,signal) => new Promise((resolve,reject) => {
+  #|  const abort=()=>{const error=new Error('page mount cancelled');error.name='AbortError';reject(error)};
+  #|  if(signal.aborted){abort();return}
+  #|  signal.addEventListener('abort',abort,{once:true});
+  #|  host[Symbol.for('f4ah6o.bdf.pageLayout')].lazy.ready.then(
+  #|    value=>{signal.removeEventListener('abort',abort);resolve(value)},
+  #|    error=>{signal.removeEventListener('abort',abort);reject(error)});
+  #|})
 
 ///|
 #external
@@ -70,6 +80,15 @@ extern "js" fn current_page_record(
   record : PageRecord,
 ) -> Bool =
   #|(host,record) => host[Symbol.for('f4ah6o.bdf.pageLayout')]===record
+
+///|
+// An interrupted mount must release its own page record without clearing a
+// newer mount that has already replaced it.
+async fn await_lazy_pages(host : BrowserHost) -> Unit {
+  let record = page_record(host)
+  errdefer (if current_page_record(host, record) { clear_host(host) })
+  ignore(@js_async.run_promise(signal => wait_lazy_pages(host, signal)))
+}
 
 ///|
 fn paint_lazy_page(
