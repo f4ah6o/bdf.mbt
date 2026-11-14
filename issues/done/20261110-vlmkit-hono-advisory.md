@@ -1,10 +1,10 @@
 # deps: @mizchi/vlmkit 経由の @hono/node-server 勧告を追跡する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
-Branch: fix/20261110-pages-warnings
+Updated: 2026-11-15
+Branch: fix/20261110-vlmkit-hono-advisory
 
 ## 概要
 
@@ -56,10 +56,10 @@ Branch: fix/20261110-pages-warnings
 
 ## 受け入れ条件
 
-- [ ] `npm audit` の `@hono/node-server` 行が消える、またはリスク受容の根拠が docs にある。
-- [ ] `vlmkit check` / `vlmkit scan` が動く。
-- [ ] `overrides` を採用する場合、`api-server` の `serve` が 2.x で動くことを確認する。
-- [ ] 公開 Pages の脆弱性を断定しない表現になっている。
+- [x] `npm audit` の `@hono/node-server` 行が消える、またはリスク受容の根拠が docs にある。
+- [x] `vlmkit check` / `vlmkit scan` が動く。
+- [x] `overrides` を採用する場合、`api-server` の `serve` が 2.x で動くことを確認する。
+- [x] 公開 Pages の脆弱性を断定しない表現になっている。
 
 ## テスト計画
 
@@ -83,3 +83,13 @@ Branch: fix/20261110-pages-warnings
 
 - 実測コマンド: `node -e` で `package-lock.json` と `node_modules/@mizchi/vlmkit/package.json` を読み、`grep -rn "serveStatic" node_modules/@mizchi/vlmkit/dist` で 0 件を確認した。
 - 依存の更新は行っていない。
+- 2026-11-15: 現行 advisory と解決可能なバージョンを確認。
+- 2026-11-15: 対象依存を限定 override し CLI とサーバーを検証。
+- 2026-11-15: 限定 override と npm audit・CLI・サーバーの検証が完了。
+
+## 2026-11-15 実施結果
+
+- `@mizchi/vlmkit` の依存に限定した npm override で `@hono/node-server` を `2.1.8` に固定。`npm ci --ignore-scripts` でも同じバージョンが解決される。vlmkit の 2.x 互換性は宣言されていないため、将来の vlmkit 更新時に override を再評価する。
+- `npm audit` の `@hono/node-server` と、それに起因した `@mizchi/vlmkit` の指摘は解消。別パッケージ `hono` の moderate 指摘 1 件は残るが、他の依存の更新は本 Issue の対象外。
+- `vlmkit check integrity` と `scan scroll` は合成ローカル HTML で成功。`vlmkit api serve` を起動し `/api/status` が応答することを確認して停止した。`serve` export も確認。`node --test .github/local/verify.test.mjs` は 37 件成功、固定 oracle 未設定の 2 件が skip。
+- 本番デプロイと公開サイトの脆弱性は評価していない。`CHANGES.md` impact は no。対象範囲に残作業なし。

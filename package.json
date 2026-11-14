@@ -16,6 +16,11 @@
     "playwright": "1.64.1",
     "pngjs": "7.0.0"
   },
+  "overrides": {
+    "@mizchi/vlmkit": {
+      "@hono/node-server": "2.1.8"
+    }
+  },
   "scripts": {
     "test:xdw-fidelity": "node --test compat/xdw/verify.test.mjs compat/xdw/capture.test.mjs compat/xdw/measure.test.mjs",
     "test:xdw-capture": "node --test compat/xdw/capture.test.mjs",
