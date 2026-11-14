@@ -2,7 +2,7 @@
 #export_name("ooxml_package")
 pub fn ooxml_package(data : Bytes) -> String {
   try {
-    let pkg = @ooxml.open_ooxml(data)
+    let pkg = @source_ooxml.open_ooxml(data)
     let files : Array[Json] = []
     for
       name in [
@@ -24,7 +24,7 @@ pub fn ooxml_package(data : Bytes) -> String {
               "",
             )
           } catch {
-            @ooxml.InvalidOoxml(message) => (Json::null(), message)
+            @source_ooxml.InvalidOoxml(message) => (Json::null(), message)
           }
       }
       files.push(

@@ -1,10 +1,10 @@
 # build: 残るコンパイラ警告クラスを整理する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
-Branch: fix/20261110-pages-warnings
+Updated: 2026-11-15
+Branch: fix/20261110-compiler-warning-classes
 
 ## 概要
 
@@ -74,11 +74,11 @@ duplicate import/alias は、この worktree の browser チェックで duplica
 
 ## 受け入れ条件
 
-- [ ] 維持対象の duplicate import/alias を整理し、未対応を記録した。
-- [ ] クラス別件数を docs に記録した。
-- [ ] JS と wasm-gc の件数を同じ手順で再測定できる。
-- [ ] 新規警告を検出する仕組み、またはその設計を決めた。
-- [ ] `deprecated_syntax` / `implicit_impl_as_method` の削減方針を決めた。
+- [x] 維持対象の duplicate import/alias を整理し、未対応を記録した。
+- [x] クラス別件数を docs に記録した。
+- [x] JS と wasm-gc の件数を同じ手順で再測定できる。
+- [x] 新規警告を検出する仕組み、またはその設計を決めた。
+- [x] `deprecated_syntax` / `implicit_impl_as_method` の削減方針を決めた。
 
 ## テスト計画
 
@@ -103,3 +103,13 @@ duplicate import/alias は、この worktree の browser チェックで duplica
 - browser の変更前後の集計は別ブランチで実行した。
 - 全体ビルドの 1709 / 1552 は利用者報告の値で、この worktree では全体ビルドを再実行していない。
 - `convert/gerber` は対象外のため、警告数に現れても修正対象へ戻さない。
+- 2026-11-15: 警告の対象と再測定方法を確認。
+- 2026-11-15: 維持対象の重複を修正しクラス別ベースラインを作成。
+- 2026-11-15: 維持対象の重複、再測定、差分検出と残作業の分割を完了。
+
+## 2026-11-15 実施結果
+
+- 維持対象の `convert/sxf` の重複 import 1 件と 14 パッケージの import alias 衝突を解消。残る重複 import 1 件は対象外 `convert/gerber`、alias 2 件は対象外 `compat/mml` と `compat/musicxml`。
+- `docs/moon-warnings.md` と 2 対象の JSON baseline を追加し、`moon check convert/all --output-json` の repository 内診断をクラス別に比較する補助スクリプトを用意した。固定 toolchain の同条件では JS / wasm-gc とも 1,443 件。維持対象全体の check は JS 1,810、wasm-gc 1,765 件で、範囲が異なる。
+- JS / wasm-gc の retained `moon check` は成功。修正したパッケージの `moon test` は JS / wasm-gc / native で各 26 件成功、`moon info` で選択パッケージの公開型に差分がないことを確認。補助スクリプトの 3 テストも成功した。
+- 予約予定語は `issues/open/20261115-moonbit-reserved-keywords.md` へ分割。`deprecated_syntax` と `implicit_impl_as_method` は一括変換せず診断・型ごとに対処し公開 API を比較する方針を `docs/moon-warnings.md` に記載。警告集計を必須ゲートにはしていない。`CHANGES.md` の追記は不要。

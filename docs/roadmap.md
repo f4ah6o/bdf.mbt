@@ -316,7 +316,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | XDW | `20261109-xdw-annotation-index` | — | done: `8e968da`, `959c032`, `bb16d5b` |
 | XDW | `20261109-xdw-corpus-parity` | — | open: 43-document corpus validation |
 | Local | `20261110-async-cancellation-cleanup` | — | open |
-| Local | `20261110-compiler-warning-classes` | — | open |
+| Local | `20261110-compiler-warning-classes` | — | done |
 | Local | `20261110-docx-page-count-sample` | — | open |
 | Local | `20261110-downstream-render-feedback` | — | done |
 | Local | `20261110-jww-text-index-sample` | — | open |
@@ -324,6 +324,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
+| Local | `20261115-moonbit-reserved-keywords` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |

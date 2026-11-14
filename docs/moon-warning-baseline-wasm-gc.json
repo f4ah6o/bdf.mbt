@@ -1,0 +1,21 @@
+{
+  "counts": {
+    "ambiguous_block": 1,
+    "ambiguous_braces": 27,
+    "ambiguous_precedence": 9,
+    "deprecated": 354,
+    "deprecated_syntax": 47,
+    "implicit_impl_as_method": 221,
+    "missing_pattern_payload": 1,
+    "missing_priv": 22,
+    "redundant_modifier": 73,
+    "reserved_keyword": 307,
+    "unreachable_code": 3,
+    "unused_constructor": 6,
+    "unused_error_type": 18,
+    "unused_field": 105,
+    "unused_package": 70,
+    "unused_try": 2,
+    "unused_value": 177
+  }
+}

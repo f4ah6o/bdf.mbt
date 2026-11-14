@@ -33,7 +33,7 @@ test "form pptx renders slide text with a layout" {
     ("ppt/slideMasters/_rels/slideMaster1.xml.rels", @utf8.encode(master_rels)),
   ])
   let filled = fill_bytes(zipped, @utf8.encode("{\"name\":\"Alice\"}"))
-  let result = @pptx.convert(filled)
+  let result = @source_pptx.convert(filled)
   let document = @core.open_single(result.bdf)
   let mut text = ""
   for page in document.manifest.views[0].pages {

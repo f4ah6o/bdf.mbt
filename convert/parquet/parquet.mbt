@@ -147,15 +147,15 @@ fn parquet_number_text(number : Double) -> String {
 }
 
 ///|
-fn parquet_value_text(value : @parquet.Value, digits~ : Int = -1) -> String {
+fn parquet_value_text(value : @source_parquet.Value, digits~ : Int = -1) -> String {
   match value {
-    @parquet.Null => ""
-    @parquet.StringValue(text) => text
-    @parquet.NumberValue(number) => parquet_number_text(number)
-    @parquet.IntegerValue(number) => number.to_string()
-    @parquet.BooleanValue(flag) => if flag { "true" } else { "false" }
-    @parquet.DateValue(days) => parquet_date_text(days)
-    @parquet.DateTimeValue(millis) =>
+    @source_parquet.Null => ""
+    @source_parquet.StringValue(text) => text
+    @source_parquet.NumberValue(number) => parquet_number_text(number)
+    @source_parquet.IntegerValue(number) => number.to_string()
+    @source_parquet.BooleanValue(flag) => if flag { "true" } else { "false" }
+    @source_parquet.DateValue(days) => parquet_date_text(days)
+    @source_parquet.DateTimeValue(millis) =>
       parquet_datetime_text(millis, digits=if digits < 0 { 3 } else { digits })
   }
 }
@@ -168,14 +168,14 @@ fn parquet_datetime_digits(millis : Int64) -> Int {
 }
 
 ///|
-fn parquet_column_digits(table : @parquet.Table) -> Array[Int] {
+fn parquet_column_digits(table : @source_parquet.Table) -> Array[Int] {
   let digits : Array[Int] = []
   for column_index, _ in table.columns {
     let mut used = 0
     for row in table.rows {
       if column_index < row.length() {
         match row[column_index] {
-          @parquet.DateTimeValue(millis) =>
+          @source_parquet.DateTimeValue(millis) =>
             used = Int::max(used, parquet_datetime_digits(millis))
           _ => ()
         }
@@ -187,7 +187,7 @@ fn parquet_column_digits(table : @parquet.Table) -> Array[Int] {
 }
 
 ///|
-fn parquet_to_csv(table : @parquet.Table) -> Bytes {
+fn parquet_to_csv(table : @source_parquet.Table) -> Bytes {
   let digits = parquet_column_digits(table)
   let output = StringBuilder()
   for index, column in table.columns {
@@ -221,16 +221,16 @@ pub fn convert(
   if data.length() > 1073741824 {
     raise ParquetInputInvalid("parquet: the file is larger than 1073741824 bytes")
   }
-  let (table, decode_warnings) = @parquet.decode_with_warnings(data) catch {
-    @parquet.InvalidTable(message) => raise ParquetInputInvalid(message)
+  let (table, decode_warnings) = @source_parquet.decode_with_warnings(data) catch {
+    @source_parquet.InvalidTable(message) => raise ParquetInputInvalid(message)
     _ => raise ParquetInputInvalid("parquet: invalid table")
   }
   if table.columns.is_empty() {
     raise ParquetInputInvalid("parquet: the table has no columns")
   }
   let csv = parquet_to_csv(table)
-  let info = @parquet.info(data) catch {
-    @parquet.InvalidTable(message) => raise ParquetInputInvalid(message)
+  let info = @source_parquet.info(data) catch {
+    @source_parquet.InvalidTable(message) => raise ParquetInputInvalid(message)
     _ => raise ParquetInputInvalid("parquet: invalid metadata")
   }
   let result = @csv.convert_no_fonts(
@@ -241,12 +241,12 @@ pub fn convert(
     table_data=Some(data),
     table_columns=Some(table.columns.map(column => {
       let kind = match column.kind {
-        @parquet.StringColumn => @csv.TextColumn
-        @parquet.NumberColumn => @csv.NumberColumn
-        @parquet.IntegerColumn => @csv.IntegerColumn
-        @parquet.BooleanColumn => @csv.BooleanColumn
-        @parquet.DateColumn => @csv.DateColumn
-        @parquet.DateTimeColumn => @csv.DateTimeColumn
+        @source_parquet.StringColumn => @csv.TextColumn
+        @source_parquet.NumberColumn => @csv.NumberColumn
+        @source_parquet.IntegerColumn => @csv.IntegerColumn
+        @source_parquet.BooleanColumn => @csv.BooleanColumn
+        @source_parquet.DateColumn => @csv.DateColumn
+        @source_parquet.DateTimeColumn => @csv.DateTimeColumn
       }
       @csv.TableColumn::{ name: column.name, kind }
     })),

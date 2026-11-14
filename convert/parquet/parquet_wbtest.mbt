@@ -1,16 +1,16 @@
 ///|
 test "parquet input renders a table" {
-  let table : @parquet.Table = {
+  let table : @source_parquet.Table = {
     columns: [
-      { name: "name", kind: @parquet.StringColumn },
-      { name: "count", kind: @parquet.IntegerColumn },
+      { name: "name", kind: @source_parquet.StringColumn },
+      { name: "count", kind: @source_parquet.IntegerColumn },
     ],
     rows: [
-      [@parquet.StringValue("Ada"), @parquet.IntegerValue(3L)],
-      [@parquet.StringValue("Bob"), @parquet.IntegerValue(5L)],
+      [@source_parquet.StringValue("Ada"), @source_parquet.IntegerValue(3L)],
+      [@source_parquet.StringValue("Bob"), @source_parquet.IntegerValue(5L)],
     ],
   }
-  let data = @parquet.encode(table) catch { _ => fail("parquet encode failed") }
+  let data = @source_parquet.encode(table) catch { _ => fail("parquet encode failed") }
   assert_true(detect(data))
   let result = convert(data) catch {
     ParquetInputInvalid(message) => fail("parquet input failed: " + message)
