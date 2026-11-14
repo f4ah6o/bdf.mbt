@@ -107,8 +107,10 @@ try {
   // tiles away, so a package that loses the render Worker, the client
   // method or the merged-cell fix fails the clipboard check below.
   const mergeB64 = readFileSync(resolve(root, "compat/sheet/merge.bdf")).toString("base64");
+  const formTemplateB64 = readFileSync(resolve(root, "site/form/samples/form-pages.docx")).toString("base64");
+  const formValues = readFileSync(resolve(root, "site/form/samples/form-pages.json"), "utf8");
 
-  const result = await page.evaluate(async ({ base, relative, emittedWorkerUrl, fontB64, mergeB64 }) => {
+  const result = await page.evaluate(async ({ base, relative, emittedWorkerUrl, fontB64, mergeB64, formTemplateB64, formValues }) => {
     // The shipped client from the installed package's root export — the exact
     // surface the README documents. @bdfkit/core is not part of the recipe;
     // it is used here only to verify the returned BDF bytes' shape.
@@ -273,6 +275,18 @@ try {
     }
     check("pdf: exportPdf rejects a wrong input type", pdfTypeError === "TypeError", pdfTypeError);
 
+    const form = await import(`/${relative}/dist/form/form_page.js`);
+    const template = Uint8Array.from(atob(formTemplateB64), ch => ch.charCodeAt(0));
+    const filled = JSON.parse(form.bdf_form_fill(template, formValues, "[]", false));
+    if (!filled.ok) throw new Error(`form fill failed: ${filled.error}`);
+    const formBdf = Uint8Array.from(atob(filled.bdf), ch => ch.charCodeAt(0));
+    const multiPdf = await exportPdf(formBdf, { fallbackFont: fontBytes });
+    const pdfText = new TextDecoder("latin1").decode(multiPdf.bytes);
+    const actualPageObjects = [...pdfText.matchAll(/\/Type\s*\/Page\b/g)].length;
+    check("pdf: browser exports all pages of a filled multi-view form",
+      multiPdf.pages === 15 && actualPageObjects === multiPdf.pages,
+      `reported ${multiPdf.pages}, PDF page objects ${actualPageObjects}`);
+
     // 5) the shipped render Worker client: the sheetClipboard extension must
     //    ship in the installed dist. Far Y1 sits inside the A1:Z1 merge whose
     //    anchor is seven tiles away, so the clipboard answer proves both the
@@ -300,7 +314,7 @@ try {
       client.terminate();
     }
     return outcomes;
-  }, { base, relative, emittedWorkerUrl, fontB64, mergeB64 });
+  }, { base, relative, emittedWorkerUrl, fontB64, mergeB64, formTemplateB64, formValues });
 
   for (const outcome of result) {
     console.log(`${outcome.ok ? "PASS" : "FAIL"} ${outcome.name}${outcome.ok || !outcome.detail ? "" : " :: " + outcome.detail}`);

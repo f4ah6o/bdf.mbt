@@ -14,6 +14,7 @@ head `b05cd93`. A PR can still be open after its patches are integrated, so
 
 - `open` — work or verification remains.
 - `polished` — defined acceptance work remains to be completed or verified.
+- `doing` — implementation or verification is in progress.
 - `done` — the acceptance work is integrated; the specific evidence and
   revision are recorded in each issue.
 - `superseded` — replaced by another issue; kept as a pointer.
@@ -328,7 +329,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-docx-character-indents` | — | done |
 | Follow-up | `20261112-docx-drawing-degrade` | — | done |
 | Follow-up | `20261112-docx-mark-rpr` | — | open |
-| Follow-up | `20261112-pdf-export-public-api` | — | polished |
+| Follow-up | `20261112-pdf-export-public-api` | — | done |
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
 | Follow-up | `20261112-pptx-internal-shape-links` | — | open |
