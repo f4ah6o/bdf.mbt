@@ -1,10 +1,10 @@
 # compat: 下流の描画・形式フィードバックを 6f2918f で記録する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
-Branch: research/20261110-consumer-feedback
+Updated: 2026-11-15
+Branch: research/20261110-downstream-feedback
 
 ## 概要
 
@@ -102,11 +102,11 @@ node compat/converter/office-extensions-test.mjs   # html は .html/.htm/.xhtml 
 
 ## 受け入れ条件
 
-- [ ] 再現できた項目（Office 14 拡張子、PDF 12 テスト、MHTML 非通知、除外 6 形式）がコマンド付きで記録されている。
-- [ ] 再現できない項目に、必要な入力が書かれている。
-- [ ] 除外形式を再導入していない。
-- [ ] ピクセル比較のしきい値を変えていない。
-- [ ] 報告の数値を、bdf.mbt の欠陥の証拠として扱っていない。
+- [x] 再現できた項目（Office 14 拡張子、PDF 12 テスト、MHTML 非通知、除外 6 形式）がコマンド付きで記録されている。
+- [x] 再現できない項目に、必要な入力が書かれている。
+- [x] 除外形式を再導入していない。
+- [x] ピクセル比較のしきい値を変えていない。
+- [x] 報告の数値を、bdf.mbt の欠陥の証拠として扱っていない。
 
 ## テスト計画
 
@@ -132,3 +132,13 @@ node compat/converter/office-extensions-test.mjs   # html は .html/.htm/.xhtml 
 - 報告の環境は Chromium 1200x850、DPR 1。この worktree の `render-diff.mjs` は 1280x1024、DPR 1、scale 1、repeat 2 で、フィクスチャも別。
 - 5 形式のパーセントは 1 サンプルずつの値で、分散や再現性は報告に無い。
 - `docs/compatibility-feedback.md` に、この記録の要約を追記する。
+- 2026-11-15: 記録対象と受け入れ条件を現行コードで確認。
+- 2026-11-15: 既存テストと parity 対照を再実行。
+- 2026-11-15: 再現可能な範囲と未提供の入力を記録し検証した。
+
+## 2026-11-15 再確認
+
+- main `6f6fa316e8b5` で JS bundle を再ビルドし、`node compat/converter/office-extensions-test.mjs` は 24 形式・Office 14 拡張子を確認、`moon test convert/pdf/file_stream_wbtest.mbt --target js` は 12 件成功した。
+- `node compat/parity/verify.mjs --format=pdf,docx,xlsx,pptx` は 46 件中 12 一致・34 差分・変換エラー 0。既存 fixture に対する現行値であり、下流報告の入力やパーセントを再現した結果ではない。
+- `node compat/parity/render-diff.mjs --case=control/bdf-fixture --strict` は変換差・描画差・全体差・ノイズとも 0%。閾値は変更していない。
+- 未提供の上流 registry dump、下流の DOCM、描画差の元入力は再現に必要な情報として引き続き記録。JWW と DOCX の個別調査はそれぞれの open Issue で追跡する。記録自体の残作業はない。`CHANGES.md` の追加は不要。

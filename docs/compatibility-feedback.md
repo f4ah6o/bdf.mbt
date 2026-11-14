@@ -116,4 +116,10 @@ The reported 48 extension-list differences cannot be reconciled: the upstream
 registry dump used for the comparison was not supplied. This repository's own
 counts are 24 advertised formats, 14 Office extensions, 87 name-only
 extensions and 6 excluded formats. The bounded record is
-`issues/open/20261110-downstream-render-feedback.md`.
+`issues/done/20261110-downstream-render-feedback.md`.
+
+At `6f6fa316e8b5` on 2026-11-15, the Office extension matrix and all 12 PDF
+stream-length tests passed again. The four-format canonical parity run had
+12 passes, 34 differences and no conversion errors across 46 cases. The strict
+BDF render control measured 0% difference. These use repository fixtures, not
+the unavailable downstream inputs; they do not reproduce the reported numbers.

@@ -318,7 +318,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261110-async-cancellation-cleanup` | — | open |
 | Local | `20261110-compiler-warning-classes` | — | open |
 | Local | `20261110-docx-page-count-sample` | — | open |
-| Local | `20261110-downstream-render-feedback` | — | open |
+| Local | `20261110-downstream-render-feedback` | — | done |
 | Local | `20261110-jww-text-index-sample` | — | open |
 | Local | `20261110-pages-node24-actions` | — | open |
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
