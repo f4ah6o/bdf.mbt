@@ -26,12 +26,18 @@ pub fn Symbol::path(
   width : Float,
   height : Float,
 ) -> @core.Path raise BarcodeError {
-  if !x.is_finite() ||
-    !y.is_finite() ||
-    !width.is_finite() ||
-    !height.is_finite() ||
-    !(x + width).is_finite() ||
-    !(y + height).is_finite() ||
+  if x.is_nan() ||
+    x.is_inf() ||
+    y.is_nan() ||
+    y.is_inf() ||
+    width.is_nan() ||
+    width.is_inf() ||
+    height.is_nan() ||
+    height.is_inf() ||
+    (x + width).is_nan() ||
+    (x + width).is_inf() ||
+    (y + height).is_nan() ||
+    (y + height).is_inf() ||
     width < 0.0F ||
     height < 0.0F {
     raise BarcodeError("barcode: invalid drawing box")
@@ -58,7 +64,7 @@ pub fn Symbol::path(
 ///|
 /// Build a black-on-transparent BDF object. The bounding box includes the
 /// quiet zones. The bars encode the payload and can be decoded; no readable
-/// text or font is added by this Code 39 drawing.
+/// text or font is added by this drawing.
 pub fn Symbol::object(
   self : Symbol,
   width : Float,

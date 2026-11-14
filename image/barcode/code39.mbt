@@ -13,8 +13,7 @@ pub suberror BarcodeError {
 }
 
 ///|
-/// A Code 39 symbol represented as a row of modules, including quiet zones.
-/// Other symbologies are not yet implemented.
+/// A linear barcode symbol represented as a row of modules, including quiet zones.
 pub struct Symbol {
   text : String
   modules : Bytes
@@ -23,15 +22,14 @@ pub struct Symbol {
 ///|
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
-  ["code39"]
+  ["code39", "itf", "itf14"]
 }
 
 ///|
 /// Normalize an implemented symbology name. Unknown and unimplemented names
 /// return the empty string; they are not advertised as supported.
 pub fn kind(name : String) -> String {
-  let expected : Array[Char] = ['c', 'o', 'd', 'e', '3', '9']
-  let mut index = 0
+  let normalized : Array[Char] = []
   for ch in name {
     if ch == '-' || ch == '_' || ch == ' ' {
       continue
@@ -42,15 +40,16 @@ pub fn kind(name : String) -> String {
     } else {
       ch
     }
-    if index >= expected.length() || lowered != expected[index] {
+    if normalized.length() >= 6 {
       return ""
     }
-    index += 1
+    normalized.push(lowered)
   }
-  if index == expected.length() {
-    "code39"
-  } else {
-    ""
+  match String::from_array(normalized) {
+    "code39" => "code39"
+    "itf" => "itf"
+    "itf14" => "itf14"
+    _ => ""
   }
 }
 
@@ -67,7 +66,7 @@ pub fn Symbol::width(self : Symbol) -> Int32 {
 }
 
 ///|
-/// Code 39 is a linear symbol, one module tall.
+/// Linear symbols are one module tall.
 pub fn Symbol::height(_self : Symbol) -> Int32 {
   1
 }
@@ -117,8 +116,12 @@ fn code39_pattern(c : Char) -> String? {
 }
 
 ///|
-/// Encode a Code 39 payload. `quiet=0` uses the standard 10-module margin;
+/// Encode a supported linear barcode. `quiet=0` uses its standard margin;
 /// a negative value suppresses it, and a positive value is capped at 64.
+/// For ITF, each quiet unit is two modules. ITF pads odd-length input with a
+/// leading zero; ITF-14 computes or validates its check digit.
+///
+/// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
 /// Lowercase, internal `*`, non-ASCII and unsupported formats are rejected.
 /// The optional Mod-43 check character is neither added nor validated;
@@ -128,7 +131,8 @@ pub fn encode(
   text : String,
   quiet~ : Int32 = 0,
 ) -> Symbol raise BarcodeError {
-  if kind(name) != "code39" {
+  let format = kind(name)
+  if format == "" {
     raise BarcodeError("barcode: unsupported symbology")
   }
   // A UTF-16 code unit occupies at least one UTF-8 byte, so the first check
@@ -152,6 +156,9 @@ pub fn encode(
     if bytes > MAX_TEXT {
       raise BarcodeError("barcode: text exceeds 8192 bytes")
     }
+  }
+  if format == "itf" || format == "itf14" {
+    return encode_itf(text, format == "itf14", quiet)
   }
   let chars = text.to_array()
   let start = if chars.length() > 0 && chars[0] == '*' { 1 } else { 0 }

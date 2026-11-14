@@ -1,19 +1,22 @@
-# Barcode: Code 39 subset
+# Barcode: linear subset
 
-This package currently implements **Code 39 only**, as a first slice of
+This package currently implements **Code 39, ITF and ITF-14**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
 scalable BDF drawing; the bounds include the quiet zone. Other symbologies,
 barcode MARK metadata, the PNG/TIFF row writer, and use by `form/pdfme` are
 not implemented here. The PDFMe barcode path and its input rules are unchanged.
 
-`quiet=0` uses ten quiet modules at each side, a negative value omits the
-quiet zone, and a positive value is capped at 64. An optional leading or
+For Code 39, `quiet=0` uses ten quiet modules at each side, a negative value
+omits the quiet zone, and a positive value is capped at 64. An optional leading or
 trailing `*` is treated as a start/stop marker; an empty payload or an internal
 `*` is invalid. Payloads are case-sensitive: lowercase and non-ASCII inputs are
 rejected, as is text exceeding 8192 UTF-8 bytes. No optional Code 39 check
 character (Mod-43) is added or verified; supplied data characters are encoded
-unchanged. Symbology names are normalized incrementally, without
+unchanged. ITF uses two modules per quiet unit, pads odd-length digit input
+with a leading zero, and accepts surrounding whitespace. ITF-14 accepts 13
+digits and adds the check digit, or validates a supplied 14th digit. Other
+non-digit ITF inputs are rejected. Symbology names are normalized incrementally, without
 allocating a copy proportional to the input length.
 
 Drawing coordinates and dimensions must be finite; negative dimensions are

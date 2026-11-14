@@ -4,6 +4,9 @@
 
 ### Added
 
+- The barcode encoder now supports ITF and ITF-14, including the latter's
+  check digit and BDF vector output.
+
 - PPTX shape and picture click links to slides now use the selected output
   page numbers, including next, previous, first and last slide actions.
   Links to hidden, excluded or unresolved slides are omitted.
