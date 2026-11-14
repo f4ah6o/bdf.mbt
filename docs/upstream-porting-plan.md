@@ -47,9 +47,10 @@ document or organization information is included in this audit.
 ## Gap matrix
 
 The matrix records the original audit; subsequent work has addressed some gaps.
-PPTX shape, connector and picture click links now preserve supported external
-relationships. Internal slide actions remain open (see
-`issues/open/20261112-pptx-internal-shape-links.md`).
+PPTX shape, connector and picture click links preserve supported external
+relationships. Shape and picture links to selected slides and supported
+show-jump actions are implemented (see
+`issues/done/20261112-pptx-internal-shape-links.md`).
 
 ### PPTX (`convert/pptx` vs upstream `converter/pptx` + `converter/internal/ooxml/drawingml`)
 

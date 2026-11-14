@@ -332,7 +332,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-pdf-export-public-api` | — | done |
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
-| Follow-up | `20261112-pptx-internal-shape-links` | — | open |
+| Follow-up | `20261112-pptx-internal-shape-links` | — | done |
 | Follow-up | `20261112-selection-clipboard-api` | — | open |
 | Follow-up | `20261112-xlsx-fixture-size` | — | open |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
