@@ -1,6 +1,6 @@
 # Barcode: linear subset
 
-This package currently implements **Code 39, ITF and ITF-14**, as a slice of
+This package currently implements **Code 39, ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
 scalable BDF drawing; the bounds include the quiet zone. Other symbologies,
@@ -16,7 +16,10 @@ character (Mod-43) is added or verified; supplied data characters are encoded
 unchanged. ITF uses two modules per quiet unit, pads odd-length digit input
 with a leading zero, and accepts surrounding whitespace. ITF-14 accepts 13
 digits and adds the check digit, or validates a supplied 14th digit. Other
-non-digit ITF inputs are rejected. Symbology names are normalized incrementally, without
+non-digit ITF inputs are rejected. NW-7 accepts digits and `- $ : / . +`,
+ignores surrounding whitespace, and uses A–D as start/stop guards; when both
+guards are absent it adds A at each end. A guard appearing inside the data is
+invalid. Symbology names are normalized incrementally, without
 allocating a copy proportional to the input length.
 
 Drawing coordinates and dimensions must be finite; negative dimensions are

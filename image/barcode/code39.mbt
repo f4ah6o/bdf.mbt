@@ -22,7 +22,7 @@ pub struct Symbol {
 ///|
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
-  ["code39", "itf", "itf14"]
+  ["code39", "itf", "itf14", "nw7"]
 }
 
 ///|
@@ -40,7 +40,7 @@ pub fn kind(name : String) -> String {
     } else {
       ch
     }
-    if normalized.length() >= 6 {
+    if normalized.length() >= 7 {
       return ""
     }
     normalized.push(lowered)
@@ -49,6 +49,7 @@ pub fn kind(name : String) -> String {
     "code39" => "code39"
     "itf" => "itf"
     "itf14" => "itf14"
+    "nw7" | "codabar" => "nw7"
     _ => ""
   }
 }
@@ -120,6 +121,7 @@ fn code39_pattern(c : Char) -> String? {
 /// a negative value suppresses it, and a positive value is capped at 64.
 /// For ITF, each quiet unit is two modules. ITF pads odd-length input with a
 /// leading zero; ITF-14 computes or validates its check digit.
+/// NW-7 accepts A–D start/stop characters and defaults to A at both ends.
 ///
 /// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
@@ -159,6 +161,9 @@ pub fn encode(
   }
   if format == "itf" || format == "itf14" {
     return encode_itf(text, format == "itf14", quiet)
+  }
+  if format == "nw7" {
+    return encode_nw7(text, quiet)
   }
   let chars = text.to_array()
   let start = if chars.length() > 0 && chars[0] == '*' { 1 } else { 0 }
