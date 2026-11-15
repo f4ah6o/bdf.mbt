@@ -5,7 +5,7 @@ ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
 scalable BDF drawing; the bounds include the quiet zone. Other symbologies,
-the PNG row writer and use by `form/pdfme` are
+use by `form/pdfme` is
 not implemented here. The PDFMe barcode path and its input rules are unchanged.
 
 For Code 39, `quiet=0` uses ten quiet modules at each side, a negative value

@@ -4,8 +4,9 @@
 
 ### Added
 
-- `image/rowenc` streams RGBA, grayscale and bilevel rows to an uncompressed
-  TIFF sink without retaining the entire image.
+- `image/rowenc` streams RGBA, grayscale and bilevel rows to PNG or an
+  uncompressed TIFF sink without retaining the entire image. PNG supports
+  compression levels 1–9 and converts premultiplied RGBA to straight alpha.
 
 - BARCODE marks for the implemented linear formats can be parsed and their
   modules and drawing options recreated.

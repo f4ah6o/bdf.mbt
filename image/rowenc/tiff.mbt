@@ -2,12 +2,13 @@
 // a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22 (MIT).
 
 ///|
-/// Pixel input for a row: premultiplied RGBA, 8-bit gray, or 8-bit gray
-/// thresholded at 128 into black/white pixels.
+/// Pixel input: premultiplied RGBA, 8-bit gray, gray thresholded at 128,
+/// or black/white indices 0 and 1.
 pub(all) enum PixelKind {
   RGBA
   Gray
   Bilevel
+  BilevelIndexed
 } derive(Eq)
 
 ///|
@@ -61,7 +62,7 @@ fn tiff_header(
   dpi : Double,
 ) -> Bytes {
   let samples = if kind == RGBA { 4 } else { 1 }
-  let bits = if kind == Bilevel { 1 } else { 8 }
+  let bits = if is_bilevel(kind) { 1 } else { 8 }
   let row_bytes = if kind == RGBA {
     width.to_int64() * 4
   } else if kind == Gray {
@@ -158,7 +159,8 @@ fn tiff_header(
 ///|
 /// Start a TIFF. The sink is called synchronously and errors propagate.
 /// `dpi <= 0` selects 72 dpi. Each input row has `width * 4` bytes for RGBA
-/// and `width` bytes for Gray/Bilevel. Bilevel input is unpacked gray.
+/// and `width` bytes for Gray/Bilevel/BilevelIndexed. Bilevel is unpacked
+/// gray; BilevelIndexed is an unpacked black/white palette index.
 pub fn new_tiff(
   width : Int32,
   height : Int32,
@@ -169,12 +171,14 @@ pub fn new_tiff(
   if width <= 0 || height <= 0 || width > 1 << 30 || height > 1 << 30 {
     raise RowError("rowenc: invalid dimensions")
   }
-  if dpi.is_nan() || dpi.is_inf() || dpi > 4294967.295 {
+  if dpi.is_nan() ||
+    dpi.is_inf() ||
+    (dpi > 0.0 && (dpi * 1000.0).round() > 4294967295.0) {
     raise RowError("rowenc: invalid resolution")
   }
   let resolution = if dpi <= 0.0 { 72.0 } else { dpi }
   let input_width = width.to_int64() * (if kind == RGBA { 4 } else { 1 })
-  let row_bytes = if kind == Bilevel {
+  let row_bytes = if is_bilevel(kind) {
     (width.to_int64() + 7) / 8
   } else {
     input_width
@@ -209,33 +213,18 @@ pub fn TiffWriter::write_rows(
     self.failed = true
     raise RowError("rowenc: row byte count mismatch")
   }
+  if self.kind == BilevelIndexed && !valid_indices(rows) {
+    self.failed = true
+    raise RowError("rowenc: indexed pixels must be 0 or 1")
+  }
   for row in 0..<count {
     let offset = row * stride.to_int()
-    let packed : Array[Byte] = []
-    if self.kind == Bilevel {
-      let mut value = 0
-      for x in 0..<self.width {
-        if rows[offset + x].to_int() >= 128 {
-          value = value | (1 << (7 - x % 8))
-        }
-        if x % 8 == 7 {
-          packed.push(value.to_byte())
-          value = 0
-        }
-      }
-      if self.width % 8 != 0 {
-        packed.push(value.to_byte())
-      }
-    } else {
-      for i in 0..<stride.to_int() {
-        packed.push(rows[offset + i])
-      }
-    }
+    let packed = pack_row(self.kind, self.width, rows, offset, false)
     {
       errdefer {
         self.failed = true
       }
-      (self.sink)(Bytes::from_array(packed))
+      (self.sink)(packed)
     }
     self.written += 1
   }

@@ -19,6 +19,7 @@ test "streamed TIFF matches pinned upstream for RGBA gray and bilevel" {
       ),
       (Gray, b"\x00\x7f\x80\xff\x80\x01", 192, 2008171810U),
       (Bilevel, b"\x00\x7f\x80\xff\x80\x01", 188, 1102059048U),
+      (BilevelIndexed, b"\x00\x00\x01\x01\x01\x00", 188, 1102059048U),
     ] {
     let output = @buffer.Buffer()
     let chunks : Array[Int32] = []

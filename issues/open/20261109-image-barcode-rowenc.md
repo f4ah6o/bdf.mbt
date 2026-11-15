@@ -33,7 +33,7 @@ QR（`moon-qrcode` で既に実装済み）。
 ## 受け入れ条件
 
 - [ ] `image/barcode` が各形式の BDF Path / Object を返す
-- [ ] `image/rowenc` が行をエンコードする
+- [x] `image/rowenc` が行をエンコードする
 - [ ] `form/pdfme` が新しい `image/barcode` を使う
 - [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
@@ -109,3 +109,9 @@ QR（`moon-qrcode` で既に実装済み）。
 
 - `image/rowenc` に同期 sink へヘッダーと各行を順に書く非圧縮 TIFF を追加。RGBA は premultiplied alpha、Gray は 8-bit、Bilevel は gray の 128 閾値で出力する。画像全体は保持しない。
 - 上流 `a5e4d7a6` の 3 種の TIFF バイト列と比較し、複数回の行書き込み、サイズ不整合、不完全な画像、sink エラーと close を検証する。js / wasm-gc / native の各 3 テストが成功。PNG、圧縮、paletted input、`form/pdfme` 共通化は残るため open を維持する。
+
+## 2026-11-15 行単位 PNG スライス
+
+- `image/rowenc` にストリーミング zlib 圧縮の PNG を追加。premultiplied RGBA の非乗算化、gray、閾値白黒と 0/1 indexed 白黒、DPI、圧縮レベル 1–9 を扱う。TIFF にも 0/1 indexed 白黒を追加した。
+- PNG は None filter の逐次圧縮で、upstream の並列 filtering や同一バイト出力は保証しない。js / wasm-gc / native の各 9 テストが成功。独立した pngjs で各形式の画素、CRC、DPI を確認し、TIFF は上流バイト列に加えて Go の TIFF decoder で画素を確認した。
+- `form/pdfme` のバーコード描画共通化は残るため open を維持する。
