@@ -107,15 +107,10 @@ pub fn parse_mark(payload : String) -> Mark raise BarcodeError {
 }
 
 ///|
-/// Recreate the marked modules. EAN/UPC marks requesting readable digits are
-/// rejected until those digit paths are supported.
+/// Recreate the symbol and drawing options described by the mark.
 pub fn Mark::symbol(self : Mark) -> Symbol raise BarcodeError {
   let format = kind(self.kind)
-  if !self.no_text &&
-    (format == "ean13" || format == "ean8" || format == "upca") {
-    raise BarcodeError("barcode: readable EAN/UPC digits are not implemented")
-  }
-  let source = encode(format, self.text, quiet=self.quiet)
+  let source = encode(format, self.text, quiet=self.quiet, no_text=self.no_text)
   {
     text: source.text,
     modules: source.modules,

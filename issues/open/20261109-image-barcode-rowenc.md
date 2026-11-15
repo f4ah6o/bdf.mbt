@@ -98,3 +98,9 @@ QR（`moon-qrcode` で既に実装済み）。
 
 - 実装済み線形形式の MARK を検証・解析し、記録された quiet zone 等から同じモジュール列を再生成する。未対応の可読数字を必要とする EAN / UPC の再生成は明示的に拒否する。
 - MARK payload の上限は upstream と同じ 16,640 UTF-8 bytes。JSON エスケープで上限を超える場合は書き込み前に拒否する。js / wasm-gc / native の各 23 テストが成功。EAN / UPC の数字、rowenc、`form/pdfme` 共通化は未実装のため open を維持する。
+
+## 2026-11-15 EAN / UPC の可読数字スライス
+
+- EAN-13 / EAN-8 / UPC-A の既定描画に、M PLUS 1p の SIL OFL 1.1 アウトラインによる可読数字を追加した。`no_text=true` でバーだけを描画し、MARK の noText を保持する。ライセンスは `licenses/MPLUS-OFL.txt`。
+- 上流 `a5e4d7a6` の各形式と bars-only の path 全命令・float32 座標の固定ハッシュ、および MARK 往復を比較する。極小サイズで数字スケールがゼロになる描画は拒否する。
+- `moon test image/barcode` は js / wasm-gc / native の各 25 件成功。rowenc と `form/pdfme` の共通化は未実装のため open を維持する。

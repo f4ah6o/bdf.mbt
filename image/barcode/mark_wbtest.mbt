@@ -1,6 +1,6 @@
 ///|
 test "barcode marks describe the drawn symbol and precede its bars" {
-  let ean = encode("jan", "490123456789", quiet=-42)
+  let ean = encode("jan", "490123456789", quiet=-42, no_text=true)
   let mark = @json.parse(ean.mark(1.5F, 2.0F, 30.0F, 40.0F))
   assert_eq(
     mark,
@@ -99,12 +99,12 @@ test "barcode marks parse and recreate the same modules" {
       @json.parse(source.mark(1.5F, 2.0F, 30.0F, 40.0F)),
     )
   }
-  let alias = parse_mark(
+  let canonical_alias = parse_mark(
     "{\"kind\":\"EAN-128\",\"text\":\"abc\",\"level\":\"M\",\"quiet\":2,\"noText\":true,\"box\":[0,0,10,20]}",
   )
-  assert_eq(alias.kind, "gs1-128")
+  assert_eq(canonical_alias.kind, "gs1-128")
   assert_eq(
-    @json.parse(alias.symbol().mark(0.0F, 0.0F, 10.0F, 20.0F)),
+    @json.parse(canonical_alias.symbol().mark(0.0F, 0.0F, 10.0F, 20.0F)),
     @json.parse(
       "{\"kind\":\"gs1-128\",\"text\":\"abc\",\"level\":\"M\",\"quiet\":2,\"noText\":true,\"box\":[0,0,10,20]}",
     ),
@@ -127,16 +127,11 @@ test "barcode mark parsing rejects invalid and unsupported input" {
     }
     assert_true(rejected, msg=payload)
   }
-  let unsupported = parse_mark(
+  let readable = parse_mark(
     "{\"kind\":\"ean13\",\"text\":\"4901234567894\",\"box\":[0,0,1,1]}",
   )
-  let rejected = try {
-    ignore(unsupported.symbol())
-    false
-  } catch {
-    _ => true
-  }
-  assert_true(rejected)
+  assert_false(readable.no_text)
+  assert_eq(readable.symbol().text(), "4901234567894")
   let long = StringBuilder()
   for _ in 0..<(MAX_TEXT * 2 + 257) {
     long.write_string("a")

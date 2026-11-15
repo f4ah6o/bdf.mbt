@@ -1,6 +1,4 @@
 ///|
-// The drawing only contains bars for EAN/UPC, so its mark must say that
-// human-readable digits are absent even though upstream normally includes them.
 fn Symbol::mark_payload(
   self : Symbol,
   x : Float,

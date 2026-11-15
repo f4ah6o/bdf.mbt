@@ -60,6 +60,22 @@ pub fn Symbol::path(
   let unit = self.module_width(x, y, width, height)
   let verbs : Array[Byte] = []
   let coords : Array[Double] = []
+  let has_text = !self.no_text &&
+    (self.format == "ean13" || self.format == "ean8" || self.format == "upca") &&
+    width > 0.0F &&
+    height > 0.0F
+  let mut bar_height = height
+  let mut digit_scale = 0.0F
+  if has_text {
+    let by_height = height * 0.22F / 750.0F
+    let by_width = width /
+      Float::from_double((self.text.length() * 620).to_double())
+    digit_scale = Float::min(by_height, by_width)
+    if digit_scale == 0.0F {
+      raise BarcodeError("barcode: digit scale underflows")
+    }
+    bar_height -= digit_scale * 750.0F * 1.25F
+  }
   for rect in self.rects() {
     verbs.push(5)
     let (left, _, span, _) = rect
@@ -68,15 +84,35 @@ pub fn Symbol::path(
     coords.push(px.to_double())
     coords.push(y.to_double())
     coords.push(w.to_double())
-    coords.push(height.to_double())
+    coords.push(bar_height.to_double())
+  }
+  if digit_scale > 0.0F {
+    let mut left = x +
+      (
+        width -
+        Float::from_double((self.text.length() * 620).to_double()) * digit_scale
+      ) /
+      2.0F
+    let baseline = y + height - 10.0F * digit_scale
+    for ch in self.text {
+      append_digit(
+        verbs,
+        coords,
+        ch.to_int() - '0'.to_int(),
+        left,
+        baseline,
+        digit_scale,
+      )
+      left += 620.0F * digit_scale
+    }
   }
   { verbs: Bytes::from_array(verbs), coordinates: coords, }
 }
 
 ///|
 /// Build a black-on-transparent BDF object. The bounding box includes the
-/// quiet zones. The bars encode the payload and can be decoded; no readable
-/// text or font is added by this drawing.
+/// quiet zones. EAN/UPC include outlined digits unless `no_text` was set;
+/// no font resource is needed. The bars encode the payload.
 pub fn Symbol::object(
   self : Symbol,
   width : Float,

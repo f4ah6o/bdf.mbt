@@ -5,19 +5,19 @@
 ### Added
 
 - BARCODE marks for the implemented linear formats can be parsed and their
-  modules recreated. EAN/UPC marks requesting readable digits are rejected
-  until digit paths are supported.
+  modules and drawing options recreated.
 
 - Barcode symbols can emit a BDF BARCODE mark and draw the marked bars into
-  an existing object. EAN/UPC marks identify the current bars-only rendering.
+  an existing object, retaining the selected readable-text option.
 
 - Code 128 and GS1-128 barcodes support ASCII, automatic code-set switching,
   check characters and GS1 group separators in `image/barcode`.
 
 - The barcode encoder now supports ITF, ITF-14 and NW-7 (Codabar), including
   ITF-14 check digits and BDF vector output.
-- The barcode encoder supports EAN-13, EAN-8 and UPC-A bars with GTIN check
-  digits. Their BDF drawings do not yet include human-readable digits.
+- The barcode encoder supports EAN-13, EAN-8 and UPC-A with GTIN check digits
+  and font-independent outlines for readable digits. `no_text=true` draws bars
+  alone.
 
 - PPTX shape and picture click links to slides now use the selected output
   page numbers, including next, previous, first and last slide actions.

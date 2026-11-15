@@ -116,7 +116,7 @@ fn encode_ean(
     modules: Bytes::from_array(modules),
     format,
     quiet,
-    no_text: true,
+    no_text: false,
     level: "",
   }
 }

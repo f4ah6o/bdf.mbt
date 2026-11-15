@@ -32,30 +32,30 @@ nonempty data but does not validate every GS1 field's length or content.
 EAN-13, EAN-8 and UPC-A accept the complete GTIN or the digits without its
 check digit, which is added automatically. An incorrect supplied check digit
 is rejected. Their standard quiet zones differ by format; an explicit positive
-`quiet` overrides both sides and is capped at 64. Unlike upstream's default
-EAN/UPC drawings, these BDF paths and objects do **not** include human-readable
-digits. Applications that need those digits must draw them separately.
+`quiet` overrides both sides and is capped at 64. Their paths include
+human-readable digits as font-independent outlines; pass `no_text=true` to
+omit them. The outlines derive from M PLUS 1p and are covered by
+`licenses/MPLUS-OFL.txt`.
 
 `Symbol::mark` returns a BDF BARCODE mark payload and `Symbol::fill` adds
 that mark followed by a filled path to an existing object, using its current
-fill color. The mark contains the encoded text as plain JSON. EAN/UPC marks
-set `noText: true` because their current paths omit the readable digits.
+fill color. The mark contains the encoded text as plain JSON and records the
+`no_text` option.
 `Symbol::object` continues to create a drawing without a mark, matching the
 upstream object helper. A marked box must have positive width and height.
 `parse_mark` reads marks for the implemented formats, and `Mark::symbol`
-recreates their modules. Marks that request EAN/UPC readable digits cannot be
-recreated until those digit paths are implemented. MARK payloads are limited
+recreates their modules and drawing options. MARK payloads are limited
 to 16,640 UTF-8 bytes, including JSON escaping; generating a larger payload
 returns an error before changing the object.
 
 Drawing coordinates and dimensions must be finite; negative dimensions are
 rejected (upstream permits them), while zero dimensions produce a degenerate
 object. A positive width is rejected if float32 division underflows the module
-width to zero, avoiding an invisible drawing.
+width to zero, avoiding an invisible drawing. An EAN/UPC drawing with digits
+is also rejected if its digit scale underflows.
 
-The object contains black vector bars over a transparent background. It adds
-no readable text or font, but **the bars encode the payload and can be
-decoded**. Treat generated BDF data according to the sensitivity of the input.
+The object contains black vector bars over a transparent background and does
+not need a font resource. **The bars encode the payload and can be decoded**. Treat generated BDF data according to the sensitivity of the input.
 
 Code 39 framing and pattern tables are adapted from
 [`shibukawa/bdf` at `a5e4d7a6`](https://github.com/shibukawa/bdf/tree/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/image/barcode),

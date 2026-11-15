@@ -135,6 +135,7 @@ fn code39_pattern(c : Char) -> String? {
 /// NW-7 accepts A–D start/stop characters and defaults to A at both ends.
 /// EAN and UPC-A add or validate a GTIN check digit. Code 128 accepts ASCII;
 /// GS1-128 supports parenthesized identifiers or raw group separators.
+/// Set `no_text` to omit the readable digits of EAN and UPC-A drawings.
 ///
 /// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
@@ -145,6 +146,7 @@ pub fn encode(
   name : String,
   text : String,
   quiet~ : Int32 = 0,
+  no_text~ : Bool = false,
 ) -> Symbol raise BarcodeError {
   let format = kind(name)
   if format == "" {
@@ -173,16 +175,18 @@ pub fn encode(
     }
   }
   if format == "code128" || format == "gs1-128" {
-    return encode_code128(text, format == "gs1-128", quiet)
+    return encode_code128(text, format == "gs1-128", quiet).with_no_text(
+      no_text,
+    )
   }
   if format == "itf" || format == "itf14" {
-    return encode_itf(text, format == "itf14", quiet)
+    return encode_itf(text, format == "itf14", quiet).with_no_text(no_text)
   }
   if format == "ean13" || format == "ean8" || format == "upca" {
-    return encode_ean(text, format, quiet)
+    return encode_ean(text, format, quiet).with_no_text(no_text)
   }
   if format == "nw7" {
-    return encode_nw7(text, quiet)
+    return encode_nw7(text, quiet).with_no_text(no_text)
   }
   let chars = text.to_array()
   let start = if chars.length() > 0 && chars[0] == '*' { 1 } else { 0 }
@@ -237,7 +241,19 @@ pub fn encode(
     modules: Bytes::from_array(modules),
     format: "code39",
     quiet,
-    no_text: false,
+    no_text,
     level: "",
+  }
+}
+
+///|
+fn Symbol::with_no_text(self : Symbol, no_text : Bool) -> Symbol {
+  {
+    text: self.text,
+    modules: self.modules,
+    format: self.format,
+    quiet: self.quiet,
+    no_text,
+    level: self.level,
   }
 }

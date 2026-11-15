@@ -8,7 +8,7 @@ import {
 // Values
 pub const MAX_TEXT : Int32 = 8192
 
-pub fn encode(String, String, quiet? : Int32) -> Symbol raise BarcodeError
+pub fn encode(String, String, quiet? : Int32, no_text? : Bool) -> Symbol raise BarcodeError
 
 pub fn kind(String) -> String
 
