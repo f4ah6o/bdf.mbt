@@ -6,8 +6,9 @@
 
 - `segment.plan` validates requested and previously held page ranges and
   selects the aligned segment range. `segment.write_unsealed` builds the
-  corresponding unencrypted segment and omits already held dependencies;
-  callers must seal and authorize it before serving.
+  corresponding unencrypted segment and omits already held dependencies.
+  The JS `encrypt_bdf_segment_ecdh` entry point seals segments for a P-256
+  public key using Web Crypto; callers must authorize access.
 
 - PDF export writes opaque axial and radial gradient fills, including text,
   as PDF shading patterns when their stops include both endpoints and remain

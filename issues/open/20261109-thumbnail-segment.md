@@ -4,7 +4,7 @@ Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/20261116-segment-writing
+Branch: feat/20261116-segment-ecdh
 
 ## 概要
 
@@ -66,3 +66,9 @@ HTTP サーバ本体（`print/server` とは別）。
 - `segment.write_unsealed` は選択されたページだけのレイヤーと依存するオブジェクト・画像・フォント・外部パスを保持し、`have` に含まれるページの共有依存を省いて、テキスト索引を外した BDF を作る。残りのページ・ビューの寸法は維持する。ソース全パーツを検証するため、未選択パーツが壊れている場合も拒否する。
 - 上流 `a5e4d7a` が生成した 7 ページ文書を使い、`have` あり・なしのページ構造と保存パーツを上流出力と比較した。欠落依存・破損データ・範囲外やシートの拒否も確認。`core.prepare_sealing` で結果を封印準備できるが、鍵の生成・ECDH 封印と HTTP は未実装。
 - `moon test segment` は js、wasm-gc、native で各 8/8 成功。thumbnail も残るため Issue は open のまま。
+
+## 2026-11-16 Web Crypto でのセグメント封印
+
+- JS の `encrypt_bdf_segment_ecdh` は要求ページと既取得範囲を検証し、Web Crypto の新しい P-256 一時鍵と AES-GCM コンテンツ鍵でセグメントを封印する。許可判定と HTTP 応答は呼び出し元の責任。native / wasm-gc 用の封印インターフェースは未実装。
+- `npm run test:segment-sealed` で上流の BDF リーダーによる復号・2 セグメントの結合・共有パーツ省略、異なる鍵、破損、無効な要求と公開鍵、要求ごとに異なる一時鍵を検証した。テストを visual aggregate に追加した。
+- thumbnail と JS 以外の封印経路が残るため Issue は open のまま。
