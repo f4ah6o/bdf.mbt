@@ -37,8 +37,8 @@
 
 - A Code 39 barcode encoder in `image/barcode` generates module grids and
   scalable BDF path and object drawings. PDFMe uses the shared encoder for
-  compatible Code 39, Code 128 and EAN/UPC inputs while retaining its prior
-  input and drawing behavior.
+  compatible Code 39, Code 128, GS1-128 and EAN/UPC inputs while retaining
+  its prior input and drawing behavior.
 
 - Multipage text selection and copy for page views in the `Viewer`
   (`bdf_create_viewer`): a selection now keeps its pages' text when scrolled

@@ -121,3 +121,9 @@ QR（`moon-qrcode` で既に実装済み）。
 - PDFMe の Code 39、Code 128、EAN-13、EAN-8、UPC-A のうち、従来のバー列と入力規則が一致する入力で共有 encoder を使用する。アスタリスク、長い Code 39、Code 128 の別コードセット、GTIN の不正な既存検査数字などは従来経路を維持する。
 - 変更前の BDF 全体の固定 SHA-256 と照合し、全 Code 39 文字、小文字、特殊な framing、Code 128 の切替有無、GTIN の検査数字の有無・不正値を確認する。入力エラーも維持する。
 - `moon test form/pdfme` は js / wasm-gc / native 各 41 件成功。ITF / NW-7 / GS1 などには PDFMe と共有 encoder の幅、guard、入力規則の差が残る。その他 PDFMe 固有形式も含めた共通化は未完了のため、この Issue は open を維持する。
+
+## 2026-11-15 GS1-128 の共通化
+
+- PDFMe が従来使用する Code Set B の FNC1・検査文字を含む全モジュールと共有 encoder の結果が完全一致する場合、共有 encoder で描画する。コードセット自動切替や AI の解釈が異なる場合、従来経路に戻して既存の表示と入力規則を維持する。
+- 変更前の BDF 全体の SHA-256 を固定し、短い AI、複数 AI、数値圧縮、括弧なし、空入力を比較する。共有経路が実際に選ばれる例と、出力が異なるため従来経路へ戻る例も検証する。ITF、NW-7、PDFMe 固有形式などは未完了のため Issue は open を維持する。
+- `moon test form/pdfme` は js / wasm-gc / native 各 44/44 成功。同じ幅でも内容が異なるバー列は一致と誤認しない。

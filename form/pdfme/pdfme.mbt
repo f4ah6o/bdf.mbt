@@ -1109,6 +1109,35 @@ fn FieldPainter::draw_code128_values(
 }
 
 ///|
+// PDFMe uses Code Set B even when another set is shorter. Only share the
+// encoder if every module, including FNC1 and the checksum, is identical.
+fn code128_symbol_matches(values : Array[Int], symbol : @barcode.Symbol) -> Bool {
+  let mut checksum = values[0]
+  for i in 1..<values.length() {
+    checksum += values[i] * i
+  }
+  let codes = values.copy()
+  codes.push(checksum % 103)
+  codes.push(106)
+  let patterns = code128_patterns()
+  let mut cursor = 0
+  let mut bar = true
+  for code in codes {
+    for digit in patterns[code] {
+      let width = digit.to_int() - '0'.to_int()
+      for _ in 0..<width {
+        if cursor >= symbol.width() || symbol.at(cursor, 0) != bar {
+          return false
+        }
+        cursor += 1
+      }
+      bar = !bar
+    }
+  }
+  cursor == symbol.width()
+}
+
+///|
 fn FieldPainter::draw_gs1_128(
   self : FieldPainter,
   field : Json,
@@ -1135,6 +1164,17 @@ fn FieldPainter::draw_gs1_128(
     }
     if ai != "" && !gs1_fixed_ai(ai) && i + 1 < groups.length() {
       values.push(102)
+    }
+  }
+  if value.length() <= @barcode.MAX_TEXT {
+    let shared = try {
+      Some(@barcode.encode("gs1-128", value, quiet=-1))
+    } catch {
+      _ => None
+    }
+    if shared is Some(symbol) && code128_symbol_matches(values, symbol) {
+      self.draw_shared_barcode(symbol, x, y_top, width, height)
+      return
     }
   }
   self.draw_code128_values(values, x, y_top, width, height)
