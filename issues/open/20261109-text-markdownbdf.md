@@ -62,3 +62,5 @@ Branch: feat/20261109-text-markdownbdf
 - 指定したビューの順序と重複を維持し、不明 ID とビューのない文書をエラーにする。指定がなければ全 scroll ビューを選び、複数ビューの見出しは upstream に合わせ `#` とする。合成 BDF で各条件を検証する。
 - `moon test export/markdown` は js / wasm-gc / native 各 6/6 成功。上記の上流コードの契約との比較であり、上流 fixture 全体を実行した結果ではない。
 - 構造化表、関連データ表、リンクや書式、画像、running head 等の完全な upstream 比較は未完了。Issue は open を維持する。
+- Dublin Core の全フィールドと複数値を front matter に出力し、記号・数値・真偽値・制御文字を含む値を YAML 文字列として引用する。上流の scalar 規則を参考にしつつ、上流では平文になりうる文字列内改行も引用して YAML の構造を壊さない。
+- この追加後の `moon test export/markdown` は js / wasm-gc / native 各 7/7 成功。

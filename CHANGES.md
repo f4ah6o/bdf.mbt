@@ -171,6 +171,10 @@
   view by default, rejects missing view IDs, and keeps layer exclusions when
   running text is requested.
 
+- Markdown front matter preserves multiple Dublin Core values as YAML arrays,
+  includes the remaining metadata fields, and quotes values that would be
+  interpreted as YAML syntax or contain control characters.
+
 - PDF export restores the saved graphics state after nested drawing, so
   transparency and other settings do not leak into later objects.
 

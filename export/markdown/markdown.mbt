@@ -443,15 +443,41 @@ fn content_blocks(content : @render.TextContent) -> Array[String] {
 }
 
 ///|
+fn yaml_scalar(text : String) -> String {
+  let mut plain = text != "" && text.trim().to_owned() == text
+  if text.has_prefix("-") || text.has_prefix("?") {
+    plain = false
+  }
+  for ch in text {
+    if ch.to_int() < 32 || ":#\"'[]{},&*!|>%@`\\".contains(ch.to_string()) {
+      plain = false
+    }
+  }
+  if ["true", "false", "yes", "no", "on", "off", "null", "~"].contains(text.to_lower()) {
+    plain = false
+  }
+  let numeric = try {
+    ignore(@string.parse_double(text))
+    true
+  } catch {
+    _ => false
+  }
+  if numeric {
+    plain = false
+  }
+  if plain { text } else { Json::string(text).stringify() }
+}
+
+///|
 fn front_matter(meta : Json) -> String {
   let dc = match meta.value("dc") {
     Some(value) => value
     None => return ""
   }
   let fields : Array[String] = []
-  for key in ["title", "creator", "description", "date", "language"] {
-    let value = match dc.value(key) {
-      Some(Json::String(text)) => text
+  for key in ["title", "creator", "contributor", "publisher", "subject", "description", "date", "created", "modified", "language", "identifier", "rights"] {
+    let values : Array[String] = match dc.value(key) {
+      Some(Json::String(text)) => [text]
       Some(Json::Array(items)) => {
         let parts : Array[String] = []
         for item in items {
@@ -460,12 +486,14 @@ fn front_matter(meta : Json) -> String {
             _ => ()
           }
         }
-        parts.join("; ")
+        parts
       }
-      _ => ""
+      _ => []
     }
-    if value != "" {
-      fields.push(key + ": " + value)
+    if values.length() == 1 {
+      fields.push(key + ": " + yaml_scalar(values[0]))
+    } else if values.length() > 1 {
+      fields.push(key + ": [" + values.map(yaml_scalar).join(", ") + "]")
     }
   }
   if fields.length() == 0 {
