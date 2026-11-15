@@ -171,6 +171,10 @@
 
 ### Fixed
 
+- Markdown conversion now decodes non-UTF-8 input using the same Shift_JIS,
+  EUC-JP and Windows-1252 fallback order as upstream, preserving Japanese
+  text and Western accented characters in legacy documents.
+
 - Markdown export preserves the requested view order, includes every scroll
   view by default, rejects missing view IDs, and keeps layer exclusions when
   running text is requested.
