@@ -4,6 +4,9 @@
 
 ### Added
 
+- `image/rowenc` streams RGBA, grayscale and bilevel rows to an uncompressed
+  TIFF sink without retaining the entire image.
+
 - BARCODE marks for the implemented linear formats can be parsed and their
   modules and drawing options recreated.
 

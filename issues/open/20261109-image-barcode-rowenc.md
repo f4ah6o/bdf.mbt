@@ -104,3 +104,8 @@ QR（`moon-qrcode` で既に実装済み）。
 - EAN-13 / EAN-8 / UPC-A の既定描画に、M PLUS 1p の SIL OFL 1.1 アウトラインによる可読数字を追加した。`no_text=true` でバーだけを描画し、MARK の noText を保持する。ライセンスは `licenses/MPLUS-OFL.txt`。
 - 上流 `a5e4d7a6` の各形式と bars-only の path 全命令・float32 座標の固定ハッシュ、および MARK 往復を比較する。極小サイズで数字スケールがゼロになる描画は拒否する。
 - `moon test image/barcode` は js / wasm-gc / native の各 25 件成功。rowenc と `form/pdfme` の共通化は未実装のため open を維持する。
+
+## 2026-11-15 行単位 TIFF スライス
+
+- `image/rowenc` に同期 sink へヘッダーと各行を順に書く非圧縮 TIFF を追加。RGBA は premultiplied alpha、Gray は 8-bit、Bilevel は gray の 128 閾値で出力する。画像全体は保持しない。
+- 上流 `a5e4d7a6` の 3 種の TIFF バイト列と比較し、複数回の行書き込み、サイズ不整合、不完全な画像、sink エラーと close を検証する。js / wasm-gc / native の各 3 テストが成功。PNG、圧縮、paletted input、`form/pdfme` 共通化は残るため open を維持する。
