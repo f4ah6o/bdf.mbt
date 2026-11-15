@@ -4,9 +4,9 @@ This package currently implements **EAN-13 (JAN), EAN-8, UPC-A, Code 39, Code 12
 ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
-scalable BDF drawing; the bounds include the quiet zone. Other symbologies,
-use by `form/pdfme` is
-not implemented here. The PDFMe barcode path and its input rules are unchanged.
+scalable BDF drawing; the bounds include the quiet zone. Other symbologies
+are not implemented here. PDFMe shares the encoder for compatible Code 39,
+Code 128 and EAN/UPC inputs and retains its existing handling for the rest.
 
 For Code 39, `quiet=0` uses ten quiet modules at each side, a negative value
 omits the quiet zone, and a positive value is capped at 64. An optional leading or

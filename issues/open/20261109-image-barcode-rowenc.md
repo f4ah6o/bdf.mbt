@@ -115,3 +115,9 @@ QR（`moon-qrcode` で既に実装済み）。
 - `image/rowenc` にストリーミング zlib 圧縮の PNG を追加。premultiplied RGBA の非乗算化、gray、閾値白黒と 0/1 indexed 白黒、DPI、圧縮レベル 1–9 を扱う。TIFF にも 0/1 indexed 白黒を追加した。
 - PNG は None filter の逐次圧縮で、upstream の並列 filtering や同一バイト出力は保証しない。js / wasm-gc / native の各 9 テストが成功。独立した pngjs で各形式の画素、CRC、DPI を確認し、TIFF は上流バイト列に加えて Go の TIFF decoder で画素を確認した。
 - `form/pdfme` のバーコード描画共通化は残るため open を維持する。
+
+## 2026-11-15 PDFMe 共通化スライス
+
+- PDFMe の Code 39、Code 128、EAN-13、EAN-8、UPC-A のうち、従来のバー列と入力規則が一致する入力で共有 encoder を使用する。アスタリスク、長い Code 39、Code 128 の別コードセット、GTIN の不正な既存検査数字などは従来経路を維持する。
+- 変更前の BDF 全体の固定 SHA-256 と照合し、全 Code 39 文字、小文字、特殊な framing、Code 128 の切替有無、GTIN の検査数字の有無・不正値を確認する。入力エラーも維持する。
+- `moon test form/pdfme` は js / wasm-gc / native 各 41 件成功。ITF / NW-7 / GS1 などには PDFMe と共有 encoder の幅、guard、入力規則の差が残る。その他 PDFMe 固有形式も含めた共通化は未完了のため、この Issue は open を維持する。
