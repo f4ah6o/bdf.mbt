@@ -1,6 +1,6 @@
 # browser: async キャンセル時の後片付けを defer/errdefer に移す
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-10
 Updated: 2026-11-15
@@ -48,11 +48,11 @@ MoonBit 0.1.20261104 の `moon check -p browser --target js` は次の 3 箇所�
 
 ## 受け入れ条件
 
-- [ ] `moon check -p browser --target js` が `fragile_catch_all` 0 件、エラー 0 件。
+- [x] `moon check browser --target js` が `fragile_catch_all` 0 件、エラー 0 件。
 - [x] 現行 `moon test browser --target js` の 49 件が通る。
 - [x] 既存の `child_restored` テストが失敗時の `restore` を引き続き検証する。
 - [x] lazy page のキャンセルで `clear_host` が走ることをホストフィクスチャで検証する。
-- [ ] 変更をコミットして統合する（未コミット）。
+- [x] 変更をコミットしてローカル main に統合する。
 
 ## テスト計画
 
@@ -68,7 +68,7 @@ MoonBit 0.1.20261104 の `moon check -p browser --target js` は次の 3 箇所�
 - `defer` は成功時にも `restore` するが、元のコードも成功時に `restore` していたため等価。
 - `errdefer` はエラー時だけ走る。成功時に `clear_host` しない点も元のコードと同じ。
 - `wait_lazy_pages` の後に処理を足すと `errdefer` のスコープが変わる。将来の変更時に注意する。
-- lazy page のキャンセル経路はホストフィクスチャがなく、実機のキャンセル挙動は未検証。
+- lazy page のキャンセルはホストフィクスチャで検証した。ブラウザーの回帰では unmount 中の保留描画も確認した。
 
 ## 変更履歴
 
@@ -76,9 +76,16 @@ MoonBit 0.1.20261104 の `moon check -p browser --target js` は次の 3 箇所�
 
 ## 注記
 
-- 対象を絞った検査では変更前に 3 件、変更後に 0 件の警告を確認した。キャンセルを発生させる回帰テストは未実施。
+- 対象の 3 箇所と、その後追加された 2 箇所を修正した。キャンセルを発生させるホストフィクスチャを追加した。
 - 変更ファイル: `browser/browser.mbt`, `browser/prepare.mbt`, `browser/split.mbt`。
-- 修正候補は別ブランチにあり、キャンセル経路の再現テストを含めて統合前に検証する。
+- 修正は `fix/20261110-async-cancellation` で検証し、ローカル main に統合した。
 - 2026-11-15: `paint_child` の restore を `defer` に、single / split の lazy page 待機を共通処理の `errdefer` に移した。`Promise::wait()` は中断不能なので `run_promise` と abort 対応の待機を使用し、キャンセルを待機中に伝播できるようにした。
 - 2026-11-15: ホストフィクスチャでキャンセル、通常エラー、成功、新しいページへの置き換えを検証。cleanup を除去するとキャンセルとエラーの 2 テストが失敗することを確認。`moon test browser --target js` は 49 件成功、既存 lazy page の Chromium 回帰と vlmkit `scan scroll` も成功した。
 - 2026-11-15: `moon check browser --target js` は 0 errors だが、今回の 3 箇所以外に後から追加された `viewer_controller.mbt:327` と `viewer_file.mbt:210` の `fragile_catch_all` が計 2 件残る。エラー情報を使う経路とページ再読込のキャンセル挙動を別途検討するため、本 Issue は open を維持。キャンセル時の表示復旧は利用者に影響するため `CHANGES.md` に記載した。
+
+- 2026-11-15: 追加の 2 箇所は、選択ページの失敗キーを保存せず伝播する処理と、ページ更新失敗時の `errdefer` に変更した。通常エラーは引き続き外側のエラーハンドラーに伝わる。
+- 2026-11-15: `moon check browser --target js` は 1465 warnings、0 errors、`fragile_catch_all` 0 件。`moon test browser --target js` は 49/49 成功。Chromium の `node compat/continuous/page-selection-test.mjs` は、選択準備の失敗と再試行時のエラー保持、ページ更新失敗後の復旧を含め全件成功。
+- ブラウザーのページ更新で利用する `Promise::wait()` 自体は中断不能であり、今回の lazy page 待機以外の Promise を中断可能にする作業は対象外。
+- 2026-11-15: 受け入れ条件と検証方法を確認。
+- 2026-11-15: 残りの警告とキャンセル処理を修正。
+- 2026-11-15: MoonBit と Chromium の回帰を検証。

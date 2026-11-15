@@ -315,7 +315,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | XDW | `20261109-xdw-hidden-text` | — | done: `8e968da`, `959c032` |
 | XDW | `20261109-xdw-annotation-index` | — | done: `8e968da`, `959c032`, `bb16d5b` |
 | XDW | `20261109-xdw-corpus-parity` | — | open: 43-document corpus validation |
-| Local | `20261110-async-cancellation-cleanup` | — | open |
+| Local | `20261110-async-cancellation-cleanup` | — | done |
 | Local | `20261110-compiler-warning-classes` | — | done |
 | Local | `20261110-docx-page-count-sample` | — | open |
 | Local | `20261110-downstream-render-feedback` | — | done |
