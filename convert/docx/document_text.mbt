@@ -2661,7 +2661,7 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       let story_part = story.1
       if !stories.contains(story_part) {
         let (paragraphs, tables, story_math, story_notes) = docx_story_content(
-          docx_package, story_part, styles,
+          docx_package, story_part, styles, numbering,
         )
         if story_math {
           has_math = true
@@ -2679,7 +2679,7 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       let story_part = story.1
       if !stories.contains(story_part) {
         let (paragraphs, tables, story_math, story_notes) = docx_story_content(
-          docx_package, story_part, styles,
+          docx_package, story_part, styles, numbering,
         )
         if story_math {
           has_math = true
@@ -2723,6 +2723,7 @@ fn docx_story_content(
   docx_package : @ooxml.OoxmlPackage,
   part : String,
   styles : DocxStyles,
+  numbering : DocxNumbering,
 ) -> (Array[DocxTextParagraph], Array[DocxTable], Bool, Array[String]) {
   if part == "" || !docx_package.has(part) {
     return ([], [], false, [])
@@ -2744,6 +2745,11 @@ fn docx_story_content(
       warnings: [],
     }
     walker.blocks(root, true)
+    docx_apply_numbering(
+      walker.blocks, numbering, theme_fonts=styles.theme_fonts, warnings=walker.warnings,
+    ) catch {
+      _ => walker.warnings.push("DOCX header or footer numbering could not be fully applied")
+    }
     let paragraphs : Array[DocxTextParagraph] = []
     let tables : Array[DocxTable] = []
     for block in walker.blocks {

@@ -167,9 +167,11 @@
   rather than a substring in the first 8192 bytes. Binary DXF and other
   legacy-codepage support are unchanged.
 
-- DOCX body list labels now apply numbering-level run formatting over the
-  paragraph mark, including level overrides, theme fonts and symbol bullets.
-  Headers, footers and footnotes do not yet use this numbering path.
+- DOCX body, header and footer list labels now apply numbering-level run
+  formatting over the paragraph mark, including level overrides, theme fonts
+  and symbol bullets. Unsupported header or footer numbering preserves the
+  story text and emits a warning.
+  Footnotes and endnotes do not yet use this numbering path.
 
 - PPTX shapes, connectors and pictures preserve supported external click links
   with bounds that follow their placement and rotation.

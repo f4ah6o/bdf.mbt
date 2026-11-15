@@ -20,6 +20,72 @@ fn docx_level_test_walker(mark : String) -> DocxTextWalker raise {
 }
 
 ///|
+test "DOCX header and footer lists apply level formatting in each story" {
+  let paragraph = fn(text : String) {
+    "<w:p><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr>" +
+    "<w:rPr><w:sz w:val=\"60\"/></w:rPr></w:pPr><w:r><w:t>" +
+    text +
+    "</w:t></w:r></w:p>"
+  }
+  let numbering = "<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+    "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\">" +
+    "<w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/>" +
+    "<w:rPr><w:sz w:val=\"48\"/><w:eastAsianLayout w:combine=\"1\"/>" +
+    "</w:rPr></w:lvl></w:abstractNum><w:num w:numId=\"1\">" +
+    "<w:abstractNumId w:val=\"0\"/></w:num></w:numbering>"
+  let rels = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+    "<Relationship Id=\"n\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>" +
+    "<Relationship Id=\"h\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>" +
+    "<Relationship Id=\"f\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/></Relationships>"
+  let section = "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"h\"/>" +
+    "<w:footerReference w:type=\"default\" r:id=\"f\"/>" +
+    "<w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>"
+  let table = "<w:tbl><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>" +
+    "<w:tr><w:tc>" + paragraph("Table") + "</w:tc></w:tr></w:tbl>"
+  let data = docx_test_docx("<w:p><w:r><w:t>Body</w:t></w:r></w:p>", section, [
+    ("word/_rels/document.xml.rels", @utf8.encode(rels)),
+    ("word/numbering.xml", @utf8.encode(numbering)),
+    ("word/header1.xml", @utf8.encode(docx_test_header(paragraph("Header") + table))),
+    ("word/footer1.xml", @utf8.encode(docx_test_footer(paragraph("Footer")))),
+  ])
+  let document = docx_document_text(data)
+  let header = document.stories["word/header1.xml"][0]
+  let footer = document.stories["word/footer1.xml"][0]
+  assert_eq(document.paragraphs[0].items[0].text, "B")
+  assert_eq(header.items[0].text, "1.")
+  assert_eq(footer.items[0].text, "1.")
+  assert_eq(header.items[0].props.size, 24.0)
+  assert_eq(header.mark.size, 30.0)
+  assert_eq(footer.items[0].props.size, 24.0)
+  let tables = document.story_tables["word/header1.xml"]
+  match tables[0].rows[0].cells[0].blocks[0] {
+    DocxParaBlock(cell) => assert_eq(cell.items[0].text, "2.")
+    _ => fail("expected a paragraph in the header table")
+  }
+  assert_true(document.warnings.contains("DOCX list label eastAsianLayout combine is not supported"))
+  let result = convert(data)
+  let header_commands = docx_test_page_commands(result, "pages", 0, "header")
+  assert_true(header_commands.iter().any(command => match command {
+    @render.FillText(text, _, _, _) => text.contains("1")
+    _ => false
+  }))
+  // An unsupported level property must not discard the entire story.
+  let bad_numbering = numbering.replace(
+    old="<w:eastAsianLayout w:combine=\"1\"/>",
+    new="<w:rStyle><w:unsupported/></w:rStyle>",
+  )
+  let bad_data = docx_test_docx("<w:p><w:r><w:t>Body</w:t></w:r></w:p>", section, [
+    ("word/_rels/document.xml.rels", @utf8.encode(rels)),
+    ("word/numbering.xml", @utf8.encode(bad_numbering)),
+    ("word/header1.xml", @utf8.encode(docx_test_header(paragraph("Header")))),
+    ("word/footer1.xml", @utf8.encode(docx_test_footer(paragraph("Footer")))),
+  ])
+  let degraded = docx_document_text(bad_data)
+  assert_eq(degraded.stories["word/header1.xml"][0].items[0].text, "H")
+  assert_true(degraded.warnings.contains("DOCX header or footer numbering could not be fully applied"))
+}
+
+///|
 test "DOCX list level properties override mark only on label" {
   let walker = docx_level_test_walker(
     "<rFonts ascii=\"Mark\"/><sz val=\"60\"/><b/><u val=\"single\"/><highlight val=\"yellow\"/>",
