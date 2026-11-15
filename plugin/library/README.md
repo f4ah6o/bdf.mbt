@@ -402,6 +402,7 @@ converted document; every route produces the same input for `exportPdf`.
 | Text, cells of a form grid, floats in Japanese | Drawn with the document's fonts, or the `fallbackFont` subset. |
 | Vector paths, fills, colors, links | As the writer draws them. |
 | Opaque axial and radial gradient fills | Stops must include 0 and 1 and stay distinct at PDF numeric precision. |
+| Opaque axial and radial path and rectangle strokes | The same stop restrictions apply. |
 | Annotations of a link, document metadata title and author | Link targets come from the document. |
 
 | Not reproduced (the result warns) | Message |
@@ -410,7 +411,7 @@ converted document; every route produces the same input for `exportPdf`.
 | Cropped images | `a cropped image is omitted` |
 | Shadows | `a shadow is omitted` |
 | Image filters | `an image filter is omitted` |
-| Other gradient fills | `gradients are approximated with a solid colour` |
+| Other gradient fills and geometric strokes | `gradients are approximated with a solid colour` |
 | Pattern path fills | `a pattern fill is drawn with its solid colour` |
 | Masks | `a mask is omitted; its mask content is not drawn` |
 | Tagged structure (`tagged: true`) | `tagged PDF structure is not written yet` |
@@ -422,7 +423,7 @@ converted document; every route produces the same input for `exportPdf`.
 
 Treat any warning as a visible omission: a result with warnings is not a
 faithful reproduction of the source document, so surfaces that show it
-should say so. Gradient strokes and rectangular pattern fills can also fall
+should say so. Gradient text strokes and rectangular pattern fills can also fall
 back to a solid color without a warning. Tagged/PDF-A signatures, images and Office round-trips are
 outside this writer's scope.
 

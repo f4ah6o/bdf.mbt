@@ -1,10 +1,25 @@
 ///|
-fn gradient_test_document(paint : @core.Paint) -> Bytes raise {
+fn gradient_test_document(
+  paint : @core.Paint,
+  stroke~ : Bool = false,
+) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let object = @core.ObjectBuilder::new()
   let index = object.add_paint(paint)
-  object.fill_paint(index)
-  object.fill_rect(0.0F, 0.0F, 100.0F, 100.0F)
+  if stroke {
+    object.stroke_paint(index)
+    object.line(10.0F, 0, 0, 10.0F)
+    let path = object.add_path(
+      @core.Inline({
+        verbs: b"\x00\x01",
+        coordinates: [0.0, 50.0, 100.0, 50.0],
+      }),
+    )
+    object.stroke_path(path)
+  } else {
+    object.fill_paint(index)
+    object.fill_rect(0.0F, 0.0F, 100.0F, 100.0F)
+  }
   let hash = writer.add_part("obj", object.encode())
   writer.add_view(
     Json::object({
@@ -67,6 +82,35 @@ test "PDF keeps warnings for gradients outside the supported subset" {
     result.warnings.contains("gradients are approximated with a solid colour"),
   )
   assert_false(result.bytes.to_string().contains("/PatternType 2"))
+  let stroke = write_bytes(
+    gradient_test_document(
+      @core.Gradient(0, [0.0, 0.0, 100.0, 0.0], stops),
+      stroke=true,
+    ),
+    PdfOptions::new(),
+  )
+  assert_true(
+    stroke.warnings.contains("gradients are approximated with a solid colour"),
+  )
+}
+
+///|
+test "PDF writes a gradient stroke as a shading pattern" {
+  let stops : Array[@core.ColorStop] = [
+    { offset: 0.0, color: 0xff0000ffU.reinterpret_as_int(), },
+    { offset: 1.0, color: 0x0000ffffU.reinterpret_as_int(), },
+  ]
+  let result = write_bytes(
+    gradient_test_document(
+      @core.Gradient(0, [0.0, 0.0, 100.0, 0.0], stops),
+      stroke=true,
+    ),
+    PdfOptions::new(),
+  )
+  assert_true(result.bytes.to_string().contains("/Pattern CS"))
+  assert_false(
+    result.warnings.contains("gradients are approximated with a solid colour"),
+  )
 }
 
 ///|
@@ -97,6 +141,8 @@ test "PDF refuses gradient bounds that round to the same PDF number" {
     gradient_test_document(@core.Gradient(0, [0.0, 0.0, 100.0, 0.0], stops)),
     PdfOptions::new(),
   )
-  assert_true(result.warnings.contains("gradients are approximated with a solid colour"))
+  assert_true(
+    result.warnings.contains("gradients are approximated with a solid colour"),
+  )
   assert_false(result.bytes.to_string().contains("/PatternType 2"))
 }

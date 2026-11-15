@@ -9,6 +9,9 @@
   numeric precision.
   Other gradient fills still fall back to a solid color with a warning.
 
+- PDF export also uses those gradients for stroked paths and rectangles;
+  unsupported gradient strokes fall back to a solid color with a warning.
+
 - `image/rowenc` streams RGBA, grayscale and bilevel rows to PNG or an
   uncompressed TIFF sink without retaining the entire image. PNG supports
   compression levels 1–9 and converts premultiplied RGBA to straight alpha.

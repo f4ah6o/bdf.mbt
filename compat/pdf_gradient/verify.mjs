@@ -9,7 +9,7 @@ import { gradient_pdf } from '../../_build/js/debug/build/compat/pdf_gradient/pd
 
 const dir = mkdtempSync(join(tmpdir(), 'bdf-pdf-gradient-'));
 try {
-  for (const kind of [0, 1, 2, 3]) {
+  for (const kind of [0, 1, 2, 3, 4, 5]) {
     const pdf = join(dir, `${kind}.pdf`), output = join(dir, `${kind}`);
     writeFileSync(pdf, gradient_pdf(kind));
     const run = spawnSync('pdftoppm', ['-r', '72', '-png', '-singlefile', pdf, output], { encoding: 'utf8' });

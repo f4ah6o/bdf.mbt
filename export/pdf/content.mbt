@@ -428,6 +428,24 @@ fn fill_gradient(
 }
 
 ///|
+fn stroke_gradient(state : ContentState, paint : @core.Paint, path : String) -> Bool {
+  let name = state.resources.paint(paint, state.gs.matrix)
+  if name == "" {
+    return false
+  }
+  state.op("q")
+  if state.gs.alpha < 0.999 {
+    state.op("/" + state.resources.alpha_gs(state.gs.alpha) + " gs")
+  }
+  state.op("/Pattern CS")
+  state.op("/" + name + " SCN")
+  state.out.write_string(path)
+  state.op("S")
+  state.op("Q")
+  true
+}
+
+///|
 fn fill_path(
   state : ContentState,
   resources : @core.ObjectResources,
@@ -507,16 +525,18 @@ fn fill_rect(
 }
 
 ///|
-fn stroke_path(
+fn stroke_with_paint(
   state : ContentState,
   resources : @core.ObjectResources,
-  index : Int32,
+  path : String,
 ) -> Unit {
-  let path = match path_of(state, resources, index) {
-    Some(path) => path_ops(path)
-    None => {
-      state.warnings.push("a path could not be read")
+  if state.gs.stroke_paint is Some(p) && p >= 0 && p < resources.paints.length() {
+    if stroke_gradient(state, resources.paints[p], path) {
       return
+    }
+    if resources.paints[p] is @core.Gradient(_, _, _) && !state.gradient_warned {
+      state.warnings.push("gradients are approximated with a solid colour")
+      state.gradient_warned = true
     }
   }
   let color = match state.gs.stroke_paint {
@@ -528,6 +548,18 @@ fn stroke_path(
     _ => state.gs.stroke_color
   }
   stroke_solid(state, color, path)
+}
+
+///|
+fn stroke_path(
+  state : ContentState,
+  resources : @core.ObjectResources,
+  index : Int32,
+) -> Unit {
+  match path_of(state, resources, index) {
+    Some(path) => stroke_with_paint(state, resources, path_ops(path))
+    None => state.warnings.push("a path could not be read")
+  }
 }
 
 ///|
@@ -830,7 +862,7 @@ fn write_object(
       @render.FillRect(x, y, w, h) => fill_rect(state, resources, x, y, w, h)
       @render.StrokeRect(x, y, w, h) => {
         let path = num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n"
-        stroke_solid(state, state.gs.stroke_color, path)
+        stroke_with_paint(state, resources, path)
       }
       @render.FillPath(index, rule) => fill_path(state, resources, index, rule)
       @render.StrokePath(index) => stroke_path(state, resources, index)
