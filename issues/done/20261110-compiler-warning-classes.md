@@ -112,4 +112,4 @@ duplicate import/alias は、この worktree の browser チェックで duplica
 - 維持対象の `convert/sxf` の重複 import 1 件と 14 パッケージの import alias 衝突を解消。残る重複 import 1 件は対象外 `convert/gerber`、alias 2 件は対象外 `compat/mml` と `compat/musicxml`。
 - `docs/moon-warnings.md` と 2 対象の JSON baseline を追加し、`moon check convert/all --output-json` の repository 内診断をクラス別に比較する補助スクリプトを用意した。固定 toolchain の同条件では JS / wasm-gc とも 1,443 件。維持対象全体の check は JS 1,810、wasm-gc 1,765 件で、範囲が異なる。
 - JS / wasm-gc の retained `moon check` は成功。修正したパッケージの `moon test` は JS / wasm-gc / native で各 26 件成功、`moon info` で選択パッケージの公開型に差分がないことを確認。補助スクリプトの 3 テストも成功した。
-- 予約予定語は `issues/open/20261115-moonbit-reserved-keywords.md` へ分割。`deprecated_syntax` と `implicit_impl_as_method` は一括変換せず診断・型ごとに対処し公開 API を比較する方針を `docs/moon-warnings.md` に記載。警告集計を必須ゲートにはしていない。`CHANGES.md` の追記は不要。
+- 予約予定語は `issues/done/20261115-moonbit-reserved-keywords.md` へ分割。`deprecated_syntax` と `implicit_impl_as_method` は一括変換せず診断・型ごとに対処し公開 API を比較する方針を `docs/moon-warnings.md` に記載。警告集計を必須ゲートにはしていない。`CHANGES.md` の追記は不要。

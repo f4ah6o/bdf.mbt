@@ -73,13 +73,13 @@ pub fn encode_large_fixture(large : String) -> Bytes {
 
 ///|
 #export_name("document_fixture")
-pub fn document_fixture(include : Bool) -> Bytes {
+pub fn document_fixture(include_data : Bool) -> Bytes {
   let csv = try! @csv.parse(
     @utf8.encode("name,amount,day\nAlice,1,2024-01-01\nBob,2.5,2024-01-02\n"),
     header=HeaderYes,
   )
   let writer = @core.DocumentWriter::new()
-  let mode : @csv.DataMode = if include { DataDefault } else { DataNone }
+  let mode : @csv.DataMode = if include_data { DataDefault } else { DataNone }
   ignore(
     try! @csv.store_table(
       writer,

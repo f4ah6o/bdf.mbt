@@ -6,7 +6,7 @@ test "CFF charstrings draw through global subroutines and close contours" {
   let font : CffOutlines = {
     charstrings: [first[:], invalid[:]],
     global: [subroutine[:]],
-    local: [[]],
+    local_subrs: [[]],
     fd_select: None,
   }
   let (ok, path) = font.outline(0)
@@ -24,7 +24,7 @@ test "CFF cubic bounds include the curve extrema" {
   let font : CffOutlines = {
     charstrings: [curve[:]],
     global: [],
-    local: [[]],
+    local_subrs: [[]],
     fd_select: None,
   }
   assert_eq(font.bounds(0), Some((0.0, 0.0, 100.0, 75.0)))

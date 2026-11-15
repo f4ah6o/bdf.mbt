@@ -3,7 +3,7 @@
 pub struct CffOutlines {
   priv charstrings : Array[BytesView]
   priv global : Array[BytesView]
-  priv local : Array[Array[BytesView]]
+  priv local_subrs : Array[Array[BytesView]]
   priv fd_select : Array[Int32]?
 }
 
@@ -185,7 +185,7 @@ fn parse_cff_outlines(data : BytesView) -> CffOutlines? {
     charstrings.length() > 0 else {
     return None
   }
-  let local : Array[Array[BytesView]] = []
+  let local_subrs : Array[Array[BytesView]] = []
   let mut fd_select = None
   match (top.get(1236), top.get(1237)) {
     (Some(fda), Some(fds)) if fda.length() == 1 && fds.length() == 1 => {
@@ -194,7 +194,7 @@ fn parse_cff_outlines(data : BytesView) -> CffOutlines? {
         return None
       }
       for dict in dicts {
-        local.push(
+        local_subrs.push(
           outline_cff_private(
             data,
             outline_cff_dict(dict).get(18).unwrap_or([]),
@@ -205,9 +205,9 @@ fn parse_cff_outlines(data : BytesView) -> CffOutlines? {
         outline_cff_fd_select(data, fds[0].to_int(), charstrings.length()),
       )
     }
-    _ => local.push(outline_cff_private(data, top.get(18).unwrap_or([])))
+    _ => local_subrs.push(outline_cff_private(data, top.get(18).unwrap_or([])))
   }
-  Some({ charstrings, global, local, fd_select, })
+  Some({ charstrings, global, local_subrs, fd_select, })
 }
 
 ///|

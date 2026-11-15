@@ -2179,11 +2179,11 @@ fn convert_plain_impl(
   let doc_language = metadata.language.get(0).unwrap_or("")
   let mut visible_sheets = 0
   let mut sheet_bytes = 0L
-  for ref in workbook.sheets {
-    if !ref.hidden {
+  for sheet_ref in workbook.sheets {
+    if !sheet_ref.hidden {
       visible_sheets += 1
       sheet_bytes += workbook.package
-        .part_size(ref.part)
+        .part_size(sheet_ref.part)
         .unwrap_or(0)
         .to_int64()
     }
@@ -2192,15 +2192,15 @@ fn convert_plain_impl(
   let tile_maps : Array[Map[String, Json]] = []
   let mut pending = 0
   let mut batch_bytes = 0L
-  for index, ref in workbook.sheets {
-    if ref.hidden {
+  for index, sheet_ref in workbook.sheets {
+    if sheet_ref.hidden {
       continue
     }
-    if ref.chart {
+    if sheet_ref.chart {
       let number = index + 1
       let id = "sheet" + number.to_string()
       let (width, height, chart_part) = workbook.xlsx_chart_sheet_parts(
-        ref.part,
+        sheet_ref.part,
       )
       let object = match chart_part {
         Some(target) => workbook.xlsx_chart_object(target, width, height)
@@ -2210,7 +2210,7 @@ fn convert_plain_impl(
           empty
         }
       }
-      chart_views.push((id, ref.name, width, height, object.encode()))
+      chart_views.push((id, sheet_ref.name, width, height, object.encode()))
       continue
     }
     let number = index + 1
@@ -2219,8 +2219,8 @@ fn convert_plain_impl(
     let children : Array[(Int32, Int32, Bytes)] = []
     let (next, table_warnings) = workbook.store_sheet_tables(
       writer,
-      ref.part,
-      ref.name,
+      sheet_ref.part,
+      sheet_ref.name,
       number,
       id,
       mode,
@@ -2228,7 +2228,7 @@ fn convert_plain_impl(
       locale.number_locale,
     )
     let (drawn, geo, missing_formula_values) = workbook.xlsx_draw_plain_sheet(
-      ref, styles, locale, doc_language, theme_colors, shared_runs, table_events,
+      sheet_ref, styles, locale, doc_language, theme_colors, shared_runs, table_events,
       writer, children, font=font_face, hash=font_hash,
     )
     picture_children.push(children)
@@ -2236,19 +2236,19 @@ fn convert_plain_impl(
     for warning in table_warnings {
       warnings.push(warning)
     }
-    if !warned_sheets.contains(ref.name) && missing_formula_values > 0 {
+    if !warned_sheets.contains(sheet_ref.name) && missing_formula_values > 0 {
       warnings.push(
         "sheet " +
-        xlsx_go_quote(ref.name, '"') +
+        xlsx_go_quote(sheet_ref.name, '"') +
         ": " +
         missing_formula_values.to_string() +
         " formula cell(s) have no calculated value and are left empty (the workbook was saved without calculating them)",
       )
     }
-    if !warned_sheets.contains(ref.name) && geo.right_to_left && !warned_rtl {
+    if !warned_sheets.contains(sheet_ref.name) && geo.right_to_left && !warned_rtl {
       warnings.push(
         "sheet " +
-        xlsx_go_quote(ref.name, '"') +
+        xlsx_go_quote(sheet_ref.name, '"') +
         ": right-to-left sheets are drawn left to right",
       )
       warned_rtl = true
@@ -2261,16 +2261,16 @@ fn convert_plain_impl(
         warnings.push(warning)
       }
     }
-    warned_sheets[ref.name] = true
+    warned_sheets[sheet_ref.name] = true
     grids.push({
       id,
-      title: ref.name,
+      title: sheet_ref.name,
       grid: drawn,
       gridlines: geo.show_grid,
       frozen_columns: Int32::min(geo.frozen_columns, 16384),
     })
     if batched {
-      let size = workbook.package.part_size(ref.part).unwrap_or(0).to_int64()
+      let size = workbook.package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
       batch_bytes += Int64::min(size, 1048576L - batch_bytes)
       if batch_bytes >= 1048576L {
         while pending < grids.length() {
@@ -2349,7 +2349,7 @@ fn convert_plain_impl(
 ///|
 fn XlsxWorkbook::xlsx_draw_plain_sheet(
   workbook : XlsxWorkbook,
-  ref : XlsxSheetRef,
+  sheet_ref : XlsxSheetRef,
   input_styles : XlsxStyles,
   locale : XlsxLocale,
   doc_language : String,
@@ -2362,7 +2362,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   hash~ : String? = None,
 ) -> (@sheet.DrawnGrid, XlsxSheetGeometry, Int32) raise {
   let (parsed, rich_cells) = workbook.xlsx_read_sheet_cells_with_runs(
-    ref.part,
+    sheet_ref.part,
     shared_runs,
   )
   let mut rows = parsed.sorted_rows()
@@ -2386,8 +2386,8 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     table_rules,
     shape_texts,
   ) = workbook.xlsx_check_plain_sheet(
-    ref.part,
-    ref.name,
+    sheet_ref.part,
+    sheet_ref.name,
     theme_colors,
     rows,
     table_headers,
@@ -2446,8 +2446,8 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   } else {
     input_styles
   }
-  let notes = workbook.xlsx_plain_notes(ref.part)
-  let geo = workbook.read_sheet_geometry(ref.part)
+  let notes = workbook.xlsx_plain_notes(sheet_ref.part)
+  let geo = workbook.read_sheet_geometry(sheet_ref.part)
   if !pictures.is_empty() {
     let height = geo.default_row_height
     if height > 0.0 && height * 4.0 != (height * 4.0).trunc() {
@@ -2943,7 +2943,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   )
   if has_conditional {
     rows = workbook.xlsx_apply_plain_conditionals(
-      ref.part,
+      sheet_ref.part,
       rows,
       styles,
       geo,
@@ -2951,21 +2951,21 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       col_count,
     )
     rows = workbook.xlsx_apply_color_scales(
-      ref.part, rows, styles, theme_colors,
+      sheet_ref.part, rows, styles, theme_colors,
     )
   }
   let data_bars : Map[Int32, Map[Int32, @sheet.GridDataBar]] = if has_conditional {
-    workbook.xlsx_data_bars(ref.part, rows, styles, theme_colors)
+    workbook.xlsx_data_bars(sheet_ref.part, rows, styles, theme_colors)
   } else {
     Map([])
   }
   let data_icons : Map[Int32, Map[Int32, @sheet.GridIcon]] = if has_conditional {
-    workbook.xlsx_data_icons(ref.part, rows)
+    workbook.xlsx_data_icons(sheet_ref.part, rows)
   } else {
     Map([])
   }
   let hidden_values : Map[Int32, Map[Int32, Bool]] = if has_conditional {
-    workbook.xlsx_hidden_values(ref.part, rows)
+    workbook.xlsx_hidden_values(sheet_ref.part, rows)
   } else {
     Map([])
   }

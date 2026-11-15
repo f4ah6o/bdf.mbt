@@ -916,14 +916,14 @@ fn FieldPainter::draw_ean13(
     return
   }
   let bits = ean13_bits(value)
-  let module = width / Float::from_double(bits.length().to_double())
+  let module_width = width / Float::from_double(bits.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<bits.length() {
     if bits[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -1090,16 +1090,16 @@ fn FieldPainter::draw_code128_values(
   for unit in widths {
     total += unit
   }
-  let module = width / Float::from_double(total.to_double())
+  let module_width = width / Float::from_double(total.to_double())
   self.builder.fill_color(0x000000ff)
   let mut cursor = 0
   let mut bar = true
   for unit in widths {
     if bar {
       self.builder.fill_rect(
-        x + Float::from_double(cursor.to_double()) * module,
+        x + Float::from_double(cursor.to_double()) * module_width,
         y_top - height,
-        Float::from_double(unit.to_double()) * module,
+        Float::from_double(unit.to_double()) * module_width,
         height,
       )
     }
@@ -1455,14 +1455,14 @@ fn FieldPainter::draw_upce(
     return
   }
   let bits = upce_bits(value)
-  let module = width / Float::from_double(bits.length().to_double())
+  let module_width = width / Float::from_double(bits.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<bits.length() {
     if bits[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -1507,14 +1507,14 @@ fn FieldPainter::draw_msi(
   }
   bits.write_string("1001")
   let text = bits.to_string()
-  let module = width / Float::from_double(text.length().to_double())
+  let module_width = width / Float::from_double(text.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<text.length() {
     if text[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -1609,14 +1609,14 @@ fn FieldPainter::draw_code93(
   bits.write_string(patterns[47])
   bits.write_char('1')
   let text = bits.to_string()
-  let module = width / Float::from_double(text.length().to_double())
+  let module_width = width / Float::from_double(text.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<text.length() {
     if text[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }

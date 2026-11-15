@@ -143,7 +143,7 @@ fn avif_extents(
   let mut room = file.length().to_uint64()
   while count > 0 && !reader.bad {
     let id = reader.uint(if version < 2 { 2 } else { 4 })
-    let method = if version == 1 || version == 2 {
+    let construction_method = if version == 1 || version == 2 {
       reader.uint(2) & 15UL
     } else {
       0UL
@@ -160,7 +160,7 @@ fn avif_extents(
         value.kind == b"mime" && value.content_type == b"application/rdf+xml"
       None => false
     }
-    let src = if method == 1 { idat } else { file[:] }
+    let src = if construction_method == 1 { idat } else { file[:] }
     let output = @buffer.Buffer()
     let mut extents = reader.uint(2)
     while extents > 0 && !reader.bad {
@@ -173,7 +173,7 @@ fn avif_extents(
         if length == 0 && offset <= src.length().to_uint64() {
           length = src.length().to_uint64() - offset
         }
-        if method > 1 ||
+        if construction_method > 1 ||
           offset > src.length().to_uint64() ||
           length > src.length().to_uint64() - offset ||
           length > room {

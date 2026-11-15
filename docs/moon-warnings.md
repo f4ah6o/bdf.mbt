@@ -44,4 +44,16 @@ with focused tests rather than a blanket `derive` replacement.
 `implicit_impl_as_method` changes can alter visible methods: decide per type
 whether to declare an extension or avoid promotion, compare `moon info`, and
 preserve public APIs. Reserved identifiers require a separate compatibility
-review tracked by `issues/open/20261115-moonbit-reserved-keywords.md`.
+review tracked by `issues/done/20261115-moonbit-reserved-keywords.md`.
+
+## Reserved keyword cleanup on 2026-11-15
+
+With the same compiler and fresh target directories, the `convert/all` graph
+reports six `reserved_keyword` diagnostics on both JS and wasm-gc, down from
+307 in the historical baseline above. A separate check of every retained
+package reports eight on each target. They refer to public APIs:
+`XlsxWorkbook.package` (2), `ZipEntry.method` (3), `HttpRequest.method` (2),
+and `SpecimenNames.local` (1). Keep these names until a compatible migration
+and notice for consumers are planned. The diagnostic counts include uses, not
+just declarations. The original baseline files remain unchanged as historical
+reference. The complete retained test suite passed on all three targets.

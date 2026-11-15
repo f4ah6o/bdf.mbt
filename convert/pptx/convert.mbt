@@ -209,16 +209,16 @@ fn pptx_node_alpha(node : PptxXmlNode?, key : String) -> Double? {
 }
 
 ///|
-fn pptx_theme_colors(package : @ooxml.OoxmlPackage) -> Map[String, UInt32] {
+fn pptx_theme_colors(pptx_package : @ooxml.OoxmlPackage) -> Map[String, UInt32] {
   let colors : Map[String, UInt32] = {}
-  let part = match package.relationship_of_type("", "/theme") {
+  let part = match pptx_package.relationship_of_type("", "/theme") {
     Some(rel) => rel.target
     None => "ppt/theme/theme1.xml"
   }
-  if !package.has(part) {
+  if !pptx_package.has(part) {
     return colors
   }
-  let root = pptx_read_xml(package, part) catch { _ => return colors }
+  let root = pptx_read_xml(pptx_package, part) catch { _ => return colors }
   let scheme = pptx_child(
     pptx_child(pptx_child(Some(root), "themeElements"), "clrScheme"),
     "",
@@ -250,7 +250,7 @@ fn pptx_theme_colors(package : @ooxml.OoxmlPackage) -> Map[String, UInt32] {
   }
   // The names a color scheme maps to (bg1 …) are the ones the parts use.
   for
-    (alias, source) in [
+    (color_alias, source) in [
       ("bg1", "lt1"),
       ("tx1", "dk1"),
       ("bg2", "lt2"),
@@ -262,9 +262,9 @@ fn pptx_theme_colors(package : @ooxml.OoxmlPackage) -> Map[String, UInt32] {
       ("accent5", "accent5"),
       ("accent6", "accent6"),
     ] {
-    if !colors.contains(alias) {
+    if !colors.contains(color_alias) {
       match colors.get(source) {
-        Some(value) => colors[alias] = value
+        Some(value) => colors[color_alias] = value
         None => ()
       }
     }
@@ -273,21 +273,21 @@ fn pptx_theme_colors(package : @ooxml.OoxmlPackage) -> Map[String, UInt32] {
 }
 
 ///|
-fn pptx_theme_fonts(package : @ooxml.OoxmlPackage) -> PptxThemeFonts {
+fn pptx_theme_fonts(pptx_package : @ooxml.OoxmlPackage) -> PptxThemeFonts {
   let default : PptxThemeFonts = {
     major: "sans-serif",
     minor: "sans-serif",
     major_ea: "",
     minor_ea: "",
   }
-  let part = match package.relationship_of_type("", "/theme") {
+  let part = match pptx_package.relationship_of_type("", "/theme") {
     Some(rel) => rel.target
     None => "ppt/theme/theme1.xml"
   }
-  if !package.has(part) {
+  if !pptx_package.has(part) {
     return default
   }
-  let root = pptx_read_xml(package, part) catch { _ => return default }
+  let root = pptx_read_xml(pptx_package, part) catch { _ => return default }
   let scheme = pptx_child(pptx_child(Some(root), "themeElements"), "fontScheme")
   let typeface = fn(node : PptxXmlNode?, key : String) -> String {
     match pptx_child(node, key) {
@@ -319,21 +319,21 @@ fn pptx_theme_fonts(package : @ooxml.OoxmlPackage) -> PptxThemeFonts {
 /// The theme's fill and line style matrices: a p:style fillRef or lnRef
 /// names an entry (1-based) of one of these lists.
 fn pptx_theme_style_lists(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
 ) -> (Array[PptxXmlNode], Array[PptxXmlNode], Array[PptxXmlNode]) {
   let empty : (Array[PptxXmlNode], Array[PptxXmlNode], Array[PptxXmlNode]) = (
     [],
     [],
     [],
   )
-  let part = match package.relationship_of_type("", "/theme") {
+  let part = match pptx_package.relationship_of_type("", "/theme") {
     Some(rel) => rel.target
     None => "ppt/theme/theme1.xml"
   }
-  if !package.has(part) {
+  if !pptx_package.has(part) {
     return empty
   }
-  let root = pptx_read_xml(package, part) catch { _ => return empty }
+  let root = pptx_read_xml(pptx_package, part) catch { _ => return empty }
   let fmt = pptx_child(pptx_child(Some(root), "themeElements"), "fmtScheme")
   (
     pptx_children(pptx_child(fmt, "fillStyleLst")),
@@ -1489,14 +1489,14 @@ fn pptx_table_style_borders(
     }
   }
   let header = first_row && row_index == 0
-  let final = last_row && row_index == row_count - 1
+  let is_final_row = last_row && row_index == row_count - 1
   match family {
     "Themed-Style-1" => {
       all(1.0, accent)
       if header {
         add(2, 2.0, accent)
       }
-      if final {
+      if is_final_row {
         add(0, 2.0, accent)
       }
     }
@@ -1505,7 +1505,7 @@ fn pptx_table_style_borders(
       if header {
         add(2, 2.0, lt1)
       }
-      if final {
+      if is_final_row {
         add(0, 2.0, lt1)
       }
     }
@@ -1532,7 +1532,7 @@ fn pptx_table_style_borders(
       if header {
         add(2, 2.0, accent)
       }
-      if final {
+      if is_final_row {
         add(0, 2.0, accent)
       }
     }
@@ -1541,7 +1541,7 @@ fn pptx_table_style_borders(
       if header {
         add(2, 3.0, lt1)
       }
-      if final {
+      if is_final_row {
         add(0, 3.0, lt1)
       }
     }
@@ -1555,13 +1555,13 @@ fn pptx_table_style_borders(
       if header {
         add(2, 2.0, dk1)
       }
-      if final {
+      if is_final_row {
         add(0, 2.0, dk1)
       }
     }
     "Medium-Style-4" => {
       all(1.0, accent)
-      if final {
+      if is_final_row {
         add(0, 2.0, accent)
       }
     }
@@ -1569,7 +1569,7 @@ fn pptx_table_style_borders(
       if header {
         add(2, 2.0, lt1)
       }
-      if final {
+      if is_final_row {
         add(0, 2.0, lt1)
       }
       if first_col && col_index == 0 {
@@ -1580,7 +1580,7 @@ fn pptx_table_style_borders(
       }
     }
     "Dark-Style-2" =>
-      if final {
+      if is_final_row {
         add(0, 2.0, dk1)
       }
     _ => ()
@@ -3044,7 +3044,7 @@ fn pptx_chart_label(
 ///|
 fn pptx_emit_chart(
   shape : PptxXmlNode,
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
   object : @core.ObjectBuilder,
   x : Double,
@@ -3066,7 +3066,7 @@ fn pptx_emit_chart(
     return
   }
   let mut target = ""
-  for rel in package.relationships(part) {
+  for rel in pptx_package.relationships(part) {
     if rel.id == rel_id {
       target = rel.target
     }
@@ -3074,7 +3074,7 @@ fn pptx_emit_chart(
   if target == "" {
     return
   }
-  let root = package.read(target) catch {
+  let root = pptx_package.read(target) catch {
     _ => raise PptxInvalid("PPTX chart part is missing")
   }
   let root = pptx_parse_xml(@utf8.decode_lossy(root[:], ignore_bom=true))

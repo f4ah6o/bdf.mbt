@@ -186,7 +186,7 @@ pub fn SpecimenCharacterView::render(
   let accent : UInt32 = 0x1f5fbfffU
   let rule : UInt32 = 0xd9d9d9ffU
   let empty : UInt32 = 0xf3f3f3ffU
-  let void : UInt32 = 0xe2e2e2ffU
+  let empty_color : UInt32 = 0xe2e2e2ffU
   let width = 600.0 / 16.0
   for strip in self.layout.strips {
     let page = SpecimenPagePainter::new(
@@ -264,7 +264,7 @@ pub fn SpecimenCharacterView::render(
                     if chart_assigned(code) {
                       empty
                     } else {
-                      void
+                      empty_color
                     },
                   )
               }

@@ -56,14 +56,14 @@ pub fn sheet_tiles_in(
   for tile in tiles {
     let x = tile.x.to_double()
     let y = tile.y.to_double()
-    let mut include = false
+    let mut include_row = false
     for range in ranges {
       if x >= range.x0 && x <= range.x1 && y >= range.y0 && y <= range.y1 {
-        include = true
+        include_row = true
         break
       }
     }
-    if include {
+    if include_row {
       result.push(tile)
     }
   }

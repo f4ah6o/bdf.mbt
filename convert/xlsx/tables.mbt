@@ -27,7 +27,7 @@ fn xlsx_read_list_table(data : Bytes) -> XlsxListTable? raise {
     let event = reader.read_event()
     match event.kind {
       Start(element) | Empty(element) => {
-        let local = element.name.local_name
+        let element_local_name = element.name.local_name
         if depth == 0 {
           range = xlsx_parse_range(xlsx_attr(element, "ref", ""))
           name = xlsx_decode_string(xlsx_attr(element, "displayName", ""))
@@ -36,12 +36,12 @@ fn xlsx_read_list_table(data : Bytes) -> XlsxListTable? raise {
           }
           header = xlsx_node_int(element, "headerRowCount", 1)
           totals = xlsx_node_int(element, "totalsRowCount", 0)
-        } else if depth == 1 && local == "tableColumns" && !seen_columns {
+        } else if depth == 1 && element_local_name == "tableColumns" && !seen_columns {
           seen_columns = true
           if event.kind is Start(_) {
             columns_depth = depth + 1
           }
-        } else if depth == columns_depth && local == "tableColumn" {
+        } else if depth == columns_depth && element_local_name == "tableColumn" {
           columns.push(xlsx_decode_string(xlsx_attr(element, "name", "")))
         }
         if event.kind is Start(_) {

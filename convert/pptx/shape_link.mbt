@@ -40,7 +40,7 @@ fn pptx_shape_link_target(
   if id == "" {
     return ""
   }
-  for rel in ctx.package.relationships(part) {
+  for rel in ctx.pptx_package.relationships(part) {
     if rel.id == id && !rel.external && rel.kind.has_suffix("/slide") {
       return match ctx.link_pages.get(rel.target) {
         Some(page) => "#page=" + page.to_string()

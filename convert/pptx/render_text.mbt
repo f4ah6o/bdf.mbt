@@ -12,7 +12,7 @@ priv struct PptxThemeFonts {
 
 ///|
 priv struct PptxShapeContext {
-  package : @ooxml.OoxmlPackage
+  pptx_package : @ooxml.OoxmlPackage
   writer : @core.DocumentWriter
   part : String
   link_pages : Map[String, Int32]
@@ -619,9 +619,9 @@ fn pptx_bullet_image(
   if blip == "" || ctx.part == "" {
     return None
   }
-  for rel in ctx.package.relationships(ctx.part) {
+  for rel in ctx.pptx_package.relationships(ctx.part) {
     if rel.id == blip && !rel.external {
-      let bytes = ctx.package.read(rel.target) catch { _ => return None }
+      let bytes = ctx.pptx_package.read(rel.target) catch { _ => return None }
       return Some(bytes)
     }
   }

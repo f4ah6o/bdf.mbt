@@ -66,8 +66,8 @@ fn pptx_measure(value : String, default : Double) -> Double {
 }
 
 ///|
-fn pptx_hidden(package : @ooxml.OoxmlPackage, part : String) -> Bool {
-  let bytes = package.read(part) catch { _ => return false }
+fn pptx_hidden(pptx_package : @ooxml.OoxmlPackage, part : String) -> Bool {
+  let bytes = pptx_package.read(part) catch { _ => return false }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return false
@@ -94,12 +94,12 @@ fn pptx_hidden(package : @ooxml.OoxmlPackage, part : String) -> Bool {
 
 ///|
 fn pptx_presentation(data : Bytes) -> PptxPresentation raise {
-  let package = @ooxml.open_ooxml(data)
-  let part = match package.relationship_of_type("", "/officeDocument") {
+  let pptx_package = @ooxml.open_ooxml(data)
+  let part = match pptx_package.relationship_of_type("", "/officeDocument") {
     Some(rel) => rel.target
     None => "ppt/presentation.xml"
   }
-  let root = pptx_read_xml(package, part)
+  let root = pptx_read_xml(pptx_package, part)
   let first_slide = pptx_int64(
     pptx_attribute(root.element, "firstSlideNum", "1"),
     1L,
@@ -129,11 +129,11 @@ fn pptx_presentation(data : Bytes) -> PptxPresentation raise {
         break
       }
     }
-    match package.target(part, id) {
+    match pptx_package.target(part, id) {
       Some(rel) =>
         slides.push({
           part: rel.target,
-          hidden: pptx_hidden(package, rel.target),
+          hidden: pptx_hidden(pptx_package, rel.target),
         })
       None => ()
     }

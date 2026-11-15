@@ -62,10 +62,10 @@ fn visio_page_shapes(root : VisioXmlNode) -> Array[VisioXmlNode] {
 
 ///|
 fn visio_read_pages(
-  package : @ooxml.OoxmlPackage,
+  visio_package : @ooxml.OoxmlPackage,
 ) -> Array[VisioPage] raise VisioError {
-  let root = visio_read_xml(package, "visio/pages/pages.xml")
-  let relationships = package.relationships("visio/pages/pages.xml")
+  let root = visio_read_xml(visio_package, "visio/pages/pages.xml")
+  let relationships = visio_package.relationships("visio/pages/pages.xml")
   let pages : Array[VisioPage] = []
   for node in root.children {
     if node.element.name.local_name != "Page" {
@@ -82,7 +82,7 @@ fn visio_read_pages(
         let part = relationship.target
         let part = if part.has_prefix("/") { part[1:].to_owned() } else { part }
         let page_root = try {
-          visio_read_xml(package, part)
+          visio_read_xml(visio_package, part)
         } catch {
           _ => continue
         }
@@ -105,15 +105,15 @@ fn visio_read_pages(
 
 ///|
 fn visio_read_masters(
-  package : @ooxml.OoxmlPackage,
+  visio_package : @ooxml.OoxmlPackage,
 ) -> Map[String, VisioXmlNode] {
   let masters : Map[String, VisioXmlNode] = Map([])
   let root = try {
-    visio_read_xml(package, "visio/masters/masters.xml")
+    visio_read_xml(visio_package, "visio/masters/masters.xml")
   } catch {
     _ => return masters
   }
-  let relationships = package.relationships("visio/masters/masters.xml")
+  let relationships = visio_package.relationships("visio/masters/masters.xml")
   for node in root.children {
     if node.element.name.local_name != "Master" {
       continue
@@ -129,7 +129,7 @@ fn visio_read_masters(
           relationship.target
         }
         let root = try {
-          visio_read_xml(package, part)
+          visio_read_xml(visio_package, part)
         } catch {
           _ => continue
         }
@@ -145,14 +145,14 @@ fn visio_read_masters(
 
 ///|
 fn visio_open(data : Bytes) -> VisioDocument raise VisioError {
-  let package = @ooxml.open_ooxml(data) catch {
+  let visio_package = @ooxml.open_ooxml(data) catch {
     @ooxml.InvalidOoxml(message) => raise VisioInvalid(message)
   }
-  if !package.has("visio/pages/pages.xml") {
+  if !visio_package.has("visio/pages/pages.xml") {
     raise VisioInvalid("Visio: the package has no pages")
   }
-  let properties = package.core_properties()
-  let pages = visio_read_pages(package)
+  let properties = visio_package.core_properties()
+  let pages = visio_read_pages(visio_package)
   let foreground : Array[VisioPage] = []
   let backgrounds : Array[VisioPage] = []
   for page in pages {
@@ -168,7 +168,7 @@ fn visio_open(data : Bytes) -> VisioDocument raise VisioError {
   {
     pages: foreground,
     backgrounds,
-    masters: visio_read_masters(package),
+    masters: visio_read_masters(visio_package),
     title: if properties.title.is_empty() { "" } else { properties.title[0] },
     creator: if properties.creator.is_empty() { "" } else { properties.creator[0] },
     language: if properties.language.is_empty() { "" } else { properties.language[0] },

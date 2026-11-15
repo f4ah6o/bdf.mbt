@@ -324,7 +324,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
-| Local | `20261115-moonbit-reserved-keywords` | — | open |
+| Local | `20261115-moonbit-reserved-keywords` | — | done |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |

@@ -1,6 +1,6 @@
 # MoonBit の予約予定語を互換性を保って整理する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-15
 Updated: 2026-11-15
@@ -32,10 +32,10 @@ BDF や外部形式の JSON/XML キーの変更、利用者への移行方針が
 
 ## 受け入れ条件
 
-- [ ] 維持対象の予約予定語警告を発生箇所と公開範囲で分類する。
-- [ ] 内部識別子の安全な改名を行い、残る警告の理由と対応方針を記録する。
-- [ ] 外部形式のキー、公開 API と生成インターフェースに意図しない変更がない。
-- [ ] 修正対象の js / wasm-gc / native テストと警告計測を実施する。
+- [x] 維持対象の予約予定語警告を発生箇所と公開範囲で分類する。
+- [x] 内部識別子の安全な改名を行い、残る警告の理由と対応方針を記録する。
+- [x] 外部形式のキー、公開 API と生成インターフェースに意図しない変更がない。
+- [x] 修正対象の js / wasm-gc / native テストと警告計測を実施する。
 
 ## テスト計画
 
@@ -52,3 +52,12 @@ BDF や外部形式の JSON/XML キーの変更、利用者への移行方針が
 ## 注記
 
 Related: `issues/done/20261110-compiler-warning-classes.md`
+- 2026-11-15: 公開範囲と対象の検証方針を確認。
+- 2026-11-15: 内部識別子を変更し公開 API を維持。
+- 2026-11-15: 公開 API の残件を分類し全ターゲットを検証。
+
+## 2026-11-15 実施結果
+
+- 維持対象全体を JS / wasm-gc の structured diagnostics で再計測し、内部の局所変数・private field / method と公開 API を分類した。`convert/all` の `reserved_keyword` は両ターゲットとも 307 件から 6 件、維持対象全体では各 8 件になった。残件は公開 API の `XlsxWorkbook.package`、`ZipEntry.method`、`HttpRequest.method`、`SpecimenNames.local` とその参照である。これらは互換性のある移行方針と利用者への周知が決まるまで維持する。
+- 変更した 66 ソースの文字列・文字リテラルを変更前後で照合し一致。公開・生成インターフェースは同じツールチェーンで変更前後の 22 パッケージを生成して全件一致した。過去の toolchain で生成形式だけが変わる既存ファイルは更新していない。
+- `node compat/retained-test.mjs` は JS 3,413 / wasm-gc 3,328 / native 3,328 テスト成功。固定 oracle を使う XLSX の layout 1,314 件と workbook 807 件も成功。分類・集計は `docs/moon-warnings.md` に記録。`CHANGES.md` impact: no（内部名のみ）。

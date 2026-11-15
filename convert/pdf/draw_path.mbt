@@ -53,7 +53,7 @@ fn PdfDrawPath::grow(self : PdfDrawPath, x : Double, y : Double) -> Unit {
 }
 
 ///|
-fn PdfDrawPath::move(self : PdfDrawPath, x : Double, y : Double) -> Unit {
+fn PdfDrawPath::move_to(self : PdfDrawPath, x : Double, y : Double) -> Unit {
   self.add(0, [x, y])
   self.current_x = x
   self.current_y = y
@@ -65,7 +65,7 @@ fn PdfDrawPath::move(self : PdfDrawPath, x : Double, y : Double) -> Unit {
 ///|
 fn PdfDrawPath::line(self : PdfDrawPath, x : Double, y : Double) -> Unit {
   if self.bounds is None {
-    self.move(x, y)
+    self.move_to(x, y)
     return
   }
   self.add(1, [x, y])
@@ -85,7 +85,7 @@ fn PdfDrawPath::curve(
   y3 : Double,
 ) -> Unit {
   if self.bounds is None {
-    self.move(x1, y1)
+    self.move_to(x1, y1)
   }
   self.add(3, [x1, y1, x2, y2, x3, y3])
   self.grow(x1, y1)

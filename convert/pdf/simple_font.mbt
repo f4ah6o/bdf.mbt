@@ -689,11 +689,11 @@ fn PdfFile::font_encoding_cmap(
                 )
               }
               let parent = if depth == 0 {
-                let use = pdf_dict_get(value.value, b"UseCMap")
-                match use {
+                let base_cmap = pdf_dict_get(value.value, b"UseCMap")
+                match base_cmap {
                   Some(PdfRef(parent_number, _)) if parent_number == number =>
                     None
-                  _ => self.font_encoding_cmap(use, depth + 1)
+                  _ => self.font_encoding_cmap(base_cmap, depth + 1)
                 }
               } else {
                 None
