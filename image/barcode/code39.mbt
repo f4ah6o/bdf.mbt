@@ -22,7 +22,7 @@ pub struct Symbol {
 ///|
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
-  ["ean13", "ean8", "upca", "code39", "itf", "itf14", "nw7"]
+  ["ean13", "ean8", "upca", "code39", "code128", "gs1-128", "itf", "itf14", "nw7"]
 }
 
 ///|
@@ -50,6 +50,8 @@ pub fn kind(name : String) -> String {
     "ean8" | "jan8" => "ean8"
     "upca" | "upc" => "upca"
     "code39" => "code39"
+    "code128" => "code128"
+    "gs1128" | "ean128" => "gs1-128"
     "itf" => "itf"
     "itf14" => "itf14"
     "nw7" | "codabar" => "nw7"
@@ -125,7 +127,8 @@ fn code39_pattern(c : Char) -> String? {
 /// For ITF, each quiet unit is two modules. ITF pads odd-length input with a
 /// leading zero; ITF-14 computes or validates its check digit.
 /// NW-7 accepts A–D start/stop characters and defaults to A at both ends.
-/// EAN and UPC-A add or validate a GTIN check digit.
+/// EAN and UPC-A add or validate a GTIN check digit. Code 128 accepts ASCII;
+/// GS1-128 supports parenthesized identifiers or raw group separators.
 ///
 /// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
@@ -162,6 +165,9 @@ pub fn encode(
     if bytes > MAX_TEXT {
       raise BarcodeError("barcode: text exceeds 8192 bytes")
     }
+  }
+  if format == "code128" || format == "gs1-128" {
+    return encode_code128(text, format == "gs1-128", quiet)
   }
   if format == "itf" || format == "itf14" {
     return encode_itf(text, format == "itf14", quiet)

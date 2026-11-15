@@ -1,6 +1,6 @@
 # Barcode: linear subset
 
-This package currently implements **EAN-13 (JAN), EAN-8, UPC-A, Code 39,
+This package currently implements **EAN-13 (JAN), EAN-8, UPC-A, Code 39, Code 128, GS1-128,
 ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
@@ -22,6 +22,12 @@ ignores surrounding whitespace, and uses A–D as start/stop guards; when both
 guards are absent it adds A at each end. A guard appearing inside the data is
 invalid. Symbology names are normalized incrementally, without
 allocating a copy proportional to the input length.
+
+Code 128 accepts ASCII, including control characters, and switches among code
+sets A, B and C. GS1-128 accepts parenthesized application identifiers or raw
+ASCII with a group separator (U+001D); `ean128` is an alias. As in the pinned
+upstream encoder, the parenthesized form checks the identifier syntax and
+nonempty data but does not validate every GS1 field's length or content.
 
 EAN-13, EAN-8 and UPC-A accept the complete GTIN or the digits without its
 check digit, which is added automatically. An incorrect supplied check digit

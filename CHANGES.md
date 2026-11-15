@@ -4,6 +4,9 @@
 
 ### Added
 
+- Code 128 and GS1-128 barcodes support ASCII, automatic code-set switching,
+  check characters and GS1 group separators in `image/barcode`.
+
 - The barcode encoder now supports ITF, ITF-14 and NW-7 (Codabar), including
   ITF-14 check digits and BDF vector output.
 - The barcode encoder supports EAN-13, EAN-8 and UPC-A bars with GTIN check
@@ -14,8 +17,8 @@
   Links to hidden, excluded or unresolved slides are omitted.
 
 - A Code 39 barcode encoder in `image/barcode` generates module grids and
-  scalable BDF path and object drawings. Other symbologies are not yet
-  implemented in this package; the existing PDFMe barcode path is unchanged.
+  scalable BDF path and object drawings. The existing PDFMe barcode path is
+  unchanged.
 
 - Multipage text selection and copy for page views in the `Viewer`
   (`bdf_create_viewer`): a selection now keeps its pages' text when scrolled

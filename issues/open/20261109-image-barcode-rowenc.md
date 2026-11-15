@@ -80,3 +80,10 @@ QR（`moon-qrcode` で既に実装済み）。
 - EAN-13（JAN）・EAN-8・UPC-A のバー列、GTIN 検査数字の生成・検証、format ごとの quiet zone を追加。上流 `a5e4d7a6` の実行結果を固定ベクタとして比較する。
 - `moon check image/barcode` と `moon test image/barcode` は js / wasm-gc / native の各ターゲットで成功し、テストは各 15 件成功。
 - 上流の既定描画にはバーの下に可読数字があるが、この実装の BDF path / object はバーだけを出力する。数字の描画は未実装であり、Issue 完了条件に含めて追跡する。
+
+## 2026-11-15 Code 128 / GS1-128 スライス
+
+- Code 128 の A/B/C コードセット切替と検査文字、GS1-128 の FNC1 と可変長フィールド区切りを追加した。上流 `a5e4d7a6` の固定モジュール列と最大 8192 bytes の検査文字を比較した。
+- `moon test image/barcode` は js / wasm-gc / native の各ターゲットで 17 件成功。`moon info image/barcode --target js` で公開型の差分はなかった。
+- GS1 の括弧付き識別子は構文と空データを検査するが、上流と同様にすべての AI の桁数や内容を検証しない。
+- EAN / UPC の可読数字、barcode MARK、rowenc、および `form/pdfme` の共通化は未実装のため Issue は open に保つ。
