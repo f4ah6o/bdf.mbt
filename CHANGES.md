@@ -177,6 +177,9 @@
 
 ### Fixed
 
+- The thumbnail page now finishes for blank or sparsely drawn documents,
+  using the viewer’s completed-render state instead of looking for dark pixels.
+
 - Markdown conversion now decodes non-UTF-8 input using the same Shift_JIS,
   EUC-JP and Windows-1252 fallback order as upstream, preserving Japanese
   text and Western accented characters in legacy documents.

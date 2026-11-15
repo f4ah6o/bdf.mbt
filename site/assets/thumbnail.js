@@ -64,17 +64,16 @@ async function firstPageCanvas(bytes) {
   });
   try {
     await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
-    // 描き終わるまで待つ。ビューアを片付けると canvas の中身も消えるので、
-    // そのつど写し取って、写したものに中身があるかで判断する。
+    // 白紙や非常に小さな内容も、描画完了状態で正しく受け取る。
     const deadline = performance.now() + 20000;
     for (;;) {
-      const canvas = host.querySelector("canvas");
+      const canvas = host.querySelector("canvas[data-loaded=ready]");
       if (canvas && canvas.width > 0 && canvas.height > 0) {
         const snapshot = document.createElement("canvas");
         snapshot.width = canvas.width;
         snapshot.height = canvas.height;
         snapshot.getContext("2d").drawImage(canvas, 0, 0);
-        if (!isBlank(snapshot)) return { canvas: snapshot, width: snapshot.width, height: snapshot.height };
+        return { canvas: snapshot, width: snapshot.width, height: snapshot.height };
       }
       if (performance.now() > deadline) throw new Error("ページを描けませんでした");
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -82,28 +81,6 @@ async function firstPageCanvas(bytes) {
   } finally {
     viewer.destroy();
     host.remove();
-  }
-}
-
-/** まだ何も描かれていない canvas（真っ白）かどうか。 */
-function isBlank(canvas) {
-  try {
-    // ページ全体を粗く見る（文字は上の方にあるとは限らない）
-    const context = canvas.getContext("2d");
-    const stepX = Math.max(1, Math.floor(canvas.width / 48));
-    const stepY = Math.max(1, Math.floor(canvas.height / 48));
-    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    for (let y = 0; y < canvas.height; y += stepY) {
-      for (let x = 0; x < canvas.width; x += stepX) {
-        const at = (y * canvas.width + x) * 4;
-        // まだ何も描いていない canvas は透明な黒なので、透明度で見分ける
-        if (data[at + 3] <= 8) continue;
-        if (data[at] < 245 || data[at + 1] < 245 || data[at + 2] < 245) return false;
-      }
-    }
-    return true;
-  } catch {
-    return false;
   }
 }
 

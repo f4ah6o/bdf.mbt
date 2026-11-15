@@ -4,7 +4,7 @@ Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/20261116-segment-ecdh
+Branch: fix/20261116-thumbnail-blank
 
 ## 概要
 
@@ -72,3 +72,8 @@ HTTP サーバ本体（`print/server` とは別）。
 - JS の `encrypt_bdf_segment_ecdh` は要求ページと既取得範囲を検証し、Web Crypto の新しい P-256 一時鍵と AES-GCM コンテンツ鍵でセグメントを封印する。許可判定と HTTP 応答は呼び出し元の責任。native / wasm-gc 用の封印インターフェースは未実装。
 - `npm run test:segment-sealed` で上流の BDF リーダーによる復号・2 セグメントの結合・共有パーツ省略、異なる鍵、破損、無効な要求と公開鍵、要求ごとに異なる一時鍵を検証した。テストを visual aggregate に追加した。
 - thumbnail と JS 以外の封印経路が残るため Issue は open のまま。
+
+## 2026-11-16 白紙サムネイルの修正
+
+- サイトのサムネイルは従来、暗い画素が現れるまで待っていたため、白紙や疎な内容をタイムアウトしていた。ページとシートの描画完了状態を待つようにした。
+- `BDF_ONLY="thumbnail page" node site/test.mjs` は、既存 DOCX、白紙 BDF、XLSX からの 4 サイズ生成を確認して成功。`moon test browser --target js` は 49/49、vlmkit のサンプル選択フローも成功。サーバー側 thumbnail パッケージは未実装なので受け入れ条件は未完了のまま。
