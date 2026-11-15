@@ -21,8 +21,8 @@ struct PdfGState {
 fn PdfGState::new() -> PdfGState {
   {
     matrix: (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
-    fill_color: 0xff000000U.reinterpret_as_int(),
-    stroke_color: 0xff000000U.reinterpret_as_int(),
+    fill_color: 0x000000ffU.reinterpret_as_int(),
+    stroke_color: 0x000000ffU.reinterpret_as_int(),
     fill_paint: None,
     stroke_paint: None,
     line_width: 1.0,
@@ -593,24 +593,49 @@ fn draw_text_command(
   } else {
     x
   }
+  let paint = if stroke { state.gs.stroke_paint } else { state.gs.fill_paint }
+  let mut pattern = ""
+  if paint is Some(p) && p >= 0 && p < resources.paints.length() {
+    // Poppler does not paint shading patterns on stroked text reliably;
+    // retain a visible solid stroke and report the approximation.
+    if !stroke {
+      pattern = state.resources.paint(resources.paints[p], state.gs.matrix)
+    }
+    if pattern == "" && resources.paints[p] is @core.Gradient(_, _, _) && !state.gradient_warned {
+      state.warnings.push("gradients are approximated with a solid colour")
+      state.gradient_warned = true
+    }
+  }
+  if pattern != "" {
+    state.op("q")
+  }
   let prefix = state.alpha_prefix()
   if prefix != "" {
     state.out.write_string(prefix)
   }
   if stroke {
-    state.op(color_text(state.gs.stroke_color) + " RG")
-    state.op("1 Tr")
+    if pattern != "" {
+      state.op("/Pattern CS")
+      state.op("/" + pattern + " SCN")
+    } else {
+      state.op(color_text(state.gs.stroke_color) + " RG")
+    }
   } else {
-    state.op(color_text(state.gs.fill_color) + " rg")
-    state.op("0 Tr")
+    if pattern != "" {
+      state.op("/Pattern cs")
+      state.op("/" + pattern + " scn")
+    } else {
+      state.op(color_text(state.gs.fill_color) + " rg")
+    }
   }
   // A run of a form fills the cells that the template gives it: every
   // character is drawn on its own cell, as wide as that cell, so that the
   // columns and the lines of the table meet whatever the widths of the font.
   if state.grid_text && index >= 0 && advance > 0.0 {
-    draw_grid_run(state, name, index, text, aligned_x, y, advance)
+    draw_grid_run(state, name, index, text, aligned_x, y, advance, stroke)
   } else {
     state.op("BT")
+    state.op(if stroke { "1 Tr" } else { "0 Tr" })
     state.op("/" + name + " " + num(state.gs.font_size) + " Tf")
     state.op("1 0 0 -1 " + num(aligned_x) + " " + num(y) + " Tm")
     state.op(encoded + " Tj")
@@ -619,6 +644,9 @@ fn draw_text_command(
   let suffix = state.alpha_suffix()
   if suffix != "" {
     state.out.write_string(suffix)
+  }
+  if pattern != "" {
+    state.op("Q")
   }
 }
 
@@ -636,6 +664,7 @@ fn draw_grid_run(
   x : Double,
   y : Double,
   advance : Double,
+  stroke : Bool,
 ) -> Unit {
   let font = state.resources.fonts[index]
   let glyphs = state.resources.char_glyphs(font, text)
@@ -645,6 +674,7 @@ fn draw_grid_run(
   }
   if columns == 0 {
     state.op("BT")
+    state.op(if stroke { "1 Tr" } else { "0 Tr" })
     state.op("/" + name + " " + num(state.gs.font_size) + " Tf")
     state.op("1 0 0 -1 " + num(x) + " " + num(y) + " Tm")
     state.op(state.resources.glyph_text(font, text).0 + " Tj")
@@ -668,7 +698,7 @@ fn draw_grid_run(
       // The font has no glyph for this character (the writer warns of it):
       // the run is broken here, so that the characters after it start again
       // on their own cell instead of drifting with the advances of the font.
-      flush_grid_group(state, name, group, group_x, y, group_scale)
+      flush_grid_group(state, name, group, group_x, y, group_scale, stroke)
       group = StringBuilder()
       group_scale = -1.0
       continue
@@ -680,14 +710,14 @@ fn draw_grid_run(
       group_scale
     }
     if group_scale < 0.0 || (scale - group_scale).abs() > 0.001 {
-      flush_grid_group(state, name, group, group_x, y, group_scale)
+      flush_grid_group(state, name, group, group_x, y, group_scale, stroke)
       group = StringBuilder()
       group_x = at
       group_scale = scale
     }
     group.write_string(hex4(glyph))
   }
-  flush_grid_group(state, name, group, group_x, y, group_scale)
+  flush_grid_group(state, name, group, group_x, y, group_scale, stroke)
 }
 
 ///|
@@ -698,6 +728,7 @@ fn flush_grid_group(
   x : Double,
   y : Double,
   scale : Double,
+  stroke : Bool,
 ) -> Unit {
   if group.is_empty() {
     return
@@ -707,6 +738,7 @@ fn flush_grid_group(
     state.op(num(scale * 100.0) + " Tz")
   }
   state.op("BT")
+  state.op(if stroke { "1 Tr" } else { "0 Tr" })
   state.op("/" + name + " " + num(state.gs.font_size) + " Tf")
   state.op("1 0 0 -1 " + num(x) + " " + num(y) + " Tm")
   state.op("<" + group.to_string() + "> Tj")

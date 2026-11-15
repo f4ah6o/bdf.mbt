@@ -2,11 +2,27 @@
 fn gradient_test_document(
   paint : @core.Paint,
   stroke~ : Bool = false,
+  text~ : Bool = false,
 ) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let object = @core.ObjectBuilder::new()
   let index = object.add_paint(paint)
-  if stroke {
+  if text {
+    let font = object.add_font({
+      hash: None,
+      family: "Helvetica",
+      weight: 400,
+      style: 0,
+    })
+    object.font(font, 32.0F)
+    if stroke {
+      object.stroke_paint(index)
+      object.stroke_text("MMM", 0.0F, 60.0F, 80.0F)
+    } else {
+      object.fill_paint(index)
+      object.fill_text("MMM", 0.0F, 60.0F, 80.0F)
+    }
+  } else if stroke {
     object.stroke_paint(index)
     object.line(10.0F, 0, 0, 10.0F)
     let path = object.add_path(
@@ -40,6 +56,31 @@ fn gradient_test_document(
     }),
   )
   writer.write_single()
+}
+
+///|
+test "PDF uses gradient text fills and warns for solid text strokes" {
+  let stops : Array[@core.ColorStop] = [
+    { offset: 0.0, color: 0xff0000ffU.reinterpret_as_int(), },
+    { offset: 1.0, color: 0x0000ffffU.reinterpret_as_int(), },
+  ]
+  let paint = @core.Gradient(0, [0.0, 0.0, 100.0, 0.0], stops)
+  let fill = write_bytes(
+    gradient_test_document(paint, text=true),
+    PdfOptions::new(),
+  )
+  assert_true(fill.bytes.to_string().contains("/Pattern cs"))
+  assert_false(
+    fill.warnings.contains("gradients are approximated with a solid colour"),
+  )
+  let stroke = write_bytes(
+    gradient_test_document(paint, stroke=true, text=true),
+    PdfOptions::new(),
+  )
+  assert_true(
+    stroke.warnings.contains("gradients are approximated with a solid colour"),
+  )
+  assert_true(stroke.bytes.to_string().contains("1 Tr"))
 }
 
 ///|

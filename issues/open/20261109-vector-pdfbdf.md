@@ -66,7 +66,8 @@ Branch: feat/20261109-vector-pdfbdf
 
 ## 2026-11-15 の進捗
 
-- 不透明の axial / radial グラデーションを PDF shading pattern として矩形およびパスの塗りと線に描画する。座標変換、複数 stop の stitching function、グローバル alpha を扱う。
-- stop が不透明で、0 と 1 の両端を持ち、PDF の数値変換後も重複しない場合に限定する。透明 stop、両端のない stop、重複 stop、conic、pattern、gradient の文字 stroke、画像・影は未対応として残る。対応外のグラデーション塗りと幾何学的な線は単色に近似し警告する。
-- `npm run test:pdf-gradient` は Poppler `pdftoppm` を必要とし、平行移動した軸・放射グラデーション、even-odd パス、パスと矩形の線の色を実際の描画ピクセルで確認する。`moon test export/pdf` は js / wasm-gc / native 各 8/8、配布物の pack/install smoke は Node 32/32 と Chromium が成功した。残件があるため Issue は open に維持する。
+- 不透明の axial / radial グラデーションを PDF shading pattern として矩形・パスの塗りと線、および文字の塗りに描画する。座標変換、複数 stop の stitching function、グローバル alpha を扱う。
+- stop が不透明で、0 と 1 の両端を持ち、PDF の数値変換後も重複しない場合に限定する。透明 stop、両端のない stop、重複 stop、conic、pattern、gradient の文字 stroke、画像・影は未対応として残る。対応外のグラデーション塗りと線は単色に近似し警告する。文字の線に shading を指定すると Poppler で文字が消えるため、単色で出力する。
+- `npm run test:pdf-gradient` は Poppler `pdftoppm` を必要とし、平行移動した軸・放射グラデーション、even-odd パス、パスと矩形の線の色を実際の描画ピクセルで確認する。`moon test export/pdf` は js / wasm-gc / native 各 9/9、配布物の pack/install smoke は Node 32/32 と Chromium が成功した。残件があるため Issue は open に維持する。
 - 描画中の save / restore で変更可能な状態が共有され、透明度等が後続の描画に漏れる問題を修正した。半透明グラデーションの後に不透明の単色図形を描く Poppler 回帰を追加した。
+- 指定のない色は黒とし、文字描画モードを PDF の文字オブジェクト内に置く。文字の塗り・線と既定色も Poppler で確認する。

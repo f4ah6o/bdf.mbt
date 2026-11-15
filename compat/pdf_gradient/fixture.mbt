@@ -18,7 +18,20 @@ pub fn gradient_pdf(kind : Int32) -> Bytes {
   if kind == 3 {
     object.alpha(0.5F)
   }
-  if kind == 4 || kind == 5 {
+  if kind == 6 || kind == 7 || kind == 8 {
+    let font = object.add_font({ hash: None, family: "Helvetica", weight: 400, style: 0, })
+    try! object.font(font, 32.0F)
+    if kind == 8 {
+      object.fill_text("MMMM", 0.0F, 60.0F, 80.0F)
+    } else if kind == 6 {
+      try! object.fill_paint(paint)
+      object.fill_text("MMMM", 0.0F, 60.0F, 80.0F)
+    } else {
+      try! object.stroke_paint(paint)
+      object.line(2.0F, 0, 0, 10.0F)
+      object.stroke_text("MMMM", 0.0F, 60.0F, 80.0F)
+    }
+  } else if kind == 4 || kind == 5 {
     try! object.stroke_paint(paint)
     object.line(20.0F, 0, 0, 10.0F)
     if kind == 5 {
@@ -33,7 +46,7 @@ pub fn gradient_pdf(kind : Int32) -> Bytes {
   if kind == 2 {
     let path = object.add_path(@core.Inline({ verbs: b"\x05", coordinates: [0.0, 0.0, 60.0, 100.0], }))
     try! object.fill_path(path, 1)
-  } else if kind != 4 && kind != 5 {
+  } else if kind != 4 && kind != 5 && kind != 6 && kind != 7 && kind != 8 {
     object.fill_rect(0.0F, 0.0F, 60.0F, 100.0F)
   }
   object.restore()
