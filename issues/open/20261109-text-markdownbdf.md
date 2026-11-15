@@ -64,3 +64,5 @@ Branch: feat/20261109-text-markdownbdf
 - 構造化表、関連データ表、リンクや書式、画像、running head 等の完全な upstream 比較は未完了。Issue は open を維持する。
 - Dublin Core の全フィールドと複数値を front matter に出力し、記号・数値・真偽値・制御文字を含む値を YAML 文字列として引用する。上流の scalar 規則を参考にしつつ、上流では平文になりうる文字列内改行も引用して YAML の構造を壊さない。
 - この追加後の `moon test export/markdown` は js / wasm-gc / native 各 7/7 成功。
+- 抽出した本文・見出し・表セル・ビュー名の Markdown 記号をエスケープし、段落先頭の見出し・リスト記号が意図しない構造にならないようにした。上流 `write.go` の `escape` / `escapeStart` を基準にし、合成 BDF で本文とビュー名を確認する。書式やリンクの再構成は引き続き未完了。
+- 本文・ビュー名・表セルのエスケープを含む `moon test export/markdown` は js / wasm-gc / native 各 9/9 成功。

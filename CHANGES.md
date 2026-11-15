@@ -175,6 +175,9 @@
   includes the remaining metadata fields, and quotes values that would be
   interpreted as YAML syntax or contain control characters.
 
+- Markdown export escapes literal markup characters and block-leading list
+  or heading markers in extracted text, so they remain text in the result.
+
 - PDF export restores the saved graphics state after nested drawing, so
   transparency and other settings do not leak into later objects.
 

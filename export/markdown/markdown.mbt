@@ -167,6 +167,36 @@ fn clean_text(text : String) -> String {
 }
 
 ///|
+// Preserve literal document text instead of letting it create Markdown syntax.
+fn markdown_escape(text : String) -> String {
+  let out = StringBuilder()
+  for ch in text {
+    if "\\*_`[]<>|~".contains(ch.to_string()) {
+      out.write_char('\\')
+    }
+    out.write_char(ch)
+  }
+  out.to_string()
+}
+
+///|
+fn markdown_escape_start(text : String) -> String {
+  if text.has_prefix("#") || text.has_prefix("+ ") ||
+    text.has_prefix("- ") || text.has_prefix("---") {
+    return "\\" + text
+  }
+  let mut n = 0
+  while n < text.length() && n < 9 && text[n].to_int() >= 48 && text[n].to_int() <= 57 {
+    n += 1
+  }
+  if n > 0 && n + 1 < text.length() &&
+    (text[n].to_int() == 46 || text[n].to_int() == 41) && text[n + 1].to_int() == 32 {
+    return text[:n].to_owned() + "\\" + text[n:].to_owned()
+  }
+  text
+}
+
+///|
 fn node_text(content : @render.TextContent, index : Int32) -> String {
   clean_text(@render.join_text(runs_for(content, index)))
 }
@@ -199,9 +229,8 @@ fn table_markdown(content : @render.TextContent, index : Int32) -> String {
       cell.row < max_row &&
       cell.col >= 0 &&
       cell.col < max_col {
-      grid[cell.row][cell.col] = cell.text
+      grid[cell.row][cell.col] = markdown_escape(cell.text)
         .replace(old="\n", new="<br>")
-        .replace(old="|", new="\\|")
     }
   }
   let out = StringBuilder()
@@ -240,13 +269,13 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
         for _ in 0..<level {
           marks.write_string("#")
         }
-        blocks.push(marks.to_string() + " " + text)
+        blocks.push(marks.to_string() + " " + markdown_escape(text))
       }
     }
     "paragraph" => {
       let text = node_text(content, index)
       if text != "" {
-        blocks.push(text)
+        blocks.push(markdown_escape_start(markdown_escape(text)))
       }
     }
     "code" => {
@@ -264,7 +293,7 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
         if content.nodes[child].kind == "item" {
           let text = node_text(content, child)
           if text != "" {
-            blocks.push(marker + " " + text)
+            blocks.push(marker + " " + markdown_escape(text))
           }
         }
       }
@@ -279,13 +308,13 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
     "cell" | "item" | "caption" => {
       let text = node_text(content, index)
       if text != "" {
-        blocks.push(text)
+        blocks.push(markdown_escape_start(markdown_escape(text)))
       }
     }
     _ => {
       let text = node_text(content, index)
       if text != "" {
-        blocks.push(text)
+        blocks.push(markdown_escape_start(markdown_escape(text)))
       } else {
         for child in node_children(content.nodes, index) {
           for block in render_node(content, child) {
@@ -388,7 +417,7 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
       match heading_level_for(line_size, dominant) {
         Some(level) => {
           if paragraph_open {
-            blocks.push(paragraph.to_string())
+            blocks.push(markdown_escape_start(paragraph.to_string()))
             paragraph.reset()
             paragraph_open = false
           }
@@ -396,18 +425,18 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
           for _ in 0..<level {
             marks.write_string("#")
           }
-          blocks.push(marks.to_string() + " " + text)
+          blocks.push(marks.to_string() + " " + markdown_escape(text))
         }
         None => {
           if paragraph_open && line_y - last_y > last_height * 1.8 {
-            blocks.push(paragraph.to_string())
+            blocks.push(markdown_escape_start(paragraph.to_string()))
             paragraph.reset()
             paragraph_open = false
           }
           if paragraph_open {
             paragraph.write_string(" ")
           }
-          paragraph.write_string(text)
+          paragraph.write_string(markdown_escape(text))
           paragraph_open = true
         }
       }
@@ -417,7 +446,7 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
     line_start = line_end
   }
   if paragraph_open {
-    blocks.push(paragraph.to_string())
+    blocks.push(markdown_escape_start(paragraph.to_string()))
   }
   blocks
 }
@@ -596,7 +625,7 @@ pub fn write_document(
   for view in views {
     if views.length() > 1 {
       let title = if view.title == "" { view.id } else { view.title }
-      blocks.push("# " + title)
+      blocks.push("# " + markdown_escape(title))
     }
     let (view_blocks, count) = view_blocks(
       document, view, options, files, warnings,
