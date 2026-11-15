@@ -68,5 +68,7 @@ fn encode_itf(
       "itf"
     },
     quiet,
+    no_text: false,
+    level: "",
   }
 }

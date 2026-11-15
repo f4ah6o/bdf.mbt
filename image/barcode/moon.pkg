@@ -1,11 +1,11 @@
 import {
   "f4ah6o/bdf/core",
+  "moonbitlang/core/json",
 }
 
 import {
   "f4ah6o/bdf/render",
   "moonbitlang/core/float",
-  "moonbitlang/core/json",
   "moonbitlang/core/quickcheck",
 } for "wbtest"
 

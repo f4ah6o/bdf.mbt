@@ -19,12 +19,16 @@ pub struct Symbol {
   modules : Bytes
   format : String
   quiet : Int32
+  no_text : Bool
+  level : String
 }
 
 ///|
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
-  ["ean13", "ean8", "upca", "code39", "code128", "gs1-128", "itf", "itf14", "nw7"]
+  [
+    "ean13", "ean8", "upca", "code39", "code128", "gs1-128", "itf", "itf14", "nw7",
+  ]
 }
 
 ///|
@@ -228,5 +232,12 @@ pub fn encode(
       dark = !dark
     }
   }
-  { text: payload, modules: Bytes::from_array(modules), format: "code39", quiet, }
+  {
+    text: payload,
+    modules: Bytes::from_array(modules),
+    format: "code39",
+    quiet,
+    no_text: false,
+    level: "",
+  }
 }

@@ -11,12 +11,15 @@ fn Symbol::mark_payload(
   let fields : Map[String, Json] = Map([])
   fields["kind"] = Json::string(self.format)
   fields["text"] = Json::string(self.text)
+  if self.level != "" {
+    fields["level"] = Json::string(self.level)
+  }
   if self.quiet != 0 {
     fields["quiet"] = Json::number(
       (if self.quiet < 0 { -1 } else { self.quiet }).to_double(),
     )
   }
-  if self.format == "ean13" || self.format == "ean8" || self.format == "upca" {
+  if self.no_text {
     fields["noText"] = Json::boolean(true)
   }
   fields["box"] = Json::array([
@@ -42,7 +45,9 @@ pub fn Symbol::mark(
     raise BarcodeError("barcode: mark requires a nonempty drawing box")
   }
   ignore(self.module_width(x, y, width, height))
-  self.mark_payload(x, y, width, height)
+  let payload = self.mark_payload(x, y, width, height)
+  mark_check_size(payload)
+  payload
 }
 
 ///|
@@ -59,8 +64,11 @@ pub fn Symbol::fill(
   if width <= 0.0F || height <= 0.0F {
     raise BarcodeError("barcode: mark requires a nonempty drawing box")
   }
+  ignore(self.module_width(x, y, width, height))
+  let payload = self.mark_payload(x, y, width, height)
+  mark_check_size(payload)
   let path = self.path(x, y, width, height)
-  object.mark(@core.MARK_BARCODE, self.mark_payload(x, y, width, height))
+  object.mark(@core.MARK_BARCODE, payload)
   let index = object.add_path(@core.Inline(path))
   object.fill_path(index, 0)
 }

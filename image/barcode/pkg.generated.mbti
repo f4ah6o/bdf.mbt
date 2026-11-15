@@ -14,17 +14,31 @@ pub fn kind(String) -> String
 
 pub fn kinds() -> Array[String]
 
+pub fn parse_mark(String) -> Mark raise BarcodeError
+
 // Errors
 pub suberror BarcodeError {
   BarcodeError(String)
 }
 
 // Types and methods
+pub(all) struct Mark {
+  kind : String
+  text : String
+  level : String
+  quiet : Int32
+  no_text : Bool
+  box : (Float, Float, Float, Float)
+}
+pub fn Mark::symbol(Self) -> Symbol raise BarcodeError
+
 pub struct Symbol {
   text : String
   modules : Bytes
   format : String
   quiet : Int32
+  no_text : Bool
+  level : String
 }
 pub fn Symbol::at(Self, Int32, Int32) -> Bool
 pub fn Symbol::fill(Self, @core.ObjectBuilder, Float, Float, Float, Float) -> Unit raise

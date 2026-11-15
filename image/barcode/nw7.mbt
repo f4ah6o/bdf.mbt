@@ -100,5 +100,7 @@ fn encode_nw7(text : String, quiet : Int32) -> Symbol raise BarcodeError {
     modules: Bytes::from_array(modules),
     format: "nw7",
     quiet,
+    no_text: false,
+    level: "",
   }
 }

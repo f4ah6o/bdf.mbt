@@ -72,3 +72,99 @@ test "barcode mark kind and canonical payload follow every encoder" {
     }
   }
 }
+
+///|
+test "barcode marks parse and recreate the same modules" {
+  for
+    (name, text, quiet) in [
+      ("ean13", "490123456789", 0),
+      ("ean8", "9638507", 3),
+      ("upca", "03600029145", -1),
+      ("code39", "*A*", 0),
+      ("code128", "a\"b12345", 4),
+      ("gs1-128", "(10)AB(21)1234", 0),
+      ("itf", "123", -1),
+      ("itf14", "1490123456789", 0),
+      ("nw7", "b12d", 2),
+    ] {
+    let source = encode(name, text, quiet~)
+    let mark = parse_mark(source.mark(1.5F, 2.0F, 30.0F, 40.0F))
+    assert_eq(mark.kind, name)
+    assert_eq(mark.text, source.text())
+    assert_eq(mark.box, (1.5F, 2.0F, 30.0F, 40.0F))
+    let restored = mark.symbol()
+    assert_eq(code39_test_bits(restored), code39_test_bits(source))
+    assert_eq(
+      @json.parse(restored.mark(1.5F, 2.0F, 30.0F, 40.0F)),
+      @json.parse(source.mark(1.5F, 2.0F, 30.0F, 40.0F)),
+    )
+  }
+  let alias = parse_mark(
+    "{\"kind\":\"EAN-128\",\"text\":\"abc\",\"level\":\"M\",\"quiet\":2,\"noText\":true,\"box\":[0,0,10,20]}",
+  )
+  assert_eq(alias.kind, "gs1-128")
+  assert_eq(
+    @json.parse(alias.symbol().mark(0.0F, 0.0F, 10.0F, 20.0F)),
+    @json.parse(
+      "{\"kind\":\"gs1-128\",\"text\":\"abc\",\"level\":\"M\",\"quiet\":2,\"noText\":true,\"box\":[0,0,10,20]}",
+    ),
+  )
+}
+
+///|
+test "barcode mark parsing rejects invalid and unsupported input" {
+  for
+    payload in [
+      "", "{}", "[]", "{\"kind\":\"qr\",\"text\":\"x\",\"box\":[0,0,1,1]}", "{\"kind\":\"code39\",\"text\":\"A\",\"box\":[0,0,0,1]}",
+      "{\"kind\":\"code39\",\"box\":[0,0,1,1e100]}", "{\"kind\":\"code39\",\"box\":[0,0,1,1],\"quiet\":1.5}",
+      "{\"kind\":\"code39\",\"box\":[0,0,1,1],\"noText\":\"yes\"}",
+    ] {
+    let rejected = try {
+      ignore(parse_mark(payload))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected, msg=payload)
+  }
+  let unsupported = parse_mark(
+    "{\"kind\":\"ean13\",\"text\":\"4901234567894\",\"box\":[0,0,1,1]}",
+  )
+  let rejected = try {
+    ignore(unsupported.symbol())
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+  let long = StringBuilder()
+  for _ in 0..<(MAX_TEXT * 2 + 257) {
+    long.write_string("a")
+  }
+  let too_large = try {
+    ignore(parse_mark(long.to_string()))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(too_large)
+}
+
+///|
+test "a mark too large for the BDF reader cannot partially change the object" {
+  let controls : Array[Char] = []
+  for _ in 0..<MAX_TEXT {
+    controls.push((0).unsafe_to_char())
+  }
+  let symbol = encode("code128", String::from_array(controls))
+  let object = @core.ObjectBuilder::new()
+  let before = object.encode()
+  let rejected = try {
+    symbol.fill(object, 0.0F, 0.0F, 100.0F, 10.0F)
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+  assert_eq(object.encode(), before)
+}

@@ -93,3 +93,8 @@ QR（`moon-qrcode` で既に実装済み）。
 - 対応済み各形式の symbol に MARK payload と、既存 object への MARK + fill path を追加した。EAN / UPC は現状の bars-only 描画に合わせて `noText: true` とし、テキストが JSON で含まれることを明示する。
 - `moon test image/barcode` は js / wasm-gc / native 各 20 件成功。全形式の正規化した kind / text、quiet、EAN の noText、MARK とパスの命令順、不正な矩形での object 非変更を検証した。
 - MARK の読み取り・再生成、EAN / UPC の可読数字、rowenc、`form/pdfme` 共通化は残るため、この Issue は open のままとする。
+
+## 2026-11-15 BARCODE MARK 読み取りスライス
+
+- 実装済み線形形式の MARK を検証・解析し、記録された quiet zone 等から同じモジュール列を再生成する。未対応の可読数字を必要とする EAN / UPC の再生成は明示的に拒否する。
+- MARK payload の上限は upstream と同じ 16,640 UTF-8 bytes。JSON エスケープで上限を超える場合は書き込み前に拒否する。js / wasm-gc / native の各 23 テストが成功。EAN / UPC の数字、rowenc、`form/pdfme` 共通化は未実装のため open を維持する。

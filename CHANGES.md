@@ -4,6 +4,10 @@
 
 ### Added
 
+- BARCODE marks for the implemented linear formats can be parsed and their
+  modules recreated. EAN/UPC marks requesting readable digits are rejected
+  until digit paths are supported.
+
 - Barcode symbols can emit a BDF BARCODE mark and draw the marked bars into
   an existing object. EAN/UPC marks identify the current bars-only rendering.
 
