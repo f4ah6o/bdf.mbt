@@ -1,4 +1,10 @@
 ///|
+/// A Markdown export request that cannot be fulfilled.
+pub suberror MarkdownError {
+  MarkdownError(String)
+}
+
+///|
 /// Options for writing a BDF document as Markdown.
 pub(all) struct MarkdownOptions {
   views : Array[String]
@@ -50,11 +56,7 @@ fn has(array : Array[String], value : String) -> Bool {
 
 ///|
 fn role_skipped(options : MarkdownOptions, role : String) -> Bool {
-  if options.keep_running {
-    false
-  } else {
-    has(options.skip_roles, role)
-  }
+  has(options.skip_roles, role)
 }
 
 ///|
@@ -78,26 +80,36 @@ fn read_part(document : @core.Document, hash : String) -> Bytes raise {
 fn selected_views(
   document : @core.Document,
   options : MarkdownOptions,
-) -> Array[@core.View] {
+) -> Array[@core.View] raise {
   let selected : Array[@core.View] = []
   if options.views.length() > 0 {
-    for view in document.manifest.views {
-      if has(options.views, view.id) {
-        selected.push(view)
+    for id in options.views {
+      let mut found = false
+      for view in document.manifest.views {
+        if view.id == id {
+          selected.push(view)
+          found = true
+          break
+        }
+      }
+      if !found {
+        raise MarkdownError("markdownbdf: no view " + Json::string(id).stringify())
       }
     }
     return selected
   }
-  let mut scroll : @core.View? = None
   for view in document.manifest.views {
     if view.kind == "scroll" {
-      scroll = Some(view)
+      selected.push(view)
     }
   }
-  match scroll {
-    Some(view) => [view]
-    None => document.manifest.views
+  if !selected.is_empty() {
+    return selected
   }
+  if document.manifest.views.is_empty() {
+    raise MarkdownError("markdownbdf: the document has no views")
+  }
+  document.manifest.views
 }
 
 ///|
@@ -556,7 +568,7 @@ pub fn write_document(
   for view in views {
     if views.length() > 1 {
       let title = if view.title == "" { view.id } else { view.title }
-      blocks.push("## " + title)
+      blocks.push("# " + title)
     }
     let (view_blocks, count) = view_blocks(
       document, view, options, files, warnings,

@@ -1,26 +1,26 @@
-# text/markdownbdf の移植: Markdown から BDF へ
+# text/markdownbdf の移植: BDF から Markdown へ
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-15
 Branch: feat/20261109-text-markdownbdf
 
 ## 概要
 
-上流 `text/markdownbdf`（1,542 行）を移植し、Markdown を BDF に変換できるようにする。
+上流 `text/markdownbdf`（1,542 行）の BDF から Markdown への出力と、既存の `export/markdown` の差分を埋める。
 
 ## 背景
 
-`convert/markdown` は既に CommonMark と GFM を BDF のスクロールビューに変換している。`text/markdownbdf` は上流の別経路で、`docflow` の入力として使われる。
+上流の [`text/markdownbdf`](https://github.com/shibukawa/bdf/blob/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/text/markdownbdf/markdownbdf.go) は BDF を Markdown へ出力する。登録時は変換方向を逆に記載していた。Markdown から BDF への変換は別の `convert/markdown` が担う。既存の `export/markdown` は目的の方向で基本的な出力を提供している。
 
 ## 問題
 
-`text/markdownbdf` 相当の API が無い。
+`export/markdown` は上流と同じ方向の API を持つが、ビュー選択、構造、リンク、表、画像、running text の対応には差がある。上流 fixture による互換性は未検証。
 
 ## 目標
 
-Markdown 文字列から BDF 文書を返す API が存在する。
+既存の `export/markdown` を上流の BDF→Markdown 出力と照合し、動作と制限を明確にする。
 
 ## 対象外
 
@@ -28,29 +28,37 @@ Markdown 文字列から BDF 文書を返す API が存在する。
 
 ## 提案する方針
 
-`convert/markdown` のパーサを再利用し、`text/markdownbdf` の出力形式に合わせる。差分があれば `convert/markdown` 側に寄せる。
+`export/markdown` の既存 API を使い、上流のテストと実出力を基準に差分を小さな単位で修正する。逆方向の変換器を代用したり、互換性のない薄い別名パッケージを作ったりしない。
 
 ## 受け入れ条件
 
-- [ ] `text/markdownbdf` パッケージが存在する
-- [ ] 上流 fixture で BDF が生成される
-- [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
+- [x] BDF→Markdown の公開 API と、逆方向の変換器との違いを明確にする。
+- [ ] 上流 fixture で Markdown・付属ファイル・警告の互換性を検証する。
+- [ ] ビュー、構造、リンク、表、画像、running text の差分と制限を解消または独立した作業に分ける。
+- [x] `moon test export/markdown` が js / wasm-gc / native で green。
 
 ## テスト計画
 
 - `moon test --target js`
 - `moon test --target wasm-gc`
 - `moon test --target native`
-- 上流 fixture の Markdown を変換する
+- 上流 fixture の BDF を Markdown に出力して比較する。
 
 ## リスク
 
-`convert/markdown` と出力が重複する可能性がある。どちらを正とするかを Issue 内で決める。
+既存利用者が `export/markdown` の現在の挙動に依存している可能性がある。出力やエラーを変更する場合は差分を検証し変更履歴に記載する。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes。ビュー選択やエラーなどの利用者向け動作が変わる場合は記載する。
 
 ## 注記
 
 上流の行数は 1,542。
+
+## 2026-11-15 の進捗
+
+- 既存 `export/markdown` と固定 upstream の実装を照合し、`keep_running` が明示された skip roles を無効化していた問題を修正した。running head の検出自体は未実装。
+- 指定したビューの順序と重複を維持し、不明 ID とビューのない文書をエラーにする。指定がなければ全 scroll ビューを選び、複数ビューの見出しは upstream に合わせ `#` とする。合成 BDF で各条件を検証する。
+- `moon test export/markdown` は js / wasm-gc / native 各 6/6 成功。上記の上流コードの契約との比較であり、上流 fixture 全体を実行した結果ではない。
+- 構造化表、関連データ表、リンクや書式、画像、running head 等の完全な upstream 比較は未完了。Issue は open を維持する。

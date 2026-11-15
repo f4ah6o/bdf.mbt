@@ -167,6 +167,10 @@
 
 ### Fixed
 
+- Markdown export preserves the requested view order, includes every scroll
+  view by default, rejects missing view IDs, and keeps layer exclusions when
+  running text is requested.
+
 - PDF export restores the saved graphics state after nested drawing, so
   transparency and other settings do not leak into later objects.
 

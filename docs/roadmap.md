@@ -44,7 +44,7 @@ Upstream is `shibukawa/bdf` at commit
 | `vector/psbdf` | 2,083 | — | missing |
 | `vector/internal` | 750 | — | missing, shared by both vector packages |
 | `encoding/htmlro` | 5,278 | — | missing |
-| `text/markdownbdf` | 1,542 | — | missing |
+| `text/markdownbdf` | 1,542 | `export/markdown` | partial: BDF-to-Markdown export exists; upstream parity remains |
 | `image/barcode` | 1,356 | — | missing |
 | `image/svg` | 937 | — | missing |
 | `image/rowenc` | 930 | — | missing |
