@@ -3,8 +3,12 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { makeTextIndexFixture } from '../jww/generate-text-index-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
+assert.deepEqual(await readFile(new URL('../jww/fixtures/text-index.jww', import.meta.url)), makeTextIndexFixture(), 'JWW fixture matches its generator');
+const jwwControls = Object.fromEntries(['visible-layer', 'nonblank', 'ordinary-text', 'positive-height']
+  .map(name => [name, makeTextIndexFixture(name).toString('base64')]));
 const mime = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.wasm': 'application/wasm', '.plt': 'application/octet-stream',
@@ -32,7 +36,7 @@ const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
   await page.goto(base + '/blank.html');
-  const result = await page.evaluate(async base => {
+  const result = await page.evaluate(async ({ base, jwwControls }) => {
     const { Converter } = await import('/node_modules/@bdfkit/convert/dist/index.js');
     const { BdfDocument, BufferSource } = await import('/node_modules/@bdfkit/core/dist/index.js');
     const { bdf_create_native_converter } = await import('/_build/js/debug/build/browser/browser.js');
@@ -53,12 +57,20 @@ try {
       const { decodeTextIndex } = await import('/node_modules/@bdfkit/core/dist/index.js');
       return decodeTextIndex(await doc.part(index)).map(run => run.text).join(' ');
     };
+    const indexRuns = async bdf => {
+      const doc = await BdfDocument.open(new BufferSource(bdf));
+      const index = doc.manifest.views[0].textIndex;
+      if (!index) return [];
+      const { decodeTextIndex } = await import('/node_modules/@bdfkit/core/dist/index.js');
+      return decodeTextIndex(await doc.part(index)).map(({ a, b, text }) => ({ a, b, text }));
+    };
     const out = { formats, cases: [] };
     for (const [name, path] of [
       ['hpgl1.plt', '/compat/hpgl/fixtures/hpgl1.plt'],
       ['shapes.plt', '/compat/hpgl/fixtures/shapes.plt'],
       ['shapes.jww', '/compat/jww/fixtures/shapes.jww'],
       ['old.jww', '/compat/jww/fixtures/old.jww'],
+      ['text-index.jww', '/compat/jww/fixtures/text-index.jww'],
       ['shapes.dxf', '/compat/dxf/fixtures/shapes.dxf'],
       ['shapes-bin.dxf', '/compat/dxf/fixtures/shapes-bin.dxf'],
       ['r12-sjis.dxf', '/compat/dxf/fixtures/r12-sjis.dxf'],
@@ -79,6 +91,16 @@ try {
         upstream: { summary: a.summary, warnings: a.warnings, pages: await inspect(a.bdf), text: await text(a.bdf) },
         moon: { summary: m.summary, warnings: m.warnings, pages: await inspect(m.bdf), text: await text(m.bdf) },
       });
+      if (name === 'text-index.jww') {
+        out.jwwIndex = { upstream: await indexRuns(a.bdf), moon: await indexRuns(m.bdf), upstreamWarnings: a.warnings, moonWarnings: m.warnings };
+      }
+    }
+    out.jwwControls = {};
+    for (const [name, encoded] of Object.entries(jwwControls)) {
+      const data = Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0));
+      const a = await upstream.convert(data, { name: `${name}.jww` });
+      const m = await moon.convert(data, { name: `${name}.jww` });
+      out.jwwControls[name] = { upstream: await indexRuns(a.bdf), moon: await indexRuns(m.bdf) };
     }
     {
       const data = new Uint8Array(await (await fetch(base + '/compat/hpgl/fixtures/hpgl1.plt')).arrayBuffer());
@@ -125,9 +147,26 @@ try {
     upstream.terminate();
     moon.terminate();
     return out;
-  }, base);
+  }, { base, jwwControls });
+  if (process.env.BDF_JWW_REPORT === '1') console.log('JWW index:', JSON.stringify({ baseline: result.jwwIndex, controls: result.jwwControls }));
   assert.ok(result.formats[0].includes('hpgl'), 'upstream has hpgl');
   assert.ok(result.formats[1].includes('hpgl'), 'moon has hpgl');
+  assert.deepEqual(result.jwwIndex.moon, result.jwwIndex.upstream, 'synthetic JWW text index runs');
+  assert.deepEqual(result.jwwIndex.upstream, [{ a: 0, b: 0, text: 'VISIBLE' }], 'only visible positive-height ordinary nonblank text is indexed');
+  for (const warning of [result.jwwIndex.upstreamWarnings, result.jwwIndex.moonWarnings]) {
+    assert.ok(warning.includes('images and other special text (^@) are not drawn'), 'special text is reported');
+  }
+  const expectedControls = {
+    'visible-layer': ['VISIBLE', 'HIDDEN'],
+    nonblank: ['VISIBLE', 'SPACE'],
+    'ordinary-text': ['VISIBLE', 'synthetic.bmp'],
+    'positive-height': ['VISIBLE', 'ZEROHEIGHT'],
+  };
+  for (const [name, value] of Object.entries(result.jwwControls)) {
+    assert.deepEqual(value.moon, value.upstream, `JWW ${name} index runs`);
+    assert.deepEqual(value.upstream.map(run => run.text), expectedControls[name], `JWW ${name} control is observable`);
+    assert.ok(value.upstream.every(run => run.a === 0 && run.b === 0), `JWW ${name} page and layer`);
+  }
   for (const entry of result.cases) {
     assert.equal(entry.moon.pages.length, entry.upstream.pages.length, `${entry.name} page count`);
     const dxf = entry.name.endsWith('.dxf');

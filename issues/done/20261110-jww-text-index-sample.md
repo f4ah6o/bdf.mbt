@@ -1,14 +1,14 @@
 # jww: 下流のテキストレイヤー比較失敗を再現できるサンプルを特定する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
-Branch: research/20261110-consumer-feedback
+Updated: 2026-11-16
+Branch: research/20261110-jww-text-index-sample
 
 ## 概要
 
-下流の利用者から「JWW はピクセル差分 0% なのにテキストレイヤー比較で失敗した」と報告された。この worktree の JWW フィクスチャ 2 件では、上流と bdf.mbt のテキスト索引が完全に一致し、再現しない。索引に入る文字列の条件（非表示レイヤー、空白のみ、`^@`、高さ 0）を切り分ける合成フィクスチャを作り、どれが差分になるか決める。
+下流の利用者から「JWW はピクセル差分 0% なのにテキストレイヤー比較で失敗した」と報告された。この worktree の JWW フィクスチャ 2 件では、上流と bdf.mbt のテキスト索引が完全に一致し、再現しない。索引に入る文字列の条件（非表示レイヤー、空白のみ、`^@`、高さ 0）を合成フィクスチャで切り分けた結果、いずれも上流と一致した。元の入力が未提供のため、下流報告そのものの原因は未特定。
 
 ## 背景
 
@@ -79,17 +79,17 @@ node compat/converter/phase5-test.mjs                   # exit 0
 
 ## 受け入れ条件
 
-- [ ] 非表示レイヤー・空白のみ・`^@`・高さ 0 のそれぞれで、上流と bdf.mbt の索引を実測した結果が記録されている。
-- [ ] 差分がある条件を修正した、または上流も同じで対象外と記録した。
-- [ ] 再現フィクスチャが `compat/jww/fixtures/` にあり、出所とライセンスが README にある。
-- [ ] `node compat/converter/phase5-test.mjs` が通る。
-- [ ] ピクセル比較のしきい値を変えていない。
+- [x] 非表示レイヤー・空白のみ・`^@`・高さ 0 のそれぞれで、上流と bdf.mbt の索引を実測した結果が記録されている。
+- [x] 差分がある条件を修正した、または上流も同じで対象外と記録した。
+- [x] 再現フィクスチャが `compat/jww/fixtures/` にあり、出所とライセンスが README にある。
+- [x] `node compat/converter/phase5-test.mjs` が通る。
+- [x] ピクセル比較のしきい値を変えていない。
 
 ## テスト計画
 
 - `MOON_HOME=$PWD/.moon-home moon build --target js`
 - `node compat/converter/phase5-test.mjs`
-- `node compat/parity/render-diff.mjs --case=jww/shapes --case=jww/old` で描画差分が 0% のままであることを確認する。
+- `node compat/parity/render-diff.mjs --cad --case=jww/shapes --json` と `--cad --case=jww/old --json` を個別に実行し、画素差分を確認する。
 - 追加フィクスチャで `decodeTextIndex` の run 列を上流と比較する。
 
 ## リスク
@@ -101,15 +101,22 @@ node compat/converter/phase5-test.mjs                   # exit 0
 
 ## 変更履歴
 
-`CHANGES.md` impact: yes（索引の文字列集合が変わる場合）
-
-項目案：
-
-- jww: 非表示レイヤーと空白のみの文字を、上流と同じ条件でテキスト索引に入れる。
+`CHANGES.md` impact: no。索引の実装と文字列集合は変更していない。
 
 ## 注記
 
 - 実測コマンド: `MOON_HOME=$PWD/.moon-home moon build --target js`、`node compat/converter/phase5-test.mjs`、`node _scratch/jww-text-index.mjs`。
 - `_scratch/jww-text-index.mjs` は作業用で、リポジトリには含めない。
-- 報告の「0% ピクセル差分」は再現していない。この worktree では JWW の描画比較を実行していない。
+- 2026-11-10 の調査時点では JWW の描画比較を実行していない。2026-11-16 の比較結果は下記を参照。
 - 索引の `a`/`b` が両者 0 であることは実測済み。テキストレイヤーの矩形が無いこと自体は上流と同じで、差分の説明にならない。
+- 2026-11-16: 合成入力による上流比較と検証を完了
+- 2026-11-16: 合成入力による上流比較と検証を完了
+- 2026-11-16: 合成入力による上流比較と検証を完了
+
+## 2026-11-16 合成データでの比較
+
+- 比較対象は main `88b63f44e3613d9512bad212541b798033a36f8d` を基準にした本ブランチ、Node 26.12.1、Chromium 156.0.8078.4、`@bdfkit/convert-all` 0.2.1。合成 `text-index.jww` の SHA-256 は `508eb21303ff6a2e897f607075e0bcf219a379a3d5275a65c3c0023c23028fe1`。MIT の既存 `old.jww` のヘッダーと独自生成した文字データを使い、取得元と生成方法を `compat/jww/README.md` に記載した。
+- 上流・移植版の `decodeTextIndex` は、ともに `[{a: 0, b: 0, text: "VISIBLE"}]`。非表示の `HIDDEN`、空白だけ、`^@synthetic.bmp`、高さ 0 の `ZEROHEIGHT` はいずれも索引にない。`^@` は両者とも未描画の警告を出す。警告の配列順は両者で異なる。
+- 各条件の対照として、非表示を解除すると `HIDDEN`、空白を `SPACE` に変えると `SPACE`、`^@` を除くと `synthetic.bmp`、高さを 3 にすると `ZEROHEIGHT` が、それぞれ `VISIBLE` の次に索引へ追加された。全 run の `a` と `b` は両者とも 0。`phase5-test.mjs` が期待文字列・順序・座標と両者の一致を検査し、既存を含む 16 fixture が通った。
+- 既存 `jww/old` と `jww/shapes` では `render-diff --cad` の conversion-only / render-only / end-to-end はいずれも 0 画素差（それぞれ 842×596、1191×842）。しきい値は変更していない。両ケースとも BDF バイト列とページ寸法の微小な丸め差によりレポート自体は `DIFF` であり、バイナリ一致は主張しない。
+- 元の利用者入力と比較環境は依然として未提供で、報告そのものの根因は特定できていない。上記 4 条件は、今回の合成入力では上流との差分要因にならない。

@@ -319,7 +319,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261110-compiler-warning-classes` | — | done |
 | Local | `20261110-docx-page-count-sample` | — | open |
 | Local | `20261110-downstream-render-feedback` | — | done |
-| Local | `20261110-jww-text-index-sample` | — | open |
+| Local | `20261110-jww-text-index-sample` | — | done |
 | Local | `20261110-pages-node24-actions` | — | open |
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
