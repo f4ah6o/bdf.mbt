@@ -99,11 +99,9 @@
   See the usage examples, the limits table and the warning contract in
   [plugin/library/README.md](plugin/library/README.md).
 
-- Reproducible measurement, packing, packing-integrity and all-case
-  equivalence tooling for the XLSX compat fixture store
-  (`compat/xlsx/tools/`), with the 2026-11-12 baseline, storage-alternative
-  comparison and migration evidence recorded in
-  [docs/xlsx-fixture-storage.md](docs/xlsx-fixture-storage.md).
+- XLSX compatibility fixture measurement and migration evidence is recorded
+  in [docs/xlsx-fixture-storage.md](docs/xlsx-fixture-storage.md) and
+  [the oracle measurements](compat/xlsx/oracle/measurements.md).
 
 ### Changed
 
@@ -124,15 +122,13 @@
   selection summary as in its list, while preserving converter file names and
   PostScript face selectors.
 
-- XLSX compatibility fixtures now store input XLSX and expected BDF bytes
-  deduplicated in a content-addressed pack store (`compat/xlsx/store/`)
-  behind a packed-fixture loader; case sets, bytes, options, warnings,
-  verifier comparisons, sharding and the visual harness are unchanged
-  (all-case equivalence against `e02e4e02` recorded in
-  [docs/xlsx-fixture-storage.md](docs/xlsx-fixture-storage.md)), shrinking
-  the `compat/xlsx` working tree from 714 MiB to 334 MiB. Fixture
-  regeneration now ends with `pack-fixtures.mjs`; see the new fixture
-  storage section in `compat/xlsx/README.md`.
+- XLSX compatibility tests generate fresh expectations from a pinned Go
+  oracle, while retaining the original expectations for 264 notes cases.
+  The migrated fixture data was audited against all 804 files in the fixed
+  Git baseline. Tests now require a separately provisioned oracle build and,
+  outside Linux ARM64, the approved emulator; generation adds to test time.
+  See [the oracle guide](compat/xlsx/oracle/README.md) for setup and the
+  scope of the retained inputs and notes.
 
 - PPTX shapes, pictures, non-table graphic frames and groups with
   alternative text draw inside a FIGURE mark of that text, as upstream

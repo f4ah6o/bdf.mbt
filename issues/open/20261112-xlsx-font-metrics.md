@@ -100,7 +100,7 @@ port はフォントを渡す経路（`convert_plain_with_font`,
 - `docs/upstream-porting-plan.md` スライス 6
 - `issues/open/20261109-parity-remaining.md`（XLSX 残差は主に print
   view・チャート）
-- `issues/open/20261112-xlsx-fixture-size.md`（フィクスチャ在庫管理。
+- `issues/done/20261112-xlsx-fixture-size.md`（フィクスチャ在庫管理。
 
 ## 出典
 

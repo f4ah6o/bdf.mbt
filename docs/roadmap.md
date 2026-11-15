@@ -335,7 +335,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
 | Follow-up | `20261112-pptx-internal-shape-links` | — | done |
 | Follow-up | `20261112-selection-clipboard-api` | — | open |
-| Follow-up | `20261112-xlsx-fixture-size` | — | open |
+| Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
 | Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | open |
 
