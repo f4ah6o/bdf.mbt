@@ -4,6 +4,10 @@
 
 ### Added
 
+- `segment.plan` validates requested and previously held page ranges and
+  selects the aligned segment range. It plans only; it does not create, seal
+  or serve a segment.
+
 - PDF export writes opaque axial and radial gradient fills, including text,
   as PDF shading patterns when their stops include both endpoints and remain
   distinct at PDF numeric precision.

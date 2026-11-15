@@ -3,8 +3,8 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-09
-Branch: feat/20261109-thumbnail-segment
+Updated: 2026-11-16
+Branch: feat/20261116-segment-planning
 
 ## 概要
 
@@ -49,8 +49,14 @@ HTTP サーバ本体（`print/server` とは別）。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes（公開の要求範囲計算 API）
 
 ## 注記
 
 上流の行数は `thumbnail` 357 と `segment` 180 の合計 537。
+
+## 2026-11-16 の進捗
+
+- `segment.plan` は manifest 内のビュー、要求ページ、既取得 `have` 範囲を検証し、上流 `segment.Handler.segment` と同様に既定 10 ページの半開区間を返す。最後の区間はページ数で切り詰め、加算の整数オーバーフローも避ける。
+- 25 ページ・別ビューを持つ合成 manifest、無効なページと範囲、サイズ 1〜30 の全ページを確認。`moon test segment` は js、wasm-gc、native でそれぞれ 3/3 成功し、上流 `go test ./segment` も成功した。
+- この API は範囲の計画のみで、鍵の検証、権限確認、パーツの抽出、セグメントの書き出しと ECDH 封印、HTTP 応答は行わない。thumbnail API も未着手のため Issue は open のまま。上流の現行 thumbnail API は任意サイズ指定で、4 サイズ固定という上記受け入れ条件は要見直し。

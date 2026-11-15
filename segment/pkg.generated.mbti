@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/segment"
+
+import {
+  "f4ah6o/bdf/core",
+}
+
+// Values
+pub const DEFAULT_PAGES : Int32 = 10
+
+pub fn plan(@core.Manifest, Int32, view? : String, have? : Array[@core.Segment], pages? : Int32) -> @core.Segment raise SegmentRequestError
+
+// Errors
+pub suberror SegmentRequestError {
+  InvalidRequest(String)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits
