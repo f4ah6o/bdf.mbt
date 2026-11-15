@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-12
-Updated: 2026-11-13
+Updated: 2026-11-15
 Branch: fix/20261112-docx-mark-rpr
 
 ## 概要
