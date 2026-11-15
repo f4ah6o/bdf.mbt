@@ -2503,6 +2503,8 @@ fn docx_note_map(
   part : String,
   rel_type : String,
   note_name : String,
+  styles : DocxStyles,
+  warnings : Array[String],
 ) -> Map[String, Array[String]] raise {
   let notes : Map[String, Array[String]] = Map([])
   match docx_package.relationship_of_type(part, rel_type) {
@@ -2525,6 +2527,23 @@ fn docx_note_map(
         for paragraph in child.children {
           if paragraph.name() != "p" {
             continue
+          }
+          // Notes still use plain text rather than the paragraph layout model.
+          // Resolve the style chain as well as direct numPr to detect labels
+          // that this fallback will omit, without rejecting unsupported notes.
+          let numbered = try {
+            let (_, props) = styles.resolve_paragraph(paragraph.child("pPr"))
+            props.number_id != "" && props.number_id != "0"
+          } catch {
+            _ => {
+              let direct = docx_style_child(paragraph.child("pPr"), "numPr")
+              let id = docx_style_value(docx_style_child(direct, "numId"))
+              id != "" && id != "0"
+            }
+          }
+          let warning = "DOCX " + note_name + " list labels are not rendered"
+          if numbered && !warnings.contains(warning) {
+            warnings.push(warning)
           }
           let text = StringBuilder()
           fn collect(node : DocxXmlNode) -> Unit {
@@ -2694,8 +2713,12 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       }
     }
   }
-  let footnotes = docx_note_map(docx_package, part, "/footnotes", "footnote")
-  let endnotes = docx_note_map(docx_package, part, "/endnotes", "endnote")
+  let footnotes = docx_note_map(
+    docx_package, part, "/footnotes", "footnote", styles, warnings,
+  )
+  let endnotes = docx_note_map(
+    docx_package, part, "/endnotes", "endnote", styles, warnings,
+  )
   let bookmark_text : Map[String, String] = {}
   for name, text in walker.bookmarks {
     bookmark_text[name] = text.to_string()

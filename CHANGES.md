@@ -125,6 +125,10 @@
 
 ### Changed
 
+- DOCX conversion warns when a footnote or endnote paragraph has a list
+  label that its plain-text note renderer cannot draw. Paragraph text remains
+  available; nested note content and all unsupported style cases may not be detected.
+
 - XLSX conversion with a supplied font now uses that face's line metrics
   for default rows and ordinary automatic row sizing, and its glyph advances
   for plain wrapped text, plain shrink-to-fit text and numeric width fitting.
