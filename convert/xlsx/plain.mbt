@@ -3045,6 +3045,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let color_cache : Map[Int32, UInt32] = Map([])
   let border_cache : Map[Int32, (@sheet.GridCellBorder, Array[XlsxRgb])] = Map([])
   let fill_cache : Map[String, String] = Map([])
+  let supplied_face = font
   for row in rows {
     if row.style >= 0 {
       let (fill, border) = xlsx_check_base_style(styles, row.style)
@@ -3348,7 +3349,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
               available,
             )
           } else {
-            xlsx_plain_shrink_scale(text, available, drawn_size)
+            xlsx_plain_shrink_scale(text, available, drawn_size, supplied_face)
           }
           if scale != 1.0 {
             let columns = match shrink_scales.get(row.index) {
@@ -3392,7 +3393,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
           }
           let mut width = 0.0
           for c in text {
-            width += @sheet.sized_fallback_advance(c, false, drawn_size)
+            width += xlsx_fitted_advance(c, false, drawn_size, supplied_face)
           }
           // Gap pieces advance without drawing and a fill piece expands;
           // both count toward the width the text asks for.
@@ -3402,14 +3403,14 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
           for piece in formatted.pieces {
             if piece.kind == 1 {
               for c in piece.text {
-                extra_width += @sheet.sized_fallback_advance(c, false, drawn_size)
+                extra_width += xlsx_fitted_advance(c, false, drawn_size, supplied_face)
               }
               item_index += piece.text.length()
             } else if piece.kind == 2 {
               if fill_index < 0 {
                 fill_index = item_index
               }
-              extra_width += @sheet.sized_fallback_advance(' ', false, drawn_size)
+              extra_width += xlsx_fitted_advance(' ', false, drawn_size, supplied_face)
             } else {
               item_index += piece.text.length()
             }
@@ -3420,15 +3421,13 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
             width + extra_width > cell_width - 3.75 - indent + 0.01 {
             let available = Double::max(cell_width - 3.75 - indent, 0.0)
             text = if formatted.general {
-              xlsx_fit_plain_number(cell.number, available, drawn_size)
+              xlsx_fit_plain_number(cell.number, available, drawn_size, supplied_face)
             } else {
-              let hash_width = @sheet.sized_fallback_advance(
-                '#', false, drawn_size,
-              )
+              let hash_width = xlsx_hash_advance(drawn_size, supplied_face)
               let hashes = (available / hash_width).to_int()
               if fill_index >= 0 && hashes > 0 {
-                let space_width = @sheet.sized_fallback_advance(
-                  ' ', false, drawn_size,
+                let space_width = xlsx_fitted_advance(
+                  ' ', false, drawn_size, supplied_face,
                 )
                 let fills = ((available - hashes.to_double() * hash_width) /
                   Double::max(space_width, 0.01)).to_int()
@@ -4759,7 +4758,7 @@ fn xlsx_plain_fitted_rows(
                 width,
               )
             } else {
-              xlsx_plain_shrink_scale(formatted.text(), width, drawn_size)
+              xlsx_plain_shrink_scale(formatted.text(), width, drawn_size, font)
             }
             let fallback = match layout_base_sizes.get(row.index) {
               Some(values) => values.get(cell.column).unwrap_or(size)
@@ -4831,6 +4830,7 @@ fn xlsx_plain_shrink_scale(
   text : String,
   available : Double,
   size : Double,
+  font : @sfnt.Font?,
 ) -> Double {
   let mut width = 0.0
   let mut shown = 0
@@ -4842,7 +4842,7 @@ fn xlsx_plain_shrink_scale(
       if ch.to_int() < 0x20 {
         continue
       }
-      width += @sheet.sized_fallback_advance(ch, false, size)
+      width += xlsx_fitted_advance(ch, false, size, font)
       shown += 1
     }
     if shown >= 1024 {
@@ -5060,6 +5060,7 @@ fn xlsx_fit_plain_number(
   value : Double,
   available : Double,
   size : Double,
+  font : @sfnt.Font?,
 ) -> String {
   for n = 10; n >= 1; n = n - 1 {
     let candidate = xlsx_format_general(value, n)
@@ -5068,15 +5069,26 @@ fn xlsx_fit_plain_number(
     }
     let mut width = 0.0
     for c in candidate {
-      width += @sheet.sized_fallback_advance(c, false, size)
+      width += xlsx_fitted_advance(c, false, size, font)
     }
     if width <= available + 0.01 {
       return candidate
     }
   }
   let n = (available /
-  Double::max(@sheet.sized_fallback_advance('#', false, size), 0.01)).to_int()
+  xlsx_hash_advance(size, font)).to_int()
   "#".repeat(n)
+}
+
+///|
+// A zero-width glyph must not amplify a fitted number into an enormous string.
+fn xlsx_hash_advance(size : Double, font : @sfnt.Font?) -> Double {
+  let width = xlsx_fitted_advance('#', false, size, font)
+  if width > 0.01 {
+    width
+  } else {
+    Double::max(@sheet.sized_fallback_advance('#', false, size), 0.01)
+  }
 }
 
 ///|

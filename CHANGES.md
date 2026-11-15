@@ -119,9 +119,10 @@
 
 - XLSX conversion with a supplied font now uses that face's line metrics
   for default rows and ordinary automatic row sizing, and its glyph advances
-  for plain wrapped text. Explicit row heights remain authoritative. Varying
-  rich text still uses estimated metrics, and shrink-to-fit width measurement
-  remains estimated; no-font conversion keeps its previous estimate path.
+  for plain wrapped text, plain shrink-to-fit text and numeric width fitting.
+  Explicit row heights remain authoritative. Varying rich text and rich-run
+  shrink-to-fit still use estimated metrics; no-font conversion keeps its
+  previous estimate path.
 - XLSX sheet rendering uses the supplied face's positive descent for baseline
   placement, keeping multiline spacing and clipping consistent with the
   font's ascent and descent.
