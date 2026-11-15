@@ -221,5 +221,5 @@ fn encode_code128(
   for _ in 0..<margin {
     modules.push(b'\x00')
   }
-  { text, modules: Bytes::from_array(modules), }
+  { text, modules: Bytes::from_array(modules), format: if gs1 { "gs1-128" } else { "code128" }, quiet, }
 }

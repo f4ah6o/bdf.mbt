@@ -23,9 +23,13 @@ pub suberror BarcodeError {
 pub struct Symbol {
   text : String
   modules : Bytes
+  format : String
+  quiet : Int32
 }
 pub fn Symbol::at(Self, Int32, Int32) -> Bool
+pub fn Symbol::fill(Self, @core.ObjectBuilder, Float, Float, Float, Float) -> Unit raise
 pub fn Symbol::height(Self) -> Int32
+pub fn Symbol::mark(Self, Float, Float, Float, Float) -> String raise BarcodeError
 pub fn Symbol::object(Self, Float, Float) -> @core.ObjectBuilder raise
 pub fn Symbol::path(Self, Float, Float, Float, Float) -> @core.Path raise BarcodeError
 pub fn Symbol::rects(Self) -> Array[(Int32, Int32, Int32, Int32)]

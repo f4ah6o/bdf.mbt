@@ -17,6 +17,8 @@ pub suberror BarcodeError {
 pub struct Symbol {
   text : String
   modules : Bytes
+  format : String
+  quiet : Int32
 }
 
 ///|
@@ -226,5 +228,5 @@ pub fn encode(
       dark = !dark
     }
   }
-  { text: payload, modules: Bytes::from_array(modules), }
+  { text: payload, modules: Bytes::from_array(modules), format: "code39", quiet, }
 }

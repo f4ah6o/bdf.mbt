@@ -59,5 +59,14 @@ fn encode_itf(
     }
     cursor += width
   }
-  { text: String::from_array(digits), modules: Bytes::from_array(modules), }
+  {
+    text: String::from_array(digits),
+    modules: Bytes::from_array(modules),
+    format: if itf14 {
+      "itf14"
+    } else {
+      "itf"
+    },
+    quiet,
+  }
 }

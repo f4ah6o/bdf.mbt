@@ -18,14 +18,13 @@ pub fn Symbol::rects(self : Symbol) -> Array[(Int32, Int32, Int32, Int32)] {
 }
 
 ///|
-/// Convert dark modules to a BDF path within the requested finite box.
-pub fn Symbol::path(
+fn Symbol::module_width(
   self : Symbol,
   x : Float,
   y : Float,
   width : Float,
   height : Float,
-) -> @core.Path raise BarcodeError {
+) -> Float raise BarcodeError {
   if x.is_nan() ||
     x.is_inf() ||
     y.is_nan() ||
@@ -42,12 +41,25 @@ pub fn Symbol::path(
     height < 0.0F {
     raise BarcodeError("barcode: invalid drawing box")
   }
-  let verbs : Array[Byte] = []
-  let coords : Array[Double] = []
   let unit = width / Float::from_double(self.width().to_double())
   if width > 0.0F && unit == 0.0F {
     raise BarcodeError("barcode: module width underflows")
   }
+  unit
+}
+
+///|
+/// Convert dark modules to a BDF path within the requested finite box.
+pub fn Symbol::path(
+  self : Symbol,
+  x : Float,
+  y : Float,
+  width : Float,
+  height : Float,
+) -> @core.Path raise BarcodeError {
+  let unit = self.module_width(x, y, width, height)
+  let verbs : Array[Byte] = []
+  let coords : Array[Double] = []
   for rect in self.rects() {
     verbs.push(5)
     let (left, _, span, _) = rect

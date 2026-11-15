@@ -111,5 +111,10 @@ fn encode_ean(
     }
     cursor += width
   }
-  { text: String::from_array(code), modules: Bytes::from_array(modules), }
+  {
+    text: String::from_array(code),
+    modules: Bytes::from_array(modules),
+    format,
+    quiet,
+  }
 }

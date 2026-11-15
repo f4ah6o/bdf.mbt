@@ -87,3 +87,9 @@ QR（`moon-qrcode` で既に実装済み）。
 - `moon test image/barcode` は js / wasm-gc / native の各ターゲットで 17 件成功。`moon info image/barcode --target js` で公開型の差分はなかった。
 - GS1 の括弧付き識別子は構文と空データを検査するが、上流と同様にすべての AI の桁数や内容を検証しない。
 - EAN / UPC の可読数字、barcode MARK、rowenc、および `form/pdfme` の共通化は未実装のため Issue は open に保つ。
+
+## 2026-11-15 BARCODE MARK スライス
+
+- 対応済み各形式の symbol に MARK payload と、既存 object への MARK + fill path を追加した。EAN / UPC は現状の bars-only 描画に合わせて `noText: true` とし、テキストが JSON で含まれることを明示する。
+- `moon test image/barcode` は js / wasm-gc / native 各 20 件成功。全形式の正規化した kind / text、quiet、EAN の noText、MARK とパスの命令順、不正な矩形での object 非変更を検証した。
+- MARK の読み取り・再生成、EAN / UPC の可読数字、rowenc、`form/pdfme` 共通化は残るため、この Issue は open のままとする。

@@ -5,7 +5,7 @@ ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
 upstream `image/barcode`. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
 scalable BDF drawing; the bounds include the quiet zone. Other symbologies,
-barcode MARK metadata, the PNG/TIFF row writer, and use by `form/pdfme` are
+the PNG/TIFF row writer, MARK parsing, and use by `form/pdfme` are
 not implemented here. The PDFMe barcode path and its input rules are unchanged.
 
 For Code 39, `quiet=0` uses ten quiet modules at each side, a negative value
@@ -35,6 +35,13 @@ is rejected. Their standard quiet zones differ by format; an explicit positive
 `quiet` overrides both sides and is capped at 64. Unlike upstream's default
 EAN/UPC drawings, these BDF paths and objects do **not** include human-readable
 digits. Applications that need those digits must draw them separately.
+
+`Symbol::mark` returns a BDF BARCODE mark payload and `Symbol::fill` adds
+that mark followed by a filled path to an existing object, using its current
+fill color. The mark contains the encoded text as plain JSON. EAN/UPC marks
+set `noText: true` because their current paths omit the readable digits.
+`Symbol::object` continues to create a drawing without a mark, matching the
+upstream object helper. A marked box must have positive width and height.
 
 Drawing coordinates and dimensions must be finite; negative dimensions are
 rejected (upstream permits them), while zero dimensions produce a degenerate

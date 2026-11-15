@@ -4,6 +4,9 @@
 
 ### Added
 
+- Barcode symbols can emit a BDF BARCODE mark and draw the marked bars into
+  an existing object. EAN/UPC marks identify the current bars-only rendering.
+
 - Code 128 and GS1-128 barcodes support ASCII, automatic code-set switching,
   check characters and GS1 group separators in `image/barcode`.
 
