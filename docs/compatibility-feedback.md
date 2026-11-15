@@ -89,7 +89,11 @@ elements against three in the current build. Neither is reproduced here:
 the eight DOCX fixtures (the only count difference is the documented
 `docx/basic#scroll` strip count, upstream 2 against 1). The JWW investigation compared four synthetic edge cases with upstream and
 found matching text indexes; the original downstream input remains unavailable.
-See `issues/done/20261110-jww-text-index-sample.md` and the open DOCX
+A synthetic three-page DOCX with one internal link also produces three page
+frames and four elements matching `[data-bdf-page]` in the MoonBit Viewer
+for both converters. The original report did not identify its selector or
+input, so this example does not establish its cause. See
+`issues/done/20261110-jww-text-index-sample.md` and the open DOCX
 investigation, `issues/open/20261110-docx-page-count-sample.md`.
 
 What is reproducible at this commit:

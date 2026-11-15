@@ -121,3 +121,16 @@ table-style base, first/last row/column, banded and corner-cell parts
 scroll strip counts (the approximate metrics make the basic fixture 1 strip
 where upstream makes 2; the other fixtures match). The native converter Worker
 advertises the `docx` format.
+
+## Page-count selector fixture
+
+`fixtures/page-count-link.docx` is a synthetic DOCX with three pages and one
+internal link to page 3. It contains no third-party content. Generate its deterministic bytes with
+`python3 compat/docx/generate-page-count-fixture.py --write`, or verify them
+with the same command without `--write`. Its SHA-256 is
+`40240c01745b453ac80e331421a3763f59569d77aed97658f43f82fd7a25f07a`.
+
+After building `browser`, `native_converter_worker` and `render_worker` for
+JavaScript, run `node compat/docx/page-count-test.mjs`. It converts the file
+with upstream and MoonBit, then opens each result in the MoonBit Viewer and
+checks the BDF count, page frames and internal-link anchors separately.
