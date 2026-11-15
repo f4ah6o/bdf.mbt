@@ -4,6 +4,11 @@
 
 ### Added
 
+- PDF export writes opaque axial and radial gradient fills as PDF shading
+  patterns when their stops include both endpoints and remain distinct at PDF
+  numeric precision.
+  Other gradient fills still fall back to a solid color with a warning.
+
 - `image/rowenc` streams RGBA, grayscale and bilevel rows to PNG or an
   uncompressed TIFF sink without retaining the entire image. PNG supports
   compression levels 1–9 and converts premultiplied RGBA to straight alpha.
@@ -158,6 +163,9 @@
   frame's FIGURE.
 
 ### Fixed
+
+- PDF export restores the saved graphics state after nested drawing, so
+  transparency and other settings do not leak into later objects.
 
 - Cancelling a lazy page mount now releases its host without clearing a newer
   mount that has replaced it.

@@ -86,7 +86,9 @@ fn ContentState::op(self : ContentState, text : String) -> Unit {
 
 ///|
 fn ContentState::save(self : ContentState) -> Unit {
-  self.stack.push(self.gs)
+  // The graphics state has mutable fields; saving its reference would let
+  // changes inside the scope leak into our state after the PDF Q operator.
+  self.stack.push({ ..self.gs, })
   self.op("q")
 }
 
@@ -403,6 +405,29 @@ fn stroke_solid(state : ContentState, color : Int32, path : String) -> Unit {
 }
 
 ///|
+fn fill_gradient(
+  state : ContentState,
+  paint : @core.Paint,
+  path : String,
+  rule : String,
+) -> Bool {
+  let name = state.resources.paint(paint, state.gs.matrix)
+  if name == "" {
+    return false
+  }
+  state.op("q")
+  if state.gs.alpha < 0.999 {
+    state.op("/" + state.resources.alpha_gs(state.gs.alpha) + " gs")
+  }
+  state.op("/Pattern cs")
+  state.op("/" + name + " scn")
+  state.out.write_string(path)
+  state.op(rule)
+  state.op("Q")
+  true
+}
+
+///|
 fn fill_path(
   state : ContentState,
   resources : @core.ObjectResources,
@@ -417,6 +442,11 @@ fn fill_path(
     }
   }
   let paint = state.gs.fill_paint
+  if paint is Some(p) && p >= 0 && p < resources.paints.length() {
+    if fill_gradient(state, resources.paints[p], path, if rule == 1 { "f*" } else { "f" }) {
+      return
+    }
+  }
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
     match resources.paints[p] {
       @core.Gradient(_, _, _) =>
@@ -450,6 +480,11 @@ fn fill_rect(
 ) -> Unit {
   let path = num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n"
   let paint = state.gs.fill_paint
+  if paint is Some(p) && p >= 0 && p < resources.paints.length() {
+    if fill_gradient(state, resources.paints[p], path, "f") {
+      return
+    }
+  }
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
     match resources.paints[p] {
       @core.Gradient(_, _, _) =>

@@ -297,9 +297,9 @@ if (!installed) {
       JSON.stringify(result.warnings));
   });
 
-  test("exportPdf preserves warnings for omitted images and approximated gradients", async () => {
+  test("exportPdf preserves warnings for omitted image features", async () => {
     for (const [file, expected] of [
-      ["compat/visual/fixture.bdf", ["an image is omitted", "gradients are approximated with a solid colour"]],
+      ["compat/visual/fixture.bdf", ["an image is omitted"]],
       ["compat/continuous/svg.bdf", ["an image is omitted", "a cropped image is omitted"]],
       ["plugin/test/fixtures/pdf-warnings.bdf", ["a shadow is omitted", "an image filter is omitted"]],
     ]) {
@@ -309,6 +309,13 @@ if (!installed) {
         assert.ok(result.warnings.includes(warning), `${file}: missing ${warning}: ${JSON.stringify(result.warnings)}`);
       }
     }
+  });
+
+  test("exportPdf writes the fixture's opaque gradient as a PDF shading", async () => {
+    const bdf = new Uint8Array(await readFile(resolve(root, "compat/visual/fixture.bdf")));
+    const result = await exportPdf(bdf);
+    assert.ok(new TextDecoder("latin1").decode(result.bytes).includes("/ShadingType 2"));
+    assert.ok(!result.warnings.includes("gradients are approximated with a solid colour"));
   });
 
   test("exportPdf accepts the reserved compress option", async () => {
