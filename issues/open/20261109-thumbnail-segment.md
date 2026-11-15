@@ -4,7 +4,7 @@ Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/20261116-segment-planning
+Branch: feat/20261116-segment-writing
 
 ## 概要
 
@@ -60,3 +60,9 @@ HTTP サーバ本体（`print/server` とは別）。
 - `segment.plan` は manifest 内のビュー、要求ページ、既取得 `have` 範囲を検証し、上流 `segment.Handler.segment` と同様に既定 10 ページの半開区間を返す。最後の区間はページ数で切り詰め、加算の整数オーバーフローも避ける。
 - 25 ページ・別ビューを持つ合成 manifest、無効なページと範囲、サイズ 1〜30 の全ページを確認。`moon test segment` は js、wasm-gc、native でそれぞれ 3/3 成功し、上流 `go test ./segment` も成功した。
 - この API は範囲の計画のみで、鍵の検証、権限確認、パーツの抽出、セグメントの書き出しと ECDH 封印、HTTP 応答は行わない。thumbnail API も未着手のため Issue は open のまま。上流の現行 thumbnail API は任意サイズ指定で、4 サイズ固定という上記受け入れ条件は要見直し。
+
+## 2026-11-16 セグメントの組み立て
+
+- `segment.write_unsealed` は選択されたページだけのレイヤーと依存するオブジェクト・画像・フォント・外部パスを保持し、`have` に含まれるページの共有依存を省いて、テキスト索引を外した BDF を作る。残りのページ・ビューの寸法は維持する。ソース全パーツを検証するため、未選択パーツが壊れている場合も拒否する。
+- 上流 `a5e4d7a` が生成した 7 ページ文書を使い、`have` あり・なしのページ構造と保存パーツを上流出力と比較した。欠落依存・破損データ・範囲外やシートの拒否も確認。`core.prepare_sealing` で結果を封印準備できるが、鍵の生成・ECDH 封印と HTTP は未実装。
+- `moon test segment` は js、wasm-gc、native で各 8/8 成功。thumbnail も残るため Issue は open のまま。

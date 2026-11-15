@@ -5,8 +5,9 @@
 ### Added
 
 - `segment.plan` validates requested and previously held page ranges and
-  selects the aligned segment range. It plans only; it does not create, seal
-  or serve a segment.
+  selects the aligned segment range. `segment.write_unsealed` builds the
+  corresponding unencrypted segment and omits already held dependencies;
+  callers must seal and authorize it before serving.
 
 - PDF export writes opaque axial and radial gradient fills, including text,
   as PDF shading patterns when their stops include both endpoints and remain

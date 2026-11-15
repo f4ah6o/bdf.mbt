@@ -10,9 +10,15 @@ pub const DEFAULT_PAGES : Int32 = 10
 
 pub fn plan(@core.Manifest, Int32, view? : String, have? : Array[@core.Segment], pages? : Int32) -> @core.Segment raise SegmentRequestError
 
+pub fn write_unsealed(Bytes, @core.Segment, have? : Array[@core.Segment]) -> Bytes raise
+
 // Errors
 pub suberror SegmentRequestError {
   InvalidRequest(String)
+}
+
+pub suberror SegmentWriteError {
+  InvalidSegment(String)
 }
 
 // Types and methods
