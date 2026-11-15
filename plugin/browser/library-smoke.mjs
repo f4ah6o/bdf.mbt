@@ -25,6 +25,7 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { chromium } from "playwright";
+import { encodeDiagramDocument } from "../src/diagram-bdf.js";
 
 const root = resolve(import.meta.dirname, "../..");
 const args = process.argv.slice(2);
@@ -107,10 +108,21 @@ try {
   // tiles away, so a package that loses the render Worker, the client
   // method or the merged-cell fix fails the clipboard check below.
   const mergeB64 = readFileSync(resolve(root, "compat/sheet/merge.bdf")).toString("base64");
+  const pageFixture = await encodeDiagramDocument({
+    source: "package-selection-smoke", title: "Selection smoke",
+    pages: Array.from({ length: 6 }, (_, index) => ({
+      width: 240, height: 320,
+      primitives: ["alpha", "beta"].map((word, n) => ({
+        kind: "text", x: 20, y: 48 + n * 48,
+        text: `Page ${String(index).padStart(2, "0")} ${word}`, fontSize: 16,
+      })),
+    })),
+  });
+  const pageB64 = Buffer.from(pageFixture).toString("base64");
   const formTemplateB64 = readFileSync(resolve(root, "site/form/samples/form-pages.docx")).toString("base64");
   const formValues = readFileSync(resolve(root, "site/form/samples/form-pages.json"), "utf8");
 
-  const result = await page.evaluate(async ({ base, relative, emittedWorkerUrl, fontB64, mergeB64, formTemplateB64, formValues }) => {
+  const result = await page.evaluate(async ({ base, relative, emittedWorkerUrl, fontB64, mergeB64, pageB64, formTemplateB64, formValues }) => {
     // The shipped client from the installed package's root export — the exact
     // surface the README documents. @bdfkit/core is not part of the recipe;
     // it is used here only to verify the returned BDF bytes' shape.
@@ -291,7 +303,7 @@ try {
     //    ship in the installed dist. Far Y1 sits inside the A1:Z1 merge whose
     //    anchor is seven tiles away, so the clipboard answer proves both the
     //    client method and the merged-cell tile-table resolution arrived.
-    const { bdf_render_worker_client } = await import(`/${relative}/dist/browser.js`);
+    const { bdf_render_worker_client, bdf_create_viewer } = await import(`/${relative}/dist/browser.js`);
     const sheetClient = bdf_render_worker_client(
       new Worker(`/${relative}/dist/workers/render_worker.js`, { type: "module" }),
     );
@@ -310,11 +322,122 @@ try {
     );
     sheetClient.terminate();
 
+    // Convert synthetic CSV using only the packaged native converter, then
+    // query its sheet view through the installed rendering Worker. This tests
+    // Unicode, embedded TSV separators and HTML escaping together.
+    const csv = new TextEncoder().encode('name,note\n日本語,"A&B <tag>"\n"line\nbreak","tab\there"\n');
+    const csvBdf = await nativeClient.convert(csv, { name: "selection.csv" });
+    const csvDoc = await BdfDocument.open(new BufferSource(csvBdf.bdf));
+    const csvSheet = csvDoc.manifest.views.find(view => view.kind === "sheet");
+    if (!csvSheet) throw new Error("CSV conversion did not produce a sheet view");
+    const csvClient = bdf_render_worker_client(new Worker(`/${relative}/dist/workers/render_worker.js`, { type: "module" }));
+    await csvClient.open({ kind: "buffer", buffer: csvBdf.bdf.buffer });
+    const csvCopy = await csvClient.sheetClipboard(csvSheet.id, { row0: 0, col0: 0, row1: 2, col1: 1 });
+    // Current BDF text extraction loses these embedded separators; keep the
+    // observed result explicit until the cell-value fidelity issue is fixed.
+    check("sheet: Unicode and current CSV separator behavior in TSV",
+      csvCopy.text === 'name\tnote\n日本語\tA&B <tag>\nline break\ttab here', JSON.stringify(csvCopy));
+    check("sheet: Unicode and escaped HTML",
+      csvCopy.html === '<meta charset="utf-8"><table><tr><th scope="col">name</th><th scope="col">note</th></tr><tr><td>日本語</td><td>A&amp;B &lt;tag&gt;</td></tr><tr><td>line break</td><td>tab here</td></tr></table>', csvCopy.html);
+    csvClient.terminate();
+
+    // Hold content for pages 2 and 3 after their rendering has begun. A
+    // complete copy must wait for their text even though canvases exist.
+    const host = document.createElement("div");
+    host.style.cssText = "width:480px;height:1100px;position:relative";
+    document.body.append(host);
+    const pageClient = bdf_render_worker_client(new Worker(`/${relative}/dist/workers/render_worker.js`, { type: "module" }));
+    const pending = [];
+    const renderer = new Proxy(pageClient, { get(target, name) {
+      const value = target[name];
+      if (name === "content") return (view, index) => {
+        const request = value.call(target, view, index);
+        return [2, 3].includes(Number(index)) ? new Promise(resolve => pending.push(resolve)).then(() => request) : request;
+      };
+      return typeof value === "function" ? value.bind(target) : value;
+    } });
+    const viewer = bdf_create_viewer(host, { renderer });
+    const events = [];
+    for (const kind of ["clipboarderror", "clipboardready"]) host.addEventListener(kind, () => events.push(kind));
+    const pageBytes = Uint8Array.from(atob(pageB64), ch => ch.charCodeAt(0));
+    await viewer.open({ kind: "buffer", buffer: pageBytes.buffer });
+    const wait = async (condition, message) => {
+      const started = performance.now();
+      while (!condition()) {
+        if (performance.now() - started > 20000) throw new Error(`package viewer timed out: ${message}`);
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+    };
+    const span = (index, text) => [...host.querySelectorAll(`[data-bdf-page="${index}"] [data-bdf-ordinal]`)].find(item => item.textContent === text);
+    await wait(() => span(0, "Page 00 alpha") && span(4, "Page 04 beta") && pending.length >= 2
+      && host.querySelector('[data-bdf-page="2"] canvas')?.width > 0, "endpoint text, page canvas and held intermediate pages");
+    const rendered = host.querySelector('[data-bdf-page="2"] canvas')?.width > 0;
+    const range = document.createRange();
+    range.setStart(span(0, "Page 00 alpha").firstChild, 0);
+    range.setEnd(span(4, "Page 04 beta").firstChild, "Page 04 beta".length);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const copy = () => {
+      const event = new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+      host.dispatchEvent(event);
+      return { prevented: event.defaultPrevented, text: event.clipboardData.getData("text/plain") };
+    };
+    const early = copy();
+    check("pages: canvas exists while intermediate text is unavailable", rendered && !span(2, "Page 02 alpha"));
+    check("pages: incomplete copy is refused", early.prevented && early.text === "" && events.includes("clipboarderror"), JSON.stringify({ early, events }));
+    pending.splice(0).forEach(resolve => resolve());
+    await wait(() => events.includes("clipboardready"), "clipboardready");
+    const complete = copy();
+    const expected = Array.from({ length: 5 }, (_, index) => `Page ${String(index).padStart(2, "0")} alpha Page ${String(index).padStart(2, "0")} beta`).join("\n\n");
+    check("pages: ready copy contains every page in order", complete.prevented && complete.text === expected, JSON.stringify(complete));
+    viewer.destroy();
+    pageClient.close();
+
+    // Regression for the previously reported successful PDF copy: build a
+    // minimal real PDF and convert it with the installed native converter.
+    const content = 'BT /F1 18 Tf 20 70 Td (PDF copy baseline) Tj ET\n';
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 120] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      `<< /Length ${content.length} >>\nstream\n${content}endstream`,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const [index, object] of objects.entries()) {
+      offsets.push(pdf.length);
+      pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    }
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    const pdfBdf = await nativeClient.convert(new TextEncoder().encode(pdf), { name: "copy.pdf" });
+    const pdfClient = bdf_render_worker_client(new Worker(`/${relative}/dist/workers/render_worker.js`, { type: "module" }));
+    const pdfViewer = bdf_create_viewer(host, { renderer: pdfClient });
+    await pdfViewer.open({ kind: "buffer", buffer: pdfBdf.bdf.buffer });
+    await wait(() => span(0, "PDF copy baseline"), "PDF text layer");
+    const pdfRange = document.createRange();
+    const pdfSpan = span(0, "PDF copy baseline");
+    pdfRange.selectNodeContents(pdfSpan);
+    getSelection().removeAllRanges();
+    getSelection().addRange(pdfRange);
+    document.dispatchEvent(new Event("selectionchange"));
+    const pdfCopy = copy();
+    check("pdf: converted PDF text copies through the installed viewer",
+      pdfCopy.prevented && pdfCopy.text === "PDF copy baseline", JSON.stringify(pdfCopy));
+    pdfViewer.destroy();
+    pdfClient.close();
+    host.remove();
+
     for (const client of [nativeClient, pluginClient, downstreamClient]) {
       client.terminate();
     }
     return outcomes;
-  }, { base, relative, emittedWorkerUrl, fontB64, mergeB64, formTemplateB64, formValues });
+  }, { base, relative, emittedWorkerUrl, fontB64, mergeB64, pageB64, formTemplateB64, formValues });
 
   for (const outcome of result) {
     console.log(`${outcome.ok ? "PASS" : "FAIL"} ${outcome.name}${outcome.ok || !outcome.detail ? "" : " :: " + outcome.detail}`);

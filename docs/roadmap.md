@@ -325,6 +325,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261115-moonbit-reserved-keywords` | — | done |
+| Local | `20261115-sheet-cell-copy-value-fidelity` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
@@ -334,7 +335,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
 | Follow-up | `20261112-pptx-internal-shape-links` | — | done |
-| Follow-up | `20261112-selection-clipboard-api` | — | open |
+| Follow-up | `20261112-selection-clipboard-api` | — | done |
 | Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
 | Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | open |
