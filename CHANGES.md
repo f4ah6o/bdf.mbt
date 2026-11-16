@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- HTML conversion decodes supported character references exactly once in text,
+  titles and image alternative text, preserving escaped references as literal text.
 - DOCX footnotes and endnotes now render numbered paragraphs with their list-level
   font, size, weight and color in both page and scroll views, including table
   cells. Notes retain their separate kind/ID and list counters follow first
