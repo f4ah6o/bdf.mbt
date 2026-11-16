@@ -99,7 +99,7 @@ fn docx_run_color(props : DocxRunProps) -> UInt32 {
   if props.auto_color {
     0x000000ffU
   } else {
-    ((props.color & 0x00ffffffU) << 8) | 0xffU
+    props.color
   }
 }
 

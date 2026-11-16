@@ -508,7 +508,7 @@ fn docx_layout_paragraph(
             notes.push((item.kind, item.text))
           }
           current.push({
-            kind: "text",
+            kind: item.kind,
             text: item.text,
             link: item.link,
             field_format: "",
@@ -1100,7 +1100,7 @@ fn docx_line_edges(line : DocxParaLine) -> (Char, Char) {
   let mut first = '\u{0}'
   let mut last = '\u{0}'
   for item in line.items {
-    if item.kind != "text" || item.text == "" {
+    if (item.kind != "text" && item.kind != "footnote" && item.kind != "endnote") || item.text == "" {
       continue
     }
     for c in item.text {
@@ -1301,7 +1301,7 @@ fn docx_emit_para_line(
     } else {
       item.advance
     }
-    if (item.kind == "text" || item.kind == "field") && text != "" {
+    if (item.kind == "text" || item.kind == "field" || item.kind == "footnote" || item.kind == "endnote") && text != "" {
       let mut tag = item.language
       if tag == doc_language {
         tag = ""
@@ -2266,7 +2266,7 @@ fn docx_story_part_height(
 priv struct DocxPageNote {
   kind : String
   id : String
-  lines : Array[String]
+  layout : DocxTableCellLayout
   height : Double
 }
 
@@ -3198,31 +3198,83 @@ fn docx_line_split(items : Array[DocxLineItem], available : Double) -> Int {
 }
 
 ///|
-fn docx_note_lines(
+fn docx_note_blocks(
   document : DocxTextDocument,
   kind : String,
   id : String,
-  width : Double,
-) -> Array[String] {
-  let source = if kind == "footnote" {
-    document.footnotes.get(id)
-  } else {
-    document.endnotes.get(id)
-  }
-  let note_lines = match source {
-    Some(value) => value
-    None => []
-  }
-  let out : Array[String] = []
+) -> Array[DocxBlock] {
   let mut first = true
-  for text in note_lines {
-    let prefix = if first { id + ". " } else { "" }
-    first = false
-    for wrapped in docx_wrap_note(prefix + text, width, 8.5) {
-      out.push(wrapped)
+  fn with_reference(blocks : Array[DocxBlock]) -> Array[DocxBlock] {
+    blocks.map(fn(block) {
+      match block {
+        DocxParaBlock(paragraph) => {
+          let is_first = first
+          first = false
+          let items : Array[DocxTextItem] = []
+          let reference = docx_default_run_props()
+          reference.size = 8.5
+          let has_marker = paragraph.items.any(fn(item) {
+            item.kind == "note-marker"
+          })
+          if is_first && !has_marker {
+            for ch in id + ". " {
+              docx_text_push(items, "char", ch.to_string(), reference)
+            }
+          }
+          for item in paragraph.items {
+            if item.kind == "note-marker" {
+              for ch in id {
+                items.push({ ..item, kind: "char", text: ch.to_string(), })
+              }
+            } else {
+              items.push(item)
+            }
+          }
+          DocxParaBlock({ ..paragraph, items, })
+        }
+        DocxTableBlock(table) =>
+          DocxTableBlock({
+            ..table,
+            rows: table.rows.map(fn(row) {
+              {
+                ..row,
+                cells: row.cells.map(fn(cell) {
+                  { ..cell, blocks: with_reference(cell.blocks), }
+                }),
+              }
+            }),
+          })
+      }
+    })
+  }
+  match document.note_stories.get(kind + ":" + id) {
+    Some(story) => with_reference(story.blocks)
+    None => {
+      let source = if kind == "footnote" {
+        document.footnotes.get(id)
+      } else {
+        document.endnotes.get(id)
+      }
+      let blocks : Array[DocxBlock] = []
+      for text in source.unwrap_or([]) {
+        let mark = docx_default_run_props()
+        mark.size = 8.5
+        let items : Array[DocxTextItem] = []
+        for ch in text {
+          docx_text_push(items, "char", ch.to_string(), mark)
+        }
+        blocks.push(
+          DocxParaBlock({
+            props: docx_default_paragraph_props(),
+            mark,
+            items,
+            section_index: 0,
+          }),
+        )
+      }
+      with_reference(blocks)
     }
   }
-  out
 }
 
 ///|
@@ -3233,10 +3285,26 @@ fn docx_flow_add_note(flow : DocxFlow, kind : String, id : String) -> Unit {
     }
   }
   let width = Double::max(flow.width, 36.0)
-  let lines = docx_note_lines(flow.document, kind, id, width)
-  let height = 4.0 + lines.length().to_double() * 10.2
+  let (blocks, content_height, _) = docx_layout_cell_blocks(
+    docx_note_blocks(flow.document, kind, id),
+    width,
+    0.0,
+  )
+  let layout : DocxTableCellLayout = {
+    x: 0.0,
+    w: width,
+    height: content_height,
+    valign: "top",
+    mar_top: 0.0,
+    mar_left: 0.0,
+    mar_bottom: 0.0,
+    mar_right: 0.0,
+    blocks,
+    notes: [],
+  }
+  let height = 4.0 + content_height
   flow.note_height += height
-  flow.page_notes.push({ kind, id, lines, height, })
+  flow.page_notes.push({ kind, id, layout, height, })
 }
 
 ///|
@@ -3256,33 +3324,35 @@ fn docx_flow_emit_notes(flow : DocxFlow) -> Unit raise {
     Float::from_double(width),
     0.5F,
   )
-  let font_key = "sans-serif|400|0"
-  let font = match flow.body_fonts.get(font_key) {
-    Some(value) => value
-    None => {
-      let value = flow.body.add_font({
-        hash: None,
-        family: "sans-serif",
-        weight: 400,
-        style: 0,
-      })
-      flow.body_fonts[font_key] = value
-      value
-    }
-  }
-  flow.body.font(font, 8.5F)
-  flow.body.fill_color(0x000000ffU)
   for note in flow.page_notes {
     y += 4.0
-    for text in note.lines {
-      flow.body.fill_text(
-        text,
-        Float::from_double(flow.x0),
-        Float::from_double(y + 8.5),
-        Float::from_double(width),
-      )
-      y += 10.2
+    let part = match flow.document.note_stories.get(note.kind + ":" + note.id) {
+      Some(story) => story.part
+      None => flow.document.part
     }
+    let ctx : DocxEmitContext = {
+      object: flow.body,
+      writer: flow.writer,
+      docx_package: flow.docx_package,
+      part,
+      fonts: flow.body_fonts,
+      warnings: flow.warnings,
+      bookmark_pages: flow.bookmark_pages,
+      view_pages: flow.view_pages,
+      field_value: fn(typ, format) { docx_flow_field_value(flow, typ, format) },
+      doc_language: flow.document.language,
+      language: flow.language,
+    }
+    docx_emit_table_lines(
+      ctx,
+      note.layout,
+      flow.x0,
+      y,
+      0.0,
+      note.layout.height,
+      false,
+    )
+    y += note.layout.height
   }
 }
 
@@ -3699,6 +3769,29 @@ fn docx_flow_emit_paragraph(
   let mut emitted = false
   let mut previous_last = '\u{0}'
   fn emit(line : DocxParaLine, x : Double, available : Double) -> Unit raise {
+    // Bind notes to the final emitted fragment, not the whole paragraph:
+    // explicit breaks, natural pagination and float wrapping can split it.
+    let old_x0 = flow.x0
+    let notes : Array[(String, String)] = []
+    let mut additional = 0.0
+    for item in line.items {
+      if item.kind == "footnote" || item.kind == "endnote" {
+        let note = (item.kind, item.text)
+        if !notes.contains(note) {
+          notes.push(note)
+          if !flow.page_notes.any(fn(existing) { existing.kind == note.0 && existing.id == note.1 }) {
+            let (_, height, _) = docx_layout_cell_blocks(docx_note_blocks(flow.document, note.0, note.1), flow.width, 0.0)
+            additional += 4.0 + height
+          }
+        }
+      }
+    }
+    if !notes.is_empty() {
+      docx_flow_ensure(flow, line.height + additional)
+      for note in notes { docx_flow_add_note(flow, note.0, note.1) }
+    }
+    let x = x + flow.x0 - old_x0
+
     for item in line.items {
       if item.kind == "bookmark" {
         flow.bookmark_pages[item.text] = {
@@ -3947,9 +4040,6 @@ fn docx_flow_emit_paragraph(
     docx_flow_new_page(flow)
   } else if layout.trailing_break == "column" {
     docx_flow_next_column(flow)
-  }
-  for note in layout.notes {
-    docx_flow_add_note(flow, note.0, note.1)
   }
   if docx_para_after(props) > 0.0 {
     flow.y += docx_para_after(props)
