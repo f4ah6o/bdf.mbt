@@ -28,8 +28,8 @@ fn article_excluded(tag : String, attrs : String) -> Bool {
     "script", "style", "nav", "aside", "footer", "form", "button", "input", "select",
     "textarea", "template",
   ].contains(tag) ||
-  html_attr(attrs, "aria-hidden").to_lower() == "true" ||
-  html_attr(attrs, "role").to_lower() == "navigation"
+  article_attr(attrs, "aria-hidden").to_lower() == "true" ||
+  article_attr(attrs, "role").to_lower() == "navigation"
 }
 
 ///|
@@ -157,7 +157,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       }
       let parent = stack[stack.length() - 1]
       let attrs = token.to_lower()
-      let hint = html_attr(attrs, "class") + " " + html_attr(attrs, "id")
+      let hint = article_attr(attrs, "class") + " " + article_attr(attrs, "id")
       let words = hint
         .replace(old="-", new=" ")
         .replace(old="_", new=" ")
@@ -173,7 +173,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
           "related", "menu", "nav", "footer", "ad", "ads",
         ].contains(s.to_string())
       })
-      let style = html_attr(attrs, "style")
+      let style = article_attr(attrs, "style")
         .replace(old=" ", new="")
         .replace(old="\t", new="")
         .replace(old="\n", new="")
@@ -345,9 +345,9 @@ fn article_source(source : String, mode : String) -> (String, Bool) {
 }
 
 ///|
-// Attribute-name parsing avoids treating quoted text (title="hidden") as a
-// boolean attribute. Values and duplicate semantics are not decoded here.
-fn article_has_attribute(token : String, wanted : String) -> Bool {
+// Scan actual attribute names, not substrings inside quoted values. HTML
+// allows quoted, unquoted and boolean attributes; first duplicates win.
+fn article_attribute(token : String, wanted : String) -> String? {
   let chars = token.to_array()
   let mut i = 0
   while i < chars.length() && !article_space(chars[i]) {
@@ -364,15 +364,14 @@ fn article_has_attribute(token : String, wanted : String) -> Bool {
           chars[i] != '/' {
       i += 1
     }
-    if String::from_array(chars[start:i]) == wanted {
-      return true
-    }
+    let name = String::from_array(chars[start:i]).to_lower()
     if i == start && i < chars.length() && chars[i] != '=' {
       i += 1
     }
     while i < chars.length() && article_space(chars[i]) {
       i += 1
     }
+    let mut value = ""
     if i < chars.length() && chars[i] == '=' {
       i += 1
       while i < chars.length() && article_space(chars[i]) {
@@ -381,18 +380,35 @@ fn article_has_attribute(token : String, wanted : String) -> Bool {
       if i < chars.length() && (chars[i] == '\'' || chars[i] == '"') {
         let quote = chars[i]
         i += 1
+        let value_start = i
         while i < chars.length() && chars[i] != quote {
           i += 1
         }
+        value = String::from_array(chars[value_start:i])
         if i < chars.length() {
           i += 1
         }
       } else {
+        let value_start = i
         while i < chars.length() && !article_space(chars[i]) {
           i += 1
         }
+        value = String::from_array(chars[value_start:i])
       }
     }
+    if name == wanted {
+      return Some(value)
+    }
   }
-  false
+  None
+}
+
+///|
+fn article_attr(token : String, name : String) -> String {
+  article_attribute(token, name).unwrap_or("")
+}
+
+///|
+fn article_has_attribute(token : String, name : String) -> Bool {
+  article_attribute(token, name).is_some()
 }

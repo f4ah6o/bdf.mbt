@@ -194,3 +194,46 @@ test "boolean hidden detection ignores quoted values" {
   )
   assert_false(article_has_attribute("article data-hidden=true", "hidden"))
 }
+
+///|
+test "review unquoted content boundary retains whole article" {
+  let prose = "This is important article text with enough letters. ".repeat(10)
+  let source = "<html><body><nav>Menu</nav><div class=content><h1>Heading</h1><p>Introduction</p><div>" +
+    ("<p>" + prose + "</p>").repeat(12) +
+    "</div><p>Conclusion</p></div></body></html>"
+  let (selected, _) = article_source(source, "auto")
+  assert_true(selected.contains("Introduction"))
+  assert_true(selected.contains("Conclusion"))
+}
+
+///|
+test "review unquoted hidden cannot discard visible article" {
+  let prose = "This is important article text with enough letters. ".repeat(10)
+  let source = "<html><body><article aria-hidden=true><p>HIDDEN" +
+    prose +
+    "</p></article><main><h1>VisibleHeading</h1><p>" +
+    prose +
+    "</p></main></body></html>"
+  let (selected, _) = article_source(source, "auto")
+  assert_true(selected.contains("VisibleHeading"))
+}
+
+///|
+test "article attributes parse quoted unquoted boolean and first duplicates" {
+  for
+    attrs in [
+      "article class=content", "article CLASS='content'", "article class=\"content\"",
+      "article\nclass\n=\ncontent",
+    ] {
+    assert_eq(article_attr(attrs, "class"), "content")
+  }
+  assert_eq(
+    article_attr("article title=\"example class='content'\"", "class"),
+    "",
+  )
+  assert_false(article_has_attribute("article title='hidden'", "hidden"))
+  assert_eq(article_attr("article class=real class='fake'", "class"), "real")
+  assert_eq(article_attr("article aria-hidden=true", "aria-hidden"), "true")
+  assert_eq(article_attr("article data-url=/abc/", "data-url"), "/abc/")
+  assert_eq(article_attribute("article hidden", "hidden"), Some(""))
+}
