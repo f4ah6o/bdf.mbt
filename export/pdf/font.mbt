@@ -574,7 +574,7 @@ fn PdfResources::finish(self : PdfResources) -> String {
       )
     }
     let w = "[" + advance_parts.join(" ") + "]"
-    let cid_subtype = if font.is_cff { "CIDFontType0" } else { "CIDFontType2" }
+    let cid_subtype = cid_font_subtype(font.is_cff)
     let cid_extra = if font.is_cff { "" } else { " /CIDToGIDMap /Identity" }
     let cid = self.writer.add_string(
       "<< /Type /Font /Subtype " +
@@ -721,4 +721,10 @@ fn standard_text(text : String, missing : Map[Int32, Bool]) -> String {
   }
   out.write_string(")")
   out.to_string()
+}
+
+///|
+// PDF dictionary values of type Name include the leading slash.
+fn cid_font_subtype(is_cff : Bool) -> String {
+  if is_cff { "/CIDFontType0" } else { "/CIDFontType2" }
 }

@@ -123,3 +123,9 @@ test "pdf reads the source of a form from the top of the metadata" {
   assert_eq(meta_string(document, "source"), "")
   assert_eq(meta_string(Json::empty_object(), "source"), "")
 }
+
+///|
+test "embedded font subtypes are PDF names for CFF and TrueType" {
+  assert_eq(cid_font_subtype(true), "/CIDFontType0")
+  assert_eq(cid_font_subtype(false), "/CIDFontType2")
+}

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- PDF export writes embedded CFF and TrueType descendant font subtypes as PDF names, preventing strict readers from misidentifying the embedded font.
+
 - HTML conversion decodes supported character references exactly once in text,
   titles and image alternative text, preserving escaped references as literal text.
 - DOCX footnotes and endnotes now render numbered paragraphs with their list-level
