@@ -237,3 +237,36 @@ test "article attributes parse quoted unquoted boolean and first duplicates" {
   assert_eq(article_attr("article data-url=/abc/", "data-url"), "/abc/")
   assert_eq(article_attribute("article hidden", "hidden"), Some(""))
 }
+
+///|
+test "review whitespace separated class boundary retains prose" {
+  let prose = "This is important article text with enough letters. ".repeat(10)
+  for gap in ["\t", "\n", "\r", "\u{000C}"] {
+    let source = "<html><body><nav>Menu</nav><div class='layout" +
+      gap +
+      "content'><h1>Heading</h1><p>Introduction</p><div>" +
+      ("<p>" + prose + "</p>").repeat(12) +
+      "</div><p>Conclusion</p></div></body></html>"
+    let (selected, _) = article_source(source, "auto")
+    assert_true(selected.contains("Introduction"))
+    assert_true(selected.contains("Conclusion"))
+  }
+}
+
+///|
+test "review scanner false attribute and empty duplicate" {
+  assert_eq(
+    article_attr(
+      "div title=\"aria-hidden='true' class='ads' style='display:none'\"", "aria-hidden",
+    ),
+    "",
+  )
+  assert_eq(
+    article_attr(
+      "div title=\"aria-hidden='true' class='ads' style='display:none'\"", "class",
+    ),
+    "",
+  )
+  assert_eq(article_attr("div class='' class=content", "class"), "")
+  assert_eq(article_attr("div\r\nclass\t=\u{000C}content", "class"), "content")
+}

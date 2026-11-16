@@ -158,10 +158,17 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       let parent = stack[stack.length() - 1]
       let attrs = token.to_lower()
       let hint = article_attr(attrs, "class") + " " + article_attr(attrs, "id")
-      let words = hint
-        .replace(old="-", new=" ")
-        .replace(old="_", new=" ")
-        .split(" ")
+      let words = String::from_array(
+        hint
+        .to_array()
+        .map(fn(ch) {
+          if article_space(ch) || ch == '-' || ch == '_' {
+            ' '
+          } else {
+            ch
+          }
+        }),
+      ).split(" ")
       let positive = words.any(fn(s) {
         ["article", "content", "entry", "post", "story", "main"].contains(
           s.to_string(),
