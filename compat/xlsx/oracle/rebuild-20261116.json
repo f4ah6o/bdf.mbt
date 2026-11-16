@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-16",
+  "sourceCommit": "5b69f08b47d7201757045cbf54ca061a2ea72022",
+  "upstream": "a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22",
+  "go": "go1.27.0",
+  "target": "linux/arm64/v8.0",
+  "oldBinarySha256": "6425c89b0af6753bfc03735695f655e7d4d11c7fcaab33b325049fe2b6fc7035",
+  "binarySha256": "ff8cdade0ecc6413c48bd226d1057352b02eb658f3805d6a18abacae82a02686",
+  "binaryBytes": 23176796,
+  "goBuildId": "fs9fziZMmJXfbGfyzMuO/3Nvf8nxLTbvw5-fQD4AK/_RuaZU1XP_MZ8rZWsBDD/lEJjreG4UldH7gd2oBd0",
+  "adapters": 726,
+  "runtimeSeeds": 16,
+  "buildHosts": [
+    {
+      "platform": "linux/amd64",
+      "trials": "existing cache and empty GOCACHE in distinct temporary/output directories",
+      "result": "identical binary and all non-binary locked identity fields"
+    },
+    {
+      "platform": "darwin/arm64",
+      "trials": "fresh standard Go toolchain download, fresh source checkout and module download",
+      "result": "identical binary and all non-binary locked identity fields",
+      "toolchainDownloadZipSha256": "d88f2f3edf7f4572ef7a2029bc3a09d46350aef924a6cefe8a3a15e07d5c6de4",
+      "toolchainDownloadZipHash": "h1:QFUhEu+WNZ4lGI/0ual1EOKBq/Z/df/cL75PkCW8m1k=",
+      "checksumScope": "locally measured downloaded archive, not independently fetched vendor checksum"
+    }
+  ],
+  "qualification": "Reproducibility evidence only; historical fixture audit and visual results are recorded separately. The prior binary is unavailable; its mismatch cause remains unknown."
+}
