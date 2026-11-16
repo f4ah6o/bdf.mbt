@@ -558,6 +558,7 @@ fn view_blocks(
   options : MarkdownOptions,
   files : Array[MarkdownFile],
   warnings : Array[String],
+  emitted : Map[String, String],
 ) -> (Array[String], Int32) raise {
   let blocks : Array[String] = []
   let mut image_count = 0
@@ -636,6 +637,7 @@ fn view_blocks(
       }
       for index, image in images {
         let alt = if index < alts.length() { alts[index] } else { "" }
+        let already = emitted.contains(image.hash)
         let markdown = image_markdown(
           document,
           image,
@@ -643,10 +645,13 @@ fn view_blocks(
           options.images,
           files,
           warnings,
+          emitted,
         )
         if markdown != "" {
           blocks.push(markdown)
-          image_count += 1
+          if !already {
+            image_count += 1
+          }
         }
       }
     }
@@ -665,13 +670,14 @@ pub fn write_document(
   let warnings : Array[String] = []
   let files : Array[MarkdownFile] = []
   let mut image_count = 0
+  let emitted : Map[String, String] = Map([])
   for view in views {
     if views.length() > 1 {
       let title = if view.title == "" { view.id } else { view.title }
       blocks.push("# " + markdown_escape(title))
     }
     let (view_blocks, count) = view_blocks(
-      document, view, options, files, warnings,
+      document, view, options, files, warnings, emitted,
     )
     image_count += count
     for block in view_blocks {

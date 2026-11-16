@@ -99,8 +99,9 @@ test "markdown writes images as zip files or data urls" {
   let zip = write_bytes(bytes, MarkdownOptions::new())
   assert_eq(zip.images, 1)
   assert_eq(zip.files.length(), 1)
-  assert_eq(zip.files[0].name, "images/image-1.png")
-  assert_true(zip.markdown.contains("![image](images/image-1.png)"))
+  let expected = "images/" + image_hash[:16].to_owned() + ".png"
+  assert_eq(zip.files[0].name, expected)
+  assert_true(zip.markdown.contains("![image](" + expected + ")"))
   let embed = write_bytes(bytes, { ..MarkdownOptions::new(), images: "embed", })
   assert_eq(embed.files.length(), 0)
   assert_true(embed.markdown.contains("data:image/png;base64,"))

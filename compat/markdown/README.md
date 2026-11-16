@@ -113,3 +113,12 @@ straddling tile boundaries, along with synthetic direct and referenced tile
 indexes. The exporter falls back to the text index with a warning when the
 rectangular output would exceed 16,384 columns or 2,000,000 occupied-row
 slots. Font styling, sheet images and associated data tables remain gaps.
+
+## BDF-to-Markdown images
+
+`generate-images-fixture.go` generates a two-page synthetic upstream BDF
+with a repeated image and its expected Markdown. The exporter writes each
+image once per document with an `images/<hash-prefix>.<extension>` path;
+embed mode also counts unique images. A full hash is used on a filename
+prefix collision. The current default alt label for an unmarked image
+remains `image`, unlike upstream's empty alt text.

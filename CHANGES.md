@@ -177,6 +177,11 @@
 
 ### Fixed
 
+- Markdown export writes each repeated image once and reuses its path. Image
+  files now use the first 16 hexadecimal characters of their content hash
+  instead of sequential `image-N` names; the reported image count is unique.
+  BMP, AVIF and XML-prefixed SVG image types are recognized.
+
 - Markdown export renders sheet cells as tables, preserving cell positions,
   links and text across tiles. Very large sparse tables fall back to their
   text index with a warning.

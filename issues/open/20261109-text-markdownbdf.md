@@ -4,7 +4,7 @@ Status: open
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/20261116-markdown-sheet
+Branch: fix/20261116-markdown-image-dedup
 
 ## 概要
 
@@ -89,3 +89,8 @@ Branch: feat/20261116-markdown-sheet
 - シートの直接タイルと `tilesRef` を行順に読み、タイル内の文字基準点とセル参照から Markdown 表を組み立てる。セル内リンク、空行見出し、結合セル、タイル境界の重複、セル外テキストを扱う。列 16,384 または 200 万セル枠を超える場合は警告して既存のテキスト索引出力に戻す。
 - 上流 `testdata/xlsx/basic.bdf` で 2 シート名、データ行、セル内リンクとタイル境界をまたぐ文字列の一意性を確認。合成タイル、空の見出し、範囲制限、索引のみの入力も検証した。`moon test export/markdown` は js、wasm-gc、native 各 24/24 成功。
 - シート文字書式・画像・関連データ表などは未対応で、上流全フィクスチャの完全一致は未検証のため open のまま。
+
+## 2026-11-16 画像の重複排除
+
+- 同じ画像をページ・ビューをまたいで再利用し、付属ファイルと `images` 件数を内容ハッシュごとに一度だけ出力する。ファイル名を連番から上流と同じハッシュ先頭 16 桁へ変更し、接頭辞が衝突した場合は完全なハッシュを使う。BMP・AVIF・XML 宣言付き SVG も判別する。
+- 上流が生成した画像重複フィクスチャで、既存の既定 alt 表記の差だけを正規化して Markdown を比較した。zip / embed / none、複数ビューおよび画像種別を検証し、`moon test export/markdown` は js、wasm-gc、native で各 27/27 成功。画像の位置や alt の上流との差などは残るため open のまま。
