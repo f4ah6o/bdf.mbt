@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- HTML conversion decodes decimal and hexadecimal numeric character references,
+  including optional semicolons and HTML Unicode replacement rules, without
+  recursively decoding escaped references.
+
 - PDF export writes embedded CFF and TrueType descendant font subtypes as PDF names, preventing strict readers from misidentifying the embedded font.
 
 - HTML conversion decodes supported character references exactly once in text,
