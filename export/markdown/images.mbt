@@ -167,7 +167,13 @@ fn image_kind(bytes : Bytes) -> (String, String) {
     bytes[10] == b'B' &&
     bytes[11] == b'P' {
     ("webp", "image/webp")
-  } else if bytes.length() > 0 && bytes[0] == b'<' {
+  } else if bytes.length() > 12 && bytes[4:8] == b"ftyp"[:] {
+    ("avif", "image/avif")
+  } else if bytes.length() >= 2 && bytes[0] == b'B' && bytes[1] == b'M' {
+    ("bmp", "image/bmp")
+  } else if @utf8.decode_lossy(bytes[:Int32::min(bytes.length(), 1024)]).contains(
+      "<svg",
+    ) {
     ("svg", "image/svg+xml")
   } else {
     ("bin", "application/octet-stream")
@@ -191,9 +197,15 @@ fn image_markdown(
   mode : String,
   files : Array[MarkdownFile],
   warnings : Array[String],
+  emitted : Map[String, String],
 ) -> String {
   if mode == "none" {
     return ""
+  }
+  let alt = image_alt(alt)
+  match emitted.get(placement.hash) {
+    Some(path) => return "![" + alt + "](" + path + ")"
+    None => ()
   }
   let bytes = document.part(placement.hash) catch {
     _ => {
@@ -202,20 +214,20 @@ fn image_markdown(
     }
   }
   let (extension, mime) = image_kind(bytes)
-  let alt = image_alt(alt)
-  if mode == "embed" {
-    return "![" +
-      alt +
-      "](data:" +
-      mime +
-      ";base64," +
-      @base64.encode(bytes) +
-      ")"
+  let path = if mode == "embed" {
+    "data:" + mime + ";base64," + @base64.encode(bytes)
+  } else {
+    let short = "images/" + placement.hash[:16].to_owned() + "." + extension
+    let mut name = short
+    for file in files {
+      if file.name == short && file.bytes != bytes {
+        name = "images/" + placement.hash + "." + extension
+        break
+      }
+    }
+    files.push({ name, bytes, })
+    name
   }
-  let name = "images/image-" +
-    (files.length() + 1).to_string() +
-    "." +
-    extension
-  files.push({ name, bytes, })
-  "![" + alt + "](" + name + ")"
+  emitted[placement.hash] = path
+  "![" + alt + "](" + path + ")"
 }

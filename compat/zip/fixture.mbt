@@ -2,7 +2,7 @@
 #export_name("zip_read")
 pub fn zip_read(data : Bytes) -> String {
   try {
-    let archive = @zip.open_zip(data)
+    let archive = @source_zip.open_zip(data)
     let entries = archive.entries.map(fn(entry) {
       let content = Some(archive.read(entry, 1048576)) catch { _ => None }
       Json::array([

@@ -32,9 +32,9 @@ pub fn Group::get(self : Group, name : String) -> Attribute? {
 ///|
 /// The first member of a collection with the name.
 pub fn find_attr(members : Array[Attribute], name : String) -> Attribute? {
-  for member in members {
-    if member.name == name {
-      return Some(member)
+  for collection_member in members {
+    if collection_member.name == name {
+      return Some(collection_member)
     }
   }
   None

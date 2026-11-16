@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         if: ${{ !env.ACTRUN_LOCAL }}
       - name: setup MoonBit
         uses: hustcer/setup-moonbit@v1
@@ -83,10 +83,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         if: ${{ !env.ACTRUN_LOCAL }}
       - name: setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         if: ${{ !env.ACTRUN_LOCAL }}
         with:
           node-version: '24'

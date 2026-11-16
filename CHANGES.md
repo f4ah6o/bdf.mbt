@@ -6,6 +6,47 @@
 
 - `render.extract_text_with_baselines` returns legacy text content and a
   parallel array marking the currently supported top-baseline runs.
+- `segment.plan` validates requested and previously held page ranges and
+  selects the aligned segment range. `segment.write_unsealed` builds the
+  corresponding unencrypted segment and omits already held dependencies.
+  The JS `encrypt_bdf_segment_ecdh` entry point seals segments for a P-256
+  public key using Web Crypto; callers must authorize access.
+
+- PDF export writes opaque axial and radial gradient fills, including text,
+  as PDF shading patterns when their stops include both endpoints and remain
+  distinct at PDF numeric precision.
+  Other gradient fills still fall back to a solid color with a warning.
+
+- PDF export also uses those gradients for stroked paths and rectangles;
+  unsupported gradient strokes fall back to a solid color with a warning.
+
+- `image/rowenc` streams RGBA, grayscale and bilevel rows to PNG or an
+  uncompressed TIFF sink without retaining the entire image. PNG supports
+  compression levels 1–9 and converts premultiplied RGBA to straight alpha.
+
+- BARCODE marks for the implemented linear formats can be parsed and their
+  modules and drawing options recreated.
+
+- Barcode symbols can emit a BDF BARCODE mark and draw the marked bars into
+  an existing object, retaining the selected readable-text option.
+
+- Code 128 and GS1-128 barcodes support ASCII, automatic code-set switching,
+  check characters and GS1 group separators in `image/barcode`.
+
+- The barcode encoder now supports ITF, ITF-14 and NW-7 (Codabar), including
+  ITF-14 check digits and BDF vector output.
+- The barcode encoder supports EAN-13, EAN-8 and UPC-A with GTIN check digits
+  and font-independent outlines for readable digits. `no_text=true` draws bars
+  alone.
+
+- PPTX shape and picture click links to slides now use the selected output
+  page numbers, including next, previous, first and last slide actions.
+  Links to hidden, excluded or unresolved slides are omitted.
+
+- A Code 39 barcode encoder in `image/barcode` generates module grids and
+  scalable BDF path and object drawings. PDFMe uses the shared encoder for
+  compatible Code 39, Code 128, GS1-128 and EAN/UPC inputs while retaining
+  its prior input and drawing behavior.
 
 - Multipage text selection and copy for page views in the `Viewer`
   (`bdf_create_viewer`): a selection now keeps its pages' text when scrolled
@@ -86,13 +127,25 @@
   See the usage examples, the limits table and the warning contract in
   [plugin/library/README.md](plugin/library/README.md).
 
-- Reproducible measurement, packing, packing-integrity and all-case
-  equivalence tooling for the XLSX compat fixture store
-  (`compat/xlsx/tools/`), with the 2026-11-12 baseline, storage-alternative
-  comparison and migration evidence recorded in
-  [docs/xlsx-fixture-storage.md](docs/xlsx-fixture-storage.md).
+- XLSX compatibility fixture measurement and migration evidence is recorded
+  in [docs/xlsx-fixture-storage.md](docs/xlsx-fixture-storage.md) and
+  [the oracle measurements](compat/xlsx/oracle/measurements.md).
 
 ### Changed
+
+- DOCX conversion warns when a footnote or endnote paragraph has a list
+  label that its plain-text note renderer cannot draw. Paragraph text remains
+  available; nested note content and all unsupported style cases may not be detected.
+
+- XLSX conversion with a supplied font now uses that face's line metrics
+  for default rows and ordinary automatic row sizing, and its glyph advances
+  for plain wrapped text, plain shrink-to-fit text and numeric width fitting.
+  Explicit row heights remain authoritative. Varying rich text and rich-run
+  shrink-to-fit still use estimated metrics; no-font conversion keeps its
+  previous estimate path.
+- XLSX sheet rendering uses the supplied face's positive descent for baseline
+  placement, keeping multiline spacing and clipping consistent with the
+  font's ascent and descent.
 
 - The local-font picker can search face metadata while retaining checked
   selections, and offers a manual font-file chooser when enumeration is not
@@ -102,15 +155,13 @@
   selection summary as in its list, while preserving converter file names and
   PostScript face selectors.
 
-- XLSX compatibility fixtures now store input XLSX and expected BDF bytes
-  deduplicated in a content-addressed pack store (`compat/xlsx/store/`)
-  behind a packed-fixture loader; case sets, bytes, options, warnings,
-  verifier comparisons, sharding and the visual harness are unchanged
-  (all-case equivalence against `e02e4e02` recorded in
-  [docs/xlsx-fixture-storage.md](docs/xlsx-fixture-storage.md)), shrinking
-  the `compat/xlsx` working tree from 714 MiB to 334 MiB. Fixture
-  regeneration now ends with `pack-fixtures.mjs`; see the new fixture
-  storage section in `compat/xlsx/README.md`.
+- XLSX compatibility tests generate fresh expectations from a pinned Go
+  oracle, while retaining the original expectations for 264 notes cases.
+  The migrated fixture data was audited against all 804 files in the fixed
+  Git baseline. Tests now require a separately provisioned oracle build and,
+  outside Linux ARM64, the approved emulator; generation adds to test time.
+  See [the oracle guide](compat/xlsx/oracle/README.md) for setup and the
+  scope of the retained inputs and notes.
 
 - PPTX shapes, pictures, non-table graphic frames and groups with
   alternative text draw inside a FIGURE mark of that text, as upstream
@@ -134,13 +185,67 @@
   figures, alternative text and other baselines retain their previous
   behavior; see `docs/browser.md` for the current scope.
 
-- DOCX body list labels now apply numbering-level run formatting over the
-  paragraph mark, including level overrides, theme fonts and symbol bullets.
-  Headers, footers and footnotes do not yet use this numbering path.
+- ASCII DXF encoding detection now stops at the EOF tag, so trailing junk
+  cannot change the decoding of preceding UTF-8 or Shift-JIS text.
+
+- Markdown export writes each repeated image once and reuses its path. Image
+  files now use the first 16 hexadecimal characters of their content hash
+  instead of sequential `image-N` names; the reported image count is unique.
+  BMP, AVIF and XML-prefixed SVG image types are recognized.
+
+- Markdown export renders sheet cells as tables, preserving cell positions,
+  links and text across tiles. Very large sparse tables fall back to their
+  text index with a warning.
+
+- Markdown export reconstructs external links in paragraph, heading, list,
+  structured table-cell and unstructured text from BDF link rectangles.
+  Internal links are included when `internal_links` is enabled.
+
+- Markdown export suppresses detected repeated running headings, footers and
+  page numbers in structured page views. `keep_running` preserves them, and
+  scroll views keep their contents.
+
+- The thumbnail page now finishes for blank or sparsely drawn documents,
+  using the viewer’s completed-render state instead of looking for dark pixels.
+
+- Markdown conversion now decodes non-UTF-8 input using the same Shift_JIS,
+  EUC-JP and Windows-1252 fallback order as upstream, preserving Japanese
+  text and Western accented characters in legacy documents.
+
+- Markdown export preserves the requested view order, includes every scroll
+  view by default, rejects missing view IDs, and keeps layer exclusions when
+  running text is requested.
+
+- Markdown front matter preserves multiple Dublin Core values as YAML arrays,
+  includes the remaining metadata fields, and quotes values that would be
+  interpreted as YAML syntax or contain control characters.
+
+- Markdown export escapes literal markup characters and block-leading list
+  or heading markers in extracted text, so they remain text in the result.
+
+- PDF export restores the saved graphics state after nested drawing, so
+  transparency and other settings do not leak into later objects.
+
+- PDF export uses black as the default drawing color and correctly applies
+  the text rendering mode inside each PDF text object.
+
+- Cancelling a lazy page mount now releases its host without clearing a newer
+  mount that has replaced it.
+
+- ASCII DXF Japanese text without a codepage (or with the default ANSI_1252)
+  now uses conservative Shift-JIS detection based on upstream. Valid UTF-8 and
+  modern DXF remain UTF-8; codepage declarations are read from header tags
+  rather than a substring in the first 8192 bytes. Binary DXF and other
+  legacy-codepage support are unchanged.
+
+- DOCX body, header and footer list labels now apply numbering-level run
+  formatting over the paragraph mark, including level overrides, theme fonts
+  and symbol bullets. Unsupported header or footer numbering preserves the
+  story text and emits a warning.
+  Footnotes and endnotes do not yet use this numbering path.
 
 - PPTX shapes, connectors and pictures preserve supported external click links
-  with bounds that follow their placement and rotation. Internal slide actions
-  are not yet converted.
+  with bounds that follow their placement and rotation.
 
 - draw.io non-curved connectors now use upstream-compatible rounded corners by
   default, respecting `rounded=0` and `arcSize`. Short segments limit corner

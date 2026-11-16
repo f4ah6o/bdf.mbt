@@ -266,15 +266,15 @@ fn append_value(out : Array[Byte], value : Value, name : String) -> Unit raise I
       Some(values) => values
       None => []
     }
-    for member in members {
-      let member_name = @utf8.encode(member.name)
+    for collection_member in members {
+      let member_name = @utf8.encode(collection_member.name)
       out.push(TAG_MEMBER_NAME)
       put_u16(out, 0)
       put_u16(out, member_name.length())
       for byte in member_name {
         out.push(byte)
       }
-      for value in member.values {
+      for value in collection_member.values {
         append_value(out, value, "")
       }
     }

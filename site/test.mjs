@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { chromium } from "playwright";
+import { encodeDiagramDocument } from "../plugin/src/diagram-bdf.js";
 
 const root = resolve(import.meta.dirname, "../_build/pages");
 // 再配布できる同梱の書体を、FontData の代わりに使う（ホストのフォントは読まない）。
@@ -711,6 +712,37 @@ try {
       return !image || image.naturalWidth === 0;
     });
     assert.equal(blank, false);
+  });
+
+  await step("thumbnail page renders blank documents and sheets", async () => {
+    await fresh();
+    await page.goto(base + "thumbnail/", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll("#thumbs figure").length >= 4, null, { timeout: 120000 });
+    const blank = await encodeDiagramDocument({ source: "test", title: "blank", pages: [{ width: 240, height: 320, primitives: [] }] });
+    await page.setInputFiles("#file", { name: "blank.bdf", mimeType: "application/octet-stream", buffer: Buffer.from(blank) });
+    await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("blank.bdf のサムネイルを作りました"), null, { timeout: 15000 });
+    assert.equal(await page.locator("#thumbs figure").count(), 4);
+    const pixel = await page.evaluate(async () => {
+      const image = document.querySelector("#thumbs img");
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      return [...context.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data];
+    });
+    assert.deepEqual(pixel, [255, 255, 255, 255]);
+    await page.setInputFiles("#file", { name: "features.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: await readFile(resolve(root, "samples/features.xlsx")) });
+    await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("features.xlsx のサムネイルを作りました"), null, { timeout: 30000 });
+    assert.equal(await page.locator("#thumbs figure").count(), 4);
+    const sheetHasInk = await page.evaluate(async () => {
+      const image = document.querySelector("#thumbs img");
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 !== 3 && value < 245);
+    });
+    assert.equal(sheetHasInk, true, "the sheet is rendered before capture");
   });
 
   await step("search text page returns a record a page", async () => {

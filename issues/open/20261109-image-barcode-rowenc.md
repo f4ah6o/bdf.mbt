@@ -1,9 +1,9 @@
 # image/barcode と image/rowenc の移植
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-15
 Branch: feat/20261109-image-barcode-rowenc
 
 ## 概要
@@ -12,15 +12,15 @@ Branch: feat/20261109-image-barcode-rowenc
 
 ## 背景
 
-`form/pdfme` は既に Code 39、Code 93、Code 128、GS1-128、EAN-13、EAN-8、UPC-A、UPC-E、ITF、NW-7、MSI を実装している。`image/barcode` はそれを画像として描く層。`image/rowenc` は行単位のエンコーダ。
+`form/pdfme` は既に Code 39、Code 93、Code 128、GS1-128、EAN-13、EAN-8、UPC-A、UPC-E、ITF、NW-7、MSI を実装している。upstream の `image/barcode` はモジュールから BDF の vector Path / Object を作り、`image/rowenc` は画像の行から PNG / TIFF を書き出す別の機能である。
 
 ## 問題
 
-バーコードを BDF の画像パーツとして描く経路が無い。`form/pdfme` のバーコード実装が再利用できるか未検証。
+修正前は独立した barcode の BDF Path / Object 生成経路が無かった。`form/pdfme` のバーコード実装を共通化できるかは未検証。
 
 ## 目標
 
-`image/barcode` と `image/rowenc` 相当の API が BDF の画像パーツを返す。
+`image/barcode` が対応形式の BDF Path / Object を生成し、`image/rowenc` が PNG / TIFF を行単位で書き出す。
 
 ## 対象外
 
@@ -32,8 +32,8 @@ QR（`moon-qrcode` で既に実装済み）。
 
 ## 受け入れ条件
 
-- [ ] `image/barcode` が各形式の画像パーツを返す
-- [ ] `image/rowenc` が行をエンコードする
+- [ ] `image/barcode` が各形式の BDF Path / Object を返す
+- [x] `image/rowenc` が行をエンコードする
 - [ ] `form/pdfme` が新しい `image/barcode` を使う
 - [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
@@ -50,8 +50,80 @@ QR（`moon-qrcode` で既に実装済み）。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes
 
 ## 注記
 
 上流の行数は `image/barcode` 1,356 と `image/rowenc` 930 の合計 2,286。
+
+## 2026-11-13 Code 39 スライス
+
+- `image/barcode` に Code 39 のモジュール、矩形、BDF Path / Object を追加する。quiet zone、開始・停止文字、無効入力、8192 bytes 上限を upstream 固定版に合わせる。
+- EAN・Code 128・ITF など他の形式、barcode MARK、rowenc、`form/pdfme` の共通化は未実装のまま。この issue は open を維持する。PDFMe の既存描画と入力規則は変更しない。
+- 上流 `shibukawa/bdf` 固定 `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` は MIT（`licenses/Shibukawa-bdf.txt`）。Code 39 とオブジェクト出力について適用し、全体の barcode API 移植完了は主張しない。
+- 安全な描画境界として、上流が倍率に使う負の幅・高さは拒否し、正の幅でも float32 のモジュール幅が 0 にアンダーフローする場合はエラーとする。幅・高さが 0 の縮退オブジェクトは許可する。
+
+## 2026-11-15 ITF スライス
+
+- `image/barcode` に ITF と ITF-14 を追加。奇数桁のゼロ埋め、ITF-14 の検査数字の生成・検証、quiet zone と BDF パスを提供する。上流 `a5e4d7a6` の実行結果を固定ベクタとして比較する。
+- `moon check image/barcode` と `moon test image/barcode` は js / wasm-gc / native の各ターゲットで成功し、テストは各 11 件成功。`moon info image/barcode --target js` に公開型の差分はなかった。
+- 描画座標の有限値検査を `is_nan` / `is_inf` で表現し、利用中の MoonBit toolchain でも既存の非有限値拒否を保つ。
+- Code 128 等、barcode MARK、rowenc、`form/pdfme` の共通化は残るため、この Issue は open のままとする。PDFMe の既存入力規則や描画は変更しない。
+
+## 2026-11-15 NW-7 スライス
+
+- NW-7 / Codabar の数字・記号と A–D guard、既定 guard、quiet zone を追加。上流 `a5e4d7a6` の実行結果と BDF object を検証する。
+- `moon test image/barcode` は js / wasm-gc / native の各ターゲットで 13 件成功。
+
+## 2026-11-15 EAN / UPC スライス
+
+- EAN-13（JAN）・EAN-8・UPC-A のバー列、GTIN 検査数字の生成・検証、format ごとの quiet zone を追加。上流 `a5e4d7a6` の実行結果を固定ベクタとして比較する。
+- `moon check image/barcode` と `moon test image/barcode` は js / wasm-gc / native の各ターゲットで成功し、テストは各 15 件成功。
+- 上流の既定描画にはバーの下に可読数字があるが、この実装の BDF path / object はバーだけを出力する。数字の描画は未実装であり、Issue 完了条件に含めて追跡する。
+
+## 2026-11-15 Code 128 / GS1-128 スライス
+
+- Code 128 の A/B/C コードセット切替と検査文字、GS1-128 の FNC1 と可変長フィールド区切りを追加した。上流 `a5e4d7a6` の固定モジュール列と最大 8192 bytes の検査文字を比較した。
+- `moon test image/barcode` は js / wasm-gc / native の各ターゲットで 17 件成功。`moon info image/barcode --target js` で公開型の差分はなかった。
+- GS1 の括弧付き識別子は構文と空データを検査するが、上流と同様にすべての AI の桁数や内容を検証しない。
+- EAN / UPC の可読数字、barcode MARK、rowenc、および `form/pdfme` の共通化は未実装のため Issue は open に保つ。
+
+## 2026-11-15 BARCODE MARK スライス
+
+- 対応済み各形式の symbol に MARK payload と、既存 object への MARK + fill path を追加した。EAN / UPC は現状の bars-only 描画に合わせて `noText: true` とし、テキストが JSON で含まれることを明示する。
+- `moon test image/barcode` は js / wasm-gc / native 各 20 件成功。全形式の正規化した kind / text、quiet、EAN の noText、MARK とパスの命令順、不正な矩形での object 非変更を検証した。
+- MARK の読み取り・再生成、EAN / UPC の可読数字、rowenc、`form/pdfme` 共通化は残るため、この Issue は open のままとする。
+
+## 2026-11-15 BARCODE MARK 読み取りスライス
+
+- 実装済み線形形式の MARK を検証・解析し、記録された quiet zone 等から同じモジュール列を再生成する。未対応の可読数字を必要とする EAN / UPC の再生成は明示的に拒否する。
+- MARK payload の上限は upstream と同じ 16,640 UTF-8 bytes。JSON エスケープで上限を超える場合は書き込み前に拒否する。js / wasm-gc / native の各 23 テストが成功。EAN / UPC の数字、rowenc、`form/pdfme` 共通化は未実装のため open を維持する。
+
+## 2026-11-15 EAN / UPC の可読数字スライス
+
+- EAN-13 / EAN-8 / UPC-A の既定描画に、M PLUS 1p の SIL OFL 1.1 アウトラインによる可読数字を追加した。`no_text=true` でバーだけを描画し、MARK の noText を保持する。ライセンスは `licenses/MPLUS-OFL.txt`。
+- 上流 `a5e4d7a6` の各形式と bars-only の path 全命令・float32 座標の固定ハッシュ、および MARK 往復を比較する。極小サイズで数字スケールがゼロになる描画は拒否する。
+- `moon test image/barcode` は js / wasm-gc / native の各 25 件成功。rowenc と `form/pdfme` の共通化は未実装のため open を維持する。
+
+## 2026-11-15 行単位 TIFF スライス
+
+- `image/rowenc` に同期 sink へヘッダーと各行を順に書く非圧縮 TIFF を追加。RGBA は premultiplied alpha、Gray は 8-bit、Bilevel は gray の 128 閾値で出力する。画像全体は保持しない。
+- 上流 `a5e4d7a6` の 3 種の TIFF バイト列と比較し、複数回の行書き込み、サイズ不整合、不完全な画像、sink エラーと close を検証する。js / wasm-gc / native の各 3 テストが成功。PNG、圧縮、paletted input、`form/pdfme` 共通化は残るため open を維持する。
+
+## 2026-11-15 行単位 PNG スライス
+
+- `image/rowenc` にストリーミング zlib 圧縮の PNG を追加。premultiplied RGBA の非乗算化、gray、閾値白黒と 0/1 indexed 白黒、DPI、圧縮レベル 1–9 を扱う。TIFF にも 0/1 indexed 白黒を追加した。
+- PNG は None filter の逐次圧縮で、upstream の並列 filtering や同一バイト出力は保証しない。js / wasm-gc / native の各 9 テストが成功。独立した pngjs で各形式の画素、CRC、DPI を確認し、TIFF は上流バイト列に加えて Go の TIFF decoder で画素を確認した。
+- `form/pdfme` のバーコード描画共通化は残るため open を維持する。
+
+## 2026-11-15 PDFMe 共通化スライス
+
+- PDFMe の Code 39、Code 128、EAN-13、EAN-8、UPC-A のうち、従来のバー列と入力規則が一致する入力で共有 encoder を使用する。アスタリスク、長い Code 39、Code 128 の別コードセット、GTIN の不正な既存検査数字などは従来経路を維持する。
+- 変更前の BDF 全体の固定 SHA-256 と照合し、全 Code 39 文字、小文字、特殊な framing、Code 128 の切替有無、GTIN の検査数字の有無・不正値を確認する。入力エラーも維持する。
+- `moon test form/pdfme` は js / wasm-gc / native 各 41 件成功。ITF / NW-7 / GS1 などには PDFMe と共有 encoder の幅、guard、入力規則の差が残る。その他 PDFMe 固有形式も含めた共通化は未完了のため、この Issue は open を維持する。
+
+## 2026-11-15 GS1-128 の共通化
+
+- PDFMe が従来使用する Code Set B の FNC1・検査文字を含む全モジュールと共有 encoder の結果が完全一致する場合、共有 encoder で描画する。コードセット自動切替や AI の解釈が異なる場合、従来経路に戻して既存の表示と入力規則を維持する。
+- 変更前の BDF 全体の SHA-256 を固定し、短い AI、複数 AI、数値圧縮、括弧なし、空入力を比較する。共有経路が実際に選ばれる例と、出力が異なるため従来経路へ戻る例も検証する。ITF、NW-7、PDFMe 固有形式などは未完了のため Issue は open を維持する。
+- `moon test form/pdfme` は js / wasm-gc / native 各 44/44 成功。同じ幅でも内容が異なるバー列は一致と誤認しない。

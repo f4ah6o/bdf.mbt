@@ -7,7 +7,7 @@ pub struct DecodeResult {
 ///|
 #export_name("decode_woff2")
 pub fn decode_woff2(data : Bytes) -> DecodeResult {
-  { valid: true, data: @woff2.decode(data), } catch {
+  { valid: true, data: @source_woff2.decode(data), } catch {
     _ => { valid: false, data: b"", }
   }
 }
@@ -33,8 +33,8 @@ pub struct EncodeResult {
 ///|
 #export_name("encode_woff2")
 pub fn encode_woff2(data : Bytes) -> EncodeResult {
-  { data: @woff2.encode(data), error: "", } catch {
-    @woff2.Woff2Failure(message) => { data: b"", error: message, }
+  { data: @source_woff2.encode(data), error: "", } catch {
+    @source_woff2.Woff2Failure(message) => { data: b"", error: message, }
     error => { data: b"", error: error.to_string(), }
   }
 }

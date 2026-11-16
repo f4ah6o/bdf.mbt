@@ -12,8 +12,8 @@ fn check_prefix_groups(
   }
   let groups = select_prefix_groups(objects, min_bytes)
   let result = groups.map(fn(group) {
-    group.members.map(fn(member) {
-      (member.object, member.cut.instruction, member.cut.offset)
+    group.members.map(fn(group_member) {
+      (group_member.object, group_member.cut.instruction, group_member.cut.offset)
     })
   })
   assert_eq(result, expected_groups)
@@ -28,8 +28,8 @@ fn check_prefix_groups(
   for i, plan in plans {
     assert_eq(plan.source, expected_groups[i][0].0)
     assert_eq(
-      plan.members.map(fn(member) { (member.source, member.saved) }),
-      expected_groups[i].map(fn(member) { (member.0, member.2) }),
+      plan.members.map(fn(group_member) { (group_member.source, group_member.saved) }),
+      expected_groups[i].map(fn(group_member) { (group_member.0, group_member.2) }),
     )
   }
 }

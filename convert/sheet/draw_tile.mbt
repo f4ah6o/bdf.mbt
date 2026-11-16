@@ -260,7 +260,7 @@ fn DrawTile::emit_line(
 fn DrawTile::emit_cell(
   self : DrawTile,
   layout : DrawCell,
-  ref : String,
+  cell_ref : String,
   family : String,
   bold : Bool,
   color : UInt32,
@@ -278,7 +278,7 @@ fn DrawTile::emit_cell(
   rich_scale~ : Double = 1.0,
   rich_base_size~ : Double = 0.0,
 ) -> Unit raise {
-  self.object.mark(2, ref)
+  self.object.mark(2, cell_ref)
   if layout.lang_known {
     self.set_language(layout.lang)
   } else if grid_script(self.lang) == 0 {

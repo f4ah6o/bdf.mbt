@@ -1,4 +1,10 @@
 ///|
+/// A Markdown export request that cannot be fulfilled.
+pub suberror MarkdownError {
+  MarkdownError(String)
+}
+
+///|
 /// Options for writing a BDF document as Markdown.
 pub(all) struct MarkdownOptions {
   views : Array[String]
@@ -50,11 +56,7 @@ fn has(array : Array[String], value : String) -> Bool {
 
 ///|
 fn role_skipped(options : MarkdownOptions, role : String) -> Bool {
-  if options.keep_running {
-    false
-  } else {
-    has(options.skip_roles, role)
-  }
+  has(options.skip_roles, role)
 }
 
 ///|
@@ -78,26 +80,36 @@ fn read_part(document : @core.Document, hash : String) -> Bytes raise {
 fn selected_views(
   document : @core.Document,
   options : MarkdownOptions,
-) -> Array[@core.View] {
+) -> Array[@core.View] raise {
   let selected : Array[@core.View] = []
   if options.views.length() > 0 {
-    for view in document.manifest.views {
-      if has(options.views, view.id) {
-        selected.push(view)
+    for id in options.views {
+      let mut found = false
+      for view in document.manifest.views {
+        if view.id == id {
+          selected.push(view)
+          found = true
+          break
+        }
+      }
+      if !found {
+        raise MarkdownError("markdownbdf: no view " + Json::string(id).stringify())
       }
     }
     return selected
   }
-  let mut scroll : @core.View? = None
   for view in document.manifest.views {
     if view.kind == "scroll" {
-      scroll = Some(view)
+      selected.push(view)
     }
   }
-  match scroll {
-    Some(view) => [view]
-    None => document.manifest.views
+  if !selected.is_empty() {
+    return selected
   }
+  if document.manifest.views.is_empty() {
+    raise MarkdownError("markdownbdf: the document has no views")
+  }
+  document.manifest.views
 }
 
 ///|
@@ -155,12 +167,46 @@ fn clean_text(text : String) -> String {
 }
 
 ///|
+// Preserve literal document text instead of letting it create Markdown syntax.
+fn markdown_escape(text : String) -> String {
+  let out = StringBuilder()
+  for ch in text {
+    if "\\*_`[]<>|~".contains(ch.to_string()) {
+      out.write_char('\\')
+    }
+    out.write_char(ch)
+  }
+  out.to_string()
+}
+
+///|
+fn markdown_escape_start(text : String) -> String {
+  if text.has_prefix("#") || text.has_prefix("+ ") ||
+    text.has_prefix("- ") || text.has_prefix("---") {
+    return "\\" + text
+  }
+  let mut n = 0
+  while n < text.length() && n < 9 && text[n].to_int() >= 48 && text[n].to_int() <= 57 {
+    n += 1
+  }
+  if n > 0 && n + 1 < text.length() &&
+    (text[n].to_int() == 46 || text[n].to_int() == 41) && text[n + 1].to_int() == 32 {
+    return text[:n].to_owned() + "\\" + text[n:].to_owned()
+  }
+  text
+}
+
+///|
 fn node_text(content : @render.TextContent, index : Int32) -> String {
   clean_text(@render.join_text(runs_for(content, index)))
 }
 
 ///|
-fn table_markdown(content : @render.TextContent, index : Int32) -> String {
+fn table_markdown(
+  content : @render.TextContent,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String {
   let cells = @render.table_cells(content, table=index)
   if cells.length() == 0 {
     return ""
@@ -182,14 +228,16 @@ fn table_markdown(content : @render.TextContent, index : Int32) -> String {
     }
     grid.push(row)
   }
+  let linked = markdown_table_links(content, index, options)
   for cell in cells {
     if cell.row >= 0 &&
       cell.row < max_row &&
       cell.col >= 0 &&
       cell.col < max_col {
-      grid[cell.row][cell.col] = cell.text
-        .replace(old="\n", new="<br>")
-        .replace(old="|", new="\\|")
+      let value = linked
+        .get((cell.row, cell.col))
+        .unwrap_or(markdown_escape(cell.text))
+      grid[cell.row][cell.col] = value.replace(old="\n", new="<br>")
     }
   }
   let out = StringBuilder()
@@ -213,12 +261,16 @@ fn table_markdown(content : @render.TextContent, index : Int32) -> String {
 }
 
 ///|
-fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
+fn render_node(
+  content : @render.TextContent,
+  index : Int32,
+  options : MarkdownOptions,
+) -> Array[String] {
   let blocks : Array[String] = []
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
@@ -232,9 +284,9 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
       }
     }
     "paragraph" => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
-        blocks.push(text)
+        blocks.push(markdown_escape_start(text))
       }
     }
     "code" => {
@@ -250,7 +302,7 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
       }
       for child in node_children(content.nodes, index) {
         if content.nodes[child].kind == "item" {
-          let text = node_text(content, child)
+          let text = markdown_inline(content, runs_for(content, child), options)
           if text != "" {
             blocks.push(marker + " " + text)
           }
@@ -258,25 +310,25 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
       }
     }
     "table" => {
-      let table = table_markdown(content, index)
+      let table = table_markdown(content, index, options)
       if table != "" {
         blocks.push(table)
       }
     }
     "figure" => ()
     "cell" | "item" | "caption" => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
-        blocks.push(text)
+        blocks.push(markdown_escape_start(text))
       }
     }
     _ => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
-        blocks.push(text)
+        blocks.push(markdown_escape_start(text))
       } else {
         for child in node_children(content.nodes, index) {
-          for block in render_node(content, child) {
+          for block in render_node(content, child, options) {
             blocks.push(block)
           }
         }
@@ -287,11 +339,14 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
 }
 
 ///|
-fn structured_blocks(content : @render.TextContent) -> Array[String] {
+fn structured_blocks(
+  content : @render.TextContent,
+  options : MarkdownOptions,
+) -> Array[String] {
   let blocks : Array[String] = []
   for index, node in content.nodes {
     if node.parent == -1 {
-      for block in render_node(content, index) {
+      for block in render_node(content, index, options) {
         blocks.push(block)
       }
     }
@@ -331,7 +386,10 @@ fn heading_level_for(size : Double, dominant : Double) -> Int32? {
 }
 
 ///|
-fn guess_blocks(content : @render.TextContent) -> Array[String] {
+fn guess_blocks(
+  content : @render.TextContent,
+  options : MarkdownOptions,
+) -> Array[String] {
   let runs : Array[@render.TextRun] = []
   for run in content.runs {
     if run.text != "" {
@@ -371,12 +429,12 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
     for index in line_start..<line_end {
       line_runs.push(runs[index])
     }
-    let text = clean_text(@render.join_text(line_runs))
+    let text = markdown_inline(content, line_runs, options)
     if text != "" {
       match heading_level_for(line_size, dominant) {
         Some(level) => {
           if paragraph_open {
-            blocks.push(paragraph.to_string())
+            blocks.push(markdown_escape_start(paragraph.to_string()))
             paragraph.reset()
             paragraph_open = false
           }
@@ -388,7 +446,7 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
         }
         None => {
           if paragraph_open && line_y - last_y > last_height * 1.8 {
-            blocks.push(paragraph.to_string())
+            blocks.push(markdown_escape_start(paragraph.to_string()))
             paragraph.reset()
             paragraph_open = false
           }
@@ -405,13 +463,16 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
     line_start = line_end
   }
   if paragraph_open {
-    blocks.push(paragraph.to_string())
+    blocks.push(markdown_escape_start(paragraph.to_string()))
   }
   blocks
 }
 
 ///|
-fn content_blocks(content : @render.TextContent) -> Array[String] {
+fn content_blocks(
+  content : @render.TextContent,
+  options : MarkdownOptions,
+) -> Array[String] {
   let mut has_structure = false
   let mut paragraphs = 0
   for node in content.nodes {
@@ -422,12 +483,38 @@ fn content_blocks(content : @render.TextContent) -> Array[String] {
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(content)
+    let blocks = structured_blocks(content, options)
     if blocks.length() > 0 {
       return blocks
     }
   }
-  guess_blocks(content)
+  guess_blocks(content, options)
+}
+
+///|
+fn yaml_scalar(text : String) -> String {
+  let mut plain = text != "" && text.trim().to_owned() == text
+  if text.has_prefix("-") || text.has_prefix("?") {
+    plain = false
+  }
+  for ch in text {
+    if ch.to_int() < 32 || ":#\"'[]{},&*!|>%@`\\".contains(ch.to_string()) {
+      plain = false
+    }
+  }
+  if ["true", "false", "yes", "no", "on", "off", "null", "~"].contains(text.to_lower()) {
+    plain = false
+  }
+  let numeric = try {
+    ignore(@string.parse_double(text))
+    true
+  } catch {
+    _ => false
+  }
+  if numeric {
+    plain = false
+  }
+  if plain { text } else { Json::string(text).stringify() }
 }
 
 ///|
@@ -437,9 +524,9 @@ fn front_matter(meta : Json) -> String {
     None => return ""
   }
   let fields : Array[String] = []
-  for key in ["title", "creator", "description", "date", "language"] {
-    let value = match dc.value(key) {
-      Some(Json::String(text)) => text
+  for key in ["title", "creator", "contributor", "publisher", "subject", "description", "date", "created", "modified", "language", "identifier", "rights"] {
+    let values : Array[String] = match dc.value(key) {
+      Some(Json::String(text)) => [text]
       Some(Json::Array(items)) => {
         let parts : Array[String] = []
         for item in items {
@@ -448,12 +535,14 @@ fn front_matter(meta : Json) -> String {
             _ => ()
           }
         }
-        parts.join("; ")
+        parts
       }
-      _ => ""
+      _ => []
     }
-    if value != "" {
-      fields.push(key + ": " + value)
+    if values.length() == 1 {
+      fields.push(key + ": " + yaml_scalar(values[0]))
+    } else if values.length() > 1 {
+      fields.push(key + ": [" + values.map(yaml_scalar).join(", ") + "]")
     }
   }
   if fields.length() == 0 {
@@ -469,11 +558,26 @@ fn view_blocks(
   options : MarkdownOptions,
   files : Array[MarkdownFile],
   warnings : Array[String],
+  emitted : Map[String, String],
 ) -> (Array[String], Int32) raise {
   let blocks : Array[String] = []
   let mut image_count = 0
   let resolve = object_resolver(document)
   if view.kind == "sheet" {
+    let sheet = markdown_sheet_blocks(document, view, options, resolve) catch {
+      MarkdownError(message) => {
+        warnings.push(message)
+        None
+      }
+      _ => {
+        warnings.push("sheet cells could not be extracted")
+        None
+      }
+    }
+    match sheet {
+      Some(values) => return (values, 0)
+      None => ()
+    }
     let runs = @render.view_text_index(
       view,
       hash => read_part(document, hash),
@@ -485,6 +589,13 @@ fn view_blocks(
     }
     return (blocks, 0)
   }
+  // Discover running text first so the normal output pass can stay streaming.
+  let drop = if !options.keep_running && view.kind != "scroll" {
+    markdown_running_nodes(document, view, options, resolve)
+  } else {
+    Map([])
+  }
+  let mut layer_index = 0
   for page in view.pages {
     for layer in page.layers {
       if role_skipped(options, layer.role) {
@@ -496,13 +607,15 @@ fn view_blocks(
           continue
         }
       }
-      let content = @render.extract_text(resources, resolve) catch {
+      let extracted = @render.extract_text(resources, resolve) catch {
         _ => {
           warnings.push("text layer could not be extracted")
           continue
         }
       }
-      for block in content_blocks(content) {
+      let content = markdown_without_running(extracted, layer_index, drop)
+      layer_index += 1
+      for block in content_blocks(content, options) {
         blocks.push(block)
       }
       let alts : Array[String] = []
@@ -524,6 +637,7 @@ fn view_blocks(
       }
       for index, image in images {
         let alt = if index < alts.length() { alts[index] } else { "" }
+        let already = emitted.contains(image.hash)
         let markdown = image_markdown(
           document,
           image,
@@ -531,10 +645,13 @@ fn view_blocks(
           options.images,
           files,
           warnings,
+          emitted,
         )
         if markdown != "" {
           blocks.push(markdown)
-          image_count += 1
+          if !already {
+            image_count += 1
+          }
         }
       }
     }
@@ -553,13 +670,14 @@ pub fn write_document(
   let warnings : Array[String] = []
   let files : Array[MarkdownFile] = []
   let mut image_count = 0
+  let emitted : Map[String, String] = Map([])
   for view in views {
     if views.length() > 1 {
       let title = if view.title == "" { view.id } else { view.title }
-      blocks.push("## " + title)
+      blocks.push("# " + markdown_escape(title))
     }
     let (view_blocks, count) = view_blocks(
-      document, view, options, files, warnings,
+      document, view, options, files, warnings, emitted,
     )
     image_count += count
     for block in view_blocks {

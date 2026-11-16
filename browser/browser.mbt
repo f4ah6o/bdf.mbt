@@ -510,6 +510,7 @@ fn paint_child(
   let paths = resolve_paths(document, child.paths)
   let commands = @render.compile_object(child.object)
   save(ctx)
+  defer restore(ctx)
   if x != 0.0 || y != 0.0 {
     translate(ctx, x, y)
   }
@@ -526,13 +527,7 @@ fn paint_child(
     repeated=repeated || again,
     limits~,
     canvas_state?,
-  ) catch {
-    error => {
-      restore(ctx)
-      raise error
-    }
-  }
-  restore(ctx)
+  )
 }
 
 ///|

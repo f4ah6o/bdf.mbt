@@ -26,7 +26,7 @@ fn check_pptx_manifest(
   let compressed = @base64.decode(joined.to_string()[:])
   let data = @gzip.decompress(compressed[:])
   let actual = pptx_presentation(data)
-  let package = @ooxml.open_ooxml(data)
+  let pptx_package = @ooxml.open_ooxml(data)
   assert_eq(actual.part, part, msg=name)
   assert_eq(actual.width, width, msg=name)
   assert_eq(actual.height, height, msg=name)
@@ -34,7 +34,7 @@ fn check_pptx_manifest(
   assert_eq(actual.slides.length(), slides.length(), msg=name)
   for i in 0..<slides.length() {
     let (slide_part, hidden) = slides[i]
-    let transforms = pptx_shape_transforms(package, slide_part).map(fn(shape) {
+    let transforms = pptx_shape_transforms(pptx_package, slide_part).map(fn(shape) {
       let value = match shape.transform {
         Some(xf) =>
           Some(
@@ -50,9 +50,9 @@ fn check_pptx_manifest(
       if part == "" {
         return []
       }
-      pptx_placeholders(package, part).map(fn(ph) { (ph.kind, ph.index) })
+      pptx_placeholders(pptx_package, part).map(fn(ph) { (ph.kind, ph.index) })
     }
-    let context = pptx_slide_context(package, slide_part)
+    let context = pptx_slide_context(pptx_package, slide_part)
     let (layout_part, master_part, draw_layout, draw_master, colors) = contexts[i]
     assert_eq(
       load_ph(slide_part),

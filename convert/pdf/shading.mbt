@@ -157,7 +157,7 @@ fn pdf_function_eval(function : PdfFunction, input : Double) -> Array[Double] {
       } else {
         1.0
       }
-      let local = if end > begin { (t - begin) / (end - begin) } else { 0.0 }
+      let segment_position = if end > begin { (t - begin) / (end - begin) } else { 0.0 }
       let encode_low = if 2 * index < function.encode.length() {
         function.encode[2 * index]
       } else {
@@ -170,7 +170,7 @@ fn pdf_function_eval(function : PdfFunction, input : Double) -> Array[Double] {
       }
       pdf_function_eval(
         function.functions[index],
-        encode_low + local * (encode_high - encode_low),
+        encode_low + segment_position * (encode_high - encode_low),
       )
     }
     _ => []

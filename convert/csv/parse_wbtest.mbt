@@ -22,6 +22,18 @@ test "CSV parse reports an unclosed final quoted field" {
 }
 
 ///|
+test "CSV parse retains Unicode and embedded line breaks and tabs" {
+  let result = parse(
+    @utf8.encode("name,note\n日本語,\"A&B <tag>\"\n\"line\nbreak\",\"tab\there\"\n"),
+    delimiter=b',',
+    header=HeaderYes,
+  )
+  assert_eq(result.rows, [
+    ["name", "note"], ["日本語", "A&B <tag>"], ["line\nbreak", "tab\there"],
+  ])
+}
+
+///|
 test "CSV parse preserves upstream handling when quote equals delimiter" {
   let result = parse(@utf8.encode("a,b\nc,d"), delimiter=b',', quote=44)
   assert_eq(result.dialect, { delimiter: 0, quote: 0, escape: 0, })

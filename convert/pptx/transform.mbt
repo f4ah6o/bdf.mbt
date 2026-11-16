@@ -84,10 +84,10 @@ priv struct PptxShapeTransform {
 
 ///|
 fn pptx_shape_transforms(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
 ) -> Array[PptxShapeTransform] raise {
-  let root = pptx_read_xml(package, part)
+  let root = pptx_read_xml(pptx_package, part)
   let tree = pptx_child(pptx_child(Some(root), "cSld"), "spTree")
   let output : Array[PptxShapeTransform] = []
   for shape in pptx_children(tree) {

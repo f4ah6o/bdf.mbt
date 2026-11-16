@@ -12,13 +12,13 @@ test "sealing plan builds an encrypted manifest and validates its references" {
   let two = writer.add_part("img", b"second")
   let plan = prepare_sealing(writer.write_single())
   let parts = plan.parts()
-  let sealed = [fake_sealed(1, parts[0].data.length()), fake_sealed(2, parts[1].data.length())]
-  let inner = plan.inner_manifest(sealed)
+  let sealed_parts = [fake_sealed(1, parts[0].data.length()), fake_sealed(2, parts[1].data.length())]
+  let inner = plan.inner_manifest(sealed_parts)
   let slot = Json::object({
     "type": Json::string("password"), "kdf": Json::string("PBKDF2-SHA256"),
     "iter": Json::number(1000.0), "salt": Json::string("AA=="), "key": Json::string("AA=="),
   })
-  let result = plan.finish(sealed, inner, fake_sealed(3, inner.data.length()), [slot])
+  let result = plan.finish(sealed_parts, inner, fake_sealed(3, inner.data.length()), [slot])
   assert_eq(result.parts.length(), 3)
   let outer = parse_encrypted_manifest(@utf8.decode_lossy(result.manifest))
   assert_eq(outer.manifest_hash, result.parts[0].hash)

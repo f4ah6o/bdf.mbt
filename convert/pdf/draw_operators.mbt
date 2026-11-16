@@ -22,7 +22,7 @@ fn PdfDrawPath::execute(
   match operator {
     b"m" =>
       if n >= 2 {
-        self.move(pdf_draw_number(args, n - 2), pdf_draw_number(args, n - 1))
+        self.move_to(pdf_draw_number(args, n - 2), pdf_draw_number(args, n - 1))
       }
     b"l" =>
       if n >= 2 {

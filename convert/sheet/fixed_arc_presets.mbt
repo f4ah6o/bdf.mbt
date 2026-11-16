@@ -8,7 +8,7 @@ priv struct SheetArcPath {
 }
 
 ///|
-fn SheetArcPath::move(self : SheetArcPath, x : Double, y : Double) -> Unit {
+fn SheetArcPath::move_to(self : SheetArcPath, x : Double, y : Double) -> Unit {
   self.verbs.push(b'\x00')
   self.coordinates.push(x)
   self.coordinates.push(y)
@@ -184,7 +184,7 @@ fn sheet_fixed_arc_preset_path(
     "flowChartTerminator" => {
       let sx = width / 21600.0
       let sy = height / 21600.0
-      builder.move(3475.0 * sx, 0.0)
+      builder.move_to(3475.0 * sx, 0.0)
       builder.line(18125.0 * sx, 0.0)
       builder.arc(3475.0 * sx, 10800.0 * sy, 16200000.0, 10800000.0)
       builder.line(3475.0 * sx, 21600.0 * sy)
@@ -193,7 +193,7 @@ fn sheet_fixed_arc_preset_path(
     "flowChartDisplay" => {
       let sx = width / 6.0
       let sy = height / 6.0
-      builder.move(0.0, 3.0 * sy)
+      builder.move_to(0.0, 3.0 * sy)
       builder.line(sx, 0.0)
       builder.line(5.0 * sx, 0.0)
       builder.arc(sx, 3.0 * sy, 16200000.0, 10800000.0)
@@ -202,7 +202,7 @@ fn sheet_fixed_arc_preset_path(
     "flowChartOnlineStorage" => {
       let sx = width / 6.0
       let sy = height / 6.0
-      builder.move(sx, 0.0)
+      builder.move_to(sx, 0.0)
       builder.line(6.0 * sx, 0.0)
       builder.arc(sx, 3.0 * sy, 16200000.0, -10800000.0)
       builder.line(sx, 6.0 * sy)
@@ -211,7 +211,7 @@ fn sheet_fixed_arc_preset_path(
     "flowChartPunchedTape" => {
       let sx = width / 20.0
       let sy = height / 20.0
-      builder.move(0.0, 2.0 * sy)
+      builder.move_to(0.0, 2.0 * sy)
       builder.arc(5.0 * sx, 2.0 * sy, 10800000.0, -10800000.0)
       builder.arc(5.0 * sx, 2.0 * sy, 10800000.0, 10800000.0)
       builder.line(20.0 * sx, 18.0 * sy)

@@ -86,7 +86,7 @@ fn sheet_adjustable_arc_preset_path(
         env.get("il").unwrap_or(0.0)
       let sx = 1.0
       let sy = 1.0
-      builder.move(
+      builder.move_to(
         env.get("l").unwrap_or(0.0) * sx,
         env.get("x1").unwrap_or(0.0) * sy,
       )
@@ -157,7 +157,7 @@ fn sheet_adjustable_arc_preset_path(
         env.get("idx").unwrap_or(0.0)
       let sx = 1.0
       let sy = 1.0
-      builder.move(
+      builder.move_to(
         env.get("l").unwrap_or(0.0) * sx,
         env.get("t").unwrap_or(0.0) * sy,
       )
@@ -239,7 +239,7 @@ fn sheet_adjustable_arc_preset_path(
         env.get("dx").unwrap_or(0.0)
       let sx = 1.0
       let sy = 1.0
-      builder.move(
+      builder.move_to(
         env.get("x1").unwrap_or(0.0) * sx,
         env.get("t").unwrap_or(0.0) * sy,
       )
@@ -346,7 +346,7 @@ fn sheet_adjustable_arc_preset_path(
         env.get("bdx").unwrap_or(0.0)
       let sx = 1.0
       let sy = 1.0
-      builder.move(
+      builder.move_to(
         env.get("tx1").unwrap_or(0.0) * sx,
         env.get("t").unwrap_or(0.0) * sy,
       )
@@ -433,7 +433,7 @@ fn sheet_adjustable_arc_preset_path(
       )
       let sx = 1.0
       let sy = 1.0
-      builder.move(
+      builder.move_to(
         env.get("x1").unwrap_or(0.0) * sx,
         env.get("t").unwrap_or(0.0) * sy,
       )
@@ -564,7 +564,7 @@ fn sheet_adjustable_arc_preset_path(
         0.0
       let sx = 1.0
       let sy = 1.0
-      builder.move(
+      builder.move_to(
         env.get("l").unwrap_or(0.0) * sx,
         env.get("b").unwrap_or(0.0) * sy,
       )

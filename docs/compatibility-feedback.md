@@ -87,9 +87,14 @@ elements against three in the current build. Neither is reproduced here:
 `compat/converter/phase5-test.mjs` passes its JWW text-index assertion, and
 `compat/parity/verify.mjs --format=docx` shows no page-count difference for
 the eight DOCX fixtures (the only count difference is the documented
-`docx/basic#scroll` strip count, upstream 2 against 1). The two
-investigations are tracked in `issues/open/20261110-jww-text-index-sample.md`
-and `issues/open/20261110-docx-page-count-sample.md`.
+`docx/basic#scroll` strip count, upstream 2 against 1). The JWW investigation compared four synthetic edge cases with upstream and
+found matching text indexes; the original downstream input remains unavailable.
+A synthetic three-page DOCX with one internal link also produces three page
+frames and four elements matching `[data-bdf-page]` in the MoonBit Viewer
+for both converters. The original report did not identify its selector or
+input, so this example does not establish its cause. See
+`issues/done/20261110-jww-text-index-sample.md` and the open DOCX
+investigation, `issues/open/20261110-docx-page-count-sample.md`.
 
 What is reproducible at this commit:
 
@@ -116,4 +121,10 @@ The reported 48 extension-list differences cannot be reconciled: the upstream
 registry dump used for the comparison was not supplied. This repository's own
 counts are 24 advertised formats, 14 Office extensions, 87 name-only
 extensions and 6 excluded formats. The bounded record is
-`issues/open/20261110-downstream-render-feedback.md`.
+`issues/done/20261110-downstream-render-feedback.md`.
+
+At `6f6fa316e8b5` on 2026-11-15, the Office extension matrix and all 12 PDF
+stream-length tests passed again. The four-format canonical parity run had
+12 passes, 34 differences and no conversion errors across 46 cases. The strict
+BDF render control measured 0% difference. These use repository fixtures, not
+the unavailable downstream inputs; they do not reproduce the reported numbers.

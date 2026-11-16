@@ -11,6 +11,9 @@ pub fn write_bytes(Bytes, MarkdownOptions) -> MarkdownResult raise
 pub fn write_document(@core.Document, MarkdownOptions) -> MarkdownResult raise
 
 // Errors
+pub suberror MarkdownError {
+  MarkdownError(String)
+}
 
 // Types and methods
 type ImagePlacement

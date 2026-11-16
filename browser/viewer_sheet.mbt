@@ -12,7 +12,7 @@ extern "js" fn viewer_sheet_setup(
   #|(dom,width,height,callback) => {
   #| const spacer=document.createElement('div');spacer.style.cssText=`position:relative;width:${Math.max(dom.stage.clientWidth,width)}px;height:${Math.max(dom.stage.clientHeight,height)}px;`;
   #| const canvas=document.createElement('canvas');canvas.style.cssText='position:sticky;left:0;top:0;display:block';spacer.append(canvas);dom.stage.append(spacer);
-  #| dom.sheetDraw=()=>callback(canvas);dom.schedule=()=>{if(dom.frame||!dom.sheetDraw)return;dom.frame=requestAnimationFrame(()=>{dom.frame=0;dom.sheetDraw?.()})};dom.stage.onscroll=dom.schedule;dom.schedule();
+  #| dom.sheetDraw=()=>{canvas.dataset.loaded='loading';callback(canvas)};dom.schedule=()=>{if(dom.frame||!dom.sheetDraw)return;dom.frame=requestAnimationFrame(()=>{dom.frame=0;dom.sheetDraw?.()})};dom.stage.onscroll=dom.schedule;dom.schedule();
   #|}
 
 ///|
@@ -50,7 +50,7 @@ extern "js" fn viewer_sheet_finish(
   height : Double,
   valid : Bool,
 ) -> Unit =
-  #|(canvas,bitmap,width,height,valid) => {if(valid){canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.style.width=`${width}px`;canvas.style.height=`${height}px`;canvas.getContext('2d').drawImage(bitmap,0,0)}bitmap.close()}
+  #|(canvas,bitmap,width,height,valid) => {if(valid){canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.style.width=`${width}px`;canvas.style.height=`${height}px`;canvas.getContext('2d').drawImage(bitmap,0,0);canvas.dataset.loaded='ready'}bitmap.close()}
 
 ///|
 /// The sheetContent Worker request returns runs, links and figure bounds in

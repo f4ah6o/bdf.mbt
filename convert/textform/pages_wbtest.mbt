@@ -8,7 +8,7 @@ test "textform selects pages" {
     ]),
   }
   let template = "---\nlines: 2\n---\n{{#items | rows}}\n{{v}}\n{{/items}}\n"
-  let result = @textform.fill_result(data, template)
+  let result = @source_textform.fill_result(data, template)
   assert_eq(result.image.pages.length(), 2)
   let bytes = render_with_tables(result.image, result.tables, "", pages="2")
   let document = @core.open_single(bytes)

@@ -1,5 +1,5 @@
 ///|
-fn cell(text : String, number~ : Bool = false) -> @sheet.Cell {
+fn cell(text : String, number~ : Bool = false) -> @source_sheet.Cell {
   { text, number, }
 }
 
@@ -14,7 +14,7 @@ pub fn column_fixture(which : Int32) -> String {
     let widths = try! @csv.fit_grid_columns(@csv.prepare_grid(parsed))
     return Json::array(widths.map(value => Json::number(value.to_double()))).stringify()
   }
-  let rows : Array[Array[@sheet.Cell]] = match which {
+  let rows : Array[Array[@source_sheet.Cell]] = match which {
     0 =>
       [
         [cell("name"), cell("amount"), cell("note")],
@@ -41,7 +41,7 @@ pub fn column_fixture(which : Int32) -> String {
         [cell("a"), cell("1", number=true)],
       ]
   }
-  let widths = try! @sheet.fit_columns(
+  let widths = try! @source_sheet.fit_columns(
     rows,
     header_rows=1,
     filter_buttons=which == 3,
@@ -52,7 +52,7 @@ pub fn column_fixture(which : Int32) -> String {
 ///|
 #export_name("wrap_fixture")
 pub fn wrap_fixture(text : String, width : Double) -> String {
-  let lines = @sheet.wrap_text(text, width, advance=(_, _) => 1.0)
+  let lines = @source_sheet.wrap_text(text, width, advance=(_, _) => 1.0)
   Json::array(
     lines.map(line => {
       Json::object({
@@ -69,7 +69,7 @@ pub fn wrap_fixture(text : String, width : Double) -> String {
 ///|
 #export_name("row_fixture")
 pub fn row_fixture(which : Int32) -> String {
-  let rows : Array[Array[@sheet.Cell]] = match which {
+  let rows : Array[Array[@source_sheet.Cell]] = match which {
     0 =>
       [
         [cell("a"), cell("b")],
@@ -92,8 +92,8 @@ pub fn row_fixture(which : Int32) -> String {
     _ => [[cell("a\n".repeat(40))], [cell("one\r\ntwo\rthree")]]
   }
   let header = if which < 2 { 1 } else { 0 }
-  let columns = try! @sheet.fit_columns(rows, header_rows=header)
-  let heights = try! @sheet.fit_rows(rows, columns, header_rows=header)
+  let columns = try! @source_sheet.fit_columns(rows, header_rows=header)
+  let heights = try! @source_sheet.fit_rows(rows, columns, header_rows=header)
   Json::array(heights.map(value => Json::number(value.to_double()))).stringify()
 }
 
@@ -109,14 +109,14 @@ pub fn geometry_fixture(which : Int32) -> String {
     )
     return geometry_json(try! @csv.grid_geometry(@csv.prepare_grid(parsed)))
   }
-  let rows : Array[Array[@sheet.Cell]] = match which {
+  let rows : Array[Array[@source_sheet.Cell]] = match which {
     0 => []
     1 =>
       [[cell("name"), cell("value")], [cell("Alice"), cell("12", number=true)]]
     2 => [[cell("long text ".repeat(200))]]
     3 => [[cell("long text ".repeat(200)), cell(""), cell("stop")]]
     4 => {
-      let rows : Array[Array[@sheet.Cell]] = [[cell("head")]]
+      let rows : Array[Array[@source_sheet.Cell]] = [[cell("head")]]
       for _ in 1..<40 {
         rows.push([])
       }
@@ -129,9 +129,9 @@ pub fn geometry_fixture(which : Int32) -> String {
       ]
     _ => {
       let i = which - 6
-      let rows : Array[Array[@sheet.Cell]] = []
+      let rows : Array[Array[@source_sheet.Cell]] = []
       for r in 0..<3 {
-        let row : Array[@sheet.Cell] = []
+        let row : Array[@source_sheet.Cell] = []
         for col in 0..<3 {
           let n = (i * 37 + r * 53 + col * 97) % 1100
           let mut text = "x".repeat(n)
@@ -154,13 +154,13 @@ pub fn geometry_fixture(which : Int32) -> String {
   } else {
     0
   }
-  let geometry = try! @sheet.grid_geometry(rows, header_rows=header)
+  let geometry = try! @source_sheet.grid_geometry(rows, header_rows=header)
   geometry_json(geometry)
 }
 
 ///|
-fn geometry_json(geometry : @sheet.GridGeometry) -> String {
-  let runs = (items : Array[@sheet.Run]) => {
+fn geometry_json(geometry : @source_sheet.GridGeometry) -> String {
+  let runs = (items : Array[@source_sheet.Run]) => {
     Json::array(
       items.map(run => {
         Json::array([
@@ -178,8 +178,8 @@ fn geometry_json(geometry : @sheet.GridGeometry) -> String {
 }
 
 ///|
-fn drawing_fixture(which : Int32) -> @sheet.DrawnGrid {
-  let rows : Array[Array[@sheet.Cell]] = match which {
+fn drawing_fixture(which : Int32) -> @source_sheet.DrawnGrid {
+  let rows : Array[Array[@source_sheet.Cell]] = match which {
     0 => []
     1 => [[cell("hello")]]
     2 =>
@@ -192,7 +192,7 @@ fn drawing_fixture(which : Int32) -> @sheet.DrawnGrid {
       ]
     5 => [[cell("long text ".repeat(200)), cell(""), cell("stop")]]
     6 => {
-      let rows : Array[Array[@sheet.Cell]] = []
+      let rows : Array[Array[@source_sheet.Cell]] = []
       for _ in 0..<160 {
         rows.push([cell("row"), cell("7", number=true)])
       }
@@ -200,7 +200,7 @@ fn drawing_fixture(which : Int32) -> @sheet.DrawnGrid {
     }
     7 => [[cell("   ")]]
     8 => {
-      let row : Array[@sheet.Cell] = []
+      let row : Array[@source_sheet.Cell] = []
       for _ in 0..<65 {
         row.push(cell("xx"))
       }
@@ -217,9 +217,9 @@ fn drawing_fixture(which : Int32) -> @sheet.DrawnGrid {
         "English \t text", "カナ abc 漢字", "한글 ab", "漢字", "abc\n def",
         "  ", "", "abc-def xyz",
       ]
-      let rows : Array[Array[@sheet.Cell]] = []
+      let rows : Array[Array[@source_sheet.Cell]] = []
       for r in 0..<3 {
-        let row : Array[@sheet.Cell] = []
+        let row : Array[@source_sheet.Cell] = []
         for col in 0..<3 {
           let mut text = texts[(i * 3 + r * 5 + col * 7) % texts.length()]
           if (i + r + col) % 11 == 0 {
@@ -250,7 +250,7 @@ fn drawing_fixture(which : Int32) -> @sheet.DrawnGrid {
   } else {
     ""
   }
-  try! @sheet.draw_grid_no_fonts(
+  try! @source_sheet.draw_grid_no_fonts(
     rows,
     header_rows=header,
     language~,
@@ -280,8 +280,8 @@ pub fn drawing_tile(which : Int32, tile : Int32) -> Bytes {
 }
 
 ///|
-fn styled_fixture(style : String, which : Int32) -> @sheet.DrawnGrid {
-  let rows : Array[Array[@sheet.Cell]] = match which {
+fn styled_fixture(style : String, which : Int32) -> @source_sheet.DrawnGrid {
+  let rows : Array[Array[@source_sheet.Cell]] = match which {
     0 =>
       [
         [cell("Name"), cell("Total"), cell("Note")],
@@ -303,9 +303,9 @@ fn styled_fixture(style : String, which : Int32) -> @sheet.DrawnGrid {
         [cell("Second"), cell("8", number=true)],
       ]
     3 => {
-      let rows : Array[Array[@sheet.Cell]] = []
+      let rows : Array[Array[@source_sheet.Cell]] = []
       for r in 0..<140 {
-        let row : Array[@sheet.Cell] = []
+        let row : Array[@source_sheet.Cell] = []
         for col in 0..<45 {
           row.push(cell(if (r + col) % 7 == 0 { "" } else { "x" }))
         }
@@ -314,7 +314,7 @@ fn styled_fixture(style : String, which : Int32) -> @sheet.DrawnGrid {
       rows
     }
     4 => {
-      let rows : Array[Array[@sheet.Cell]] = [[cell("only")]]
+      let rows : Array[Array[@source_sheet.Cell]] = [[cell("only")]]
       for _ in 1..<45 {
         rows.push([])
       }
@@ -322,7 +322,7 @@ fn styled_fixture(style : String, which : Int32) -> @sheet.DrawnGrid {
     }
     _ => [[cell("")]]
   }
-  try! @sheet.draw_grid_no_fonts(
+  try! @source_sheet.draw_grid_no_fonts(
     rows,
     table_style=style,
     header_rows=if which == 1 { 0 } else if which == 2 { 2 } else { 1 },
@@ -360,9 +360,9 @@ pub fn styled_tile(style : String, which : Int32, tile : Int32) -> Bytes {
 pub fn line_break_fixture(mode : Int32, code : Int32) -> Bool {
   let character = code.unsafe_to_char()
   match mode {
-    0 => @sheet.line_break_allowed('-', character)
-    1 => @sheet.line_break_allowed('x', character)
-    2 => @sheet.line_break_allowed(character, 'x')
-    _ => @sheet.line_break_joins('x', character)
+    0 => @source_sheet.line_break_allowed('-', character)
+    1 => @source_sheet.line_break_allowed('x', character)
+    2 => @source_sheet.line_break_allowed(character, 'x')
+    _ => @source_sheet.line_break_joins('x', character)
   }
 }

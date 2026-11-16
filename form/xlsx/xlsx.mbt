@@ -18,12 +18,12 @@ pub fn fill(
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
   strict~ : Bool = false,
-) -> @xlsx.XlsxPlainResult raise {
+) -> @source_xlsx.XlsxPlainResult raise {
   let values = form_values(data)
   let (filled, warnings) = @ooxml.fill_zip(template, values, strict~) catch {
     @ooxml.OoxmlError(message) => raise XlsxFormError(message)
   }
-  let result = @xlsx.convert_plain_no_fonts(filled, data_mode~, no_text_index~)
+  let result = @source_xlsx.convert_plain_no_fonts(filled, data_mode~, no_text_index~)
   for warning in warnings {
     result.warnings.push(warning)
   }

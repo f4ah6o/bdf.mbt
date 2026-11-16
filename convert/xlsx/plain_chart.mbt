@@ -76,9 +76,9 @@ fn XlsxWorkbook::xlsx_chart_cells(
     }
   }
   let mut part = ""
-  for ref in self.sheets {
-    if ref.name == sheet_name {
-      part = ref.part
+  for sheet_ref in self.sheets {
+    if sheet_ref.name == sheet_name {
+      part = sheet_ref.part
     }
   }
   if part == "" {

@@ -14,6 +14,7 @@ head `b05cd93`. A PR can still be open after its patches are integrated, so
 
 - `open` — work or verification remains.
 - `polished` — defined acceptance work remains to be completed or verified.
+- `doing` — implementation or verification is in progress.
 - `done` — the acceptance work is integrated; the specific evidence and
   revision are recorded in each issue.
 - `superseded` — replaced by another issue; kept as a pointer.
@@ -43,7 +44,7 @@ Upstream is `shibukawa/bdf` at commit
 | `vector/psbdf` | 2,083 | — | missing |
 | `vector/internal` | 750 | — | missing, shared by both vector packages |
 | `encoding/htmlro` | 5,278 | — | missing |
-| `text/markdownbdf` | 1,542 | — | missing |
+| `text/markdownbdf` | 1,542 | `export/markdown` | partial: BDF-to-Markdown export exists; upstream parity remains |
 | `image/barcode` | 1,356 | — | missing |
 | `image/svg` | 937 | — | missing |
 | `image/rowenc` | 930 | — | missing |
@@ -314,26 +315,28 @@ See [the triage disposition](issue-triage-20261113.md).
 | XDW | `20261109-xdw-hidden-text` | — | done: `8e968da`, `959c032` |
 | XDW | `20261109-xdw-annotation-index` | — | done: `8e968da`, `959c032`, `bb16d5b` |
 | XDW | `20261109-xdw-corpus-parity` | — | open: 43-document corpus validation |
-| Local | `20261110-async-cancellation-cleanup` | — | open |
-| Local | `20261110-compiler-warning-classes` | — | open |
+| Local | `20261110-async-cancellation-cleanup` | — | done |
+| Local | `20261110-compiler-warning-classes` | — | done |
 | Local | `20261110-docx-page-count-sample` | — | open |
-| Local | `20261110-downstream-render-feedback` | — | open |
-| Local | `20261110-jww-text-index-sample` | — | open |
+| Local | `20261110-downstream-render-feedback` | — | done |
+| Local | `20261110-jww-text-index-sample` | — | done |
 | Local | `20261110-pages-node24-actions` | — | open |
-| Local | `20261110-vlmkit-hono-advisory` | — | open |
+| Local | `20261110-vlmkit-hono-advisory` | — | done |
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
+| Local | `20261115-moonbit-reserved-keywords` | — | done |
+| Local | `20261115-sheet-cell-copy-value-fidelity` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
 | Follow-up | `20261112-docx-drawing-degrade` | — | done |
 | Follow-up | `20261112-docx-mark-rpr` | — | open |
-| Follow-up | `20261112-pdf-export-public-api` | — | polished |
+| Follow-up | `20261112-pdf-export-public-api` | — | done |
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
-| Follow-up | `20261112-pptx-internal-shape-links` | — | open |
-| Follow-up | `20261112-selection-clipboard-api` | — | open |
-| Follow-up | `20261112-xlsx-fixture-size` | — | open |
+| Follow-up | `20261112-pptx-internal-shape-links` | — | done |
+| Follow-up | `20261112-selection-clipboard-api` | — | done |
+| Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
 | Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | open |
 

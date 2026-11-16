@@ -10,11 +10,11 @@ priv struct PptxSlideContext {
 
 ///|
 fn pptx_read_slide_source(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
   master : Bool,
 ) -> (Bool, Array[(String, String)]) raise {
-  let root = pptx_read_xml(package, part)
+  let root = pptx_read_xml(pptx_package, part)
   let value = pptx_trim(pptx_attribute(root.element, "showMasterSp", ""))
   let show = value != "0" && value != "false" && value != "off"
   let source = if master {
@@ -35,10 +35,10 @@ fn pptx_read_slide_source(
 
 ///|
 fn pptx_slide_context(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
 ) -> PptxSlideContext raise {
-  let (show, slide_colors) = pptx_read_slide_source(package, part, false)
+  let (show, slide_colors) = pptx_read_slide_source(pptx_package, part, false)
   let layout_colors : Array[(String, String)] = []
   let master_colors : Array[(String, String)] = []
   let mut layout_part = ""
@@ -46,11 +46,11 @@ fn pptx_slide_context(
   let mut layout_ok = false
   let mut master_ok = false
   let mut layout_show = true
-  match package.relationship_of_type(part, "/slideLayout") {
+  match pptx_package.relationship_of_type(part, "/slideLayout") {
     Some(rel) => {
       layout_part = rel.target
       match
-        (Some(pptx_read_slide_source(package, layout_part, false)) catch {
+        (Some(pptx_read_slide_source(pptx_package, layout_part, false)) catch {
           _ => None
         }) {
         Some((value, colors)) => {
@@ -59,11 +59,11 @@ fn pptx_slide_context(
           for color in colors {
             layout_colors.push(color)
           }
-          match package.relationship_of_type(layout_part, "/slideMaster") {
+          match pptx_package.relationship_of_type(layout_part, "/slideMaster") {
             Some(master) => {
               master_part = master.target
               match
-                (Some(pptx_read_slide_source(package, master_part, true)) catch {
+                (Some(pptx_read_slide_source(pptx_package, master_part, true)) catch {
                   _ => None
                 }) {
                 Some((_, colors)) => {

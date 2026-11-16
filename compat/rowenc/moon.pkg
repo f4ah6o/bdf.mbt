@@ -1,0 +1,8 @@
+import {
+  "f4ah6o/bdf/image/rowenc" @source_rowenc,
+  "moonbitlang/core/buffer",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")

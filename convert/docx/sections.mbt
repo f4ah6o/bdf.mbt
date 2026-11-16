@@ -279,7 +279,7 @@ fn docx_bool(
 ///|
 fn docx_add_story_reference(
   section : DocxSection,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   element : @xml.NamespaceElement,
   header : Bool,
@@ -295,7 +295,7 @@ fn docx_add_story_reference(
       break
     }
   }
-  match package.target(part, id) {
+  match docx_package.target(part, id) {
     Some(rel) => {
       let kind = docx_attribute(element, "type", "default")
       let stories = if header { section.headers } else { section.footers }
@@ -338,12 +338,12 @@ fn docx_page_border(element : @xml.NamespaceElement) -> DocxBorder {
 
 ///|
 fn docx_sections(data : Bytes) -> (String, Array[DocxSection]) raise {
-  let package = @ooxml.open_ooxml(data)
-  let part = match package.relationship_of_type("", "/officeDocument") {
+  let docx_package = @ooxml.open_ooxml(data)
+  let part = match docx_package.relationship_of_type("", "/officeDocument") {
     Some(rel) => rel.target
     None => "word/document.xml"
   }
-  let xml = package.read(part)
+  let xml = docx_package.read(part)
   let text = @utf8.decode_lossy(xml[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     raise InvalidDocx("OOXML part declares entities")
@@ -404,7 +404,7 @@ fn docx_sections(data : Bytes) -> (String, Array[DocxSection]) raise {
               Some(current) =>
                 docx_add_story_reference(
                   current,
-                  package,
+                  docx_package,
                   part,
                   element,
                   name == "headerReference",

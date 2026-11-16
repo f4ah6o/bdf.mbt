@@ -1,7 +1,7 @@
 ///|
 struct CffRun {
   font : CffOutlines
-  local : Array[BytesView]
+  local_subrs : Array[BytesView]
   out : Array[OutlineCommand]
   mut stack : Array[Double]
   mut x : Double
@@ -24,7 +24,7 @@ fn CffRun::close(self : CffRun) -> Unit {
 }
 
 ///|
-fn CffRun::move(self : CffRun, dx : Double, dy : Double) -> Unit {
+fn CffRun::move_to(self : CffRun, dx : Double, dy : Double) -> Unit {
   self.close()
   self.x += dx
   self.y += dy
@@ -189,21 +189,21 @@ fn CffRun::run(self : CffRun, code : BytesView, depth : Int32) -> Unit {
         self.take_width(2, false)
         let s = self.stack
         if s.length() >= 2 {
-          self.move(s[s.length() - 2], s[s.length() - 1])
+          self.move_to(s[s.length() - 2], s[s.length() - 1])
         }
       }
       22 => {
         self.take_width(1, false)
         let s = self.stack
         if s.length() >= 1 {
-          self.move(s[s.length() - 1], 0.0)
+          self.move_to(s[s.length() - 1], 0.0)
         }
       }
       4 => {
         self.take_width(1, false)
         let s = self.stack
         if s.length() >= 1 {
-          self.move(0.0, s[s.length() - 1])
+          self.move_to(0.0, s[s.length() - 1])
         }
       }
       5 => {
@@ -298,7 +298,7 @@ fn CffRun::run(self : CffRun, code : BytesView, depth : Int32) -> Unit {
           self.done = true
           return
         }
-        let subrs = if v == 29 { self.font.global } else { self.local }
+        let subrs = if v == 29 { self.font.global } else { self.local_subrs }
         let n = s[s.length() - 1].to_int() + cff_bias(subrs.length())
         ignore(s.pop())
         if n < 0 || n >= subrs.length() {
@@ -341,12 +341,12 @@ pub fn CffOutlines::outline(
     return (false, out)
   }
   let fd = match self.fd_select {
-    Some(select) if select[glyph] < self.local.length() => select[glyph]
+    Some(select) if select[glyph] < self.local_subrs.length() => select[glyph]
     _ => 0
   }
   let state : CffRun = {
     font: self,
-    local: self.local[fd],
+    local_subrs: self.local_subrs[fd],
     out,
     stack: [],
     x: 0.0,

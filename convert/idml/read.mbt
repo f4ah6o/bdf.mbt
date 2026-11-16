@@ -165,7 +165,7 @@ fn idml_story_body(story : IdmlXmlNode, fallback : String) -> @drawingml.TextBod
 
 ///|
 fn idml_read_stories(
-  package : @ooxml.OoxmlPackage,
+  idml_package : @ooxml.OoxmlPackage,
   designmap : IdmlXmlNode,
 ) -> (Map[String, String], Map[String, @drawingml.TextBody]) {
   let stories : Map[String, String] = Map([])
@@ -180,7 +180,7 @@ fn idml_read_stories(
       continue
     }
     let root = try {
-      idml_read_xml(package, src)
+      idml_read_xml(idml_package, src)
     } catch {
       _ => continue
     }
@@ -211,9 +211,9 @@ fn idml_metadata_walk(node : IdmlXmlNode, fields : Map[String, String]) -> Unit 
 }
 
 ///|
-fn idml_metadata(package : @ooxml.OoxmlPackage) -> (String, String, String) {
+fn idml_metadata(idml_package : @ooxml.OoxmlPackage) -> (String, String, String) {
   let root = try {
-    idml_read_xml(package, "META-INF/metadata.xml")
+    idml_read_xml(idml_package, "META-INF/metadata.xml")
   } catch {
     _ => return ("", "", "")
   }
@@ -228,21 +228,21 @@ fn idml_metadata(package : @ooxml.OoxmlPackage) -> (String, String, String) {
 
 ///|
 fn idml_open(data : Bytes) -> IdmlDocument raise IdmlError {
-  let package = @ooxml.open_ooxml(data) catch {
+  let idml_package = @ooxml.open_ooxml(data) catch {
     @ooxml.InvalidOoxml(message) => raise IdmlInvalid(message)
   }
   let mimetype = try {
-    @utf8.decode_lossy(package.read("mimetype")[:], ignore_bom=true)
+    @utf8.decode_lossy(idml_package.read("mimetype")[:], ignore_bom=true)
   } catch {
     _ => ""
   }
   if mimetype != "" && !mimetype.contains("adobe.indesign-idml-package") {
     raise IdmlInvalid("IDML: the package is not an InDesign document")
   }
-  if !package.has("designmap.xml") {
+  if !idml_package.has("designmap.xml") {
     raise IdmlInvalid("IDML: the package has no design map")
   }
-  let designmap = idml_read_xml(package, "designmap.xml")
+  let designmap = idml_read_xml(idml_package, "designmap.xml")
   let layers : Map[String, Bool] = Map([])
   for node in designmap.children {
     if node.element.name.local_name == "Layer" {
@@ -259,7 +259,7 @@ fn idml_open(data : Bytes) -> IdmlDocument raise IdmlError {
       continue
     }
     let root = try {
-      idml_read_xml(package, src)
+      idml_read_xml(idml_package, src)
     } catch {
       _ => continue
     }
@@ -270,8 +270,8 @@ fn idml_open(data : Bytes) -> IdmlDocument raise IdmlError {
       spreads.push(spread)
     }
   }
-  let (title, creator, language) = idml_metadata(package)
-  let (stories, story_bodies) = idml_read_stories(package, designmap)
+  let (title, creator, language) = idml_metadata(idml_package)
+  let (stories, story_bodies) = idml_read_stories(idml_package, designmap)
   let document : IdmlDocument = {
     spreads,
     masters,
@@ -280,7 +280,7 @@ fn idml_open(data : Bytes) -> IdmlDocument raise IdmlError {
     flow_lines: Map([]),
     flow_overflow: false,
     layers,
-    resources: idml_read_resources(package),
+    resources: idml_read_resources(idml_package),
     title,
     creator,
     language,

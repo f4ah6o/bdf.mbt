@@ -3,12 +3,12 @@
 Status: open
 Model: unknown
 Created: 2026-11-12
-Updated: 2026-11-13
+Updated: 2026-11-15
 Branch: feat/20261112-xlsx-font-metrics
 
 ## 概要
 
-明示フォントの実測値をXLSXレイアウトへ接続する。PR #9はMDW・列幅・インデントを統合済み。既定行高、自動行高、縮小表示、General書式の当てはめは残件であり、本Issueをopenに維持する。
+明示フォントの実測値を XLSX レイアウトへ接続する。MDW・列幅・インデント、通常の行高と文字の縮小、および数値の幅判定は実装済み。rich text の縮小と upstream 比較などが残るため、本 Issue を open に維持する。
 
 ## 背景
 
@@ -100,9 +100,17 @@ port はフォントを渡す経路（`convert_plain_with_font`,
 - `docs/upstream-porting-plan.md` スライス 6
 - `issues/open/20261109-parity-remaining.md`（XLSX 残差は主に print
   view・チャート）
-- `issues/open/20261112-xlsx-fixture-size.md`（フィクスチャ在庫管理。
+- `issues/done/20261112-xlsx-fixture-size.md`（フィクスチャ在庫管理。
 
 ## 出典
 
 - upstream: `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`
 - port: `61f195b38293415a46a6aca4cff99187ba68ea5e`
+
+## 進捗
+
+- 2026-11-13: 既定行高と通常テキストの自動行高に supplied face の ascent / descent を接続し、通常の折返し幅に glyph advance を使用。欠字は既存の推定値へ戻す。明示行高と sheetFormatPr の既定行高は優先し、フォントなしの出力を維持する。
+- 同じ変更で sheet renderer の下降量の符号を正し、実測行高と複数行の基線間隔が一致するようにした。合成フォントの通常行・1行折返し・複数行折返し・明示行高と基線、欠字 fallback を検証する。
+- 可変サイズ rich text の折返しは renderer と同じ推定値を維持する。縮小表示と General 書式の当てはめ、rich text 全般の実測化、upstream との同一フォントでの比較は引き続き未完了。この issue は open のままとする。
+- 2026-11-15: supplied face の glyph advance を通常テキストの縮小表示と、General を含む数値・書式 gap・fill・`#` の幅判定に接続した。欠字とフォント未指定は従来の推定値に戻る。合成フォント（文字 0.6em、数字 0.5em）と合成 XLSX で実際の描画サイズと数値表示を検証。rich text の縮小表示、upstream の同一フォントとの比較は未完了のため open を維持する。
+- 同日の検証: `moon test convert/xlsx` は js / wasm-gc / native 各 50/50。固定 upstream oracle の layout 1,314 件、workbook 807 件、フォントなし render 144,298 件を照合した。`#` の glyph 幅が 0 の場合は推定値へ戻して過大な出力を防ぐ。

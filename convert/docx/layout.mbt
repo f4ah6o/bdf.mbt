@@ -803,11 +803,11 @@ fn docx_tab_width(
 
 ///|
 fn docx_link_target(
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   id : String,
 ) -> String {
-  for rel in package.relationships(part) {
+  for rel in docx_package.relationships(part) {
     if rel.id == id && rel.external {
       return rel.target
     }
@@ -819,7 +819,7 @@ fn docx_link_target(
 fn docx_emit_image(
   object : @core.ObjectBuilder,
   writer : @core.DocumentWriter,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   item : DocxTextItem,
   dx : Double,
@@ -830,7 +830,7 @@ fn docx_emit_image(
 ) -> Unit raise {
   let mut target = ""
   let mut external = false
-  for rel in package.relationships(part) {
+  for rel in docx_package.relationships(part) {
     if rel.id == item.text {
       target = rel.target
       external = rel.external
@@ -839,7 +839,7 @@ fn docx_emit_image(
   if target == "" || external {
     raise DocxInvalid("DOCX image relationship is missing")
   }
-  let bytes = package.read(target) catch {
+  let bytes = docx_package.read(target) catch {
     _ => raise DocxInvalid("DOCX image part is missing")
   }
   if @metafile.kind(bytes) != "" {
@@ -919,7 +919,7 @@ fn docx_emit_image(
 fn docx_emit_placed_image(
   object : @core.ObjectBuilder,
   writer : @core.DocumentWriter,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   image : DocxPlacedImage,
   x_origin : Double,
@@ -989,7 +989,7 @@ fn docx_emit_placed_image(
   docx_emit_image(
     object,
     writer,
-    package,
+    docx_package,
     part,
     item,
     dx,
@@ -1137,7 +1137,7 @@ fn docx_mark_line(
 fn docx_emit_para_line(
   object : @core.ObjectBuilder,
   writer : @core.DocumentWriter,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   line : DocxParaLine,
   x_origin : Double,
@@ -1359,7 +1359,7 @@ fn docx_emit_para_line(
           None => ""
         }
       } else {
-        docx_link_target(package, part, item.link)
+        docx_link_target(docx_package, part, item.link)
       }
       if url != "" {
         object.link(
@@ -1455,7 +1455,7 @@ fn docx_emit_para_line(
     docx_emit_placed_image(
       object,
       writer,
-      package,
+      docx_package,
       part,
       image,
       x_origin + offset,
@@ -1847,7 +1847,7 @@ priv struct DocxBookmarkPage {
 priv struct DocxEmitContext {
   object : @core.ObjectBuilder
   writer : @core.DocumentWriter
-  package : @ooxml.OoxmlPackage
+  docx_package : @ooxml.OoxmlPackage
   part : String
   fonts : Map[String, Int32]
   warnings : Array[String]
@@ -2013,7 +2013,7 @@ fn docx_emit_table_lines(
           docx_emit_para_line(
             ctx.object,
             ctx.writer,
-            ctx.package,
+            ctx.docx_package,
             ctx.part,
             positioned.line,
             x_origin,
@@ -2033,7 +2033,7 @@ fn docx_emit_table_lines(
           docx_emit_image(
             ctx.object,
             ctx.writer,
-            ctx.package,
+            ctx.docx_package,
             ctx.part,
             anchor.item,
             x_origin + anchor.x,
@@ -2274,7 +2274,7 @@ priv struct DocxPageNote {
 priv struct DocxFlow {
   document : DocxTextDocument
   writer : @core.DocumentWriter
-  package : @ooxml.OoxmlPackage
+  docx_package : @ooxml.OoxmlPackage
   total_pages : Int32
   warnings : Array[String]
   pages : Array[Json]
@@ -2617,7 +2617,7 @@ fn docx_flow_emit_story(
   let ctx : DocxEmitContext = {
     object,
     writer: flow.writer,
-    package: flow.package,
+    docx_package: flow.docx_package,
     part,
     fonts,
     warnings: flow.warnings,
@@ -2650,7 +2650,7 @@ fn docx_flow_emit_story(
     docx_emit_para_line(
       object,
       flow.writer,
-      flow.package,
+      flow.docx_package,
       part,
       line,
       flow.section.left,
@@ -2686,7 +2686,7 @@ fn docx_flow_emit_story(
     docx_emit_image(
       object,
       flow.writer,
-      flow.package,
+      flow.docx_package,
       part,
       anchor.item,
       flow.section.left + anchor.x,
@@ -3067,7 +3067,7 @@ fn docx_flow_place_anchors(
             docx_emit_placed_image(
               flow.body,
               flow.writer,
-              flow.package,
+              flow.docx_package,
               flow.document.part,
               placed,
               0.0,
@@ -3092,7 +3092,7 @@ fn docx_flow_place_anchors(
       docx_emit_placed_image(
         flow.body,
         flow.writer,
-        flow.package,
+        flow.docx_package,
         flow.document.part,
         item.image,
         0.0,
@@ -3104,7 +3104,7 @@ fn docx_flow_place_anchors(
       docx_emit_placed_image(
         flow.body,
         flow.writer,
-        flow.package,
+        flow.docx_package,
         flow.document.part,
         image,
         0.0,
@@ -3132,7 +3132,7 @@ fn docx_flow_emit_front(flow : DocxFlow) -> Unit raise {
     docx_emit_placed_image(
       flow.body,
       flow.writer,
-      flow.package,
+      flow.docx_package,
       flow.document.part,
       item.image,
       0.0,
@@ -3686,7 +3686,7 @@ fn docx_flow_emit_paragraph(
   let ctx : DocxEmitContext = {
     object: flow.body,
     writer: flow.writer,
-    package: flow.package,
+    docx_package: flow.docx_package,
     part: flow.document.part,
     fonts: flow.body_fonts,
     warnings: flow.warnings,
@@ -3714,7 +3714,7 @@ fn docx_flow_emit_paragraph(
     docx_emit_para_line(
       flow.body,
       flow.writer,
-      flow.package,
+      flow.docx_package,
       flow.document.part,
       line,
       x,
@@ -3961,7 +3961,7 @@ fn docx_flow_table_context(flow : DocxFlow) -> DocxEmitContext {
   {
     object: flow.body,
     writer: flow.writer,
-    package: flow.package,
+    docx_package: flow.docx_package,
     part: flow.document.part,
     fonts: flow.body_fonts,
     warnings: flow.warnings,
@@ -4147,7 +4147,7 @@ fn docx_layout_document(
   document : DocxTextDocument,
   total_pages : Int32,
   writer : @core.DocumentWriter,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   bookmarks~ : Map[String, DocxBookmarkPage] = Map([]),
   keep~ : Array[Bool] = [],
   view_pages~ : Map[Int32, Int32] = Map([]),
@@ -4174,7 +4174,7 @@ fn docx_layout_document(
   let flow : DocxFlow = {
     document,
     writer,
-    package,
+    docx_package,
     total_pages,
     warnings,
     pages: [],
@@ -4247,11 +4247,11 @@ fn docx_layout_document(
 
 ///|
 fn docx_render_meta(
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   title : String,
   language : String,
 ) -> Map[String, Json] {
-  let core = package.core_properties()
+  let core = docx_package.core_properties()
   let meta : Map[String, Json] = {
     "source": Json::string("docx"),
     "generator": Json::string("bdf-go/0.1"),
@@ -4324,16 +4324,16 @@ fn docx_render_document(
   views : String,
   selection : Array[@convert.PageSpan]?,
 ) -> DocxResult raise {
-  let package = @ooxml.open_ooxml(data) catch {
+  let docx_package = @ooxml.open_ooxml(data) catch {
     _ => raise DocxInvalid("invalid DOCX package")
   }
-  let meta = docx_render_meta(package, title, document.language)
+  let meta = docx_render_meta(docx_package, title, document.language)
   let mut page_count = 0
   let mut bookmark_pages : Map[String, DocxBookmarkPage] = Map([])
   if views != "scroll" {
     let probe = @core.DocumentWriter::new(meta=Json::object(meta))
     let (probe_pages, _, _, probe_bookmarks) = docx_layout_document(
-      document, 0, probe, package,
+      document, 0, probe, docx_package,
     )
     bookmark_pages = probe_bookmarks
     page_count = probe_pages.length()
@@ -4358,7 +4358,7 @@ fn docx_render_document(
       document,
       page_count,
       writer,
-      package,
+      docx_package,
       bookmarks=bookmark_pages,
       keep~,
       view_pages~,
@@ -4388,7 +4388,7 @@ fn docx_render_document(
   let mut strips = 0
   if views != "pages" {
     let (scroll_pages, scroll_runs, strip_count) = docx_render_scroll(
-      document, writer, package,
+      document, writer, docx_package,
     )
     strips = strip_count
     if !scroll_pages.is_empty() {
