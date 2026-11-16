@@ -4038,9 +4038,8 @@ fn docx_flow_emit_paragraph(
   } else if layout.trailing_break == "column" {
     docx_flow_next_column(flow)
   }
-  for note in layout.notes {
-    docx_flow_add_note(flow, note.0, note.1)
-  }
+  // Notes were registered before drawing the paragraph. Re-registering here
+  // after a trailing page/column break duplicates them on the following page.
   if docx_para_after(props) > 0.0 {
     flow.y += docx_para_after(props)
   }

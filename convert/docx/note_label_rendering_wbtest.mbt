@@ -409,3 +409,43 @@ test "DOCX notes share abstract counters in first reference order and start over
     assert_false(text.to_string().contains("(12)"))
   }
 }
+
+///|
+test "note stays once on referring page across trailing page break" {
+  let rels = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"f\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/></Relationships>"
+  let notes = "<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:footnote w:id=\"1\"><w:p><w:r><w:t>UNIQUEFOOT</w:t></w:r></w:p></w:footnote></w:footnotes>"
+  let body = "<w:p><w:r><w:t>BODY</w:t><w:footnoteReference w:id=\"1\"/><w:br w:type=\"page\"/></w:r></w:p><w:p><w:r><w:t>SECOND</w:t></w:r></w:p>"
+  let data = docx_test_docx(body, DOCX_TEST_SECTION, [
+    ("word/_rels/document.xml.rels", @utf8.encode(rels)),
+    ("word/footnotes.xml", @utf8.encode(notes)),
+  ])
+  let result = convert(data, views="pages")
+  let bdf = @core.open_single(result.bdf)
+  let mut count = 0
+  let mut note_page = -1
+  let mut body_page = -2
+  let mut second_page = -3
+  for view in bdf.manifest.views {
+    for page_index, page in view.pages {
+      for layer in page.layers {
+        let resources = @core.decode_object_resources(bdf.part(layer.object))
+        for command in @render.compile_object(resources.object) {
+          match command {
+            @render.FillText(text, _, _, _) => {
+              if text.contains("UNIQUEFOOT") {
+                count += 1
+                note_page = page_index
+              }
+              if text.contains("BODY") { body_page = page_index }
+              if text.contains("SECOND") { second_page = page_index }
+            }
+            _ => ()
+          }
+        }
+      }
+    }
+  }
+  assert_eq(count, 1)
+  assert_eq(note_page, body_page)
+  assert_true(second_page > note_page)
+}
