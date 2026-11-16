@@ -6,11 +6,11 @@ import {
 }
 
 // Values
-pub fn convert(Bytes, title? : String) -> HtmlResult raise HtmlError
+pub fn convert(Bytes, title? : String, extract? : String) -> HtmlResult raise HtmlError
 
 pub fn detect(Bytes) -> Bool
 
-pub fn reader_document(Bytes, title? : String) -> @reader.ReaderDocument
+pub fn reader_document(Bytes, title? : String, css? : String) -> @reader.ReaderDocument
 
 // Errors
 pub suberror HtmlError {
@@ -23,6 +23,7 @@ pub(all) struct HtmlResult {
   pages : Int32
   summary : String
   warnings : Array[String]
+  extracted : Bool
 }
 
 // Type aliases

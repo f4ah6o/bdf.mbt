@@ -60,3 +60,7 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 
 - `convert/html` が現在対応する7種類の参照を入力から一度だけ復号する。`&amp;lt;` は `&lt;` に留め、繰り返し出現も処理する。タイトル・本文run・画像altを検証し、altの属性処理とrun処理による二重復号も避ける。未知参照はそのまま保持する。
 - 完全なHTML5参照集合・一般数値参照・tokenizer/tree parser移植は未完。新規パッケージ追加や記事選択は行っておらず、このissueはopenのまま。
+
+## 関連課題
+
+記事選定は [HTML リーダーモードの記事抽出](20261116-html-reader-extraction.md) で独立して扱う。この記事選定の追加は tokenizer / tree parser 移植完了を意味しない。
