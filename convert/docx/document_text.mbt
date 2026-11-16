@@ -2498,6 +2498,36 @@ fn docx_paragraph_border(props : DocxXmlNode?) -> (Double, UInt32?) {
 }
 
 ///|
+// Diagnostics only: notes retain their existing direct-paragraph text model.
+// Traverse containers (including table cells) without adding text or counters.
+fn docx_warn_note_numbering(
+  node : DocxXmlNode,
+  note_name : String,
+  styles : DocxStyles,
+  warnings : Array[String],
+) -> Unit {
+  if node.name() == "p" {
+    let numbered = try {
+      let (_, props) = styles.resolve_paragraph(node.child("pPr"))
+      props.number_id != "" && props.number_id != "0"
+    } catch {
+      _ => {
+        let direct = docx_style_child(node.child("pPr"), "numPr")
+        let id = docx_style_value(docx_style_child(direct, "numId"))
+        id != "" && id != "0"
+      }
+    }
+    let warning = "DOCX " + note_name + " list labels are not rendered"
+    if numbered && !warnings.contains(warning) {
+      warnings.push(warning)
+    }
+  }
+  for child in node.children {
+    docx_warn_note_numbering(child, note_name, styles, warnings)
+  }
+}
+
+///|
 fn docx_note_map(
   docx_package : @ooxml.OoxmlPackage,
   part : String,
@@ -2523,27 +2553,11 @@ fn docx_note_map(
         if id == "" || id == "-1" || id == "0" {
           continue
         }
+        docx_warn_note_numbering(child, note_name, styles, warnings)
         let lines : Array[String] = []
         for paragraph in child.children {
           if paragraph.name() != "p" {
             continue
-          }
-          // Notes still use plain text rather than the paragraph layout model.
-          // Resolve the style chain as well as direct numPr to detect labels
-          // that this fallback will omit, without rejecting unsupported notes.
-          let numbered = try {
-            let (_, props) = styles.resolve_paragraph(paragraph.child("pPr"))
-            props.number_id != "" && props.number_id != "0"
-          } catch {
-            _ => {
-              let direct = docx_style_child(paragraph.child("pPr"), "numPr")
-              let id = docx_style_value(docx_style_child(direct, "numId"))
-              id != "" && id != "0"
-            }
-          }
-          let warning = "DOCX " + note_name + " list labels are not rendered"
-          if numbered && !warnings.contains(warning) {
-            warnings.push(warning)
           }
           let text = StringBuilder()
           fn collect(node : DocxXmlNode) -> Unit {

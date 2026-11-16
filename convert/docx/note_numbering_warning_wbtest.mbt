@@ -38,3 +38,31 @@ test "DOCX ordinary notes and disabled numbering do not warn" {
   assert_false(result.warnings.contains("DOCX footnote list labels are not rendered"))
   assert_false(result.warnings.contains("DOCX endnote list labels are not rendered"))
 }
+
+///|
+test "DOCX nested note lists warn once without changing extracted text" {
+  let direct = "<w:p><w:pPr><w:numPr><w:numId w:val=\"7\"/></w:numPr></w:pPr><w:r><w:t>Nested direct</w:t></w:r></w:p>"
+  let inherited = "<w:p><w:pPr><w:pStyle w:val=\"Child\"/></w:pPr><w:r><w:t>Nested inherited</w:t></w:r></w:p>"
+  let plain = "<w:p><w:r><w:t>Existing note text</w:t></w:r></w:p>"
+  let direct_table = "<w:tbl><w:tr><w:tc>" + direct + direct + "</w:tc></w:tr></w:tbl>"
+  let inherited_table = "<w:tbl><w:tr><w:tc>" + inherited + inherited + "</w:tc></w:tr></w:tbl>"
+  let data = docx_note_warning_document(plain + direct_table, inherited_table + plain)
+  let document = docx_document_text(data)
+  // Nested text remains unsupported: this is a diagnostic, not a new renderer.
+  assert_eq(document.footnotes["1"], ["Existing note text"])
+  assert_eq(document.endnotes["2"], ["Existing note text"])
+  let result = convert(data)
+  for warning in ["DOCX footnote list labels are not rendered", "DOCX endnote list labels are not rendered"] {
+    assert_eq(result.warnings.iter().filter(x => x == warning).count(), 1)
+  }
+}
+
+///|
+test "DOCX nested ordinary and disabled note lists do not warn" {
+  let plain = "<w:p><w:r><w:t>Plain</w:t></w:r></w:p>"
+  let disabled = "<w:p><w:pPr><w:pStyle w:val=\"Child\"/><w:numPr><w:numId w:val=\"0\"/></w:numPr></w:pPr><w:r><w:t>Disabled</w:t></w:r></w:p>"
+  let nested = "<w:tbl><w:tr><w:tc>" + plain + disabled + "</w:tc></w:tr></w:tbl>"
+  let result = convert(docx_note_warning_document(nested, nested))
+  assert_false(result.warnings.contains("DOCX footnote list labels are not rendered"))
+  assert_false(result.warnings.contains("DOCX endnote list labels are not rendered"))
+}

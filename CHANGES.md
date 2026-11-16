@@ -179,6 +179,9 @@
 
 ### Fixed
 
+- DOCX footnote and endnote list-label omission warnings now include nested
+  paragraphs such as table cells. Note text extraction and rendering are unchanged.
+
 - PDF and DOCX conversion through `convert/all` now forwards supported params.
   The PDF Wasm bridge preserves its ABI and adds summary/warnings, with safe
   fixed diagnostics for missing or incorrect passwords.
