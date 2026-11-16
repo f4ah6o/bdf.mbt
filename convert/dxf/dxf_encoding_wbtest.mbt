@@ -67,3 +67,35 @@ test "codepage is read after a long header" {
   let tags = read_tags(encoding_fixture(header, b"\x83\x65"))
   assert_true(tags.any(t => t.code == 1 && t.s == "テ"))
 }
+
+///|
+test "bytes after EOF cannot change earlier UTF8 decoding" {
+  let text = "日本語テスト"
+  for header in ["", "9\n$DWGCODEPAGE\n3\nANSI_932\n"] {
+    let data = encoding_fixture(header, @utf8.encode(text))
+    let tags = read_tags(data + b"\x81\x40")
+    assert_true(tags.any(t => t.code == 1 && t.s == text))
+  }
+}
+
+///|
+test "EOF boundary respects line pairs CRLF and numeric group codes" {
+  let text = "日本語テスト"
+  let data = encoding_fixture("", @utf8.encode(text))
+  let crlf = @utf8.encode(@utf8.decode_lossy(data).replace(old="\n", new="\r\n"))
+  for prefix in [data, crlf] {
+    let tags = read_tags(prefix + b"\x81\x40\n9\n$DWGCODEPAGE\n3\nANSI_932\n")
+    assert_true(tags.any(t => t.code == 1 && t.s == text))
+  }
+  assert_eq(dxf_text_prefix(b"0\nEOF"), b"0\nEOF")
+  assert_eq(dxf_text_prefix(b"00\n EOF \r\nignored"), b"00\n EOF \r\n")
+  assert_eq(dxf_text_prefix(b"1\nEOF\n1\nretained"), b"1\nEOF\n1\nretained")
+  assert_eq(dxf_text_prefix(b"0\nSECTION\n2\nEOF\n"), b"0\nSECTION\n2\nEOF\n")
+}
+
+///|
+test "post EOF junk cannot suppress legacy Shift JIS inference" {
+  let data = encoding_fixture("", b"\x83\x65\x83\x58")
+  let tags = read_tags(data + b"\xff")
+  assert_true(tags.any(t => t.code == 1 && t.s == "テス"))
+}

@@ -254,9 +254,44 @@ fn read_binary_tags(data : Bytes) -> Array[DxfTag] raise {
 }
 
 ///|
+// Only the parsed DXF prefix may influence encoding. Scan raw line pairs so
+// invalid bytes after EOF cannot change the decoding of preceding text.
+fn dxf_text_prefix(data : Bytes) -> Bytes {
+  let mut start = 0
+  while start < data.length() {
+    let mut code_end = start
+    while code_end < data.length() && data[code_end] != 10 {
+      code_end += 1
+    }
+    if code_end == data.length() {
+      break
+    }
+    let value_start = code_end + 1
+    let mut value_end = value_start
+    while value_end < data.length() && data[value_end] != 10 {
+      value_end += 1
+    }
+    let code_text = dxf_trim(
+      @utf8.decode_lossy(data[start:code_end].to_owned()),
+    )
+    let code = @string.parse_int(code_text) catch { _ => -1 }
+    let value = dxf_trim(
+      @utf8.decode_lossy(data[value_start:value_end].to_owned()),
+    )
+    let end = if value_end < data.length() { value_end + 1 } else { value_end }
+    if code == 0 && value == "EOF" {
+      return data[:end].to_owned()
+    }
+    start = end
+  }
+  data
+}
+
+///|
 // Match the upstream ASCII-DXF policy: valid UTF-8 wins, modern DXF is
 // UTF-8, and unlabelled/default-codepage Japanese is inferred conservatively.
 fn dxf_decode_text(data : Bytes) -> String {
+  let data = dxf_text_prefix(data)
   let lossy = @utf8.decode_lossy(data)
   let lines = lossy.split("\n").collect()
   let mut version = ""
