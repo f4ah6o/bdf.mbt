@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-13
+Updated: 2026-11-16
 Branch: research/20261113-shared-text-baseline
 
 ## 概要
@@ -67,4 +67,12 @@ baseline 情報をどこで保持・正規化するかが利用側にとって�
 
 ## 注記
 
-既存の 20261112-selection-clipboard-api.md は範囲コピー・ページ間選択と公開 API 契約を対象とする。本課題は baseline と座標の整合を独立して扱い、同じ調査や修正を重複実施しない。
+既存の [選択・コピー API 調査（done）](../done/20261112-selection-clipboard-api.md) は範囲コピー・ページ間選択と公開 API 契約を対象とする。本課題は baseline と座標の整合を独立して扱い、同じ調査や修正を重複実施しない。
+
+## 2026-11-16 の部分進捗と残件
+
+- [PR #43](https://github.com/f4ah6o/bdf.mbt/pull/43) の固定 HEAD `8b284e99175722d97c640d51e2ba27b2761a7236` は、main `9cfac3ae4e196a508408daab1628fc9847ec4606` と統合して検証した候補であり、この記録は main への取り込み完了を意味しない。
+- 対応範囲は明示フォント・単一レイヤー・非変形の単純オブジェクトを扱う main-thread interactive viewer の top baseline。Canvas メトリクスを選択・検索座標へ反映する。Worker、sheet、複合オブジェクト、他の baseline は従来の動作を維持し、改善済みとは扱わない。
+- `moon check render` / `moon test render` の JS・wasm-gc・native はすべて PASS（各401テスト）。合成ブラウザ試験 `compat/continuous/text-baseline-test.mjs` は DPR 1・倍率 1 で top/alphabetic の描画・検索・ドラッグ選択、および Worker の既存出力不変を確認した。fixture/font のハッシュは試験出力に含む。
+- 日本語・フォールバック・複数行/ページ、倍率 0.75 / 1.5、DPR 2、コピー結果と利用側の二重補正撤去は本試験では未検証。full aggregate/release gate の通過もこの記録では主張しない。
+- 上記の限定修正・検証を再利用し、残る契約・誤差測定・利用側影響を別途調査する。本課題の受け入れ条件を全達成したものとはせず、`open` を維持する。
