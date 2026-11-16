@@ -508,7 +508,7 @@ fn docx_layout_paragraph(
             notes.push((item.kind, item.text))
           }
           current.push({
-            kind: "text",
+            kind: item.kind,
             text: item.text,
             link: item.link,
             field_format: "",
@@ -1100,7 +1100,7 @@ fn docx_line_edges(line : DocxParaLine) -> (Char, Char) {
   let mut first = '\u{0}'
   let mut last = '\u{0}'
   for item in line.items {
-    if item.kind != "text" || item.text == "" {
+    if (item.kind != "text" && item.kind != "footnote" && item.kind != "endnote") || item.text == "" {
       continue
     }
     for c in item.text {
@@ -1301,7 +1301,7 @@ fn docx_emit_para_line(
     } else {
       item.advance
     }
-    if (item.kind == "text" || item.kind == "field") && text != "" {
+    if (item.kind == "text" || item.kind == "field" || item.kind == "footnote" || item.kind == "endnote") && text != "" {
       let mut tag = item.language
       if tag == doc_language {
         tag = ""
@@ -3769,6 +3769,29 @@ fn docx_flow_emit_paragraph(
   let mut emitted = false
   let mut previous_last = '\u{0}'
   fn emit(line : DocxParaLine, x : Double, available : Double) -> Unit raise {
+    // Bind notes to the final emitted fragment, not the whole paragraph:
+    // explicit breaks, natural pagination and float wrapping can split it.
+    let old_x0 = flow.x0
+    let notes : Array[(String, String)] = []
+    let mut additional = 0.0
+    for item in line.items {
+      if item.kind == "footnote" || item.kind == "endnote" {
+        let note = (item.kind, item.text)
+        if !notes.contains(note) {
+          notes.push(note)
+          if !flow.page_notes.any(fn(existing) { existing.kind == note.0 && existing.id == note.1 }) {
+            let (_, height, _) = docx_layout_cell_blocks(docx_note_blocks(flow.document, note.0, note.1), flow.width, 0.0)
+            additional += 4.0 + height
+          }
+        }
+      }
+    }
+    if !notes.is_empty() {
+      docx_flow_ensure(flow, line.height + additional)
+      for note in notes { docx_flow_add_note(flow, note.0, note.1) }
+    }
+    let x = x + flow.x0 - old_x0
+
     for item in line.items {
       if item.kind == "bookmark" {
         flow.bookmark_pages[item.text] = {
@@ -3810,26 +3833,6 @@ fn docx_flow_emit_paragraph(
       docx_flow_next_column(flow)
     }
     docx_flow_ensure(flow, first.height)
-  }
-  // Reserve the actual formatted note height before drawing a short referring
-  // paragraph. Previously notes were added afterwards and could overlap it.
-  if !layout.notes.is_empty() {
-    let mut paragraph_height = 0.0
-    for line in layout.lines { paragraph_height += line.height }
-    let mut additional = 0.0
-    for note in layout.notes {
-      let known = flow.page_notes.any(fn(existing) { existing.kind == note.0 && existing.id == note.1 })
-      if !known {
-        let (_, height, _) = docx_layout_cell_blocks(docx_note_blocks(flow.document, note.0, note.1), flow.width, 0.0)
-        additional += 4.0 + height
-      }
-    }
-    if !docx_flow_at_top(flow) &&
-      flow.y + paragraph_height + additional > docx_flow_limit(flow) &&
-      paragraph_height + additional <= flow.bottom - flow.top {
-      docx_flow_new_page(flow)
-    }
-    for note in layout.notes { docx_flow_add_note(flow, note.0, note.1) }
   }
   docx_flow_place_anchors(flow, layout.anchors, flow.y)
   let right_limit = flow.width - ind_right
@@ -4038,8 +4041,6 @@ fn docx_flow_emit_paragraph(
   } else if layout.trailing_break == "column" {
     docx_flow_next_column(flow)
   }
-  // Notes were registered before drawing the paragraph. Re-registering here
-  // after a trailing page/column break duplicates them on the following page.
   if docx_para_after(props) > 0.0 {
     flow.y += docx_para_after(props)
   }
