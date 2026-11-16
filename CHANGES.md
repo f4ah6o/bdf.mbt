@@ -177,6 +177,10 @@
 
 ### Fixed
 
+- Markdown export renders sheet cells as tables, preserving cell positions,
+  links and text across tiles. Very large sparse tables fall back to their
+  text index with a warning.
+
 - Markdown export reconstructs external links in paragraph, heading, list,
   structured table-cell and unstructured text from BDF link rectangles.
   Internal links are included when `internal_links` is enabled.

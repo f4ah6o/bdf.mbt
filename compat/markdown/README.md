@@ -101,4 +101,15 @@ Markdown with and without internal links using the same pinned upstream.
 The exporter matches text-run anchors to link rectangles in order, as
 upstream does. `generate-table-links-fixture.go` covers links in structured
 page-view tables; the test normalizes the existing delimiter spacing before
-comparing upstream output. Sheet-view links and text styling remain gaps.
+comparing upstream output. Sheet-view cells and their links are exported as
+tables too; text styling remains a gap.
+
+## BDF-to-Markdown sheets
+
+`generate-sheet-fixture.go` embeds the MIT-licensed upstream
+`testdata/xlsx/basic.bdf` and its upstream Markdown at the pinned commit above.
+Tests compare the sheet names, an entire data row, a cell link and a cell
+straddling tile boundaries, along with synthetic direct and referenced tile
+indexes. The exporter falls back to the text index with a warning when the
+rectangular output would exceed 16,384 columns or 2,000,000 occupied-row
+slots. Font styling, sheet images and associated data tables remain gaps.

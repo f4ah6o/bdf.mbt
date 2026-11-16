@@ -563,6 +563,20 @@ fn view_blocks(
   let mut image_count = 0
   let resolve = object_resolver(document)
   if view.kind == "sheet" {
+    let sheet = markdown_sheet_blocks(document, view, options, resolve) catch {
+      MarkdownError(message) => {
+        warnings.push(message)
+        None
+      }
+      _ => {
+        warnings.push("sheet cells could not be extracted")
+        None
+      }
+    }
+    match sheet {
+      Some(values) => return (values, 0)
+      None => ()
+    }
     let runs = @render.view_text_index(
       view,
       hash => read_part(document, hash),

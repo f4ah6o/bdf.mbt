@@ -4,7 +4,7 @@ Status: open
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/20261116-markdown-table-links
+Branch: feat/20261116-markdown-sheet
 
 ## 概要
 
@@ -83,3 +83,9 @@ Branch: feat/20261116-markdown-table-links
 
 - ページビューの構造化表でも、セルに属する run と LINK 矩形からリンクを復元する。既存のセル内改行・重複セル結合を維持し、内部リンクの既定は引き続き無効。シートビューや文字書式は未対応。
 - 上流合成フィクスチャの表セル内リンクを、区切り行の空白だけを正規化して比較した。`moon test export/markdown` は js、wasm-gc、native で各 19/19 成功。未完了項目があるため open を維持する。
+
+## 2026-11-16 シートの表出力
+
+- シートの直接タイルと `tilesRef` を行順に読み、タイル内の文字基準点とセル参照から Markdown 表を組み立てる。セル内リンク、空行見出し、結合セル、タイル境界の重複、セル外テキストを扱う。列 16,384 または 200 万セル枠を超える場合は警告して既存のテキスト索引出力に戻す。
+- 上流 `testdata/xlsx/basic.bdf` で 2 シート名、データ行、セル内リンクとタイル境界をまたぐ文字列の一意性を確認。合成タイル、空の見出し、範囲制限、索引のみの入力も検証した。`moon test export/markdown` は js、wasm-gc、native 各 24/24 成功。
+- シート文字書式・画像・関連データ表などは未対応で、上流全フィクスチャの完全一致は未検証のため open のまま。
