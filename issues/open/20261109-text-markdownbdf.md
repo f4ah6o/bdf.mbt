@@ -4,7 +4,7 @@ Status: open
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: fix/20261116-markdown-running-heads
+Branch: feat/20261116-markdown-links
 
 ## 概要
 
@@ -72,3 +72,9 @@ Branch: fix/20261116-markdown-running-heads
 - ページビューの最上位の段落・見出しに対し、上下 10% の余白、同じ位置の反復文、数字を除いた一致、および独立したページ番号を使って running head / footer を除く。`keep_running` 指定時と scroll ビューは保持する。先頭ページ固有の表題と通常の本文も保持する。
 - 固定 upstream が生成した 4 ページの合成文書では、既定と `keep_running` の Markdown 全文が一致。上流 `testdata/docx/basic.bdf` でもヘッダーとページ番号の除外・保持を確認した。生成手順と MIT の出所を `compat/markdown/README.md` に記載。
 - 構造 MARK のないテキストや入れ子の段落は今回の検出対象外。上流フィクスチャ全体、構造化表・書式・画像等の比較も未完了のため open を維持する。
+
+## 2026-11-16 リンクの復元
+
+- テキスト run の基準点を BDF LINK 矩形と照合し、段落・見出し・リスト・未構造テキストの外部リンクを Markdown に復元する。内部リンクは `internal_links` 指定時だけ保持し、重複矩形は最初の非空リンクを使う。
+- 上流が生成した合成文書は内部リンクあり・なしの Markdown 全文が一致し、上流 Word フィクスチャの外部リンクも確認した。表セル内リンク、フォント由来の書式、画像の位置などは残件のため open を維持する。
+- `moon test export/markdown` は js、wasm-gc、native の各ターゲットで 17/17 成功。

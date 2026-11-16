@@ -254,12 +254,16 @@ fn table_markdown(content : @render.TextContent, index : Int32) -> String {
 }
 
 ///|
-fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
+fn render_node(
+  content : @render.TextContent,
+  index : Int32,
+  options : MarkdownOptions,
+) -> Array[String] {
   let blocks : Array[String] = []
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
@@ -269,13 +273,13 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
         for _ in 0..<level {
           marks.write_string("#")
         }
-        blocks.push(marks.to_string() + " " + markdown_escape(text))
+        blocks.push(marks.to_string() + " " + text)
       }
     }
     "paragraph" => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
-        blocks.push(markdown_escape_start(markdown_escape(text)))
+        blocks.push(markdown_escape_start(text))
       }
     }
     "code" => {
@@ -291,9 +295,9 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
       }
       for child in node_children(content.nodes, index) {
         if content.nodes[child].kind == "item" {
-          let text = node_text(content, child)
+          let text = markdown_inline(content, runs_for(content, child), options)
           if text != "" {
-            blocks.push(marker + " " + markdown_escape(text))
+            blocks.push(marker + " " + text)
           }
         }
       }
@@ -306,18 +310,18 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
     }
     "figure" => ()
     "cell" | "item" | "caption" => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
-        blocks.push(markdown_escape_start(markdown_escape(text)))
+        blocks.push(markdown_escape_start(text))
       }
     }
     _ => {
-      let text = node_text(content, index)
+      let text = markdown_inline(content, runs_for(content, index), options)
       if text != "" {
-        blocks.push(markdown_escape_start(markdown_escape(text)))
+        blocks.push(markdown_escape_start(text))
       } else {
         for child in node_children(content.nodes, index) {
-          for block in render_node(content, child) {
+          for block in render_node(content, child, options) {
             blocks.push(block)
           }
         }
@@ -328,11 +332,14 @@ fn render_node(content : @render.TextContent, index : Int32) -> Array[String] {
 }
 
 ///|
-fn structured_blocks(content : @render.TextContent) -> Array[String] {
+fn structured_blocks(
+  content : @render.TextContent,
+  options : MarkdownOptions,
+) -> Array[String] {
   let blocks : Array[String] = []
   for index, node in content.nodes {
     if node.parent == -1 {
-      for block in render_node(content, index) {
+      for block in render_node(content, index, options) {
         blocks.push(block)
       }
     }
@@ -372,7 +379,10 @@ fn heading_level_for(size : Double, dominant : Double) -> Int32? {
 }
 
 ///|
-fn guess_blocks(content : @render.TextContent) -> Array[String] {
+fn guess_blocks(
+  content : @render.TextContent,
+  options : MarkdownOptions,
+) -> Array[String] {
   let runs : Array[@render.TextRun] = []
   for run in content.runs {
     if run.text != "" {
@@ -412,7 +422,7 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
     for index in line_start..<line_end {
       line_runs.push(runs[index])
     }
-    let text = clean_text(@render.join_text(line_runs))
+    let text = markdown_inline(content, line_runs, options)
     if text != "" {
       match heading_level_for(line_size, dominant) {
         Some(level) => {
@@ -425,7 +435,7 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
           for _ in 0..<level {
             marks.write_string("#")
           }
-          blocks.push(marks.to_string() + " " + markdown_escape(text))
+          blocks.push(marks.to_string() + " " + text)
         }
         None => {
           if paragraph_open && line_y - last_y > last_height * 1.8 {
@@ -436,7 +446,7 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
           if paragraph_open {
             paragraph.write_string(" ")
           }
-          paragraph.write_string(markdown_escape(text))
+          paragraph.write_string(text)
           paragraph_open = true
         }
       }
@@ -452,7 +462,10 @@ fn guess_blocks(content : @render.TextContent) -> Array[String] {
 }
 
 ///|
-fn content_blocks(content : @render.TextContent) -> Array[String] {
+fn content_blocks(
+  content : @render.TextContent,
+  options : MarkdownOptions,
+) -> Array[String] {
   let mut has_structure = false
   let mut paragraphs = 0
   for node in content.nodes {
@@ -463,12 +476,12 @@ fn content_blocks(content : @render.TextContent) -> Array[String] {
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(content)
+    let blocks = structured_blocks(content, options)
     if blocks.length() > 0 {
       return blocks
     }
   }
-  guess_blocks(content)
+  guess_blocks(content, options)
 }
 
 ///|
@@ -580,7 +593,7 @@ fn view_blocks(
       }
       let content = markdown_without_running(extracted, layer_index, drop)
       layer_index += 1
-      for block in content_blocks(content) {
+      for block in content_blocks(content, options) {
         blocks.push(block)
       }
       let alts : Array[String] = []

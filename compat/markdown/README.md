@@ -93,3 +93,11 @@ The export removes repeated top-level paragraph and heading marks in the top
 and bottom page margins, and page numbers in those margins. The `keep_running`
 option and scroll views preserve them. Unmarked or nested text is not covered
 by this detection and remains an open compatibility gap.
+
+## BDF-to-Markdown links
+
+`generate-links-fixture.go` produces a synthetic BDF and the expected
+Markdown with and without internal links using the same pinned upstream.
+The exporter matches text-run anchors to link rectangles in order, as
+upstream does. Links in structured table cells and styling are not yet
+reconstructed.

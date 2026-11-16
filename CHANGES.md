@@ -177,6 +177,10 @@
 
 ### Fixed
 
+- Markdown export reconstructs external links in paragraph, heading, list and
+  unstructured text from BDF link rectangles. Internal links are included
+  when `internal_links` is enabled.
+
 - Markdown export suppresses detected repeated running headings, footers and
   page numbers in structured page views. `keep_running` preserves them, and
   scroll views keep their contents.
