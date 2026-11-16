@@ -9,6 +9,7 @@ priv struct ArticleNode {
   open_end : Int32
   mut close_start : Int32
   mut end : Int32
+  boundary : Bool
   excluded : Bool
   mut text : Int32
   mut links : Int32
@@ -41,6 +42,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       open_end: 0,
       close_start: chars.length(),
       end: chars.length(),
+      boundary: false,
       excluded: false,
       text: 0,
       links: 0,
@@ -176,8 +178,14 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
         .replace(old="\t", new="")
         .replace(old="\n", new="")
       // Hidden MathML can be the accessible alternative to a visual formula.
-      let hidden = !hint.contains("mwe-math") &&
-        (style.contains("display:none") || style.contains("visibility:hidden"))
+      let hidden = article_has_attribute(attrs, "hidden") ||
+        (
+          !hint.contains("mwe-math") &&
+          (
+            style.contains("display:none") ||
+            style.contains("visibility:hidden")
+          )
+        )
       let excluded = nodes[parent].excluded ||
         article_excluded(tag, attrs) ||
         negative ||
@@ -198,6 +206,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
         open_end: end + 1,
         close_start: chars.length(),
         end: chars.length(),
+        boundary: tag == "article" || tag == "main" || positive,
         excluded,
         text: 0,
         links: 0,
@@ -281,7 +290,7 @@ fn article_source(source : String, mode : String) -> (String, Bool) {
   // introduction or later sections.
   let mut enclosing = nodes[best].parent
   while enclosing > 0 {
-    if nodes[enclosing].tag == "article" && !nodes[enclosing].excluded {
+    if nodes[enclosing].boundary && !nodes[enclosing].excluded {
       best = enclosing
     }
     enclosing = nodes[enclosing].parent
@@ -333,4 +342,57 @@ fn article_source(source : String, mode : String) -> (String, Bool) {
     out.write_string("</" + nodes[index].tag + ">")
   }
   (out.to_string(), true)
+}
+
+///|
+// Attribute-name parsing avoids treating quoted text (title="hidden") as a
+// boolean attribute. Values and duplicate semantics are not decoded here.
+fn article_has_attribute(token : String, wanted : String) -> Bool {
+  let chars = token.to_array()
+  let mut i = 0
+  while i < chars.length() && !article_space(chars[i]) {
+    i += 1
+  }
+  while i < chars.length() {
+    while i < chars.length() && (article_space(chars[i]) || chars[i] == '/') {
+      i += 1
+    }
+    let start = i
+    while i < chars.length() &&
+          !article_space(chars[i]) &&
+          chars[i] != '=' &&
+          chars[i] != '/' {
+      i += 1
+    }
+    if String::from_array(chars[start:i]) == wanted {
+      return true
+    }
+    if i == start && i < chars.length() && chars[i] != '=' {
+      i += 1
+    }
+    while i < chars.length() && article_space(chars[i]) {
+      i += 1
+    }
+    if i < chars.length() && chars[i] == '=' {
+      i += 1
+      while i < chars.length() && article_space(chars[i]) {
+        i += 1
+      }
+      if i < chars.length() && (chars[i] == '\'' || chars[i] == '"') {
+        let quote = chars[i]
+        i += 1
+        while i < chars.length() && chars[i] != quote {
+          i += 1
+        }
+        if i < chars.length() {
+          i += 1
+        }
+      } else {
+        while i < chars.length() && !article_space(chars[i]) {
+          i += 1
+        }
+      }
+    }
+  }
+  false
 }

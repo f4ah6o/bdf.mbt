@@ -149,3 +149,48 @@ test "negative hints use words and invisible articles cannot win" {
   assert_true(selected.contains(prose))
   assert_false(selected.contains("Hidden text"))
 }
+
+///|
+test "review div article retains introduction and conclusion" {
+  let prose = "This is important article text with enough letters. ".repeat(10)
+  let source = "<html><body><nav>Menu</nav><div class='content'><h1>Heading</h1><p>Introduction</p><div>" +
+    ("<p>" + prose + "</p>").repeat(12) +
+    "</div><p>Conclusion</p></div></body></html>"
+  let (selected, _) = article_source(source, "auto")
+  assert_true(selected.contains("Introduction"))
+  assert_true(selected.contains("Conclusion"))
+}
+
+///|
+test "review hidden candidate cannot discard visible article" {
+  let prose = "This is important article text with enough letters. ".repeat(10)
+  let source = "<html><body><article hidden><p>HIDDEN" +
+    prose +
+    "</p></article><main><h1>VisibleHeading</h1><p>" +
+    prose +
+    "</p></main></body></html>"
+  let (selected, _) = article_source(source, "auto")
+  assert_true(selected.contains("VisibleHeading"))
+}
+
+///|
+test "review stylesheet string fake article cannot win" {
+  let prose = "This is important article text with enough letters. ".repeat(10)
+  let source = "<html><head><style>.x {content:'<article><p>" +
+    prose +
+    "</p></article>';}</style></head><body><article><p>VISIBLE" +
+    prose +
+    "</p></article></body></html>"
+  let (selected, _) = article_source(source, "auto")
+  assert_true(selected.contains("VISIBLE"))
+}
+
+///|
+test "boolean hidden detection ignores quoted values" {
+  assert_false(article_has_attribute("article title='hidden'", "hidden"))
+  assert_true(article_has_attribute("article hidden", "hidden"))
+  assert_true(
+    article_has_attribute("article hidden=until-found class='x'", "hidden"),
+  )
+  assert_false(article_has_attribute("article data-hidden=true", "hidden"))
+}
