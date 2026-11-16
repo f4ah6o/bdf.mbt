@@ -177,6 +177,9 @@
 
 ### Fixed
 
+- ASCII DXF encoding detection now stops at the EOF tag, so trailing junk
+  cannot change the decoding of preceding UTF-8 or Shift-JIS text.
+
 - Markdown export writes each repeated image once and reuses its path. Image
   files now use the first 16 hexadecimal characters of their content hash
   instead of sequential `image-N` names; the reported image count is unique.
