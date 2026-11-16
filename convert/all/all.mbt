@@ -2,8 +2,7 @@
 /// ブラウザの変換 Worker（browser/native_converter_worker.mbt）と同じ呼び方で、
 /// 対応する形式を 1 つの入り口から BDF に変換する。JS と wasm-gc のどちらの
 /// ビルドでも動くように、ここには Worker のプロトコルも FFI も置かない。
-/// オプションは渡されなかったときの値（Worker がオプションなしで受けたときと
-/// 同じ結果）だけを扱う。
+/// PDF/DOCX の既知のオプションは params から渡す。未知キーは無視する。
 
 ///|
 pub(all) struct Outcome {
@@ -46,8 +45,16 @@ fn image_not_supported(message : String) -> Bool {
 }
 
 ///|
-fn run_pdf(data : Bytes) -> Outcome raise AllError {
-  let result = @pdf.convert(data) catch {
+fn run_pdf(data : Bytes, params : Map[String, String]) -> Outcome raise AllError {
+  let result = @pdf.convert(
+    data,
+    password=params.get("password").unwrap_or(""),
+    box=params.get("box").unwrap_or("crop"),
+    kind=params.get("kind").unwrap_or("fixed"),
+    title=params.get("title").unwrap_or(""),
+    no_text_index=params.get("no_text_index").unwrap_or("") == "true",
+    no_share_prefix=params.get("no_share_prefix").unwrap_or("") == "true",
+  ) catch {
     @pdf.PdfFailure(message) => raise AllFailure("pdf: " + message)
   }
   {
@@ -59,8 +66,13 @@ fn run_pdf(data : Bytes) -> Outcome raise AllError {
 }
 
 ///|
-fn run_docx(data : Bytes) -> Outcome raise AllError {
-  let result = @docx.convert(data) catch {
+fn run_docx(data : Bytes, params : Map[String, String]) -> Outcome raise AllError {
+  let result = @docx.convert(
+    data,
+    title=params.get("title").unwrap_or(""),
+    views=params.get("views").unwrap_or("both"),
+    pages=params.get("pages").unwrap_or(""),
+  ) catch {
     @docx.DocxInvalid(message) => raise AllFailure("docx: " + message)
     _ => raise AllFailure("docx: conversion failed")
   }
@@ -509,7 +521,7 @@ fn run_by_name(
     return run_xlsx(data, database)
   }
   if office == "docx" && !strong_other {
-    return run_docx(data)
+    return run_docx(data, params)
   }
   if office == "pptx" && !strong_other {
     return run_pptx(data, database)
@@ -609,10 +621,10 @@ pub fn convert(
     return run_idml(data)
   }
   if format == "pdf" || (format == "" && @pdf.detect(data)) {
-    return run_pdf(data)
+    return run_pdf(data, params)
   }
   if format == "docx" || (format == "" && @docx.detect(data)) {
-    return run_docx(data)
+    return run_docx(data, params)
   }
   if format == "pptx" || (format == "" && @pptx.detect(data)) {
     return run_pptx(data, database)

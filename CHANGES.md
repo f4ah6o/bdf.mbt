@@ -179,6 +179,10 @@
 
 ### Fixed
 
+- PDF and DOCX conversion through `convert/all` now forwards supported params.
+  The PDF Wasm bridge preserves its ABI and adds summary/warnings, with safe
+  fixed diagnostics for missing or incorrect passwords.
+
 - Align the selection and search rectangles of explicit-font, top-baseline
   text in simple, single-layer main-thread interactive pages with Canvas font
   metrics. Worker-backed views, sheets, transformed or composite objects,
