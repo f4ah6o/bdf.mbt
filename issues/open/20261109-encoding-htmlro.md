@@ -1,89 +1,66 @@
-# HTML リーダーモードの記事抽出
+# encoding/htmlro の移植: HTML トークナイザー・ツリーパーサー
 
 Status: open
-Model: unknown
+Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/html-reader-extraction
+Branch: feat/20261109-encoding-htmlro
 
 ## 概要
 
-HTML 変換で本文記事を抽出し、全体保持も選択できるようにする。
+固定上流 `encoding/htmlro` の読み取り専用 HTML トークナイザー・ツリーパーサーとの互換性を整備する。
 
 ## 背景
 
-登録時には `encoding/htmlro` を Readability 相当と記載したが、同パッケージは
-HTML tokenizer/parser であり、本文抽出は `converter/html` が担う。
-この issue の利用者向け目標は本文抽出であり、同名パッケージを作ることではない。
+[固定上流 README](https://github.com/shibukawa/bdf/blob/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/encoding/htmlro/README.md) は読み取り専用 HTML tokenizer / tree parser と値の参照復号を説明している。Readability 本文抽出器という旧記載は誤り。`convert/reader` の描画用ブロックモデルとは異なる責務である。
 
 ## 問題
 
-`convert/html` はナビゲーションやサイドバーも本文として出力する。
+現 `convert/html` の簡易タグ・属性処理と上流 tokenizer / tree parser の互換性が未検証。
 
 ## 目標
 
-既存 `convert/reader` モデルを維持して記事本文を選択する。
+上流に対応するトークン、属性値、ツリーの契約を確認し、必要な HTML 読み取り機能を提供する。
 
 ## 対象外
 
-HTML5 tree construction と Readability の完全互換、CSS レイアウト、数式の正規化。
-`encoding/htmlro` tokenizer/parser 自体の全面移植は今回の記事抽出とは区別する。
+CSS レイアウト、Readability による本文選定、既定の全文変換を記事だけへ変更すること。
 
 ## 提案する方針
 
-上流 `converter/html` の auto/article/none の選択・フォールバック契約に合わせ、
-保守的な記事候補スコアリングを導入する。既存の章単位 reader API は全体を保持する。
+上流の tokenizer、値の復号、tree parser を独立して照合する。まず既存 HTML 変換の参照復号を修正し、完全な名前付き参照・数値参照、トークン境界、HTML ツリー構築は後続とする。既存の全文変換とブロック描画は維持し、薄い別名パッケージだけで移植完了としない。
 
 ## 受け入れ条件
 
-- [x] HTML convert が auto/article/none を提供し、無効値を拒否する。
-- [x] 上流 article.html と math.html の記事本文・MathMLを保持し、周辺ナビゲーションを除く。
-- [x] 短文・リンク集・候補なしの場合は全体を保持し、明示的な全体保持もできる。
-- [x] Unicode、raw text、深さ制限、省略された閉じタグの回帰テストが通る。
-- [x] js / wasm-gc / native の retained テストが green。
+- [ ] `encoding/htmlro` パッケージが存在する
+- [ ] 上流 fixture のトークン・属性値・ツリー構造を照合する
+- [ ] `convert/html` の既存契約を維持した統合と回帰検証を行う
+- [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
 ## テスト計画
 
-- `moon test convert/html --target <js|wasm-gc|native>`
-- `node compat/retained-test.mjs`
+- `moon test --target js`
+- `moon test --target wasm-gc`
+- `moon test --target native`
+- 上流 fixture の HTML を変換する
 
 ## リスク
 
-heuristic の誤抽出で本文が消える可能性がある。迷う入力は全体保持に倒し、
-Readability や完全な HTML5 parser と同一とは表示しない。
+最大の単一ギャップ。1 Issue に収まらない場合は分割する。
 
 ## 変更履歴
 
-`CHANGES.md` impact: yes
+`CHANGES.md` impact: no
 
-## 2026-11-16 上流の責務の訂正と記事抽出
+## 注記
 
-固定 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の
-`encoding/htmlro/README.md` を確認したところ、上記の説明には誤りがあった。
-`encoding/htmlro` は HTML の read-only tokenizer と HTML5 tree parser であり、
-記事スコアリングや ReaderBlock を返すパッケージではない。
-記事抽出は `converter/html/html.go` が `go-readability/v2` を呼び出す処理である。
-したがって、同名の薄いラッパーを作ることを移植の完了条件にはしない。
+上流の行数は 5,278。`convert/reader` の既存ブロックモデルを再利用できるか最初に確認する。
 
-今回の実装は `convert/html.convert` に `extract="auto" | "article" | "none"`
-を追加する。`auto` は長文の段落とリンク密度から記事候補を選び、記事の外の
-ナビゲーションやサイドバー、記事内の不要領域を除く。短文や確信の低い入力は
-全体を保持する。`article` で候補がない場合は警告して全体を保持する。
-`HtmlResult.extracted` は選択が行われたかを示す。
-既存の `reader_document` は全体保持のままで、章単位の呼び出しを壊さない。
+## 2026-11-16: 既存参照復号の限定修正
 
-上流 article fixture と math fixture の本文・MathML保持、auto/none、短文、
-無効 mode、script/comment内の偽記事、quoted `>`、Unicode、リンク集、
-省略された段落終了、深さ制限、記事内の高スコア部分に関する回帰を追加した。
-HTML5 tree construction 全体、Readabilityの完全互換、数学表現の正規化は
-今回の実装ではない。完全な上流 parser 移植を完了したとは主張しない。
+- `convert/html` が現在対応する7種類の参照を入力から一度だけ復号する。`&amp;lt;` は `&lt;` に留め、繰り返し出現も処理する。タイトル・本文run・画像altを検証し、altの属性処理とrun処理による二重復号も避ける。未知参照はそのまま保持する。
+- 完全なHTML5参照集合・一般数値参照・tokenizer/tree parser移植は未完。新規パッケージ追加や記事選択は行っておらず、このissueはopenのまま。
 
+## 関連課題
 
-## 検証結果
-
-コード固定 `0baa8ce` で retained の js 3503、wasm-gc 3418、native 3416 件が
-すべて成功し、3 ターゲットの check/build も成功した。
-独立 snapshot の JS 23 件も成功し、引用なし属性・全 HTML 空白・値内の偽属性・
-空の重複属性を含む再レビューで阻害事項は残らなかった。
-このブランチの受け入れ条件は満たした。main 統合前のため状態は open とし、
-統合時に done へ移動する。
+記事選定は [HTML リーダーモードの記事抽出](20261116-html-reader-extraction.md) で独立して扱う。この記事選定の追加は tokenizer / tree parser 移植完了を意味しない。

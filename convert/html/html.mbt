@@ -24,14 +24,40 @@ pub fn detect(data : Bytes) -> Bool {
 
 ///|
 fn html_entity(text : String) -> String {
-  let mut out = text
-  for (entity, replacement) in [
-    ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
-    ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " "),
-  ] {
-    out = out.replace(old=entity, new=replacement)
+  let chars = text.to_array()
+  let out = StringBuilder()
+  let references = [
+    ("&amp;", "&"),
+    ("&lt;", "<"),
+    ("&gt;", ">"),
+    ("&quot;", "\""),
+    ("&#39;", "'"),
+    ("&apos;", "'"),
+    ("&nbsp;", " "),
+  ]
+  let mut i = 0
+  while i < chars.length() {
+    let mut consumed = 0
+    if chars[i] == '&' {
+      for (reference, value) in references {
+        let length = reference.length()
+        if i + length <= chars.length() &&
+          String::from_array(chars[i:i + length]) == reference {
+          out.write_string(value)
+          consumed = length
+          break
+        }
+      }
+    }
+    if consumed == 0 {
+      out.write_char(chars[i])
+      i += 1
+    } else {
+      // Advance over source only: decoded output is never scanned again.
+      i += consumed
+    }
   }
-  out
+  out.to_string()
 }
 
 ///|
@@ -326,7 +352,7 @@ fn css_elem_decls(elem_tag : String, elem_id : String, elem_classes : Array[Stri
 }
 
 ///|
-fn html_attr(tag_text : String, name : String) -> String {
+fn html_attr(tag_text : String, name : String, decode~ : Bool = true) -> String {
   // tag_text is lowercased and trimmed; find name="value" or name='value'
   let mut pos = 0
   while pos < tag_text.length() {
@@ -357,7 +383,8 @@ fn html_attr(tag_text : String, name : String) -> String {
             while p < tag_text.length() && tag_text[p] != quote {
               p += 1
             }
-            return html_entity(tag_text[start:p].to_string())
+            let value = tag_text[start:p].to_string()
+            return if decode { html_entity(value) } else { value }
           }
         }
         pos = after
@@ -595,7 +622,8 @@ fn html_blocks(
         })
       } else if name == "img" {
         emit_pending()
-        let alt = html_attr(tag_text, "alt")
+        // Alt text is decoded with the other runs, not once here and again there.
+        let alt = html_attr(tag_text, "alt", decode=false)
         if alt != "" {
           runs.push({
             text: alt,
