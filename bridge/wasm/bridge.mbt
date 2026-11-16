@@ -29,11 +29,13 @@ pub fn wasm_pdf(input : String, password : String) -> String {
     None => return error_json("base64 を読み取れませんでした")
   }
   let result = @pdf_convert.convert(data, password~) catch {
-    _ => return error_json("PDF を変換できませんでした")
+    @pdf_convert.PdfFailure(message) => return error_json(pdf_error_message(message))
   }
   Json::object({
     "ok": Json::boolean(true),
     "pages": Json::number(result.pages.to_double()),
+    "summary": Json::string(result.summary),
+    "warnings": warnings_json(result.warnings),
     "bdf": Json::string(@base64.encode(result.bdf)),
   }).stringify()
 }
@@ -171,4 +173,14 @@ pub fn wasm_convert(input : String, name : String, format : String) -> String {
     "warnings": warnings_json(result.warnings),
     "bdf": Json::string(@base64.encode(result.bdf)),
   }).stringify()
+}
+
+///|
+// Exact known diagnostics only: never echo input-derived exception text.
+fn pdf_error_message(message : String) -> String {
+  match message {
+    "PDF is encrypted and needs a password" => "PDF のパスワードが必要です"
+    "PDF password is incorrect" => "PDF のパスワードが正しくありません"
+    _ => "PDF を変換できませんでした"
+  }
 }

@@ -19,3 +19,7 @@ options(
     },
   },
 )
+
+import {
+  "moonbitlang/core/json",
+} for "wbtest"
