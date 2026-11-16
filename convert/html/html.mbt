@@ -10,6 +10,7 @@ pub(all) struct HtmlResult {
   pages : Int32
   summary : String
   warnings : Array[String]
+  extracted : Bool
 }
 
 ///|
@@ -784,9 +785,23 @@ pub fn reader_document(
 pub fn convert(
   data : Bytes,
   title~ : String = "",
+  extract~ : String = "auto",
 ) -> HtmlResult raise HtmlError {
+  if !["auto", "article", "none", ""].contains(extract) {
+    raise HtmlInvalid("unknown extraction mode (want auto, article or none)")
+  }
   let warnings : Array[String] = []
-  let document = reader_document(data, title~)
+  let source = @utf8.decode_lossy(data[:], ignore_bom=true)
+  let mode = if extract == "" { "auto" } else { extract }
+  let (selected, extracted) = article_source(source, mode)
+  if mode == "article" && !extracted {
+    warnings.push("HTML: no article found; the whole document is kept")
+  }
+  let document = reader_document(
+    @utf8.encode(selected),
+    title~,
+    css=if extracted { html_style_texts(source) } else { "" },
+  )
   let title = document.title
   let meta : Map[String, Json] = {
     "source": Json::string("html"),
@@ -822,10 +837,5 @@ pub fn convert(
     _ => raise HtmlInvalid("HTML document could not be written")
   }
   let count = layout.pages.length()
-  {
-    bdf,
-    pages: count,
-    summary: "\{count} page(s)",
-    warnings,
-  }
+  { bdf, pages: count, summary: "\{count} page(s)", warnings, extracted, }
 }
