@@ -109,4 +109,5 @@ issue 作成時点で実装変更・動作テスト・マージは行わない�
 - `convert/all` の PDF/DOCX 既知 params の中継と、PDF bridge の summary/warnings・固定診断を実装。契約差は [入口契約表](../../docs/p0-conversion-contract.md) に記録。
 - Worker の引数位置や PDF pages 後処理、bridge の export 名/引数数は変更しない。未知キーは引き続き無視する。
 - 暗号化合成 PDF、DOCX views/pages、未知キー、不正値、秘密値を含む失敗の回帰を追加。検証結果は固定コミットの報告とともに扱う。
-- Worker Browser E2E、非空 warnings を生む PDF、box/pages の全境界条件、full aggregate は未検証。独立レビューと残る受入確認が必要なため open を維持する。
+- 追加の `compat/bridge/p0-contract-test.mjs` は JS/wasm-gc の実 export・2引数 ABI・旧/新 consumer、非空 warnings の合成 PDF、generic bridge と Browser Worker の結果一致を検証する。
+- box/pages の全境界条件、full aggregate は未検証。限定的な Worker 比較を全面的 parity と扱わず、独立レビューと残る受入確認が必要なため open を維持する。

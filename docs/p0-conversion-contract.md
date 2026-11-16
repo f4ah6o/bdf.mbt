@@ -36,8 +36,12 @@ containing synthetic secret-like strings. The encrypted PDF fixture is reused
 from the repository's existing PDF encryption tests, not a private document.
 
 Tests run on JS and wasm-gc; command results belong to the fixed-HEAD task
-report. They are not a Browser Worker E2E or a full release-gate result. Existing
-Worker code is unchanged; runtime-wide parity, nonempty warning-producing PDF
-coverage, all box/page boundary cases and additional consumers remain separate
-verification work. PDF page selection is intentionally still a Worker concern;
+report. `node compat/bridge/p0-contract-test.mjs` calls the actual JS and wasm-gc
+exports, checks their two-argument PDF ABI with legacy/new consumers and a
+nonempty-warning synthetic PDF, and compares generic bridge and browser Worker
+results. Build `bridge/wasm` for both targets and retained JS packages first;
+install the lockfile Playwright Chromium. Missing artifacts fail, not skip.
+Worker code is unchanged. This focused E2E is not runtime-wide parity or a full
+release-gate result; all box/page boundary cases remain further verification
+work. PDF page selection is intentionally still a Worker concern;
 this change does not silently invent a direct PDF pages option.
