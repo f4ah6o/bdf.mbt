@@ -12,11 +12,12 @@ priv struct DocxNumbering {
   nums : Map[String, String]
   levels : Map[String, Array[DocxNumberingLevel]]
   num_levels : Map[String, Array[DocxNumberingLevel]]
+  start_overrides : Map[String, Array[Int32]]
 }
 
 ///|
 fn docx_numbering_empty() -> DocxNumbering {
-  { nums: Map([]), levels: Map([]), num_levels: Map([]), }
+  { nums: Map([]), levels: Map([]), num_levels: Map([]), start_overrides: Map([]), }
 }
 
 ///|
@@ -137,13 +138,17 @@ fn docx_numbering_from_xml(xml : String) -> DocxNumbering raise {
         None => ()
       }
       match child.child("startOverride") {
-        Some(start) =>
+        Some(start) => {
+          let overridden = numbering.start_overrides.get(id).unwrap_or([])
+          overridden.push(index)
+          numbering.start_overrides[id] = overridden
           level = {
             ..level,
             start: @string.parse_int(docx_attribute(start.element, "val", "1")) catch {
               _ => 1
             },
           }
+        }
         None => ()
       }
       levels[index] = level
@@ -399,4 +404,76 @@ fn docx_apply_numbering(
 ) -> Unit raise {
   let counters : Map[String, Array[Int32]] = Map([])
   docx_number_blocks(blocks, numbering, counters, theme_fonts, warnings)
+}
+
+///|
+// Upstream resolves a note during paragraph inline parsing, before assigning
+// that paragraph's label. The same abstract-list counters continue through it.
+fn docx_number_document(
+  blocks : Array[DocxBlock],
+  notes : Map[String, DocxNoteStory],
+  numbering : DocxNumbering,
+  theme_fonts : @ooxml.OoxmlThemeFonts,
+  warnings : Array[String],
+) -> Array[(String, String)] raise {
+  let shared : Map[String, Array[Int32]] = Map([])
+  let counters : Map[String, Array[Int32]] = Map([])
+  let started : Map[String, Bool] = Map([])
+  let visited : Map[String, Bool] = Map([])
+  let order : Array[(String, String)] = []
+  fn visit(blocks : Array[DocxBlock]) -> Unit raise {
+    for block in blocks {
+      match block {
+        DocxParaBlock(paragraph) => {
+          for item in paragraph.items {
+            if item.kind == "footnote" || item.kind == "endnote" {
+              let key = item.kind + ":" + item.text
+              if !visited.contains(key) {
+                visited[key] = true
+                order.push((item.kind, item.text))
+                match notes.get(key) {
+                  Some(story) =>
+                    visit(story.blocks) catch {
+                      _ => {
+                        let warning = "DOCX " +
+                          item.kind +
+                          " numbering could not be fully applied"
+                        if !warnings.contains(warning) {
+                          warnings.push(warning)
+                        }
+                      }
+                    }
+                  None => ()
+                }
+              }
+            }
+          }
+          let id = paragraph.props.number_id
+          let abstract_id = numbering.nums.get(id).unwrap_or(id)
+          let counts = shared.get(abstract_id).unwrap_or(Array::make(9, 0))
+          shared[abstract_id] = counts
+          counters[id] = counts
+          if !started.contains(id) {
+            started[id] = true
+            for index in numbering.start_overrides.get(id).unwrap_or([]) {
+              if index >= 0 && index < counts.length() {
+                counts[index] = 0
+              }
+            }
+          }
+          docx_number_paragraph(
+            paragraph, numbering, counters, theme_fonts, warnings,
+          )
+        }
+        DocxTableBlock(table) =>
+          for row in table.rows {
+            for cell in row.cells {
+              visit(cell.blocks)
+            }
+          }
+      }
+    }
+  }
+  visit(blocks)
+  order
 }
