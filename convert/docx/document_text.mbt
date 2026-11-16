@@ -131,6 +131,12 @@ priv enum DocxBlock {
 }
 
 ///|
+priv struct DocxNoteStory {
+  part : String
+  blocks : Array[DocxBlock]
+}
+
+///|
 priv struct DocxTextDocument {
   part : String
   sections : Array[DocxSection]
@@ -141,6 +147,8 @@ priv struct DocxTextDocument {
   bookmark_text : Map[String, String]
   footnotes : Map[String, Array[String]]
   endnotes : Map[String, Array[String]]
+  note_stories : Map[String, DocxNoteStory]
+  note_order : Array[(String, String)]
   even_odd : Bool
   language : String
   background : UInt32?
@@ -1475,6 +1483,7 @@ fn docx_text_run_content(
           docx_attribute(child.element, "id", ""),
           props,
         )
+      "footnoteRef" | "endnoteRef" => docx_text_push(items, "note-marker", "", props)
       "commentReference" => ()
       "delText" => ()
       "sym" => {
@@ -2498,12 +2507,81 @@ fn docx_paragraph_border(props : DocxXmlNode?) -> (Double, UInt32?) {
 }
 
 ///|
+// Diagnostics only: notes retain their existing direct-paragraph text model.
+// Traverse containers (including table cells) without adding text or counters.
+fn docx_warn_note_numbering(
+  node : DocxXmlNode,
+  note_name : String,
+  styles : DocxStyles,
+  warnings : Array[String],
+) -> Unit {
+  if node.name() == "p" {
+    let numbered = try {
+      let (_, props) = styles.resolve_paragraph(node.child("pPr"))
+      props.number_id != "" && props.number_id != "0"
+    } catch {
+      _ => {
+        let direct = docx_style_child(node.child("pPr"), "numPr")
+        let id = docx_style_value(docx_style_child(direct, "numId"))
+        id != "" && id != "0"
+      }
+    }
+    let warning = "DOCX " + note_name + " list labels are not rendered"
+    if numbered && !warnings.contains(warning) {
+      warnings.push(warning)
+    }
+  }
+  for child in node.children {
+    docx_warn_note_numbering(child, note_name, styles, warnings)
+  }
+}
+
+///|
+fn docx_note_missing_numbering(
+  blocks : Array[DocxBlock],
+  numbering : DocxNumbering,
+) -> Bool {
+  for block in blocks {
+    match block {
+      DocxParaBlock(paragraph) => {
+        let id = paragraph.props.number_id
+        if id != "" && id != "0" {
+          let levels = match numbering.num_levels.get(id) {
+            Some(value) => value
+            None =>
+              match numbering.nums.get(id) {
+                Some(abstract_id) =>
+                  numbering.levels.get(abstract_id).unwrap_or([])
+                None => []
+              }
+          }
+          if levels.is_empty() {
+            return true
+          }
+        }
+      }
+      DocxTableBlock(table) =>
+        for row in table.rows {
+          for cell in row.cells {
+            if docx_note_missing_numbering(cell.blocks, numbering) {
+              return true
+            }
+          }
+        }
+    }
+  }
+  false
+}
+
+///|
 fn docx_note_map(
   docx_package : @ooxml.OoxmlPackage,
   part : String,
   rel_type : String,
   note_name : String,
   styles : DocxStyles,
+  numbering : DocxNumbering,
+  stories : Map[String, DocxNoteStory],
   warnings : Array[String],
 ) -> Map[String, Array[String]] raise {
   let notes : Map[String, Array[String]] = Map([])
@@ -2523,27 +2601,47 @@ fn docx_note_map(
         if id == "" || id == "-1" || id == "0" {
           continue
         }
+        try {
+          let walker : DocxTextWalker = {
+            styles,
+            blocks: [],
+            paragraphs: [],
+            section_index: 0,
+            fields: [],
+            bookmarks: Map([]),
+            open_bookmarks: [],
+            current_link: "",
+            has_math: false,
+            warnings: [],
+          }
+          walker.blocks(child, true)
+          if docx_note_missing_numbering(walker.blocks, numbering) {
+            docx_warn_note_numbering(child, note_name, styles, walker.warnings)
+          }
+          stories[note_name + ":" + id] = {
+            part: rel.target,
+            blocks: walker.blocks,
+          }
+          for warning in walker.warnings {
+            if !warnings.contains(warning) {
+              warnings.push(warning)
+            }
+          }
+        } catch {
+          _ => {
+            docx_warn_note_numbering(child, note_name, styles, warnings)
+            let warning = "DOCX " +
+              note_name +
+              " formatting could not be fully applied"
+            if !warnings.contains(warning) {
+              warnings.push(warning)
+            }
+          }
+        }
         let lines : Array[String] = []
         for paragraph in child.children {
           if paragraph.name() != "p" {
             continue
-          }
-          // Notes still use plain text rather than the paragraph layout model.
-          // Resolve the style chain as well as direct numPr to detect labels
-          // that this fallback will omit, without rejecting unsupported notes.
-          let numbered = try {
-            let (_, props) = styles.resolve_paragraph(paragraph.child("pPr"))
-            props.number_id != "" && props.number_id != "0"
-          } catch {
-            _ => {
-              let direct = docx_style_child(paragraph.child("pPr"), "numPr")
-              let id = docx_style_value(docx_style_child(direct, "numId"))
-              id != "" && id != "0"
-            }
-          }
-          let warning = "DOCX " + note_name + " list labels are not rendered"
-          if numbered && !warnings.contains(warning) {
-            warnings.push(warning)
           }
           let text = StringBuilder()
           fn collect(node : DocxXmlNode) -> Unit {
@@ -2670,9 +2768,6 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
     }
     None => docx_numbering_empty()
   }
-  docx_apply_numbering(
-    walker.blocks, numbering, theme_fonts=styles.theme_fonts, warnings~,
-  )
   let stories : Map[String, Array[DocxTextParagraph]] = Map([])
   let story_tables : Map[String, Array[DocxTable]] = Map([])
   for section in sections {
@@ -2713,12 +2808,14 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       }
     }
   }
+  let note_stories : Map[String, DocxNoteStory] = Map([])
   let footnotes = docx_note_map(
-    docx_package, part, "/footnotes", "footnote", styles, warnings,
+    docx_package, part, "/footnotes", "footnote", styles, numbering, note_stories, warnings,
   )
   let endnotes = docx_note_map(
-    docx_package, part, "/endnotes", "endnote", styles, warnings,
+    docx_package, part, "/endnotes", "endnote", styles, numbering, note_stories, warnings,
   )
+  let note_order = docx_number_document(walker.blocks, note_stories, numbering, styles.theme_fonts, warnings)
   let bookmark_text : Map[String, String] = {}
   for name, text in walker.bookmarks {
     bookmark_text[name] = text.to_string()
@@ -2733,6 +2830,8 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
     bookmark_text,
     footnotes,
     endnotes,
+    note_stories,
+    note_order,
     even_odd: docx_even_odd(docx_package, part),
     language: docx_pick_language(styles, walker.paragraphs),
     background,

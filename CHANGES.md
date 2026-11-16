@@ -4,6 +4,13 @@
 
 - HTML conversion decodes supported character references exactly once in text,
   titles and image alternative text, preserving escaped references as literal text.
+- DOCX footnotes and endnotes now render numbered paragraphs with their list-level
+  font, size, weight and color in both page and scroll views, including table
+  cells. Notes retain their separate kind/ID and list counters follow first
+  reference order together with the document body. Formatted note heights are
+  reserved before short referring paragraphs are drawn.
+- DOCX run colors already stored as RGBA are no longer shifted a second time
+  during rendering, preserving the requested label and body colors.
 
 ### Added
 
@@ -181,6 +188,9 @@
   frame's FIGURE.
 
 ### Fixed
+
+- DOCX footnote and endnote list-label omission warnings now include nested
+  paragraphs such as table cells. Note text extraction and rendering are unchanged.
 
 - PDF and DOCX conversion through `convert/all` now forwards supported params.
   The PDF Wasm bridge preserves its ABI and adds summary/warnings, with safe
