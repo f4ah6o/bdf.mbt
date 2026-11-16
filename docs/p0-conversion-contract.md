@@ -54,5 +54,5 @@ params falls back to options. These existing semantics are explicitly tested.
 DOCX tests compare direct/all for views empty/both/pages/scroll and pages empty,
 1,1-2,2-,-2,99,1,99,1,1, plus invalid0/reversed/non-numeric ranges. Browser Worker
 checks both/pages/scroll with empty/1-2/99: pages selects0–3 pages while scroll
-retains the complete document. Worker params.pages remains ignored. Full-suite
+view page count remains unaffected by selection. Worker params.pages remains ignored. Full-suite
 and release checks are separate; unsupported options are not added by tests.
