@@ -36,11 +36,11 @@ HTML5 tree construction と Readability の完全互換、CSS レイアウト、
 
 ## 受け入れ条件
 
-- [ ] HTML convert が auto/article/none を提供し、無効値を拒否する。
-- [ ] 上流 article.html と math.html の記事本文・MathMLを保持し、周辺ナビゲーションを除く。
-- [ ] 短文・リンク集・候補なしの場合は全体を保持し、明示的な全体保持もできる。
-- [ ] Unicode、raw text、深さ制限、省略された閉じタグの回帰テストが通る。
-- [ ] js / wasm-gc / native の retained テストが green。
+- [x] HTML convert が auto/article/none を提供し、無効値を拒否する。
+- [x] 上流 article.html と math.html の記事本文・MathMLを保持し、周辺ナビゲーションを除く。
+- [x] 短文・リンク集・候補なしの場合は全体を保持し、明示的な全体保持もできる。
+- [x] Unicode、raw text、深さ制限、省略された閉じタグの回帰テストが通る。
+- [x] js / wasm-gc / native の retained テストが green。
 
 ## テスト計画
 
@@ -77,3 +77,13 @@ Readability や完全な HTML5 parser と同一とは表示しない。
 省略された段落終了、深さ制限、記事内の高スコア部分に関する回帰を追加した。
 HTML5 tree construction 全体、Readabilityの完全互換、数学表現の正規化は
 今回の実装ではない。完全な上流 parser 移植を完了したとは主張しない。
+
+
+## 検証結果
+
+コード固定 `0baa8ce` で retained の js 3503、wasm-gc 3418、native 3416 件が
+すべて成功し、3 ターゲットの check/build も成功した。
+独立 snapshot の JS 23 件も成功し、引用なし属性・全 HTML 空白・値内の偽属性・
+空の重複属性を含む再レビューで阻害事項は残らなかった。
+このブランチの受け入れ条件は満たした。main 統合前のため状態は open とし、
+統合時に done へ移動する。
