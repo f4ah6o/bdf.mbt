@@ -57,3 +57,22 @@ test "P0 invalid known options retain direct validation" {
   assert_eq(via, direct)
   assert_true(via != "")
 }
+
+///|
+test "P0 DOCX view and page boundary matrix matches direct API" {
+  let data = office_fixture("docx")
+  for views in ["", "both", "pages", "scroll"] {
+    for pages in ["", "1", "1-2", "2-", "-2", "99", "1,99", "1,1"] {
+      let direct = @docx.convert(data, views~, pages~)
+      let via = convert(data, format="docx", params={ "views": views, "pages": pages })
+      assert_eq(via.bdf, direct.bdf, msg="views=" + views + " pages=" + pages)
+      assert_eq(via.warnings, direct.warnings)
+    }
+  }
+  for pages in ["0", "2-1", "invalid"] {
+    let direct = try { ignore(@docx.convert(data, pages~)); "" } catch { @docx.DocxInvalid(message) => "docx: " + message; _ => "other" }
+    let via = try { ignore(convert(data, format="docx", params={ "pages": pages })); "" } catch { AllFailure(message) => message }
+    assert_eq(via, direct)
+    assert_true(via != "")
+  }
+}

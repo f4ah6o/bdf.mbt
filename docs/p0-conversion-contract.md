@@ -42,6 +42,17 @@ nonempty-warning synthetic PDF, and compares generic bridge and browser Worker
 results. Build `bridge/wasm` for both targets and retained JS packages first;
 install the lockfile Playwright Chromium. Missing artifacts fail, not skip.
 Worker code is unchanged. This focused E2E is not runtime-wide parity or a full
-release-gate result; all box/page boundary cases remain further verification
-work. PDF page selection is intentionally still a Worker concern;
+release-gate result; the focused boundary matrix below does not imply exhaustive input coverage. PDF page selection is intentionally still a Worker concern;
 this change does not silently invent a direct PDF pages option.
+
+## Boundary evidence
+
+The host probe distinguishes PDF crop (120×80) from media (200×200), empty/range/
+out-of-range Worker pages, invalid ranges/box, and ignored params.pages. Worker
+password comes from nonempty params.password before options.password; empty
+params falls back to options. These existing semantics are explicitly tested.
+DOCX tests compare direct/all for views empty/both/pages/scroll and pages empty,
+1,1-2,2-,-2,99,1,99,1,1, plus invalid0/reversed/non-numeric ranges. Browser Worker
+checks both/pages/scroll with empty/1-2/99: pages selects0–3 pages while scroll
+retains the complete document. Worker params.pages remains ignored. Full-suite
+and release checks are separate; unsupported options are not added by tests.
