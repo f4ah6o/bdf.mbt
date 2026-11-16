@@ -4,6 +4,8 @@
 
 ### Added
 
+- `render.extract_text_with_baselines` returns legacy text content and a
+  parallel array marking the currently supported top-baseline runs.
 - `segment.plan` validates requested and previously held page ranges and
   selects the aligned segment range. `segment.write_unsealed` builds the
   corresponding unencrypted segment and omits already held dependencies.
@@ -176,6 +178,12 @@
   frame's FIGURE.
 
 ### Fixed
+
+- Align the selection and search rectangles of explicit-font, top-baseline
+  text in simple, single-layer main-thread interactive pages with Canvas font
+  metrics. Worker-backed views, sheets, transformed or composite objects,
+  figures, alternative text and other baselines retain their previous
+  behavior; see `docs/browser.md` for the current scope.
 
 - ASCII DXF encoding detection now stops at the EOF tag, so trailing junk
   cannot change the decoding of preceding UTF-8 or Shift-JIS text.
