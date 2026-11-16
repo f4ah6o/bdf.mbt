@@ -56,13 +56,14 @@ priv struct TextState {
 /// Reuse one budget across the top-level objects of a view when building an index.
 pub struct TextExtractionBudget {
   seen : Map[String, Bool]
+  mut cell_bytes : Int32
   mut reused : Int32
   mut failure : String?
 }
 
 ///|
 pub fn TextExtractionBudget::new() -> TextExtractionBudget {
-  { seen: {}, reused: 0, failure: None, }
+  { seen: {}, reused: 0, cell_bytes: 0, failure: None, }
 }
 
 ///|
@@ -270,7 +271,10 @@ fn collect_object(
   let mut st : TextState = { matrix, font: None, size: 10.0, align: 0, baseline: 0, baseline_safe, clip, }
   let stack : Array[TextState] = []
   let mut masking = 0
+  let mut after_cell = false
   for command in commands {
+    let cell_extension = after_cell
+    after_cell = match command { Mark(2, _) if masking == 0 => true; _ => false }
     if repeated {
       if collector.budget.reused >= 134217728 {
         raise InvalidOperands("objects are drawn too many times")
@@ -341,6 +345,15 @@ fn collect_object(
             st = saved
           }
         }
+      Ext(payload) if masking == 0 && cell_extension => {
+        if @core.decode_cell_value(payload) is Some(value) {
+          if payload.length() > 67108864 - collector.budget.cell_bytes {
+            raise InvalidOperands("cell display values exceed 64 MiB")
+          }
+          collector.budget.cell_bytes += payload.length()
+          collector.cell_value(value)
+        }
+      }
       Mark(kind, payload) if masking == 0 =>
         match kind {
           1 => {

@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-15
-Updated: 2026-11-15
+Updated: 2026-11-16
 Branch: fix/20261115-sheet-cell-copy-value-fidelity
 
 ## 概要
@@ -62,3 +62,34 @@ CSV 由来の表でセル内の改行やタブがコピー時に空白に変わ�
 
 - `convert/sheet/wrap.mbt` は描画用テキストを作る際、タブを空白に変換し、1024 文字で打ち切る。`convert/sheet/draw_tile.mbt` は複数行を MARK で区切るが、明示改行と通常の英語折返しに同じ MARK を使用する。`render/cells.mbt` は抽出した run と区切りからセル文字列を再構成するため、この経路だけでは元のタブ、明示改行と自動折返しを区別できない。
 - 既存 BDF の描画 run からは消失済みの値を一般には復元できない。新たに元値を保存する場合は BDF の相互運用性、機微な元値の露出、既存実装の挙動、長い値のサイズ上限、重複 tile、書式付き・非表示セルを検討する。描画済み文字だけから元値を推測しない。
+
+## 2026-11-16 実装・検証
+
+原因は描画用の改行・タブ正規化、視覚的折り返し、および表示文字数制限であり、描画 run だけから元の表示値は復元できない。
+新しい sheet 変換は CELL mark の直後に既存 EXT opcode で `bdf:cell-value:1\0` と UTF-8 表示値を記録する。
+未知の namespace/version は無視し、既存 BDF は従来の描画 run 由来の値を使う。
+新旧 reader の描画 opcode は変更せず、MARK_DATA の figure 用途も変えない。
+
+CSV は layout 前の値、XLSX は hidden-value 処理後の整形済み表示値を記録する。
+数式や raw value を公開する機能ではない。
+セルの完全値は抽出 TextNode.data に保持し、描画 run とタイルの重複より優先する。
+完全値同士が矛盾する不正入力では先着値を使い、連結しない。
+完全値に対する Markdown のリンク文字列は描画 run で上書きしない。
+
+1 セルは UTF-8 1 MiB、共有抽出 budget はタイル重複を含め 64 MiB を上限とする。
+上限や既知 version の不正 UTF-8 は例外で拒否し、無通知の切り捨てはしない。
+空値、先頭 BOM、CRLF、タブ、表示上限を超えた値も区別する。
+
+検証結果:
+
+- JS: render / convert/sheet / convert/csv / export/markdown / browser 合計 554/554 PASS。
+- native: render / convert/sheet / convert/csv / export/markdown 合計 502/502 PASS。
+- wasm-gc: 同 502/502 PASS。
+- 6 個の配布 JS bundle の release build PASS。
+- pack/install 済み実 Worker の独立 Node 14/14 + Chromium smoke PASS。CSV の改行・タブを含む TSV/HTML、Unicode、HTML escaping、旧 BDF の遠方結合セル、page copy を確認。
+- 正式 library smoke 全体は Node 31 PASS / 1 FAIL。失敗は既存 form-pages PDF golden の 4080/16825 pixels 差。今回生成した form-pages BDF と公開時診断の candidate BDF が byte 一致し、PDF exporter bundle も byte 一致した。同じ旧青色 golden と正しい黒色出力の既知差であり、今回の sheet 差分による新規 PDF 回帰ではない。golden や閾値は変更していない。
+- 実業務 XLSX / 本番データは未使用。sized XLSX 描画経路の整形済み値・hidden formatting・非表示セルを合成テストで検証。
+
+独立差分レビュー APPROVE。独立 snapshot の render / sheet / browser / Markdown 523/523 JS PASS。公開、マージ、npm リリースは未実施。
+
+独立レビューで通常 Markdown セルリンクの脱落を検出して修正した。完全表示値と描画値が一致する場合はリンクを維持し、異なる場合は完全値を優先する。1 MiB 境界と共有 64 MiB budget 超過の悪意入力回帰も常設した。

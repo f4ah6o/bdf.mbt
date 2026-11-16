@@ -46,6 +46,8 @@ pub const MAX_MIDI_EVENTS : Int32 = 1048576
 
 pub fn audio_media_type(String) -> String
 
+pub fn decode_cell_value(Bytes) -> String? raise
+
 pub fn decode_cues(Bytes) -> Cues raise
 
 pub fn decode_encoded(Bytes, String, Int32) -> Bytes raise
@@ -312,6 +314,7 @@ pub fn ObjectBuilder::add_path(Self, PathEntry) -> Int32
 pub fn ObjectBuilder::alpha(Self, Float) -> Unit
 pub fn ObjectBuilder::bbox(Self) -> (Float, Float, Float, Float)
 pub fn ObjectBuilder::blend(Self, Byte) -> Unit
+pub fn ObjectBuilder::cell_value(Self, String) -> Unit raise
 pub fn ObjectBuilder::clear_rect(Self, Float, Float, Float, Float) -> Unit
 pub fn ObjectBuilder::clip_path(Self, Int32, Byte) -> Unit raise
 pub fn ObjectBuilder::clip_rect(Self, Float, Float, Float, Float) -> Unit

@@ -853,6 +853,7 @@ pub fn draw_sized_grid_no_fonts(
         tile.emit_cell(
           layout,
           reference,
+          cell.text,
           family,
           bold,
           colors.get(column).unwrap_or(0x000000ffU),

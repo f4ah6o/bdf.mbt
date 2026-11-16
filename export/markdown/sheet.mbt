@@ -127,6 +127,8 @@ fn markdown_sheet_blocks(
   })
   let size = if view.tile_size > 0.0 { view.tile_size } else { 2048.0 }
   let cells : Array[MarkdownSheetCell] = []
+  let positions : Map[(Int32, Int32), Int32] = Map([])
+  let complete_positions : Map[(Int32, Int32), Bool] = Map([])
   let other : Array[String] = []
   let budget = @render.TextExtractionBudget::new()
   for tile in tiles {
@@ -143,17 +145,46 @@ fn markdown_sheet_blocks(
     }
     let clipped = { ..content, runs: kept, }
     let links = markdown_table_links(clipped, -1, options)
-    for cell in @render.table_cells(clipped) {
-      let value = links
-        .get((cell.row, cell.col))
-        .unwrap_or(markdown_escape(cell.text))
-      cells.push({
+    // Compare complete values with the legacy drawing projection before reusing
+    // its links. A wrapped, clipped or truncated label must not replace the value.
+    let legacy_nodes = [
+      for node in clipped.nodes => if node.kind == "cell" {
+        { ..node, data: None, }
+      } else {
+        node
+      }
+    ]
+    let legacy_texts : Map[(Int32, Int32), String] = Map([])
+    for cell in @render.table_cells({ ..clipped, nodes: legacy_nodes, }) {
+      legacy_texts[(cell.row, cell.col)] = cell.text
+    }
+    for entry in @render.table_cell_values(clipped) {
+      let cell = entry.cell
+      let pos = (cell.row, cell.col)
+      let value = if !entry.complete || legacy_texts.get(pos) == Some(cell.text) {
+        links.get(pos).unwrap_or(markdown_escape(cell.text))
+      } else {
+        markdown_escape(cell.text)
+      }
+      let item : MarkdownSheetCell = {
         row: cell.row,
         col: cell.col,
         cols: cell.cols,
         scope: cell.scope,
         text: value.replace(old="\n", new="<br>"),
-      })
+      }
+      match positions.get(pos) {
+        None => {
+          positions[pos] = cells.length()
+          complete_positions[pos] = entry.complete
+          cells.push(item)
+        }
+        Some(index) =>
+          if entry.complete && !complete_positions.get(pos).unwrap_or(false) {
+            cells[index] = item
+            complete_positions[pos] = true
+          }
+      }
     }
     let unscoped : Array[@render.TextRun] = []
     for run in kept {
