@@ -554,6 +554,13 @@ fn view_blocks(
     }
     return (blocks, 0)
   }
+  // Discover running text first so the normal output pass can stay streaming.
+  let drop = if !options.keep_running && view.kind != "scroll" {
+    markdown_running_nodes(document, view, options, resolve)
+  } else {
+    Map([])
+  }
+  let mut layer_index = 0
   for page in view.pages {
     for layer in page.layers {
       if role_skipped(options, layer.role) {
@@ -565,12 +572,14 @@ fn view_blocks(
           continue
         }
       }
-      let content = @render.extract_text(resources, resolve) catch {
+      let extracted = @render.extract_text(resources, resolve) catch {
         _ => {
           warnings.push("text layer could not be extracted")
           continue
         }
       }
+      let content = markdown_without_running(extracted, layer_index, drop)
+      layer_index += 1
       for block in content_blocks(content) {
         blocks.push(block)
       }

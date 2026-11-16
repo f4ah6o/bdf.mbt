@@ -177,6 +177,10 @@
 
 ### Fixed
 
+- Markdown export suppresses detected repeated running headings, footers and
+  page numbers in structured page views. `keep_running` preserves them, and
+  scroll views keep their contents.
+
 - The thumbnail page now finishes for blank or sparsely drawn documents,
   using the viewer’s completed-render state instead of looking for dark pixels.
 

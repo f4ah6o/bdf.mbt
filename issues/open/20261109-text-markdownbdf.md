@@ -3,8 +3,8 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-15
-Branch: feat/20261109-text-markdownbdf
+Updated: 2026-11-16
+Branch: fix/20261116-markdown-running-heads
 
 ## 概要
 
@@ -66,3 +66,9 @@ Branch: feat/20261109-text-markdownbdf
 - この追加後の `moon test export/markdown` は js / wasm-gc / native 各 7/7 成功。
 - 抽出した本文・見出し・表セル・ビュー名の Markdown 記号をエスケープし、段落先頭の見出し・リスト記号が意図しない構造にならないようにした。上流 `write.go` の `escape` / `escapeStart` を基準にし、合成 BDF で本文とビュー名を確認する。書式やリンクの再構成は引き続き未完了。
 - 本文・ビュー名・表セルのエスケープを含む `moon test export/markdown` は js / wasm-gc / native 各 9/9 成功。
+
+## 2026-11-16 の進捗
+
+- ページビューの最上位の段落・見出しに対し、上下 10% の余白、同じ位置の反復文、数字を除いた一致、および独立したページ番号を使って running head / footer を除く。`keep_running` 指定時と scroll ビューは保持する。先頭ページ固有の表題と通常の本文も保持する。
+- 固定 upstream が生成した 4 ページの合成文書では、既定と `keep_running` の Markdown 全文が一致。上流 `testdata/docx/basic.bdf` でもヘッダーとページ番号の除外・保持を確認した。生成手順と MIT の出所を `compat/markdown/README.md` に記載。
+- 構造 MARK のないテキストや入れ子の段落は今回の検出対象外。上流フィクスチャ全体、構造化表・書式・画像等の比較も未完了のため open を維持する。
