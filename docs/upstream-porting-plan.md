@@ -47,9 +47,10 @@ document or organization information is included in this audit.
 ## Gap matrix
 
 The matrix records the original audit; subsequent work has addressed some gaps.
-PPTX shape, connector and picture click links now preserve supported external
-relationships. Internal slide actions remain open (see
-`issues/open/20261112-pptx-internal-shape-links.md`).
+PPTX shape, connector and picture click links preserve supported external
+relationships. Shape and picture links to selected slides and supported
+show-jump actions are implemented (see
+`issues/done/20261112-pptx-internal-shape-links.md`).
 
 ### PPTX (`convert/pptx` vs upstream `converter/pptx` + `converter/internal/ooxml/drawingml`)
 
@@ -108,7 +109,8 @@ relationships. Internal slide actions remain open (see
 | Form (`form/*`: tag, data, pdf, ooxml, docx/xlsx/pptx wrappers, pdfme, schema, textform) | largely ported; signing (`sign/` upstream = JCS+PEM) not ported; picture inlining, OOXML field `at`, strict-complete flags remain | [D] port-status “Form and print”; [V] for sign (branch `sign` at upstream; absent in port) |
 | Print (IPP client/server, PWG/URF/PCLm) | implemented in-memory; real CUPS/UDP transports remain | [D] port-status “Form and print” |
 | Viewer/browser/renderer | implemented; selection clipboard active elsewhere; PDF radial-gradient group compositing diff | [D] `docs/parity.md` PDF-viewer row |
-| BDF segment reading, thumbnails, `text/markdownbdf`, `vector/{pdfbdf,psbdf}`, `raster/{imagebdf,ebitenginebdf}` (BDF rasterization), `docflow/`, `conformance/`, `cmd/` CLI | missing or intentionally out of scope in the MoonBit port (per-branch issues exist) | [I] `issues/open/20261109-{thumbnail-segment,vector-pdfbdf,vector-psbdf,parity-markdown-reader…}.md`, `20261109-native-convert-export.md`; `docflow/` has no port issue yet (`knowledge-inputs/` is upstream-side survey material only) |
+| BDF→Markdown (`text/markdownbdf`) | partial: `export/markdown` writes BDF as Markdown; upstream compatibility remains incomplete | [I] `issues/open/20261109-text-markdownbdf.md` |
+| BDF segment reading, thumbnails, `vector/{pdfbdf,psbdf}`, `raster/{imagebdf,ebitenginebdf}` (BDF rasterization), `docflow/`, `conformance/`, `cmd/` CLI | missing or intentionally out of scope in the MoonBit port (per-branch issues exist) | [I] `issues/open/20261109-{thumbnail-segment,vector-pdfbdf,vector-psbdf,parity-markdown-reader…}.md`, `20261109-native-convert-export.md`; `docflow/` has no port issue yet (`knowledge-inputs/` is upstream-side survey material only) |
 | KiCad/Gerber/Excellon, MIDI/MML/MusicXML scores, EPUB | deliberately excluded | [D] `docs/verification-scope.md` |
 
 ## Top three implementation slices (recommended order)

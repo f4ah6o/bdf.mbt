@@ -1,26 +1,26 @@
-# text/markdownbdf の移植: Markdown から BDF へ
+# text/markdownbdf の移植: BDF から Markdown へ
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-09
-Branch: feat/20261109-text-markdownbdf
+Updated: 2026-11-16
+Branch: fix/20261116-markdown-image-dedup
 
 ## 概要
 
-上流 `text/markdownbdf`（1,542 行）を移植し、Markdown を BDF に変換できるようにする。
+上流 `text/markdownbdf`（1,542 行）の BDF から Markdown への出力と、既存の `export/markdown` の差分を埋める。
 
 ## 背景
 
-`convert/markdown` は既に CommonMark と GFM を BDF のスクロールビューに変換している。`text/markdownbdf` は上流の別経路で、`docflow` の入力として使われる。
+上流の [`text/markdownbdf`](https://github.com/shibukawa/bdf/blob/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/text/markdownbdf/markdownbdf.go) は BDF を Markdown へ出力する。登録時は変換方向を逆に記載していた。Markdown から BDF への変換は別の `convert/markdown` が担う。既存の `export/markdown` は目的の方向で基本的な出力を提供している。
 
 ## 問題
 
-`text/markdownbdf` 相当の API が無い。
+`export/markdown` は上流と同じ方向の API を持つが、ビュー選択、構造、リンク、表、画像、running text の対応には差がある。上流 fixture による互換性は未検証。
 
 ## 目標
 
-Markdown 文字列から BDF 文書を返す API が存在する。
+既存の `export/markdown` を上流の BDF→Markdown 出力と照合し、動作と制限を明確にする。
 
 ## 対象外
 
@@ -28,29 +28,69 @@ Markdown 文字列から BDF 文書を返す API が存在する。
 
 ## 提案する方針
 
-`convert/markdown` のパーサを再利用し、`text/markdownbdf` の出力形式に合わせる。差分があれば `convert/markdown` 側に寄せる。
+`export/markdown` の既存 API を使い、上流のテストと実出力を基準に差分を小さな単位で修正する。逆方向の変換器を代用したり、互換性のない薄い別名パッケージを作ったりしない。
 
 ## 受け入れ条件
 
-- [ ] `text/markdownbdf` パッケージが存在する
-- [ ] 上流 fixture で BDF が生成される
-- [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
+- [x] BDF→Markdown の公開 API と、逆方向の変換器との違いを明確にする。
+- [ ] 上流 fixture で Markdown・付属ファイル・警告の互換性を検証する。
+- [ ] ビュー、構造、リンク、表、画像、running text の差分と制限を解消または独立した作業に分ける。
+- [x] `moon test export/markdown` が js / wasm-gc / native で green。
 
 ## テスト計画
 
 - `moon test --target js`
 - `moon test --target wasm-gc`
 - `moon test --target native`
-- 上流 fixture の Markdown を変換する
+- 上流 fixture の BDF を Markdown に出力して比較する。
 
 ## リスク
 
-`convert/markdown` と出力が重複する可能性がある。どちらを正とするかを Issue 内で決める。
+既存利用者が `export/markdown` の現在の挙動に依存している可能性がある。出力やエラーを変更する場合は差分を検証し変更履歴に記載する。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes。ビュー選択やエラーなどの利用者向け動作が変わる場合は記載する。
 
 ## 注記
 
 上流の行数は 1,542。
+
+## 2026-11-15 の進捗
+
+- 既存 `export/markdown` と固定 upstream の実装を照合し、`keep_running` が明示された skip roles を無効化していた問題を修正した。running head の検出自体は未実装。
+- 指定したビューの順序と重複を維持し、不明 ID とビューのない文書をエラーにする。指定がなければ全 scroll ビューを選び、複数ビューの見出しは upstream に合わせ `#` とする。合成 BDF で各条件を検証する。
+- `moon test export/markdown` は js / wasm-gc / native 各 6/6 成功。上記の上流コードの契約との比較であり、上流 fixture 全体を実行した結果ではない。
+- 構造化表、関連データ表、リンクや書式、画像、running head 等の完全な upstream 比較は未完了。Issue は open を維持する。
+- Dublin Core の全フィールドと複数値を front matter に出力し、記号・数値・真偽値・制御文字を含む値を YAML 文字列として引用する。上流の scalar 規則を参考にしつつ、上流では平文になりうる文字列内改行も引用して YAML の構造を壊さない。
+- この追加後の `moon test export/markdown` は js / wasm-gc / native 各 7/7 成功。
+- 抽出した本文・見出し・表セル・ビュー名の Markdown 記号をエスケープし、段落先頭の見出し・リスト記号が意図しない構造にならないようにした。上流 `write.go` の `escape` / `escapeStart` を基準にし、合成 BDF で本文とビュー名を確認する。書式やリンクの再構成は引き続き未完了。
+- 本文・ビュー名・表セルのエスケープを含む `moon test export/markdown` は js / wasm-gc / native 各 9/9 成功。
+
+## 2026-11-16 の進捗
+
+- ページビューの最上位の段落・見出しに対し、上下 10% の余白、同じ位置の反復文、数字を除いた一致、および独立したページ番号を使って running head / footer を除く。`keep_running` 指定時と scroll ビューは保持する。先頭ページ固有の表題と通常の本文も保持する。
+- 固定 upstream が生成した 4 ページの合成文書では、既定と `keep_running` の Markdown 全文が一致。上流 `testdata/docx/basic.bdf` でもヘッダーとページ番号の除外・保持を確認した。生成手順と MIT の出所を `compat/markdown/README.md` に記載。
+- 構造 MARK のないテキストや入れ子の段落は今回の検出対象外。上流フィクスチャ全体、構造化表・書式・画像等の比較も未完了のため open を維持する。
+
+## 2026-11-16 リンクの復元
+
+- テキスト run の基準点を BDF LINK 矩形と照合し、段落・見出し・リスト・未構造テキストの外部リンクを Markdown に復元する。内部リンクは `internal_links` 指定時だけ保持し、重複矩形は最初の非空リンクを使う。
+- 上流が生成した合成文書は内部リンクあり・なしの Markdown 全文が一致し、上流 Word フィクスチャの外部リンクも確認した。表セル内リンク、フォント由来の書式、画像の位置などは残件のため open を維持する。
+- `moon test export/markdown` は js、wasm-gc、native の各ターゲットで 17/17 成功。
+
+## 2026-11-16 表セル内リンク
+
+- ページビューの構造化表でも、セルに属する run と LINK 矩形からリンクを復元する。既存のセル内改行・重複セル結合を維持し、内部リンクの既定は引き続き無効。シートビューや文字書式は未対応。
+- 上流合成フィクスチャの表セル内リンクを、区切り行の空白だけを正規化して比較した。`moon test export/markdown` は js、wasm-gc、native で各 19/19 成功。未完了項目があるため open を維持する。
+
+## 2026-11-16 シートの表出力
+
+- シートの直接タイルと `tilesRef` を行順に読み、タイル内の文字基準点とセル参照から Markdown 表を組み立てる。セル内リンク、空行見出し、結合セル、タイル境界の重複、セル外テキストを扱う。列 16,384 または 200 万セル枠を超える場合は警告して既存のテキスト索引出力に戻す。
+- 上流 `testdata/xlsx/basic.bdf` で 2 シート名、データ行、セル内リンクとタイル境界をまたぐ文字列の一意性を確認。合成タイル、空の見出し、範囲制限、索引のみの入力も検証した。`moon test export/markdown` は js、wasm-gc、native 各 24/24 成功。
+- シート文字書式・画像・関連データ表などは未対応で、上流全フィクスチャの完全一致は未検証のため open のまま。
+
+## 2026-11-16 画像の重複排除
+
+- 同じ画像をページ・ビューをまたいで再利用し、付属ファイルと `images` 件数を内容ハッシュごとに一度だけ出力する。ファイル名を連番から上流と同じハッシュ先頭 16 桁へ変更し、接頭辞が衝突した場合は完全なハッシュを使う。BMP・AVIF・XML 宣言付き SVG も判別する。
+- 上流が生成した画像重複フィクスチャで、既存の既定 alt 表記の差だけを正規化して Markdown を比較した。zip / embed / none、複数ビューおよび画像種別を検証し、`moon test export/markdown` は js、wasm-gc、native で各 27/27 成功。画像の位置や alt の上流との差などは残るため open のまま。

@@ -10,7 +10,7 @@ fn check_pdf_draw_path(
   let path = PdfDrawPath::new()
   for (op, v) in operations {
     match op {
-      0 => path.move(v[0], v[1])
+      0 => path.move_to(v[0], v[1])
       1 => path.line(v[0], v[1])
       2 => path.curve(v[0], v[1], v[2], v[3], v[4], v[5])
       3 => path.close()

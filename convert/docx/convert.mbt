@@ -252,10 +252,10 @@ pub fn convert(
   let title = if title != "" {
     title
   } else {
-    let package = @ooxml.open_ooxml(data) catch {
+    let docx_package = @ooxml.open_ooxml(data) catch {
       _ => raise DocxInvalid("invalid DOCX package")
     }
-    match package.core_properties().title {
+    match docx_package.core_properties().title {
       [first, ..] => first
       [] => ""
     }

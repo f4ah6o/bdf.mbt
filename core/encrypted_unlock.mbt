@@ -142,13 +142,13 @@ fn unlock_with_content_key(
   single : EncryptedSingle,
   key : Bytes,
 ) -> Document raise {
-  let sealed = single.stored_part(single.metadata.manifest_hash)
-  if sealed.length() < 28 {
+  let sealed_manifest_bytes = single.stored_part(single.metadata.manifest_hash)
+  if sealed_manifest_bytes.length() < 28 {
     raise BadFormat("sealed manifest is truncated")
   }
-  let nonce = sealed[:12].to_owned()
-  let ciphertext = sealed[12:sealed.length() - 16].to_owned()
-  let tag = sealed[sealed.length() - 16:].to_owned()
+  let nonce = sealed_manifest_bytes[:12].to_owned()
+  let ciphertext = sealed_manifest_bytes[12:sealed_manifest_bytes.length() - 16].to_owned()
+  let tag = sealed_manifest_bytes[sealed_manifest_bytes.length() - 16:].to_owned()
   let manifest_plain = @crypto.aes_gcm_decrypt(
     key, nonce, ciphertext, tag, b"manifest",
   ) catch {

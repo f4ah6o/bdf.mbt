@@ -890,11 +890,11 @@ fn ooxml_replace_row_attr(tag : String, number : Int) -> String {
 
 ///|
 fn ooxml_rewrite_cell_ref(tag : String, number : Int) -> String {
-  let ref = ooxml_attr_value(tag, "r")
-  if ref == "" {
+  let cell_reference = ooxml_attr_value(tag, "r")
+  if cell_reference == "" {
     return tag
   }
-  let chars = ref.to_array()
+  let chars = cell_reference.to_array()
   let mut cut = chars.length()
   while cut > 0 && ooxml_is_digit(chars[cut - 1]) {
     cut -= 1
@@ -950,11 +950,11 @@ fn ooxml_name_matches(chars : Array[Char], at : Int, tag : String) -> Int? {
   let matched = if tag.contains(":") {
     name == tag
   } else {
-    let local = match name.find(":") {
+    let local_name = match name.find(":") {
       Some(index) => name[index + 1:].to_owned()
       None => name
     }
-    local == tag
+    local_name == tag
   }
   if matched {
     Some(end)
@@ -1117,8 +1117,8 @@ fn ooxml_row_numbers_after(
 
 ///|
 /// The parts of a cell reference: the letters and the row.
-fn ooxml_ref_parts(ref : String) -> (String, Int) {
-  let chars = ref.to_array()
+fn ooxml_ref_parts(cell_reference : String) -> (String, Int) {
+  let chars = cell_reference.to_array()
   let mut cut = chars.length()
   while cut > 0 && chars[cut - 1].to_int() >= 48 && chars[cut - 1].to_int() <= 57 {
     cut -= 1
@@ -1131,12 +1131,12 @@ fn ooxml_ref_parts(ref : String) -> (String, Int) {
 /// A cell reference with its row moved to the row of the fill. A row that a
 /// section repeats makes a range that covers it ambiguous, which is an error.
 fn ooxml_map_ref(
-  ref : String,
+  cell_reference : String,
   map : Map[Int, Array[Int]],
   dropped : Map[Int, Bool],
 ) -> String raise OoxmlError {
   let out : Array[String] = []
-  for part in ref.split(":") {
+  for part in cell_reference.split(":") {
     let piece = part.to_owned()
     let (letters, row) = ooxml_ref_parts(piece)
     if row < 0 {
@@ -1146,7 +1146,7 @@ fn ooxml_map_ref(
     if dropped.contains(row) {
       raise OoxmlError(
         "ooxml: the merged cells " +
-        ref +
+        cell_reference +
         " cover row " +
         row.to_string() +
         ", which a section drops; merged cells across a dropped row are not supported",
@@ -1157,7 +1157,7 @@ fn ooxml_map_ref(
         if numbers.length() > 1 {
           raise OoxmlError(
             "ooxml: the merged cells " +
-            ref +
+            cell_reference +
             " cover row " +
             row.to_string() +
             ", which a section repeats; merged cells across a repeated row are not supported",
@@ -1174,8 +1174,8 @@ fn ooxml_map_ref(
 ///|
 /// A range with its first row moved to the first row of the fill and its last
 /// row to the last, so that a range over a repeated row covers every copy.
-fn ooxml_map_span(ref : String, map : Map[Int, Array[Int]]) -> String {
-  let parts = ref.split(":")
+fn ooxml_map_span(cell_reference : String, map : Map[Int, Array[Int]]) -> String {
+  let parts = cell_reference.split(":")
   let out : Array[String] = []
   for index, part in parts {
     let piece = part.to_owned()
@@ -1224,11 +1224,11 @@ fn ooxml_rewrite_merges(
       }
     }
     let tag = xml[start:end + 1].to_owned()
-    let ref = ooxml_attr_value(tag, "ref")
-    if ref == "" {
+    let cell_reference = ooxml_attr_value(tag, "ref")
+    if cell_reference == "" {
       out.write_string(tag)
     } else {
-      let mapped = ooxml_map_ref(ref, rows.map, rows.dropped)
+      let mapped = ooxml_map_ref(cell_reference, rows.map, rows.dropped)
       out.write_string(ooxml_set_attr(tag, "ref", mapped))
     }
     pos = end + 1
@@ -1247,11 +1247,11 @@ fn ooxml_rewrite_dimension(xml : String, map : Map[Int, Array[Int]]) -> String {
     None => return xml
   }
   let tag = xml[start:end + 1].to_owned()
-  let ref = ooxml_attr_value(tag, "ref")
-  if ref == "" {
+  let cell_reference = ooxml_attr_value(tag, "ref")
+  if cell_reference == "" {
     return xml
   }
-  let mapped = ooxml_map_span(ref, map)
+  let mapped = ooxml_map_span(cell_reference, map)
   xml[:start].to_owned() +
   ooxml_set_attr(tag, "ref", mapped) +
   xml[end + 1:].to_owned()
@@ -2155,12 +2155,12 @@ fn ooxml_has_element(
       end += 1
     }
     let full = String::from_array(chars[start:end])
-    let local = match full.find(":") {
+    let local_name = match full.find(":") {
       Some(index) => full[index + 1:].to_owned()
       None => full
     }
-    if local == name &&
-      (!prefixed_only || local != full) &&
+    if local_name == name &&
+      (!prefixed_only || local_name != full) &&
       end < chars.length() &&
       ooxml_name_end(xml[end:]) {
       return true

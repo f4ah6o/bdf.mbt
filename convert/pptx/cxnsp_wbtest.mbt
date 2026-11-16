@@ -304,16 +304,19 @@ test "PPTX connector presets stay valid at zero and full sizes" {
 
 ///|
 test "PPTX connector strokes resolve own and theme line styles" {
-  let package = @ooxml.open_ooxml(pptx_connector_fixture())
+  let pptx_package = @ooxml.open_ooxml(pptx_connector_fixture())
   let (theme_fills, theme_bg_fills, theme_lines) = pptx_theme_style_lists(
-    package,
+    pptx_package,
   )
   let ctx : PptxShapeContext = {
-    package,
+    pptx_package,
     writer: @core.DocumentWriter::new(),
     part: "ppt/slides/slide1.xml",
-    theme: pptx_theme_colors(package),
-    theme_fonts: pptx_theme_fonts(package),
+    link_pages: Map([]),
+    link_page: 1,
+    link_page_count: 1,
+    theme: pptx_theme_colors(pptx_package),
+    theme_fonts: pptx_theme_fonts(pptx_package),
     theme_fills,
     theme_bg_fills,
     theme_lines,
@@ -328,7 +331,7 @@ test "PPTX connector strokes resolve own and theme line styles" {
     warnings: [],
     warned: Map([]),
   }
-  let slide = pptx_read_xml(package, "ppt/slides/slide1.xml")
+  let slide = pptx_read_xml(pptx_package, "ppt/slides/slide1.xml")
   let tree = pptx_child(pptx_child(Some(slide), "cSld"), "spTree")
   let mut index = 0
   let mut own : PptxLineStyle? = None

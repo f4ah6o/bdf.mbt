@@ -2,7 +2,7 @@
 #export_name("xlsx_workbook")
 pub fn xlsx_workbook(data : Bytes) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let sheets = workbook.sheets.map(sheet => {
       Json::array([
         Json::string(sheet.name),
@@ -26,13 +26,13 @@ pub fn xlsx_workbook(data : Bytes) -> String {
 ///|
 #export_name("xlsx_reference")
 pub fn xlsx_reference(text : String, column : Int32) -> String {
-  let (col, row, ok) = @xlsx.xlsx_parse_ref(text)
+  let (col, row, ok) = @source_xlsx.xlsx_parse_ref(text)
   Json::array([
     Json::number(col.to_double()),
     Json::number(row.to_double()),
     Json::boolean(ok),
-    Json::string(@xlsx.xlsx_col_name(column)),
-    Json::string(@xlsx.xlsx_decode_string(text)),
+    Json::string(@source_xlsx.xlsx_col_name(column)),
+    Json::string(@source_xlsx.xlsx_decode_string(text)),
   ]).stringify()
 }
 
@@ -40,7 +40,7 @@ pub fn xlsx_reference(text : String, column : Int32) -> String {
 #export_name("xlsx_strings")
 pub fn xlsx_strings(data : Bytes) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     Json::array(workbook.shared_strings().map(s => Json::string(s))).stringify()
   } catch {
     _ => "null"
@@ -50,14 +50,14 @@ pub fn xlsx_strings(data : Bytes) -> String {
 ///|
 #export_name("xlsx_iso_date")
 pub fn xlsx_iso_date(value : String, date1904 : Bool) -> String {
-  match @xlsx.xlsx_iso_serial(value, date1904) {
+  match @source_xlsx.xlsx_iso_serial(value, date1904) {
     None => Json::array([Json::number(0.0), Json::boolean(false)]).stringify()
     Some(v) => Json::array([Json::number(v), Json::boolean(true)]).stringify()
   }
 }
 
 ///|
-fn xlsx_row_json(row : @xlsx.XlsxRow) -> Json {
+fn xlsx_row_json(row : @source_xlsx.XlsxRow) -> Json {
   let cells = row.cells.map(fn(c) {
     Json::array([
       Json::number(c.column.to_double()),
@@ -81,7 +81,7 @@ fn xlsx_row_json(row : @xlsx.XlsxRow) -> Json {
 #export_name("xlsx_cells")
 pub fn xlsx_cells(data : Bytes, part : String) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let sheet = workbook.read_sheet_cells(part)
     Json::array([
       Json::array(sheet.rows.map(xlsx_row_json)),
@@ -96,7 +96,7 @@ pub fn xlsx_cells(data : Bytes, part : String) -> String {
 ///|
 #export_name("xlsx_range")
 pub fn xlsx_range(value : String) -> String {
-  match @xlsx.xlsx_parse_range(value) {
+  match @source_xlsx.xlsx_parse_range(value) {
     None =>
       Json::array([
         Json::number(0.0),
@@ -117,7 +117,7 @@ pub fn xlsx_range(value : String) -> String {
 }
 
 ///|
-fn xlsx_range_json(r : @xlsx.XlsxRange) -> Json {
+fn xlsx_range_json(r : @source_xlsx.XlsxRange) -> Json {
   Json::array([
     Json::number(r.row_start.to_double()),
     Json::number(r.column_start.to_double()),
@@ -130,7 +130,7 @@ fn xlsx_range_json(r : @xlsx.XlsxRange) -> Json {
 #export_name("xlsx_geometry")
 pub fn xlsx_geometry(data : Bytes, part : String) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let s = workbook.read_sheet_geometry(part)
     let cols = s.columns.map(c => {
       Json::array([
@@ -167,7 +167,7 @@ pub fn xlsx_geometry(data : Bytes, part : String) -> String {
 #export_name("xlsx_styles")
 pub fn xlsx_styles(data : Bytes) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let styles = workbook.styles()
     let fonts = styles.fonts.map(fn(f) {
       let color = f.color
@@ -225,27 +225,27 @@ pub fn xlsx_styles(data : Bytes) -> String {
 ///|
 #export_name("xlsx_general")
 pub fn xlsx_general(value : Double, width : Int32) -> String {
-  @xlsx.xlsx_format_general(value, width)
+  @source_xlsx.xlsx_format_general(value, width)
 }
 
 ///|
 #export_name("xlsx_builtin")
 pub fn xlsx_builtin(id : Int32, locale : String) -> String {
-  @xlsx.xlsx_builtin_format(id, locale)
+  @source_xlsx.xlsx_builtin_format(id, locale)
 }
 
 ///|
 #export_name("xlsx_format_sections")
 pub fn xlsx_format_sections(code : String) -> String {
-  Json::array(@xlsx.xlsx_split_format_sections(code).map(Json::string)).stringify()
+  Json::array(@source_xlsx.xlsx_split_format_sections(code).map(Json::string)).stringify()
 }
 
 ///|
 #export_name("xlsx_parse_format")
 pub fn xlsx_parse_format(code : String) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
   Json::array(
     sections.map(fn(section) {
@@ -275,24 +275,24 @@ pub fn xlsx_parse_format(code : String) -> String {
 ///|
 #export_name("xlsx_select_format")
 pub fn xlsx_select_format(code : String, value : Double) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
-  let (index, unsigned) = @xlsx.xlsx_select_format_section(sections, value)
+  let (index, unsigned) = @source_xlsx.xlsx_select_format_section(sections, value)
   Json::array([Json::number(index.to_double()), Json::boolean(unsigned)]).stringify()
 }
 
 ///|
 #export_name("xlsx_format_layouts")
 pub fn xlsx_format_layouts(code : String) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
   Json::array(
     sections.map(fn(section) {
-      let layout = @xlsx.xlsx_analyze_number_format(section)
+      let layout = @source_xlsx.xlsx_analyze_number_format(section)
       Json::array([
         Json::string(layout.integer),
         Json::string(layout.fraction_digits),
@@ -315,11 +315,11 @@ pub fn xlsx_format_layouts(code : String) -> String {
 ///|
 #export_name("xlsx_numeric")
 pub fn xlsx_numeric(code : String, value : Double) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
-  let (pieces, general) = @xlsx.xlsx_format_numeric(sections[0], value)
+  let (pieces, general) = @source_xlsx.xlsx_format_numeric(sections[0], value)
   Json::array([
     Json::array(
       pieces.map(fn(piece) {
@@ -340,11 +340,11 @@ pub fn xlsx_date_format(
   value : Double,
   date1904 : Bool,
 ) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
-  let pieces = @xlsx.xlsx_format_date(sections[0], value, date1904)
+  let pieces = @source_xlsx.xlsx_format_date(sections[0], value, date1904)
   Json::array([
     match pieces {
       Some(pieces) =>
@@ -363,7 +363,7 @@ pub fn xlsx_date_format(
 }
 
 ///|
-fn xlsx_formatted_json(result : @xlsx.XlsxFormatted) -> String {
+fn xlsx_formatted_json(result : @source_xlsx.XlsxFormatted) -> String {
   Json::array([
     Json::array(
       result.pieces.map(fn(piece) {
@@ -389,28 +389,28 @@ pub fn xlsx_formatted_number(
   value : Double,
   date1904 : Bool,
 ) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
-  xlsx_formatted_json(@xlsx.xlsx_format_number(sections, value, date1904))
+  xlsx_formatted_json(@source_xlsx.xlsx_format_number(sections, value, date1904))
 }
 
 ///|
 #export_name("xlsx_formatted_text")
 pub fn xlsx_formatted_text(code : String, value : String) -> String {
-  let sections = @xlsx.xlsx_parse_number_format(
+  let sections = @source_xlsx.xlsx_parse_number_format(
     code,
-    @xlsx.xlsx_default_palette(),
+    @source_xlsx.xlsx_default_palette(),
   )
-  xlsx_formatted_json(@xlsx.xlsx_format_text(sections, value))
+  xlsx_formatted_json(@source_xlsx.xlsx_format_text(sections, value))
 }
 
 ///|
 #export_name("xlsx_display")
 pub fn xlsx_display(data : Bytes, part : String, locale : String) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let styles = workbook.styles()
     let sheet = workbook.read_sheet_cells(part)
     let rows = sheet.rows.map(fn(row) {
@@ -444,11 +444,11 @@ pub fn xlsx_layout(
   line : Double,
 ) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let cells = workbook.read_sheet_cells(part)
     let geometry = workbook.read_sheet_geometry(part)
-    let (rows, columns) = @xlsx.xlsx_initial_extent(cells, geometry, [])
-    let runs = @xlsx.xlsx_column_runs(geometry, columns, mdw)
+    let (rows, columns) = @source_xlsx.xlsx_initial_extent(cells, geometry, [])
+    let runs = @source_xlsx.xlsx_column_runs(geometry, columns, mdw)
     let sorted = cells.sorted_rows()
     let fitted : Map[Int32, Double] = Map([])
     for row in sorted {
@@ -456,7 +456,7 @@ pub fn xlsx_layout(
         fitted[row.index] = 22.5 + (row.index % 5).to_double() * 1.5
       }
     }
-    let row_runs = @xlsx.xlsx_row_runs(sorted, geometry, rows, line, fitted)
+    let row_runs = @source_xlsx.xlsx_row_runs(sorted, geometry, rows, line, fitted)
     Json::array([
       Json::number(rows.to_double()),
       Json::number(columns.to_double()),
@@ -483,7 +483,7 @@ pub fn xlsx_layout(
 }
 
 ///|
-fn xlsx_paint_color(c : @xlsx.XlsxColor) -> Json {
+fn xlsx_paint_color(c : @source_xlsx.XlsxColor) -> Json {
   Json::array([
     Json::number(c.kind.to_double()),
     Json::number(c.rgb.to_double()),
@@ -493,7 +493,7 @@ fn xlsx_paint_color(c : @xlsx.XlsxColor) -> Json {
 }
 
 ///|
-fn xlsx_paint_side(s : @xlsx.XlsxBorderSide) -> Json {
+fn xlsx_paint_side(s : @source_xlsx.XlsxBorderSide) -> Json {
   Json::array([Json::string(s.style), xlsx_paint_color(s.color)])
 }
 
@@ -501,7 +501,7 @@ fn xlsx_paint_side(s : @xlsx.XlsxBorderSide) -> Json {
 #export_name("xlsx_paint")
 pub fn xlsx_paint(data : Bytes) -> String {
   try {
-    let styles = @xlsx.read_xlsx_workbook(data).styles()
+    let styles = @source_xlsx.read_xlsx_workbook(data).styles()
     let fills = styles.fills.map(fn(f) {
       let gradient = match f.gradient {
         None => Json::null()
@@ -557,15 +557,15 @@ pub fn xlsx_color(
   index : Int32,
   tint : Double,
 ) -> String {
-  let styles : @xlsx.XlsxStyles = {
+  let styles : @source_xlsx.XlsxStyles = {
     fonts: [],
     number_formats: Map([]),
     cell_formats: [],
-    palette: @xlsx.xlsx_default_palette(),
+    palette: @source_xlsx.xlsx_default_palette(),
     fills: [],
     borders: [],
   }
-  let theme : Map[Int32, @xlsx.XlsxRgb] = Map([])
+  let theme : Map[Int32, @source_xlsx.XlsxRgb] = Map([])
   for i in 0..<12 {
     if i != 3 {
       theme[i] = {
@@ -592,7 +592,7 @@ pub fn xlsx_color(
 #export_name("xlsx_locale")
 pub fn xlsx_locale(data : Bytes) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let p = workbook.package.core_properties()
     let locale = workbook.locale()
     let arr = (values : Array[String]) => Json::array(values.map(Json::string))
@@ -623,10 +623,10 @@ pub fn xlsx_table_values(
   names_json : String,
 ) -> Bytes {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let styles = workbook.styles()
     let rows = workbook.read_sheet_cells(part).sorted_rows()
-    let range = @xlsx.xlsx_used_range(rows).unwrap()
+    let range = @source_xlsx.xlsx_used_range(rows).unwrap()
     let names = @json.parse(names_json)
       .as_array()
       .unwrap()
@@ -643,10 +643,10 @@ pub fn xlsx_table_values(
 #export_name("xlsx_used")
 pub fn xlsx_used(data : Bytes, part : String) -> String {
   try {
-    let rows = @xlsx.read_xlsx_workbook(data)
+    let rows = @source_xlsx.read_xlsx_workbook(data)
       .read_sheet_cells(part)
       .sorted_rows()
-    let range = @xlsx.xlsx_used_range(rows).unwrap()
+    let range = @source_xlsx.xlsx_used_range(rows).unwrap()
     Json::array([
       Json::number(range.row_start.to_double()),
       Json::number(range.column_start.to_double()),
@@ -667,9 +667,9 @@ pub fn xlsx_table_document(
   names_json : String,
 ) -> Bytes {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let rows = workbook.read_sheet_cells(part).sorted_rows()
-    let range = @xlsx.xlsx_used_range(rows).unwrap()
+    let range = @source_xlsx.xlsx_used_range(rows).unwrap()
     let names = @json.parse(names_json)
       .as_array()
       .unwrap()
@@ -678,7 +678,7 @@ pub fn xlsx_table_document(
       .styles()
       .values_table(rows, range, names, workbook.date1904, locale)
     let writer = @core.DocumentWriter::new()
-    @xlsx.xlsx_store_values_table(writer, table, "sheet1", "Example", "sheet1")
+    @source_xlsx.xlsx_store_values_table(writer, table, "sheet1", "Example", "sheet1")
     writer.write_single()
   } catch {
     _ => b""
@@ -689,7 +689,7 @@ pub fn xlsx_table_document(
 #export_name("xlsx_list_tables")
 pub fn xlsx_list_tables(data : Bytes, part : String) -> String {
   try {
-    let tables = @xlsx.read_xlsx_workbook(data).read_sheet_tables(part)
+    let tables = @source_xlsx.read_xlsx_workbook(data).read_sheet_tables(part)
     Json::array(
       tables.map(fn(table) {
         let r = table.range
@@ -719,7 +719,7 @@ pub fn xlsx_store_sheet(
   mode : String,
 ) -> Bytes {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let writer = @core.DocumentWriter::new()
     ignore(
       workbook.store_sheet_tables(
@@ -741,7 +741,7 @@ pub fn xlsx_store_sheet_summary(
   mode : String,
 ) -> String {
   try {
-    let workbook = @xlsx.read_xlsx_workbook(data)
+    let workbook = @source_xlsx.read_xlsx_workbook(data)
     let writer = @core.DocumentWriter::new()
     let (counter, warnings) = workbook.store_sheet_tables(
       writer, part, "sheet \"日\"", 2, "v1", mode, 3, locale,
@@ -762,7 +762,7 @@ pub fn xlsx_render_basic(
   mode : String,
   no_text_index : Bool,
 ) -> Bytes {
-  @xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~).bdf catch {
+  @source_xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~).bdf catch {
     _ => b""
   }
 }
@@ -775,10 +775,10 @@ pub fn xlsx_render_error(
   no_text_index : Bool,
 ) -> String {
   try {
-    let _ = @xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~)
+    let _ = @source_xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~)
     ""
   } catch {
-    @xlsx.InvalidXlsxInput(message) => message
+    @source_xlsx.InvalidXlsxInput(message) => message
     _ => "other conversion error"
   }
 }
@@ -791,7 +791,7 @@ pub fn xlsx_render_warnings(
   no_text_index : Bool,
 ) -> String {
   Json::array(
-    @xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~).warnings.map(
+    @source_xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~).warnings.map(
       Json::string,
     ),
   ).stringify() catch {
@@ -810,13 +810,13 @@ pub fn xlsx_render_result(
   no_text_index : Bool,
 ) -> String {
   try {
-    let result = @xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~)
+    let result = @source_xlsx.convert_plain_no_fonts(data, data_mode=mode, no_text_index~)
     Json::object({
       "bdf": Json::string(@base64.encode(result.bdf)),
       "warnings": Json::array(result.warnings.map(Json::string)),
     }).stringify()
   } catch {
-    @xlsx.InvalidXlsxInput(message) =>
+    @source_xlsx.InvalidXlsxInput(message) =>
       Json::object({ "error": Json::string(message) }).stringify()
     _ => Json::object({ "error": Json::string("other conversion error") }).stringify()
   }
@@ -826,7 +826,7 @@ pub fn xlsx_render_result(
 #export_name("xlsx_with_font")
 pub fn xlsx_with_font(data : Bytes, font : Bytes) -> String {
   try {
-    let result = @xlsx.convert_plain_with_font(data, font)
+    let result = @source_xlsx.convert_plain_with_font(data, font)
     Json::object({
       "bdf": Json::string(@base64.encode(result.bdf)),
       "warnings": Json::array(result.warnings.map(Json::string)),

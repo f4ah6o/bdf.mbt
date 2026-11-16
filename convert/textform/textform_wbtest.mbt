@@ -1,7 +1,7 @@
 ///|
 test "textform renders a fixed view" {
   let data : Map[String, Json] = { "name": Json::string("A") }
-  let image = @textform.fill_image(data, "Hello {{name}}!")
+  let image = @source_textform.fill_image(data, "Hello {{name}}!")
   let bytes = render(image, "Greeting")
   let document = @core.open_single(bytes)
   let mut has_text = false
@@ -38,7 +38,7 @@ test "textform renders a fixed view" {
 test "textform renders paper and tall lines" {
   let data : Map[String, Json] = Map([])
   let template = "{{#preprinted}}\nrule\n{{/preprinted}}\n{{#_big}}\nbig\n{{/_big}}\n"
-  let image = @textform.fill_image(data, template)
+  let image = @source_textform.fill_image(data, template)
   let bytes = render(image, "")
   let document = @core.open_single(bytes)
   let view = document.manifest.views[0]
@@ -53,7 +53,7 @@ test "textform renders paper and tall lines" {
 ///|
 test "textform uses the front matter font" {
   let template = "---\nfont: \"Gen\"\n---\nHello\n"
-  let image = @textform.fill_image(Map([]), template)
+  let image = @source_textform.fill_image(Map([]), template)
   let bytes = render(image, "")
   let document = @core.open_single(bytes)
   let page = document.manifest.views[0].pages[0]

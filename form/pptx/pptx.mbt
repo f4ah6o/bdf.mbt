@@ -18,12 +18,12 @@ pub fn fill(
   title~ : String = "",
   pages~ : String = "",
   strict~ : Bool = false,
-) -> @pptx.PptxResult raise {
+) -> @source_pptx.PptxResult raise {
   let values = form_values(data)
   let (filled, warnings) = @ooxml.fill_zip(template, values, strict~) catch {
     @ooxml.OoxmlError(message) => raise PptxFormError(message)
   }
-  let result = @pptx.convert(filled, title~, pages~)
+  let result = @source_pptx.convert(filled, title~, pages~)
   for warning in warnings {
     result.warnings.push(warning)
   }

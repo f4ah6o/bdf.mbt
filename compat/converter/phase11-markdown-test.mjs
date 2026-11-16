@@ -87,8 +87,23 @@ try {
         moon: { summary: m.summary, warnings: m.warnings, ...(await inspect(m.bdf)) },
       });
     }
+    const encodings = [];
+    for (const [name, hex] of [
+      ['sjis', '23208ca98f6f82b50a0a967b95b6'],
+      ['euc-jp', '2320a4b3a4f3a4cba4c1a4cf0a0ac6fccbdcb8ec'],
+      ['windows-1252', '2320636166e90a0a52e973756de9'],
+      ['ambiguous-sjis', '2320a6'],
+      ['bom-sjis', 'efbbbf23208ca98f6f82b5'],
+      ['utf8-replacement', '2320efbfbd'],
+    ]) {
+      const data = Uint8Array.from(hex.match(/../g), value => parseInt(value, 16));
+      const a = await upstream.convert(data, { name: name + '.md' });
+      const m = await moon.convert(data, { name: name + '.md' });
+      encodings.push({ name, upstream: (await inspect(a.bdf)).text, moon: (await inspect(m.bdf)).text });
+    }
+    upstream.terminate();
     moon.terminate();
-    return cases;
+    return { cases, encodings };
   }, base);
   const normalize = value => value.replace(/\\s+/g, '');
   const lcs = (a, b) => {
@@ -114,7 +129,7 @@ try {
   // a warning, as upstream does when it has no directory to resolve them in.
   const expectedImages = { 'basic.md': 0, 'math.md': 0, 'svg.md': 2 };
   const expectedWarnings = { 'basic.md': 2, 'math.md': 0, 'svg.md': 2 };
-  for (const entry of result) {
+  for (const entry of result.cases) {
     assert.equal(entry.upstream.kind, 'scroll', `${entry.name}: upstream kind`);
     assert.equal(entry.moon.kind, 'scroll', `${entry.name}: moon kind`);
     assert.equal(entry.moon.id, 'scroll', `${entry.name}: moon view id`);
@@ -137,6 +152,9 @@ try {
     const b = normalize(entry.moon.text);
     const similarity = 2 * lcs(a, b) / (a.length + b.length);
     assert.ok(similarity >= 0.88, `${entry.name}: text similarity ${similarity.toFixed(3)}`);
+  }
+  for (const entry of result.encodings) {
+    assert.equal(entry.moon.replace(/\s+/g, ''), entry.upstream.replace(/\s+/g, ''), `${entry.name}: decoded text`);
   }
   console.log('Phase 11 Markdown: scroll views, inline SVG image parts, GFM structure, math linearization and text indexes match upstream.');
 } finally {

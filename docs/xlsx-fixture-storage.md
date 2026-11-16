@@ -4,7 +4,7 @@
 
 This records the measurements that chose the current storage format for
 `compat/xlsx` fixtures, the decision, and the migration evidence, per
-`issues/open/20261112-xlsx-fixture-size.md`.
+`issues/done/20261112-xlsx-fixture-size.md`.
 
 `measure-fixtures.mjs` reads raw fixture JSON and never opens the blob
 store, so on the migrated branch it must not run against the packed

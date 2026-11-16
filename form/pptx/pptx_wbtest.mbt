@@ -54,7 +54,7 @@ test "form pptx renders a filled slide" {
     ("ppt/slides/slide1.xml", @utf8.encode(slide)),
   ])
   let filled = fill_bytes(zipped, @utf8.encode("{\"name\":\"Alice\"}"))
-  let result = @pptx.convert(filled)
+  let result = @source_pptx.convert(filled)
   assert_eq(result.pages, 1)
   let document = @core.open_single(result.bdf)
   assert_eq(document.manifest.views.length(), 1)

@@ -116,3 +116,33 @@ unknown-name regression check also passed separately against that run's
 receipt. The pre-existing visual pass predates this additional check; it was
 not represented as having run it. The diagnostic's existing comparisons,
 ordering and tolerance behavior were not changed.
+
+## 2026-11-15 macOS / Linux ARM64 recheck
+
+At local main `a10bcf30`, the pinned Go 1.27.0 toolchain on macOS ARM64
+cross-compiled the Linux ARM64 oracle. Its SHA-256 was exactly
+`6425c89b0af6753bfc03735695f655e7d4d11c7fcaab33b325049fe2b6fc7035`.
+A Linux ARM64 Docker container (`node:26-bookworm-slim`, Node 26.13.1,
+image digest `sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1`)
+generated the expectations natively; no emulator or changed lock was used.
+The independent `audit-migration.mjs` on the host compared the retained fresh
+run `56f24a18-5a3e-4901-a91a-0ba3fd8ec1f0` against the fixed Git baseline:
+804/804 fixtures equal, 316,370 comparison units, 264 notes cases and six
+sideproducts. The run reported 76/264 raw notes BDF differences, which remain
+unclassified; the verifier selected the original retained notes expectations.
+
+Using this same retained run rather than generating a second one, the macOS
+Chromium `visual-barrier-test.mjs` passed, and `visual-compare.mjs` reported
+0.00% at every viewport for both the converted and MoonBit renderers. This is
+a targeted XLSX visual comparison, not a rerun of the aggregate visual gate.
+The oracle identity, inventory, missing-file and corruption checks and the 11
+pre-execution identity rejection checks also passed on the host.
+
+The fresh `npm run test:xlsx-compat` run completed successfully: generation
+took 46.687 seconds and verification took 301.118 seconds, including 144,298
+render IDs across four shards (36,066 / 36,100 / 36,079 / 36,053). During the
+run the container's cumulative cgroup `memory.peak` reached at least
+5,916,819,456 bytes. That whole-container figure includes concurrent workers
+and cache; it is not directly comparable to the historical single-process
+maximum RSS in [the original storage measurements](../../../docs/xlsx-fixture-storage.md).
+These timings were not controlled benchmarks.

@@ -35,13 +35,13 @@ fn pptx_collect_diagram_text(
 
 ///|
 fn pptx_smartart_texts(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
   data_id : String,
 ) -> Array[String] raise {
   let mut target = ""
   let mut external = false
-  for rel in package.relationships(part) {
+  for rel in pptx_package.relationships(part) {
     if rel.id == data_id {
       target = rel.target
       external = rel.external
@@ -50,7 +50,7 @@ fn pptx_smartart_texts(
   if target == "" || external {
     return []
   }
-  let root = pptx_read_xml(package, target) catch { _ => return [] }
+  let root = pptx_read_xml(pptx_package, target) catch { _ => return [] }
   let texts : Array[String] = []
   pptx_collect_diagram_text(root, texts)
   texts
@@ -59,7 +59,7 @@ fn pptx_smartart_texts(
 ///|
 fn pptx_emit_smartart(
   shape : PptxXmlNode,
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
   object : @core.ObjectBuilder,
   x : Double,
@@ -71,7 +71,7 @@ fn pptx_emit_smartart(
   if data_id == "" {
     return false
   }
-  let texts = pptx_smartart_texts(package, part, data_id)
+  let texts = pptx_smartart_texts(pptx_package, part, data_id)
   if texts.is_empty() {
     return false
   }

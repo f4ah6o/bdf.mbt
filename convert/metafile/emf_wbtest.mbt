@@ -490,16 +490,16 @@ test "polybezier leaves the current position alone" {
   // PolyBezier neither uses nor updates the current position, so the LINETO
   // after it must start where MOVETOEX left the pen, not at the last Bezier
   // point. The same records without the Bezier give the expected start.
-  let move = t_record(27, t_i32s([10, 10])) // MOVETOEX
+  let move_record = t_record(27, t_i32s([10, 10])) // MOVETOEX
   let bezier = t_record(
     2,
     t_i32s([0, 0, 100, 100, 4, 100, 100, 200, 100, 200, 200, 100, 200]),
   ) // POLYBEZIER
   let line = t_record(54, t_i32s([300, 300])) // LINETO
   let eof = t_record(14, t_i32s([0, 0, 0]))
-  let plain = t_emf([0, 0, 2540, 2540], [96, 96], [25, 25], [move, line, eof])
+  let plain = t_emf([0, 0, 2540, 2540], [96, 96], [25, 25], [move_record, line, eof])
   let curved = t_emf(
-    [0, 0, 2540, 2540], [96, 96], [25, 25], [move, bezier, line, eof],
+    [0, 0, 2540, 2540], [96, 96], [25, 25], [move_record, bezier, line, eof],
   )
   let (plain_encoded, _) = t_draw(plain, 72.0, 72.0, false)
   let (curved_encoded, _) = t_draw(curved, 72.0, 72.0, false)

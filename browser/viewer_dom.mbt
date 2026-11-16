@@ -127,6 +127,25 @@ fn[X] viewer_remember(
 }
 
 ///|
+// Selection preparation forwards the rejection but does not emit it as a
+// viewer error. Avoid retaining an error even if the MoonBit task is cancelled.
+extern "js" fn viewer_remember_transient_js(
+  dom : ViewerDom,
+  promise : ViewerPromise,
+) -> ViewerPromise =
+  #|(dom,promise) => Promise.resolve(promise).catch(error=>{const key='bdf-viewer-error:'+ ++dom.errorSerial;throw key})
+
+///|
+fn[X] viewer_remember_transient(
+  dom : ViewerDom,
+  promise : @js_async.Promise[X],
+) -> @js_async.Promise[X] {
+  viewer_promise_unwrap(
+    viewer_remember_transient_js(dom, viewer_promise_wrap(promise)),
+  )
+}
+
+///|
 extern "js" fn viewer_dom_clear(dom : ViewerDom) -> Unit =
   #|(dom) => {dom.sheetTextDispose?.();dom.sheetTextDispose=undefined;dom.selectionDispose?.();dom.selectionDispose=undefined;dom.observer?.disconnect();dom.observer=null;dom.near.clear();cancelAnimationFrame(dom.frame);dom.frame=0;dom.sheetDraw=undefined;dom.schedule=undefined;dom.stage.onscroll=null;dom.stage.replaceChildren()}
 

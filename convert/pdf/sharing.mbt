@@ -137,15 +137,15 @@ fn pdf_plan_shared(
     let first = pending[bodies[plan.source]]
     let prefix_id = pending.length() + staged.length()
     staged.push(pdf_rebind_shared(plan.prefix, first, None))
-    for member in plan.members {
-      let old_id = bodies[member.source]
+    for plan_member in plan.members {
+      let old_id = bodies[plan_member.source]
       let next_id = pending.length() + staged.length()
       staged.push(
-        pdf_rebind_shared(member.rest, pending[old_id], Some(prefix_id)),
+        pdf_rebind_shared(plan_member.rest, pending[old_id], Some(prefix_id)),
       )
-      new_bodies[member.source] = next_id
+      new_bodies[plan_member.source] = next_id
       replaced[old_id] = true
-      saved += member.saved.to_int64()
+      saved += plan_member.saved.to_int64()
     }
   }
   (staged, new_bodies, replaced, plans.length(), saved)

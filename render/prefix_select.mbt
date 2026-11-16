@@ -109,7 +109,7 @@ fn select_prefix_groups(
     let mut best_saved = 0L
     for key in keys {
       let free = [
-        for member in groups[key] if !taken[member.object] => member
+        for group_member in groups[key] if !taken[group_member.object] => group_member
       ]
       if free.length() < 2 {
         continue
@@ -123,8 +123,8 @@ fn select_prefix_groups(
     if best.is_empty() {
       break
     }
-    for member in best {
-      taken[member.object] = true
+    for group_member in best {
+      taken[group_member.object] = true
     }
     selected.push({ members: best, })
   }

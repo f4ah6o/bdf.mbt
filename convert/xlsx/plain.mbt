@@ -2179,11 +2179,11 @@ fn convert_plain_impl(
   let doc_language = metadata.language.get(0).unwrap_or("")
   let mut visible_sheets = 0
   let mut sheet_bytes = 0L
-  for ref in workbook.sheets {
-    if !ref.hidden {
+  for sheet_ref in workbook.sheets {
+    if !sheet_ref.hidden {
       visible_sheets += 1
       sheet_bytes += workbook.package
-        .part_size(ref.part)
+        .part_size(sheet_ref.part)
         .unwrap_or(0)
         .to_int64()
     }
@@ -2192,15 +2192,15 @@ fn convert_plain_impl(
   let tile_maps : Array[Map[String, Json]] = []
   let mut pending = 0
   let mut batch_bytes = 0L
-  for index, ref in workbook.sheets {
-    if ref.hidden {
+  for index, sheet_ref in workbook.sheets {
+    if sheet_ref.hidden {
       continue
     }
-    if ref.chart {
+    if sheet_ref.chart {
       let number = index + 1
       let id = "sheet" + number.to_string()
       let (width, height, chart_part) = workbook.xlsx_chart_sheet_parts(
-        ref.part,
+        sheet_ref.part,
       )
       let object = match chart_part {
         Some(target) => workbook.xlsx_chart_object(target, width, height)
@@ -2210,7 +2210,7 @@ fn convert_plain_impl(
           empty
         }
       }
-      chart_views.push((id, ref.name, width, height, object.encode()))
+      chart_views.push((id, sheet_ref.name, width, height, object.encode()))
       continue
     }
     let number = index + 1
@@ -2219,8 +2219,8 @@ fn convert_plain_impl(
     let children : Array[(Int32, Int32, Bytes)] = []
     let (next, table_warnings) = workbook.store_sheet_tables(
       writer,
-      ref.part,
-      ref.name,
+      sheet_ref.part,
+      sheet_ref.name,
       number,
       id,
       mode,
@@ -2228,7 +2228,7 @@ fn convert_plain_impl(
       locale.number_locale,
     )
     let (drawn, geo, missing_formula_values) = workbook.xlsx_draw_plain_sheet(
-      ref, styles, locale, doc_language, theme_colors, shared_runs, table_events,
+      sheet_ref, styles, locale, doc_language, theme_colors, shared_runs, table_events,
       writer, children, font=font_face, hash=font_hash,
     )
     picture_children.push(children)
@@ -2236,19 +2236,19 @@ fn convert_plain_impl(
     for warning in table_warnings {
       warnings.push(warning)
     }
-    if !warned_sheets.contains(ref.name) && missing_formula_values > 0 {
+    if !warned_sheets.contains(sheet_ref.name) && missing_formula_values > 0 {
       warnings.push(
         "sheet " +
-        xlsx_go_quote(ref.name, '"') +
+        xlsx_go_quote(sheet_ref.name, '"') +
         ": " +
         missing_formula_values.to_string() +
         " formula cell(s) have no calculated value and are left empty (the workbook was saved without calculating them)",
       )
     }
-    if !warned_sheets.contains(ref.name) && geo.right_to_left && !warned_rtl {
+    if !warned_sheets.contains(sheet_ref.name) && geo.right_to_left && !warned_rtl {
       warnings.push(
         "sheet " +
-        xlsx_go_quote(ref.name, '"') +
+        xlsx_go_quote(sheet_ref.name, '"') +
         ": right-to-left sheets are drawn left to right",
       )
       warned_rtl = true
@@ -2261,16 +2261,16 @@ fn convert_plain_impl(
         warnings.push(warning)
       }
     }
-    warned_sheets[ref.name] = true
+    warned_sheets[sheet_ref.name] = true
     grids.push({
       id,
-      title: ref.name,
+      title: sheet_ref.name,
       grid: drawn,
       gridlines: geo.show_grid,
       frozen_columns: Int32::min(geo.frozen_columns, 16384),
     })
     if batched {
-      let size = workbook.package.part_size(ref.part).unwrap_or(0).to_int64()
+      let size = workbook.package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
       batch_bytes += Int64::min(size, 1048576L - batch_bytes)
       if batch_bytes >= 1048576L {
         while pending < grids.length() {
@@ -2349,7 +2349,7 @@ fn convert_plain_impl(
 ///|
 fn XlsxWorkbook::xlsx_draw_plain_sheet(
   workbook : XlsxWorkbook,
-  ref : XlsxSheetRef,
+  sheet_ref : XlsxSheetRef,
   input_styles : XlsxStyles,
   locale : XlsxLocale,
   doc_language : String,
@@ -2362,7 +2362,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   hash~ : String? = None,
 ) -> (@sheet.DrawnGrid, XlsxSheetGeometry, Int32) raise {
   let (parsed, rich_cells) = workbook.xlsx_read_sheet_cells_with_runs(
-    ref.part,
+    sheet_ref.part,
     shared_runs,
   )
   let mut rows = parsed.sorted_rows()
@@ -2386,8 +2386,8 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     table_rules,
     shape_texts,
   ) = workbook.xlsx_check_plain_sheet(
-    ref.part,
-    ref.name,
+    sheet_ref.part,
+    sheet_ref.name,
     theme_colors,
     rows,
     table_headers,
@@ -2446,8 +2446,8 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   } else {
     input_styles
   }
-  let notes = workbook.xlsx_plain_notes(ref.part)
-  let geo = workbook.read_sheet_geometry(ref.part)
+  let notes = workbook.xlsx_plain_notes(sheet_ref.part)
+  let geo = workbook.read_sheet_geometry(sheet_ref.part)
   if !pictures.is_empty() {
     let height = geo.default_row_height
     if height > 0.0 && height * 4.0 != (height * 4.0).trunc() {
@@ -2943,7 +2943,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   )
   if has_conditional {
     rows = workbook.xlsx_apply_plain_conditionals(
-      ref.part,
+      sheet_ref.part,
       rows,
       styles,
       geo,
@@ -2951,21 +2951,21 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       col_count,
     )
     rows = workbook.xlsx_apply_color_scales(
-      ref.part, rows, styles, theme_colors,
+      sheet_ref.part, rows, styles, theme_colors,
     )
   }
   let data_bars : Map[Int32, Map[Int32, @sheet.GridDataBar]] = if has_conditional {
-    workbook.xlsx_data_bars(ref.part, rows, styles, theme_colors)
+    workbook.xlsx_data_bars(sheet_ref.part, rows, styles, theme_colors)
   } else {
     Map([])
   }
   let data_icons : Map[Int32, Map[Int32, @sheet.GridIcon]] = if has_conditional {
-    workbook.xlsx_data_icons(ref.part, rows)
+    workbook.xlsx_data_icons(sheet_ref.part, rows)
   } else {
     Map([])
   }
   let hidden_values : Map[Int32, Map[Int32, Bool]] = if has_conditional {
-    workbook.xlsx_hidden_values(ref.part, rows)
+    workbook.xlsx_hidden_values(sheet_ref.part, rows)
   } else {
     Map([])
   }
@@ -3004,12 +3004,13 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     rich_cells,
     layout_base_sizes,
     mdw,
+    font,
   )
   let heights : Array[@sheet.Run] = xlsx_row_runs(
     layout_rows,
     geo,
     row_count,
-    (0.9 + 0.25) * default_size,
+    xlsx_default_font_line_height(default_size, font),
     fitted,
   ).map(run => { count: run.count, size: run.size, })
   let geometry : @sheet.GridGeometry = {
@@ -3044,6 +3045,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let color_cache : Map[Int32, UInt32] = Map([])
   let border_cache : Map[Int32, (@sheet.GridCellBorder, Array[XlsxRgb])] = Map([])
   let fill_cache : Map[String, String] = Map([])
+  let supplied_face = font
   for row in rows {
     if row.style >= 0 {
       let (fill, border) = xlsx_check_base_style(styles, row.style)
@@ -3347,7 +3349,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
               available,
             )
           } else {
-            xlsx_plain_shrink_scale(text, available, drawn_size)
+            xlsx_plain_shrink_scale(text, available, drawn_size, supplied_face)
           }
           if scale != 1.0 {
             let columns = match shrink_scales.get(row.index) {
@@ -3391,7 +3393,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
           }
           let mut width = 0.0
           for c in text {
-            width += @sheet.sized_fallback_advance(c, false, drawn_size)
+            width += xlsx_fitted_advance(c, false, drawn_size, supplied_face)
           }
           // Gap pieces advance without drawing and a fill piece expands;
           // both count toward the width the text asks for.
@@ -3401,14 +3403,14 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
           for piece in formatted.pieces {
             if piece.kind == 1 {
               for c in piece.text {
-                extra_width += @sheet.sized_fallback_advance(c, false, drawn_size)
+                extra_width += xlsx_fitted_advance(c, false, drawn_size, supplied_face)
               }
               item_index += piece.text.length()
             } else if piece.kind == 2 {
               if fill_index < 0 {
                 fill_index = item_index
               }
-              extra_width += @sheet.sized_fallback_advance(' ', false, drawn_size)
+              extra_width += xlsx_fitted_advance(' ', false, drawn_size, supplied_face)
             } else {
               item_index += piece.text.length()
             }
@@ -3419,15 +3421,13 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
             width + extra_width > cell_width - 3.75 - indent + 0.01 {
             let available = Double::max(cell_width - 3.75 - indent, 0.0)
             text = if formatted.general {
-              xlsx_fit_plain_number(cell.number, available, drawn_size)
+              xlsx_fit_plain_number(cell.number, available, drawn_size, supplied_face)
             } else {
-              let hash_width = @sheet.sized_fallback_advance(
-                '#', false, drawn_size,
-              )
+              let hash_width = xlsx_hash_advance(drawn_size, supplied_face)
               let hashes = (available / hash_width).to_int()
               if fill_index >= 0 && hashes > 0 {
-                let space_width = @sheet.sized_fallback_advance(
-                  ' ', false, drawn_size,
+                let space_width = xlsx_fitted_advance(
+                  ' ', false, drawn_size, supplied_face,
                 )
                 let fills = ((available - hashes.to_double() * hash_width) /
                   Double::max(space_width, 0.01)).to_int()
@@ -4606,6 +4606,7 @@ fn xlsx_plain_fitted_rows(
   rich_cells : Map[Int32, Map[Int32, XlsxPlainRun]],
   layout_base_sizes : Map[Int32, Map[Int32, Double]],
   mdw : Double,
+  font : @sfnt.Font?,
 ) -> Map[Int32, Double] {
   let result : Map[Int32, Double] = Map([])
   for row in rows {
@@ -4665,7 +4666,7 @@ fn xlsx_plain_fitted_rows(
             size * (2.0 / 3.0)
           }
           let advance = (c : Char, b : Bool) => {
-            @sheet.sized_fallback_advance(c, b, drawn_size)
+            xlsx_fitted_advance(c, b, drawn_size, font)
           }
           let rich_measure : Array[@sheet.RichMeasureRun] = []
           let mut varying = false
@@ -4707,18 +4708,21 @@ fn xlsx_plain_fitted_rows(
               None => size
             }
             for line in @sheet.wrap_rich_text(rich_measure, width, base_size) {
+              // The renderer still uses estimated metrics for varying rich
+              // runs, so use the same metrics until that path is upgraded.
               text_height += 0.9 * line.size + 0.25 * line.size
             }
           } else {
             let lines = @sheet.wrap_text(text, width, bold~, advance~)
             for _ in lines {
-              text_height += 0.9 * size + 0.25 * size
+              text_height += xlsx_fitted_line_height(size, font)
             }
           }
           text_height = text_height + 1.5 - 1.5
           best = Double::max(best, text_height)
         }
-      } else if (0.9 + 0.25) * size > (0.9 + 0.25) * default_size + 0.01 {
+      } else if xlsx_default_font_line_height(size, font) >
+        xlsx_default_font_line_height(default_size, font) + 0.01 {
         let mut actual_size = size
         if styles.cell_formats[format_index].alignment.shrink && cell.kind != 1 {
           if xlsx_plain_format_cell(
@@ -4754,7 +4758,7 @@ fn xlsx_plain_fitted_rows(
                 width,
               )
             } else {
-              xlsx_plain_shrink_scale(formatted.text(), width, drawn_size)
+              xlsx_plain_shrink_scale(formatted.text(), width, drawn_size, font)
             }
             let fallback = match layout_base_sizes.get(row.index) {
               Some(values) => values.get(cell.column).unwrap_or(size)
@@ -4763,7 +4767,7 @@ fn xlsx_plain_fitted_rows(
             actual_size = if scale == 0.0 { fallback } else { size * scale }
           }
         }
-        let text_height = 0.9 * actual_size + 0.25 * actual_size + 1.5 - 1.5
+        let text_height = xlsx_fitted_line_height(actual_size, font) + 1.5 - 1.5
         best = Double::max(best, text_height)
       }
     }
@@ -4826,6 +4830,7 @@ fn xlsx_plain_shrink_scale(
   text : String,
   available : Double,
   size : Double,
+  font : @sfnt.Font?,
 ) -> Double {
   let mut width = 0.0
   let mut shown = 0
@@ -4837,7 +4842,7 @@ fn xlsx_plain_shrink_scale(
       if ch.to_int() < 0x20 {
         continue
       }
-      width += @sheet.sized_fallback_advance(ch, false, size)
+      width += xlsx_fitted_advance(ch, false, size, font)
       shown += 1
     }
     if shown >= 1024 {
@@ -5055,6 +5060,7 @@ fn xlsx_fit_plain_number(
   value : Double,
   available : Double,
   size : Double,
+  font : @sfnt.Font?,
 ) -> String {
   for n = 10; n >= 1; n = n - 1 {
     let candidate = xlsx_format_general(value, n)
@@ -5063,15 +5069,26 @@ fn xlsx_fit_plain_number(
     }
     let mut width = 0.0
     for c in candidate {
-      width += @sheet.sized_fallback_advance(c, false, size)
+      width += xlsx_fitted_advance(c, false, size, font)
     }
     if width <= available + 0.01 {
       return candidate
     }
   }
   let n = (available /
-  Double::max(@sheet.sized_fallback_advance('#', false, size), 0.01)).to_int()
+  xlsx_hash_advance(size, font)).to_int()
   "#".repeat(n)
+}
+
+///|
+// A zero-width glyph must not amplify a fitted number into an enormous string.
+fn xlsx_hash_advance(size : Double, font : @sfnt.Font?) -> Double {
+  let width = xlsx_fitted_advance('#', false, size, font)
+  if width > 0.01 {
+    width
+  } else {
+    Double::max(@sheet.sized_fallback_advance('#', false, size), 0.01)
+  }
 }
 
 ///|

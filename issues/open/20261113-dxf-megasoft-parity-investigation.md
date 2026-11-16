@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-13
+Updated: 2026-11-15
 Branch: research/20261113-dxf-megasoft-parity
 
 ## 概要
@@ -77,3 +77,27 @@ MEGASOFT の 2D / 3D DXF サンプルについて、固定した shibukawa/bdf �
 ## 注記
 
 本 issue は調査登録であり、表示改善完了を意味しない。実装 issue 作成時に利用者向け変更履歴を改めて判断する。
+
+## 実装進捗（2026-11-13）
+
+ASCII DXF の文字デコードに、固定 upstream `a5e4d7a` の保守的な
+Shift-JIS 推定条件を接続。コードページ欠落／既定 ANSI_1252 に限り、
+UTF-8 でなく、Shift-JIS 解読が成功し、かな／第一水準漢字の先行バイトを
+2組以上含む場合に推定する。UTF-8 と AC1021 以降の優先は維持する。
+明示コードページは header tag から取得し、8192 bytes 上限と本文内文字列の
+誤検出を除去した。合成 fixture でコードページ欠落、既定、明示、UTF-8、
+近代版、曖昧な半角／西欧文字、不正byte、長いheaderを分離して検証する。
+
+これは文字デコードの限定修正であり、原本の描画差・3D差・全codepage対応や
+binary DXF の decode 対応を完了したものではない。本Issueはopenを維持する。
+
+Validation: DXF JS tests pass (9/9), including existing binary-DXF regression. Independent review found no blocking regression. Native/wasm-gc tests could not start because the local Moon core bundle lacks bigint.mi; not a test failure. Inference currently inspects the complete ASCII file rather than individual string tags, so malformed trailing bytes can differ from upstream. Full drawing parity is still open.
+
+## 2026-11-15 追加検証
+
+- 公開元から取得した 2 ファイルの SHA-256 は上記と一致した。原本と派生画像はリポジトリに追加していない。
+- main `fe3c1050` に修正 `a4853350` を適用し、DXF テストは js / wasm-gc / native の各 9 件と `node compat/converter/phase5-test.mjs` の 15 fixture が成功した。以前不足していた Moon core は作業用コピーに各ターゲットをビルドして解消した。
+- 同じファイルを `@bdfkit/convert-all` 0.2.1 の固定 WASM（SHA-256 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`）と修正後の JS Worker で比較した。Chromium、フォント未指定、既定の変換条件を使用。これは該当 WASM バージョンの比較であり、source commit `a5e4d7a` から新たにビルドした binary の比較ではない。
+- 2D は双方とも最初のビューが 1 ページ・body レイヤで、ページ寸法は約 1190.55 × 1061.32 pt。抽出文字の置換文字は双方 0 件だが、テキスト索引は upstream 86 run、修正後 60 run で一致しない。これは文字デコードの改善を示すが、文字列やグリフの一致を示さない。
+- AutoCAD.DXF は双方とも最初のビューが 1 ページ・body レイヤ、同じ寸法、テキスト索引 0 run。2D とは独立の描画比較が必要であり、文字化けを原因と断定しない。
+- 両者ともフォントなしの警告を返した。描画命令・画像の比較、グリフの確認、差分の分類と修正 Issue の分割、固定 source commit でビルドした upstream との再比較は未実施のため、本 Issue は open のままとする。

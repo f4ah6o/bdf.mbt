@@ -424,12 +424,12 @@ fn SfcRenderer::feature(self : SfcRenderer, feature : SfcFeature, matrix : @canv
         feature.num(10),
         feature.int(7) == 1,
       )
-      let local = matrix.mul(@canvas.Matrix::translate(feature.num(4), feature.num(5))).mul(
+      let local_matrix = matrix.mul(@canvas.Matrix::translate(feature.num(4), feature.num(5))).mul(
         @canvas.Matrix::rotate(feature.num(8)),
       )
       let path = @cad.CadPath::new()
       path.polyline(points, false)
-      self.stroke(path, self.style(feature, 1), local)
+      self.stroke(path, self.style(feature, 1), local_matrix)
     }
     "sfig_locate_feature" => self.locate(feature, matrix)
     "linear_dim_feature" | "curve_dim_feature" | "angular_dim_feature" |
@@ -519,12 +519,12 @@ fn SfcRenderer::locate(self : SfcRenderer, feature : SfcFeature, matrix : @canva
         self.warn_once("cycle", "compound figures that place themselves are drawn once")
         return
       }
-      let local = matrix.mul(@canvas.Matrix::translate(feature.num(2), feature.num(3))).mul(
+      let local_matrix = matrix.mul(@canvas.Matrix::translate(feature.num(2), feature.num(3))).mul(
         @canvas.Matrix::rotate(feature.num(4)),
       ).mul(@canvas.Matrix::scale(feature.num(5), feature.num(6)))
       self.stack.push(name)
       for item in sfig.items {
-        self.feature(item, local)
+        self.feature(item, local_matrix)
       }
       ignore(self.stack.pop())
     }

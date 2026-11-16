@@ -207,18 +207,14 @@ async fn ViewerController::fill_pages(
         return
       }
       viewer_invalidate_page(self.dom, view_id, page)
-      try {
+      {
+        errdefer (if serial == self.document_serial {
+          self.reload_stream_page(view_id, page)
+        })
         viewer_remember(
           self.dom,
           viewer_renderer_add_page(self.renderer, view_id, page, part),
         ).wait()
-      } catch {
-        error => {
-          if serial == self.document_serial {
-            self.reload_stream_page(view_id, page)
-          }
-          raise error
-        }
       }
       if serial != self.document_serial {
         return

@@ -138,13 +138,13 @@ fn idml_resolve_color(
 }
 
 ///|
-fn idml_read_resources(package : @ooxml.OoxmlPackage) -> IdmlResources {
+fn idml_read_resources(idml_package : @ooxml.OoxmlPackage) -> IdmlResources {
   let colors : Map[String, IdmlColor] = Map([])
   let tints : Map[String, (String, Double)] = Map([])
   let gradients : Map[String, IdmlColor] = Map([])
   let grad_words : Map[String, Bool] = Map([])
   let root = try {
-    idml_read_xml(package, "Resources/Graphic.xml")
+    idml_read_xml(idml_package, "Resources/Graphic.xml")
   } catch {
     _ => return { colors, tints, gradients, grad_words, }
   }

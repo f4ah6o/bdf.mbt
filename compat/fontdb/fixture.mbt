@@ -1,17 +1,17 @@
 ///|
 #export_name("new_database")
-pub fn new_database() -> @fontdb.Database {
-  @fontdb.Database::new()
+pub fn new_database() -> @source_fontdb.Database {
+  @source_fontdb.Database::new()
 }
 
 ///|
 #export_name("add_file")
-pub fn add_file(db : @fontdb.Database, path : String, data : Bytes) -> Int32 {
+pub fn add_file(db : @source_fontdb.Database, path : String, data : Bytes) -> Int32 {
   db.add_file(path, data)
 }
 
 ///|
-fn describe(db : @fontdb.Database, result : @fontdb.Resolved) -> Json {
+fn describe(db : @source_fontdb.Database, result : @source_fontdb.Resolved) -> Json {
   let face = match result.face {
     Some(id) => db.face(id)
     None => None
@@ -37,7 +37,7 @@ fn describe(db : @fontdb.Database, result : @fontdb.Resolved) -> Json {
 ///|
 #export_name("resolve")
 pub fn resolve(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   name : String,
   bold : Bool,
   italic : Bool,
@@ -49,7 +49,7 @@ pub fn resolve(
 ///|
 #export_name("fallbacks")
 pub fn fallbacks(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   generic : String,
   bold : Bool,
   italic : Bool,
@@ -59,7 +59,7 @@ pub fn fallbacks(
 
 ///|
 #export_name("resolve_math")
-pub fn resolve_math(db : @fontdb.Database, name : String) -> String {
+pub fn resolve_math(db : @source_fontdb.Database, name : String) -> String {
   match db.resolve_math(name) {
     Some(id) => db.face(id).unwrap().path
     None => ""
@@ -69,7 +69,7 @@ pub fn resolve_math(db : @fontdb.Database, name : String) -> String {
 ///|
 #export_name("face_for")
 pub fn face_for(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   latin : String,
   ea : String,
   code : Int32,
@@ -92,12 +92,12 @@ pub fn face_for(
 ///|
 #export_name("normalize")
 pub fn normalize(name : String) -> String {
-  @fontdb.normalize(name)
+  @source_fontdb.normalize(name)
 }
 
 ///|
 fn csv_result(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   data : Bytes,
   scenario : Int32,
   mode : Int32,
@@ -118,7 +118,7 @@ fn csv_result(
 ///|
 #export_name("csv_document")
 pub fn csv_document(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   data : Bytes,
   scenario : Int32,
   mode : Int32,
@@ -129,7 +129,7 @@ pub fn csv_document(
 ///|
 #export_name("csv_warnings")
 pub fn csv_warnings(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   data : Bytes,
   scenario : Int32,
   mode : Int32,
@@ -143,7 +143,7 @@ pub fn csv_warnings(
 
 ///|
 fn csv_compressed_result(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   data : Bytes,
   scenario : Int32,
   mode : Int32,
@@ -163,7 +163,7 @@ fn csv_compressed_result(
 ///|
 #export_name("csv_compressed_document")
 pub fn csv_compressed_document(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   data : Bytes,
   scenario : Int32,
   mode : Int32,
@@ -174,7 +174,7 @@ pub fn csv_compressed_document(
 ///|
 #export_name("csv_compressed_warnings")
 pub fn csv_compressed_warnings(
-  db : @fontdb.Database,
+  db : @source_fontdb.Database,
   data : Bytes,
   scenario : Int32,
   mode : Int32,

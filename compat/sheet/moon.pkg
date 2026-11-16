@@ -1,5 +1,5 @@
 import {
-  "f4ah6o/bdf/convert/sheet",
+  "f4ah6o/bdf/convert/sheet" @source_sheet,
   "f4ah6o/bdf/convert/csv",
   "moonbitlang/core/encoding/utf8",
 }

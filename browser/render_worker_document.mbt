@@ -331,13 +331,13 @@ async fn RenderWorkerState::open_source(
         "bdf: the document is encrypted and needs a password", "password-required",
       )
     }
-    let sealed = @core.open_encrypted_single(bytes) catch {
+    let encrypted_doc = @core.open_encrypted_single(bytes) catch {
       error => return render_error(render_error_message(error), "")
     }
     let loader = make_split_loader((hash, _) => {
-      @js_async.Promise::from_async(() => sealed.stored_part(hash))
+      @js_async.Promise::from_async(() => encrypted_doc.stored_part(hash))
     })
-    self.locked = Some({ metadata: sealed.metadata, loader, })
+    self.locked = Some({ metadata: encrypted_doc.metadata, loader, })
     return self.unlock(request)
   }
   let doc = new_render_single(bytes) catch {

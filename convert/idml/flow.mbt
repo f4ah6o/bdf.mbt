@@ -61,13 +61,13 @@ fn idml_flow_stories(
     for page in spread.pages {
       let refs : Array[IdmlFrameRef] = []
       idml_collect_frames(spread.items, page.transform, page, refs)
-      for ref in refs {
-        if !frames.contains(ref.story) {
-          frames[ref.story] = []
-          keys[ref.story] = []
+      for story_ref in refs {
+        if !frames.contains(story_ref.story) {
+          frames[story_ref.story] = []
+          keys[story_ref.story] = []
         }
-        frames[ref.story].push(ref.rect)
-        keys[ref.story].push(ref.key)
+        frames[story_ref.story].push(story_ref.rect)
+        keys[story_ref.story].push(story_ref.key)
       }
     }
   }

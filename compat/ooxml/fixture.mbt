@@ -2,7 +2,7 @@
 #export_name("ooxml_package")
 pub fn ooxml_package(data : Bytes) -> String {
   try {
-    let pkg = @ooxml.open_ooxml(data)
+    let pkg = @source_ooxml.open_ooxml(data)
     let files : Array[Json] = []
     for
       name in [
@@ -24,7 +24,7 @@ pub fn ooxml_package(data : Bytes) -> String {
               "",
             )
           } catch {
-            @ooxml.InvalidOoxml(message) => (Json::null(), message)
+            @source_ooxml.InvalidOoxml(message) => (Json::null(), message)
           }
       }
       files.push(
@@ -91,12 +91,12 @@ pub fn ooxml_theme_fonts(data : Bytes) -> String {
     let theme = workbook.package.theme_fonts(workbook.part)
     let values : Array[Json] = []
     for
-      ref in [
+      font_ref in [
         "+mj-lt", "+mn-lt", "+mj-ea", "+mn-ea", "+mj-cs", "+mn-cs", "+xx-ea", "+mj-x",
         "regular", "+", "+😀-ea",
       ] {
       for script in ["", "Jpan", "Hans", "Hang", "Arab"] {
-        values.push(Json::string(theme.resolve(ref, script)))
+        values.push(Json::string(theme.resolve(font_ref, script)))
       }
     }
     Json::array(values).stringify()

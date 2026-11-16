@@ -119,13 +119,13 @@ fn xlsx_color_scale_rgb(colors : Array[UInt32], t : Double) -> UInt32 {
   } else {
     position.to_int()
   }
-  let local = if colors.length() == 2 { position } else { position - index.to_double() }
+  let fraction = if colors.length() == 2 { position } else { position - index.to_double() }
   let lower = colors[index]
   let upper = colors[index + 1]
   let channel = fn(shift : Int32) -> Double {
     let a = xlsx_color_scale_channel(lower, shift)
     let b = xlsx_color_scale_channel(upper, shift)
-    a + (b - a) * local
+    a + (b - a) * fraction
   }
   ((channel(24).to_uint() << 24) |
     (channel(16).to_uint() << 16) |

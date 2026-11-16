@@ -30,13 +30,13 @@ fn overview_name(
   names : SpecimenNames,
   label : String,
   ids : Array[Int32],
-  local : Bool,
+  use_local_names : Bool,
 ) -> Unit {
   for id in ids {
     let value = names.best(id)
     if value != "" {
       overview_add(rows, label, value)
-      if local {
+      if use_local_names {
         for record in names.local(id) {
           rows.push({
             label: label + " (" + record.lang + ")",

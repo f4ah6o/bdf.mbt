@@ -57,7 +57,7 @@ test "form xlsx renders a filled shared string" {
     ("xl/sharedStrings.xml", @utf8.encode(strings)),
   ])
   let filled = fill_bytes(zipped, @utf8.encode("{\"name\":\"Alice\"}"))
-  let result = @xlsx.convert_plain_no_fonts(filled)
+  let result = @source_xlsx.convert_plain_no_fonts(filled)
   let document = @core.open_single(result.bdf)
   let mut text = ""
   for view in document.manifest.views {
@@ -93,7 +93,7 @@ test "form xlsx renders a filled inline string" {
     ("xl/worksheets/sheet1.xml", @utf8.encode(sheet)),
   ])
   let filled = fill_bytes(zipped, @utf8.encode("{\"name\":\"Alice\"}"))
-  let result = @xlsx.convert_plain_no_fonts(filled)
+  let result = @source_xlsx.convert_plain_no_fonts(filled)
   let document = @core.open_single(result.bdf)
   let mut text = ""
   for view in document.manifest.views {

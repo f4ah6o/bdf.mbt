@@ -3,8 +3,8 @@
 Status: open
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
-Branch: research/20261110-consumer-feedback
+Updated: 2026-11-16
+Branch: research/20261116-docx-page-count
 
 ## 概要
 
@@ -68,10 +68,10 @@ node compat/parity/verify.mjs --format=docx
 ## 受け入れ条件
 
 - [ ] 下流の数え方が特定され、記録されている。
-- [ ] 数え方の違いなら、`div[data-bdf-page]` と `[data-bdf-page]` の差を実測した結果が残っている。
+- [x] 数え方の違いなら、`div[data-bdf-page]` と `[data-bdf-page]` の差を実測した結果が残っている。
 - [ ] BDF のページ数が違うなら、再現する DOCX と上流のページ数が `compat/parity` に入っている。
-- [ ] `node compat/parity/verify.mjs --format=docx` の `pages.length` 差分が、既知の `basic#scroll` 以外に増えていない。
-- [ ] ピクセル比較のしきい値を変えていない。
+- [x] `node compat/parity/verify.mjs --format=docx` のページ数差分が既知の basic の scroll ビュー以外に増えていない。
+- [x] ピクセル比較のしきい値を変えていない。
 
 ## テスト計画
 
@@ -97,3 +97,11 @@ node compat/parity/verify.mjs --format=docx
 - レポートは `_scratch/parity/report.json` に出力される。`$.views[0].pages.length` の差分は `docx/basic#scroll` の 2 対 1 のみ。
 - 報告の「4 対 3」は再現していない。ページ数の差ではなく、DOM の数え方の差である可能性を排除できていない。
 - `browser/textlayer.mbt:280` のアンカーは内部リンクのみ `data-bdf-page` を持つ。外部リンクには付かない。
+
+## 2026-11-16 合成 DOCX と現行 main の測定
+
+- main `75d37006` を基準に、実ユーザーデータを含まない 3 ページ・内部リンク 1 件の DOCX を生成した。生成元、再生成方法、SHA-256 は `compat/docx/README.md` に記載。
+- `node compat/docx/page-count-test.mjs` は上流 `@bdfkit/convert-all` 0.2.1 と MoonBit の両方で変換し、それぞれ MoonBit Viewer に開いた。両者とも BDF のページ数 3、`div[data-bdf-page]` 3、`a[data-bdf-page]` 1、`[data-bdf-page]` 4。アンカーの `data-bdf-page` は双方 `3`。ページ枠とリンクを同時に数えると 4 になる例を再現したが、元のハーネスのセレクタは分からず、これが報告の原因とは確定できない。
+- `node compat/parity/verify.mjs --format=docx` は 0 pass / 12 diff / 0 error。BDF を開いて全ビューを個別に数えると、pages ビューのページ数は全ケースで一致。basic の scroll は default と scroll-only の双方で上流 2・MoonBit 1、それ以外の scroll も一致した。過去の `views[0]` の調査では default の 2 番目のビューを数えていなかった。差分レポート全体は未解消のまま。
+- `npm run build:site` と `BDF_ONLY="top page" node site/test.mjs` が成功し、既存のページ枠と内部リンクを数え分けるテストも通った。
+- 元の DOCX と下流ハーネスの数え方が未提供のため、下流報告の原因特定・不一致入力の再現は未完了として open に残す。ピクセル比較のしきい値は変更していない。

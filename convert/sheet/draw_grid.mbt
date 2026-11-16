@@ -334,14 +334,14 @@ fn draw_grid(
       let layout = grid_cell_layout(
         row, cell, column, col_positions, y, height, bold, language, advance, metrics,
       )
-      let ref = cell_reference(
+      let cell_ref = cell_reference(
         row_index,
         column,
         row_index < geometry.frozen_rows,
       )
       for tile in context.in_bounds(layout.x0, layout.y0, layout.x1, layout.y1) {
         tile.emit_cell(
-          layout, ref, family, bold, color, advance, font, hash, fontset, hashes,
+          layout, cell_ref, family, bold, color, advance, font, hash, fontset, hashes,
         )
       }
     }

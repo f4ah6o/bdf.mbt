@@ -1,0 +1,178 @@
+///|
+fn markdown_sheet_fixture(reference~ : Bool = false) -> Bytes raise {
+  let writer = @core.DocumentWriter::new()
+  let first = @core.ObjectBuilder::new()
+  let font = first.add_font({
+    hash: None,
+    family: "sans-serif",
+    weight: 400,
+    style: 0,
+  })
+  first.font(font, 10.0F)
+  first.mark(@core.MARK_CELL, "A1 col")
+  first.fill_text("Name", 10.0F, 20.0F, 30.0F)
+  first.mark(@core.MARK_CELL, "A2")
+  first.fill_text("Alice", 10.0F, 50.0F, 30.0F)
+  first.mark(@core.MARK_END, "")
+  first.mark(@core.MARK_PARAGRAPH, "")
+  first.fill_text("Note outside", 10.0F, 80.0F, 60.0F)
+  first.mark(@core.MARK_END, "")
+  let a = writer.add_part("obj", first.encode())
+  let second = @core.ObjectBuilder::new()
+  let second_font = second.add_font({
+    hash: None,
+    family: "sans-serif",
+    weight: 400,
+    style: 0,
+  })
+  second.font(second_font, 10.0F)
+  second.mark(@core.MARK_CELL, "B1 col")
+  second.fill_text("Site", 10.0F, 20.0F, 30.0F)
+  second.mark(@core.MARK_CELL, "B2")
+  second.fill_text("docs", 10.0F, 50.0F, 30.0F)
+  second.link(10.0F, 40.0F, 30.0F, 20.0F, "https://example.com/")
+  second.mark(@core.MARK_CELL, "B3")
+  second.fill_text("local", 10.0F, 75.0F, 30.0F)
+  second.link(10.0F, 65.0F, 30.0F, 20.0F, "#page=2")
+  // A duplicate outside the tile does not contribute its text.
+  second.mark(@core.MARK_CELL, "A2")
+  second.fill_text("ghost", 120.0F, 50.0F, 30.0F)
+  second.mark(@core.MARK_END, "")
+  let b = writer.add_part("obj", second.encode())
+  let view : Map[String, Json] = {
+    "id": Json::string("sheet"),
+    "kind": Json::string("sheet"),
+    "title": Json::string("Sales"),
+    "tile": Json::number(100),
+  }
+  if reference {
+    let index : Array[Byte] = []
+    for (x, hash) in [(0, a), (1, b)] {
+      index.push(x.to_byte())
+      for _ in 0..<7 {
+        index.push(b'\x00')
+      }
+      for i in 0..<16 {
+        let value = @string.parse_int(hash[i * 2:i * 2 + 2].to_owned(), base=16)
+        index.push(value.to_byte())
+      }
+    }
+    view["tilesRef"] = Json::string(
+      writer.add_part("tile", Bytes::from_array(index)),
+    )
+  } else {
+    view["tiles"] = Json::object({
+      "0,0": Json::string(a),
+      "1,0": Json::string(b),
+    })
+  }
+  writer.add_view(Json::object(view))
+  writer.write_single()
+}
+
+///|
+test "markdown sheet export combines tiles into a linked table" {
+  let result = write_bytes(markdown_sheet_fixture(), MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| Name | Site |\n| --- | --- |\n| Alice | [docs](https://example.com/) |\n|  | local |\n\nNote outside\n",
+  )
+  assert_false(result.markdown.contains("ghost"))
+  let reference = write_bytes(
+    markdown_sheet_fixture(reference=true),
+    MarkdownOptions::new(),
+  )
+  assert_eq(reference.markdown, result.markdown)
+  let internal = write_bytes(markdown_sheet_fixture(), {
+    ..MarkdownOptions::new(),
+    internal_links: true,
+  })
+  assert_true(internal.markdown.contains("[local](#page=2)"))
+}
+
+///|
+test "markdown sheet grid adds a header and bounds sparse output" {
+  let data : Array[MarkdownSheetCell] = [
+    { row: 10, col: 1, cols: 1, scope: None, text: "value", },
+    { row: 30, col: 2, cols: 1, scope: None, text: "last", },
+  ]
+  assert_eq(
+    markdown_sheet_grid(data),
+    Some("|  |  |\n| --- | --- |\n| value |  |\n|  | last |"),
+  )
+  let wide : Array[MarkdownSheetCell] = [
+    { row: 0, col: 0, cols: 20000, scope: None, text: "wide", },
+  ]
+  assert_true(markdown_sheet_grid(wide) is None)
+  let many : Array[MarkdownSheetCell] = []
+  for row in 0..<201 {
+    many.push({ row, col: 0, cols: 10000, scope: None, text: "x", })
+  }
+  assert_true(markdown_sheet_grid(many) is None)
+}
+
+///|
+test "markdown exports the upstream XLSX sheet cells and links" {
+  let input = @base64.decode(SHEET_UPSTREAM_BDF[:])
+  let result = write_bytes(input, MarkdownOptions::new())
+  assert_eq(result.views, 2)
+  for
+    text in [
+      "# Sales", "# Big", "North ノース", "125,000", "131,250.50", "[example.com](https://example.com/)",
+    ] {
+    assert_true(SHEET_UPSTREAM_MARKDOWN.contains(text), msg="upstream " + text)
+    assert_true(
+      result.markdown.contains(text),
+      msg="export " +
+        text +
+        "\n" +
+        result.markdown[:Int32::min(1800, result.markdown.length())].to_owned(),
+    )
+  }
+  let row = "| North ノース | 125,000 | 131,250.50 | 5.0% | 2026-03-31 | TRUE |"
+  assert_true(SHEET_UPSTREAM_MARKDOWN.contains(row))
+  assert_true(result.markdown.contains(row), msg=row)
+  assert_eq(
+    result.markdown.split("flows across the tile boundary").to_array().length(),
+    2,
+  )
+}
+
+///|
+test "markdown sheet export falls back with a warning for excessive width" {
+  let writer = @core.DocumentWriter::new()
+  let obj = @core.ObjectBuilder::new()
+  obj.mark(@core.MARK_CELL, "A1:ZZZZ1")
+  obj.fill_text("wide value", 10.0F, 20.0F, 40.0F)
+  obj.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", obj.encode())
+  writer.add_view(
+    Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }),
+  )
+  let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+  assert_true(result.markdown.contains("wide value"))
+  assert_true(result.warnings.contains("sheet table exceeds output limits"))
+}
+
+///|
+test "markdown sheet without tile structure retains its text index" {
+  let writer = @core.DocumentWriter::new()
+  let encoded = @core.encode_text_index([
+    { a: 0, b: 0, ordinal: 0, separator: 0, text: "plain index", },
+  ])
+  let hash = writer.add_part("idx", encoded)
+  writer.add_view(
+    Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "textIndex": Json::string(hash),
+    }),
+  )
+  let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+  assert_eq(result.markdown, "plain index\n")
+  assert_eq(result.warnings, [])
+}

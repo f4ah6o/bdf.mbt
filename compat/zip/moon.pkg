@@ -1,5 +1,5 @@
 import {
-  "f4ah6o/bdf/encoding/zip",
+  "f4ah6o/bdf/encoding/zip" @source_zip,
 }
 
 supported_targets = "js"

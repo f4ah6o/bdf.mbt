@@ -25,7 +25,17 @@ browser context. A zero iteration count selects the upstream default of
 const protectedBytes = await encrypt_bdf_password(bytes, password, 0);
 const publicKeyBytes = new Uint8Array(await crypto.subtle.exportKey('raw', recipientPublicKey));
 const recipientBytes = await encrypt_bdf_ecdh(bytes, publicKeyBytes);
+// A caller-authorized request for zero-based page 13, in 10-page segments.
+const have = JSON.stringify([{ view: 'pages', from: 0, to: 10 }]);
+const segmentBytes = await encrypt_bdf_segment_ecdh(bytes, publicKeyBytes, 'pages', 13, 10, have);
 ```
+
+`encrypt_bdf_segment_ecdh` uses fresh Web Crypto keys and returns a sealed
+single-file segment. The view may be an empty string to select the first view;
+nonpositive segment sizes select 10. `have` is a JSON array of previously held
+half-open ranges, or an empty string. The host must authorize the request
+before calling it. Segment writing validates the source's stored parts and
+supports unencrypted page documents without sheet or music views.
 
 This currently supports fixed/flow, scroll and sheet BDF documents whose BOBJ parts use
 the implemented drawing subset. It does not try to convert

@@ -1100,12 +1100,12 @@ function skipActionsForGate(gate) {
   // `if` would skip it. Skip the hosted-only actions explicitly so a local
   // run never fetches or executes them.
   const actions = [
-    'actions/checkout@v4',
-    'actions/setup-node@v4',
+    'actions/checkout@v6',
+    'actions/setup-node@v6',
     'hustcer/setup-moonbit@v1',
   ];
   if (gate.id === 'site') {
-    actions.push('actions/upload-pages-artifact@v3', 'actions/deploy-pages@v4');
+    actions.push('actions/upload-pages-artifact@v5', 'actions/deploy-pages@v5');
   }
   return actions;
 }

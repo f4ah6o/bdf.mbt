@@ -8,7 +8,7 @@ pub fn encode_fixture(which : Int32) -> Bytes {
     )
     return try! @csv.encode_table(@csv.values_table(csv).unwrap())
   }
-  let table : @parquet.Table = match which {
+  let table : @source_parquet.Table = match which {
     0 => { columns: [{ name: "empty", kind: StringColumn, }], rows: [], }
     1 =>
       {
@@ -43,8 +43,8 @@ pub fn encode_fixture(which : Int32) -> Bytes {
         ],
       }
     2 => {
-      let columns : Array[@parquet.Column] = []
-      let row : Array[@parquet.Value] = []
+      let columns : Array[@source_parquet.Column] = []
+      let row : Array[@source_parquet.Value] = []
       for i in 0..<16 {
         columns.push({ name: "c\{i}", kind: BooleanColumn, })
         row.push(BooleanValue(i % 2 == 0))
@@ -52,20 +52,20 @@ pub fn encode_fixture(which : Int32) -> Bytes {
       { columns, rows: [row], }
     }
     _ => {
-      let rows : Array[Array[@parquet.Value]] = []
+      let rows : Array[Array[@source_parquet.Value]] = []
       for i in 0..<65538 {
         rows.push([if i % 3 == 0 { Null } else { BooleanValue(i % 2 == 0) }])
       }
       { columns: [{ name: "flag", kind: BooleanColumn, }], rows, }
     }
   }
-  try! @parquet.encode(table)
+  try! @source_parquet.encode(table)
 }
 
 ///|
 #export_name("encode_large_fixture")
 pub fn encode_large_fixture(large : String) -> Bytes {
-  try! @parquet.encode({
+  try! @source_parquet.encode({
     columns: [{ name: "text", kind: StringColumn, }],
     rows: [[StringValue(large)], [StringValue("preserved")]],
   })
@@ -73,13 +73,13 @@ pub fn encode_large_fixture(large : String) -> Bytes {
 
 ///|
 #export_name("document_fixture")
-pub fn document_fixture(include : Bool) -> Bytes {
+pub fn document_fixture(include_data : Bool) -> Bytes {
   let csv = try! @csv.parse(
     @utf8.encode("name,amount,day\nAlice,1,2024-01-01\nBob,2.5,2024-01-02\n"),
     header=HeaderYes,
   )
   let writer = @core.DocumentWriter::new()
-  let mode : @csv.DataMode = if include { DataDefault } else { DataNone }
+  let mode : @csv.DataMode = if include_data { DataDefault } else { DataNone }
   ignore(
     try! @csv.store_table(
       writer,

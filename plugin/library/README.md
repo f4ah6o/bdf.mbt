@@ -126,6 +126,45 @@ A bundler may resolve `import { bdf_create_native_converter } from "bdf.mbt"`
 in application code, but must also emit the Worker assets or use these static
 URLs. Page import maps do not apply inside Workers.
 
+### Selecting and copying
+
+The current staging build exposes `bdf_create_viewer`,
+`bdf_selection_text`, and `bdf_selection_cells_async` from `bdf.mbt`.
+For a selected range of cells, the async function returns an object with
+`text` (TSV) and `html`; it waits for tiles that have not been visited.
+It returns no cell result for an ordinary text selection. A selection inside
+one cell is treated as text. Copy and cut events on the viewer also provide
+the two formats for a cell range. If the browser refuses clipboard access,
+the host receives `clipboarderror`.
+
+For callers that already know a sheet view ID and a zero-based, inclusive
+rectangle, the render Worker client can retrieve the same formats without a
+DOM selection:
+
+```js
+import { bdf_render_worker_client } from "bdf.mbt";
+const client = bdf_render_worker_client(new Worker("/bdf.mbt-dist/workers/render_worker.js", { type: "module" }));
+await client.open({ kind: "buffer", buffer: bdfBytes.buffer });
+const { text, html } = await client.sheetClipboard(sheetViewId, {
+  row0: 0, col0: 0, row1: 4, col1: 2,
+});
+client.terminate();
+```
+
+Use an `ArrayBuffer` containing exactly the BDF bytes. Merged cells are
+expanded and hidden rows and columns omitted. Results and ranges are bounded;
+invalid or oversized requests reject. A current limitation is that embedded
+line breaks and tabs in some converted CSV cells become spaces when copied.
+The generated browser declarations currently type the renderer client and
+selection result as `any`; consumers should validate results at their boundary.
+
+In a multipage viewer, rendering a page does not guarantee its text is ready.
+An incomplete page-spanning copy is refused with `clipboarderror` while text
+is loaded; `clipboardready` signals that the user can copy again. This is
+separate from browser clipboard permission. The selection is cleared if a
+selected page is replaced. Verify these behaviors against the version used by
+the application; the first published version predates this staging build.
+
 To use native builtins instead, choose
 `/bdf.mbt-dist/workers/native_converter_worker.js` as the Worker URL and use
 options supported by the selected native format.
@@ -362,6 +401,8 @@ converted document; every route produces the same input for `exportPdf`.
 | Page size, view selection | Page-less views warn; a selection with no page rejects. |
 | Text, cells of a form grid, floats in Japanese | Drawn with the document's fonts, or the `fallbackFont` subset. |
 | Vector paths, fills, colors, links | As the writer draws them. |
+| Opaque axial and radial fills, including text | Stops must include 0 and 1 and stay distinct at PDF numeric precision. |
+| Opaque axial and radial path and rectangle strokes | The same stop restrictions apply. |
 | Annotations of a link, document metadata title and author | Link targets come from the document. |
 
 | Not reproduced (the result warns) | Message |
@@ -370,8 +411,8 @@ converted document; every route produces the same input for `exportPdf`.
 | Cropped images | `a cropped image is omitted` |
 | Shadows | `a shadow is omitted` |
 | Image filters | `an image filter is omitted` |
-| Gradients | `gradients are approximated with a solid colour` |
-| Pattern fills | `a pattern fill is drawn with its solid colour` |
+| Other gradient fills and strokes, including text strokes | `gradients are approximated with a solid colour` |
+| Pattern path fills | `a pattern fill is drawn with its solid colour` |
 | Masks | `a mask is omitted; its mask content is not drawn` |
 | Tagged structure (`tagged: true`) | `tagged PDF structure is not written yet` |
 | Characters the fallback font lacks | `the fallback font has no glyph for: …` |
@@ -382,7 +423,8 @@ converted document; every route produces the same input for `exportPdf`.
 
 Treat any warning as a visible omission: a result with warnings is not a
 faithful reproduction of the source document, so surfaces that show it
-should say so. Tagged/PDF-A signatures, images and Office round-trips are
+should say so. Rectangular pattern fills can also fall back to a solid color
+without a warning. Tagged/PDF-A signatures, images and Office round-trips are
 outside this writer's scope.
 
 ## TypeScript plugin checking
