@@ -1,5 +1,5 @@
 import {
-  "f4ah6o/bdf/font/woff2",
+  "f4ah6o/bdf/font/woff2" @source_woff2,
 }
 
 supported_targets = "js"

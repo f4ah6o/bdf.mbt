@@ -1,7 +1,7 @@
 import {
   "f4ah6o/bdf/form/tag" @tag,
   "f4ah6o/bdf/encoding/zip" @zip,
-  "f4ah6o/bdf/convert/xlsx" @xlsx,
+  "f4ah6o/bdf/convert/xlsx" @source_xlsx,
   "f4ah6o/bdf/core" @core,
   "f4ah6o/bdf/form/ooxml" @ooxml,
   "moonbitlang/core/json",

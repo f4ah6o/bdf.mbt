@@ -861,6 +861,44 @@ fn ean13_bits(value : String) -> String raise PdfmeError {
 }
 
 ///|
+// PDFMe accepts a supplied invalid check digit and rejects whitespace, so a
+// failed shared encoding must fall back to its existing validation path.
+fn FieldPainter::draw_shared_gtin(
+  self : FieldPainter,
+  format : String,
+  value : String,
+  x : Float,
+  y_top : Float,
+  width : Float,
+  height : Float,
+) -> Bool {
+  for c in value {
+    if c < '0' || c > '9' {
+      return false
+    }
+  }
+  let encoded = try {
+    Some(@barcode.encode(format, value, quiet=-1, no_text=true))
+  } catch {
+    _ => None
+  }
+  guard encoded is Some(symbol) else { return false }
+  let unit = width / Float::from_double(symbol.width().to_double())
+  self.builder.fill_color(0x000000ff)
+  for i in 0..<symbol.width() {
+    if symbol.at(i, 0) {
+      self.builder.fill_rect(
+        x + Float::from_double(i.to_double()) * unit,
+        y_top - height,
+        unit,
+        height,
+      )
+    }
+  }
+  true
+}
+
+///|
 fn FieldPainter::draw_ean13(
   self : FieldPainter,
   field : Json,
@@ -874,15 +912,18 @@ fn FieldPainter::draw_ean13(
   if value == "" {
     return
   }
+  if self.draw_shared_gtin("ean13", value, x, y_top, width, height) {
+    return
+  }
   let bits = ean13_bits(value)
-  let module = width / Float::from_double(bits.length().to_double())
+  let module_width = width / Float::from_double(bits.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<bits.length() {
     if bits[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -941,6 +982,9 @@ fn FieldPainter::draw_ean8(
 ) -> Unit raise PdfmeError {
   let value = field_text(field, data)
   if value == "" {
+    return
+  }
+  if self.draw_shared_gtin("ean8", value, x, y_top, width, height) {
     return
   }
   let bits = ean8_bits(value)
@@ -1046,22 +1090,51 @@ fn FieldPainter::draw_code128_values(
   for unit in widths {
     total += unit
   }
-  let module = width / Float::from_double(total.to_double())
+  let module_width = width / Float::from_double(total.to_double())
   self.builder.fill_color(0x000000ff)
   let mut cursor = 0
   let mut bar = true
   for unit in widths {
     if bar {
       self.builder.fill_rect(
-        x + Float::from_double(cursor.to_double()) * module,
+        x + Float::from_double(cursor.to_double()) * module_width,
         y_top - height,
-        Float::from_double(unit.to_double()) * module,
+        Float::from_double(unit.to_double()) * module_width,
         height,
       )
     }
     cursor += unit
     bar = !bar
   }
+}
+
+///|
+// PDFMe uses Code Set B even when another set is shorter. Only share the
+// encoder if every module, including FNC1 and the checksum, is identical.
+fn code128_symbol_matches(values : Array[Int], symbol : @barcode.Symbol) -> Bool {
+  let mut checksum = values[0]
+  for i in 1..<values.length() {
+    checksum += values[i] * i
+  }
+  let codes = values.copy()
+  codes.push(checksum % 103)
+  codes.push(106)
+  let patterns = code128_patterns()
+  let mut cursor = 0
+  let mut bar = true
+  for code in codes {
+    for digit in patterns[code] {
+      let width = digit.to_int() - '0'.to_int()
+      for _ in 0..<width {
+        if cursor >= symbol.width() || symbol.at(cursor, 0) != bar {
+          return false
+        }
+        cursor += 1
+      }
+      bar = !bar
+    }
+  }
+  cursor == symbol.width()
 }
 
 ///|
@@ -1093,7 +1166,40 @@ fn FieldPainter::draw_gs1_128(
       values.push(102)
     }
   }
+  if value.length() <= @barcode.MAX_TEXT {
+    let shared = try {
+      Some(@barcode.encode("gs1-128", value, quiet=-1))
+    } catch {
+      _ => None
+    }
+    if shared is Some(symbol) && code128_symbol_matches(values, symbol) {
+      self.draw_shared_barcode(symbol, x, y_top, width, height)
+      return
+    }
+  }
   self.draw_code128_values(values, x, y_top, width, height)
+}
+
+///|
+fn FieldPainter::draw_shared_barcode(
+  self : FieldPainter,
+  symbol : @barcode.Symbol,
+  x : Float,
+  y_top : Float,
+  width : Float,
+  height : Float,
+) -> Unit {
+  let unit = width / Float::from_double(symbol.width().to_double())
+  self.builder.fill_color(0x000000ff)
+  for rect in symbol.rects() {
+    let (left, _, span, _) = rect
+    self.builder.fill_rect(
+      x + Float::from_double(left.to_double()) * unit,
+      y_top - height,
+      Float::from_double(span.to_double()) * unit,
+      height,
+    )
+  }
 }
 
 ///|
@@ -1117,6 +1223,17 @@ fn FieldPainter::draw_code128(
       raise PdfmeError("pdfme: Code 128 takes printable ASCII only")
     }
     values.push(code - 32)
+  }
+  // PDFMe historically uses Code Set B throughout. Share the encoder only
+  // when its automatic set selection produces the identical module count.
+  if value.length() <= @barcode.MAX_TEXT {
+    let symbol = @barcode.encode("code128", value, quiet=-1) catch {
+      _ => raise PdfmeError("pdfme: Code 128 takes printable ASCII only")
+    }
+    if symbol.width() == (values.length() + 1) * 11 + 13 {
+      self.draw_shared_barcode(symbol, x, y_top, width, height)
+      return
+    }
   }
   self.draw_code128_values(values, x, y_top, width, height)
 }
@@ -1214,6 +1331,9 @@ fn FieldPainter::draw_upca(
 ) -> Unit raise PdfmeError {
   let value = field_text(field, data)
   if value == "" {
+    return
+  }
+  if self.draw_shared_gtin("upca", value, x, y_top, width, height) {
     return
   }
   let bits = ean13_bits("0" + value)
@@ -1375,14 +1495,14 @@ fn FieldPainter::draw_upce(
     return
   }
   let bits = upce_bits(value)
-  let module = width / Float::from_double(bits.length().to_double())
+  let module_width = width / Float::from_double(bits.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<bits.length() {
     if bits[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -1427,14 +1547,14 @@ fn FieldPainter::draw_msi(
   }
   bits.write_string("1001")
   let text = bits.to_string()
-  let module = width / Float::from_double(text.length().to_double())
+  let module_width = width / Float::from_double(text.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<text.length() {
     if text[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -1529,14 +1649,14 @@ fn FieldPainter::draw_code93(
   bits.write_string(patterns[47])
   bits.write_char('1')
   let text = bits.to_string()
-  let module = width / Float::from_double(text.length().to_double())
+  let module_width = width / Float::from_double(text.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<text.length() {
     if text[i] == '1' {
       self.builder.fill_rect(
-        x + Float::from_double(i.to_double()) * module,
+        x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
-        module,
+        module_width,
         height,
       )
     }
@@ -1607,6 +1727,15 @@ fn FieldPainter::draw_barcode(
   }
   let value = field_text(field, data).to_upper()
   if value == "" {
+    return
+  }
+  // Preserve PDFMe's historical framing for literal asterisks and its
+  // unbounded-input behavior. Ordinary Code 39 payloads share the encoder.
+  if !value.contains("*") && value.length() <= @barcode.MAX_TEXT {
+    let symbol = @barcode.encode("code39", value, quiet=-1) catch {
+      _ => raise PdfmeError("pdfme: the character cannot be encoded as Code 39")
+    }
+    self.draw_shared_barcode(symbol, x, y_top, width, height)
     return
   }
   let text = "*" + value + "*"

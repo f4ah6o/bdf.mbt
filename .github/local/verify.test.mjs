@@ -560,7 +560,12 @@ test("gateCommand runs the local workflow definitions through actrun", () => {
   assert.ok(args.includes("--local"));
   assert.ok(args.includes("--no-nix"));
   assert.ok(!args.includes("--ref"));
-  assert.ok(args.includes("actions/checkout@v4"));
+  assert.ok(args.includes("actions/checkout@v6"));
+  assert.ok(args.includes("actions/setup-node@v6"));
+  const site = GATES.find((item) => item.id === "site");
+  const siteArgs = gateCommand(site, { runRoot: "/tmp/runs", artifactRoot: "/tmp/artifacts" }).args;
+  assert.ok(siteArgs.includes("actions/upload-pages-artifact@v5"));
+  assert.ok(siteArgs.includes("actions/deploy-pages@v5"));
 });
 
 test("every actrun gate points at a workflow file that exists", () => {
@@ -609,8 +614,12 @@ test("the deployment workflow only builds, uploads and deploys", () => {
   assert.match(text, /pages: write/);
   assert.match(text, /id-token: write/);
   assert.match(text, /cancel-in-progress: false/);
-  assert.match(text, /actions\/upload-pages-artifact@v3/);
-  assert.match(text, /actions\/deploy-pages@v4/);
+  assert.match(text, /group: pages-deploy/);
+  assert.match(text, /actions\/checkout@v6/);
+  assert.match(text, /actions\/setup-node@v6/);
+  assert.match(text, /actions\/upload-pages-artifact@v5/);
+  assert.match(text, /path: _build\/pages/);
+  assert.match(text, /actions\/deploy-pages@v5/);
 });
 
 test("no local gate targets the deployment workflow", () => {

@@ -147,12 +147,12 @@ async fn RenderSegmentLoader::fetch(
   let bytes = segment_response_bytes(response)
   let header = @core.parse_header(bytes)
   let doc = if header.flags == 1 {
-    let sealed = @core.open_encrypted_single(bytes)
+    let encrypted_doc = @core.open_encrypted_single(bytes)
     let loader = make_split_loader((hash, _) => {
-      @js_async.Promise::from_async(() => sealed.stored_part(hash))
+      @js_async.Promise::from_async(() => encrypted_doc.stored_part(hash))
     })
     let (manifest, inner) = encrypted_document_parts(
-      sealed.metadata,
+      encrypted_doc.metadata,
       loader,
       segment_response_key(response),
     )

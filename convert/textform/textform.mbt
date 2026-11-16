@@ -332,7 +332,7 @@ pub fn convert(
   title : String,
   pages~ : String = "",
 ) -> TextFormResult raise {
-  let filled = @textform.fill_result(data, template)
+  let filled = @source_textform.fill_result(data, template)
   let bdf = render_with_tables(filled.image, filled.tables, title, pages~)
   { bdf, image: filled.image }
 }
@@ -345,7 +345,7 @@ pub fn convert_sources(
   title : String,
   pages~ : String = "",
 ) -> TextFormResult raise {
-  let filled = @textform.fill_sources(template, sources)
+  let filled = @source_textform.fill_sources(template, sources)
   let bdf = render_with_tables(filled.image, filled.tables, title, pages~)
   { bdf, image: filled.image }
 }

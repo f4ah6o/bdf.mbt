@@ -400,15 +400,7 @@ async fn mount_split(
     Ok(pages) => {
       handed_off = true
       if use_lazy {
-        let record = page_record(host)
-        ignore(wait_lazy_pages(host).wait()) catch {
-          error => {
-            if current_page_record(host, record) {
-              clear_host(host)
-            }
-            raise error
-          }
-        }
+        await_lazy_pages(host)
       }
       pages
     }

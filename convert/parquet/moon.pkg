@@ -1,7 +1,7 @@
 import {
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/convert/csv",
-  "f4ah6o/bdf/encoding/parquet" @parquet,
+  "f4ah6o/bdf/encoding/parquet" @source_parquet,
   "moonbitlang/core/encoding/utf8",
 }
 

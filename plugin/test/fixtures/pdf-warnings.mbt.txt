@@ -1,0 +1,21 @@
+///|
+#export_name("fixture")
+pub fn fixture() -> Bytes {
+  let writer = @core.DocumentWriter::new()
+  let builder = @core.ObjectBuilder::new()
+  builder.shadow(0x000000FF, 2.0F, 1.0F, 1.0F)
+  builder.filter("blur(2px)")
+  builder.fill_text("Test", 20.0F, 40.0F, 60.0F)
+  let object_hash = try! writer.add_part("obj", builder.encode())
+  writer.add_view(Json::object({
+    "id": Json::string("page1"),
+    "kind": Json::string("fixed"),
+    "pages": Json::array([Json::object({
+      "w": Json::number(200.0), "h": Json::number(200.0),
+      "layers": Json::array([Json::object({
+        "role": Json::string(""), "obj": Json::string(object_hash),
+      })]),
+    })]),
+  }))
+  try! writer.write_single()
+}

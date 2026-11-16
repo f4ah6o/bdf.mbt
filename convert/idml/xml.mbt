@@ -121,10 +121,10 @@ fn idml_text(node : IdmlXmlNode?) -> String {
 
 ///|
 fn idml_read_xml(
-  package : @ooxml.OoxmlPackage,
+  idml_package : @ooxml.OoxmlPackage,
   part : String,
 ) -> IdmlXmlNode raise IdmlError {
-  let data = package.read(part) catch {
+  let data = idml_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise IdmlInvalid(message)
   }
   idml_parse_xml(@utf8.decode_lossy(data[:], ignore_bom=true))

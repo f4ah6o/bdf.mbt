@@ -110,7 +110,7 @@ pub fn open_zip(data : Bytes) -> ZipArchive raise ZipError {
     let name_len = zip_u16(data, pos + 28)
     let extra_len = zip_u16(data, pos + 30)
     let comment_len = zip_u16(data, pos + 32)
-    let mut local = zip_u32(data, pos + 42).to_int64()
+    let mut local_position = zip_u32(data, pos + 42).to_int64()
     let next = pos.to_int64() +
       46L +
       name_len.to_int64() +
@@ -145,17 +145,17 @@ pub fn open_zip(data : Bytes) -> ZipArchive raise ZipError {
           compressed = zip_small_u64(data, cursor).to_int64()
           cursor += 8
         }
-        if local == 4294967295L {
+        if local_position == 4294967295L {
           if cursor + 8 > extra + n {
             raise InvalidZip("zip: not a valid zip file")
           }
-          local = zip_small_u64(data, cursor).to_int64()
+          local_position = zip_small_u64(data, cursor).to_int64()
         }
         break
       }
       extra += n
     }
-    let local_offset = local + base
+    let local_offset = local_position + base
     if local_offset < 0L ||
       local_offset > 2147483647L ||
       uncompressed > 2147483647L ||

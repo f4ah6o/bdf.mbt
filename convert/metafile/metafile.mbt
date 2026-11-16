@@ -231,10 +231,10 @@ fn Gdi::matrix(self : Gdi) -> Mat {
         sy = if sy < 0.0 { -m } else { m }
       }
       let scale = mat_scale(sx, sy)
-      let move = mat_translate(-state.win_org.0, -state.win_org.1)
+      let translation = mat_translate(-state.win_org.0, -state.win_org.1)
       mat_mul(
         mat_mul(mat_translate(state.vp_org.0, state.vp_org.1), scale),
-        move,
+        translation,
       )
     }
     _ => {
@@ -248,10 +248,10 @@ fn Gdi::matrix(self : Gdi) -> Mat {
       }
       let k = mm * self.pxmm
       let scale = mat_scale(k, -k)
-      let move = mat_translate(-state.win_org.0, -state.win_org.1)
+      let translation = mat_translate(-state.win_org.0, -state.win_org.1)
       mat_mul(
         mat_mul(mat_translate(state.vp_org.0, state.vp_org.1), scale),
-        move,
+        translation,
       )
     }
   }

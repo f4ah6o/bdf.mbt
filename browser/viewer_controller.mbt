@@ -321,15 +321,10 @@ async fn ViewerController::prepare_selection_page(
   generation : Int32,
 ) -> Unit {
   let revision = viewer_canvas_revision(canvas)
-  let content = viewer_remember(
+  let content = viewer_remember_transient(
     self.dom,
     viewer_renderer_content(self.renderer, view.id, index),
-  ).wait() catch {
-    error => {
-      viewer_forget_error(self.dom, error.to_string())
-      raise error
-    }
-  }
+  ).wait()
   if generation != self.generation ||
     !viewer_canvas_revision_current(canvas, revision) {
     return

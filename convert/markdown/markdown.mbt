@@ -67,7 +67,7 @@ pub fn convert(
       "unknown views \"" + views + "\" (want both, pages or scroll)",
     )
   }
-  let text = @utf8.decode_lossy(data[:], ignore_bom=true)
+  let text = md_decode_text(data)
   let document = md_parse(text)
   let document_title = if title != "" {
     title

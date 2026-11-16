@@ -144,7 +144,7 @@ fn pptx_emit_shapes(
       let figure = pptx_begin_figure(object, shape)
       if !pptx_emit_smartart(
         shape,
-        ctx.package,
+        ctx.pptx_package,
         part,
         object,
         shape_x,
@@ -154,7 +154,7 @@ fn pptx_emit_shapes(
       ) {
         pptx_emit_chart(
           shape,
-          ctx.package,
+          ctx.pptx_package,
           part,
           object,
           shape_x,
@@ -182,7 +182,7 @@ fn pptx_emit_shapes(
       }
       let mut target = ""
       let mut external = false
-      for rel in ctx.package.relationships(part) {
+      for rel in ctx.pptx_package.relationships(part) {
         if rel.id == embed {
           target = rel.target
           external = rel.external
@@ -191,7 +191,7 @@ fn pptx_emit_shapes(
       if target == "" || external {
         raise PptxInvalid("PPTX picture relationship is missing")
       }
-      let bytes = ctx.package.read(target) catch {
+      let bytes = ctx.pptx_package.read(target) catch {
         _ => raise PptxInvalid("PPTX picture part is missing")
       }
       let pic_rotation = transform.rotation + placement.rotation
@@ -305,7 +305,7 @@ fn pptx_emit_shapes(
       }
       pptx_end_figure(object, figure)
       pptx_emit_shape_link(
-        ctx.package,
+        ctx,
         part,
         object,
         shape,
@@ -564,7 +564,7 @@ fn pptx_emit_shapes(
       Some(value) => value
       None => {
         pptx_emit_shape_link(
-          ctx.package,
+          ctx,
           part,
           object,
           shape,
@@ -602,7 +602,7 @@ fn pptx_emit_shapes(
     )
     object.restore()
     pptx_emit_shape_link(
-      ctx.package,
+      ctx,
       part,
       object,
       shape,
@@ -684,13 +684,13 @@ fn pptx_build_background(
               let embed = pptx_attribute_any(blip.element, "embed", "")
               if embed != "" {
                 let mut target = ""
-                for rel in ctx.package.relationships(part) {
+                for rel in ctx.pptx_package.relationships(part) {
                   if rel.id == embed {
                     target = rel.target
                   }
                 }
                 if target != "" {
-                  let bytes = ctx.package.read(target) catch { _ => b"" }
+                  let bytes = ctx.pptx_package.read(target) catch { _ => b"" }
                   if bytes.length() > 0 {
                     let hash = ctx.writer.add_part("img", bytes)
                     let index = object.add_image(hash)
@@ -779,7 +779,7 @@ fn pptx_build_background(
 
 ///|
 fn pptx_build_tree_layer(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   writer : @core.DocumentWriter,
   theme : Map[String, UInt32],
   theme_fonts : PptxThemeFonts,
@@ -789,15 +789,21 @@ fn pptx_build_tree_layer(
   default_text_style : PptxXmlNode?,
   part : String,
   root : PptxXmlNode,
+  link_pages : Map[String, Int32],
+  link_page : Int32,
+  link_page_count : Int32,
   warnings : Array[String],
   warned : Map[String, Bool],
   fonts : @canvas.Fonts,
   missing : Map[Int32, Bool],
 ) -> (Bytes, Int32) raise {
   let ctx : PptxShapeContext = {
-    package,
+    pptx_package,
     writer,
     part,
+    link_pages,
+    link_page,
+    link_page_count,
     theme,
     theme_fonts,
     theme_fills,
@@ -861,8 +867,39 @@ fn pptx_push_layer_index(
 }
 
 ///|
+// Relative show jumps depend on the source page; other links can share a layer.
+fn pptx_layer_page_dependent(node : PptxXmlNode) -> Bool {
+  if node.element.name.local_name == "hlinkClick" {
+    let action = pptx_attribute(node.element, "action", "")
+    if action.has_prefix("ppaction://hlinkshowjump") &&
+      (action.contains("nextslide") || action.contains("previousslide")) {
+      return true
+    }
+  }
+  for child in node.children {
+    if pptx_layer_page_dependent(child) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn pptx_layer_cache_key(
+  part : String,
+  root : PptxXmlNode,
+  page : Int32,
+) -> String {
+  if pptx_layer_page_dependent(root) {
+    "dynamic:" + part + "#page=" + page.to_string()
+  } else {
+    "static:" + part
+  }
+}
+
+///|
 fn pptx_render_page(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   writer : @core.DocumentWriter,
   theme : Map[String, UInt32],
   theme_fonts : PptxThemeFonts,
@@ -875,6 +912,8 @@ fn pptx_render_page(
   width : Double,
   height : Double,
   page_index : Int32,
+  link_pages : Map[String, Int32],
+  link_page_count : Int32,
   index_runs : Array[@core.IndexRun],
   index_budget : @render.TextExtractionBudget,
   cache : PptxRenderCache,
@@ -883,16 +922,16 @@ fn pptx_render_page(
   fonts : @canvas.Fonts,
   missing : Map[Int32, Bool],
 ) -> Json raise {
-  let context = pptx_slide_context(package, slide_part)
+  let context = pptx_slide_context(pptx_package, slide_part)
   let layout_part = context.layout_part
   let master_part = context.master_part
   let layout_root = if context.draw_layout && layout_part != "" {
-    Some(pptx_read_xml(package, layout_part))
+    Some(pptx_read_xml(pptx_package, layout_part))
   } else {
     None
   }
   let master_root = if context.draw_master && master_part != "" {
-    Some(pptx_read_xml(package, master_part))
+    Some(pptx_read_xml(pptx_package, master_part))
   } else {
     None
   }
@@ -911,9 +950,12 @@ fn pptx_render_page(
     Some(value) => value
     None => {
       let empty_ctx : PptxShapeContext = {
-        package,
+        pptx_package,
         writer,
         part: "",
+        link_pages,
+        link_page: page_index + 1,
+        link_page_count,
         theme,
         theme_fonts,
         theme_fills,
@@ -943,16 +985,18 @@ fn pptx_render_page(
   // master
   match master_root {
     Some(root) => {
-      let layer = match cache.masters.get(master_part) {
+      let key = pptx_layer_cache_key(master_part, root, page_index)
+      let layer = match cache.masters.get(key) {
         Some(value) => value
         None => {
           let (data, embedded) = pptx_build_tree_layer(
-            package, writer, theme, theme_fonts, theme_fills, theme_bg_fills, theme_lines,
-            default_text_style, master_part, root, warnings, warned, fonts, missing,
+            pptx_package, writer, theme, theme_fonts, theme_fills, theme_bg_fills, theme_lines,
+            default_text_style, master_part, root, link_pages, page_index + 1,
+            link_page_count, warnings, warned, fonts, missing,
           )
           cache.embedded_fonts += embedded
           let layer = pptx_cached_layer(writer, data)
-          cache.masters[master_part] = layer
+          cache.masters[key] = layer
           layer
         }
       }
@@ -966,16 +1010,18 @@ fn pptx_render_page(
   // layout
   match layout_root {
     Some(root) => {
-      let layer = match cache.layouts.get(layout_part) {
+      let key = pptx_layer_cache_key(layout_part, root, page_index)
+      let layer = match cache.layouts.get(key) {
         Some(value) => value
         None => {
           let (data, embedded) = pptx_build_tree_layer(
-            package, writer, theme, theme_fonts, theme_fills, theme_bg_fills, theme_lines,
-            default_text_style, layout_part, root, warnings, warned, fonts, missing,
+            pptx_package, writer, theme, theme_fonts, theme_fills, theme_bg_fills, theme_lines,
+            default_text_style, layout_part, root, link_pages, page_index + 1,
+            link_page_count, warnings, warned, fonts, missing,
           )
           cache.embedded_fonts += embedded
           let layer = pptx_cached_layer(writer, data)
-          cache.layouts[layout_part] = layer
+          cache.layouts[key] = layer
           layer
         }
       }
@@ -996,9 +1042,12 @@ fn pptx_render_page(
     None => []
   }
   let body_ctx : PptxShapeContext = {
-    package,
+    pptx_package,
     writer,
     part: slide_part,
+    link_pages,
+    link_page: page_index + 1,
+    link_page_count,
     theme,
     theme_fonts,
     theme_fills,

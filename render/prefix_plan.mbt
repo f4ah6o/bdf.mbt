@@ -54,16 +54,16 @@ pub fn plan_shared_prefixes(
       children: prefix_split.prefix_children,
     }
     let members : Array[PrefixPlanMember] = []
-    for member in group.members {
-      let source = sources[member.object]
-      let split = if member.object == first.object {
+    for group_member in group.members {
+      let source = sources[group_member.object]
+      let split = if group_member.object == first.object {
         prefix_split
       } else {
-        split_prefix(source.resources, source.child_bounds, member.cut)
+        split_prefix(source.resources, source.child_bounds, group_member.cut)
       }
       members.push({
-        source: member.object,
-        saved: member.cut.offset,
+        source: group_member.object,
+        saved: group_member.cut.offset,
         rest: {
           data: split.rest.encode(),
           fonts: split.rest_fonts,

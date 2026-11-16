@@ -385,12 +385,36 @@ fn PdfResources::paint(
 ) -> String {
   match paint {
     @core.Gradient(kind, coordinates, stops) => {
-      if stops.length() < 2 {
+      // This path represents opaque axial/radial gradients with strictly
+      // ordered endpoint stops. Other paints keep the existing fallback.
+      if (kind != 0 && kind != 1) || stops.length() < 2 {
+        return ""
+      }
+      if coordinates.length() != (if kind == 0 { 4 } else { 6 }) {
+        return ""
+      }
+      for value in coordinates {
+        if value.is_nan() || value.is_inf() {
+          return ""
+        }
+      }
+      if kind == 1 && (coordinates[2] < 0.0 || coordinates[5] < 0.0) {
         return ""
       }
       let functions : Array[Int32] = []
       let sorted = [ for stop in stops => stop ]
       sorted.sort_by((a, b) => a.offset.compare(b.offset))
+      if sorted[0].offset != 0.0 || sorted[sorted.length() - 1].offset != 1.0 {
+        return ""
+      }
+      for index, stop in sorted {
+        if stop.offset.is_nan() || stop.offset.is_inf() ||
+          (stop.color.reinterpret_as_uint() & 0xffU) != 0xffU ||
+          (index > 0 && (stop.offset <= sorted[index - 1].offset ||
+            num(stop.offset) == num(sorted[index - 1].offset))) {
+          return ""
+        }
+      }
       let bounds : Array[String] = []
       for index in 0..<(sorted.length() - 1) {
         let c0 = sorted[index].color

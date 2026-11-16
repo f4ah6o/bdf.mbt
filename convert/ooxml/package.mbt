@@ -111,11 +111,11 @@ pub fn resolve_ooxml_part(directory : String, target : String) -> String {
 
 ///|
 fn ooxml_local(name : String) -> String {
-  let mut local = ""
+  let mut local_part = ""
   for part in name.split(":") {
-    local = part.to_owned()
+    local_part = part.to_owned()
   }
-  local
+  local_part
 }
 
 ///|

@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-13
+Updated: 2026-11-15
 Branch: research/20261113-dxf-megasoft-parity
 
 ## 概要
@@ -92,3 +92,12 @@ UTF-8 でなく、Shift-JIS 解読が成功し、かな／第一水準漢字の�
 binary DXF の decode 対応を完了したものではない。本Issueはopenを維持する。
 
 Validation: DXF JS tests pass (9/9), including existing binary-DXF regression. Independent review found no blocking regression. Native/wasm-gc tests could not start because the local Moon core bundle lacks bigint.mi; not a test failure. Inference currently inspects the complete ASCII file rather than individual string tags, so malformed trailing bytes can differ from upstream. Full drawing parity is still open.
+
+## 2026-11-15 追加検証
+
+- 公開元から取得した 2 ファイルの SHA-256 は上記と一致した。原本と派生画像はリポジトリに追加していない。
+- main `fe3c1050` に修正 `a4853350` を適用し、DXF テストは js / wasm-gc / native の各 9 件と `node compat/converter/phase5-test.mjs` の 15 fixture が成功した。以前不足していた Moon core は作業用コピーに各ターゲットをビルドして解消した。
+- 同じファイルを `@bdfkit/convert-all` 0.2.1 の固定 WASM（SHA-256 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`）と修正後の JS Worker で比較した。Chromium、フォント未指定、既定の変換条件を使用。これは該当 WASM バージョンの比較であり、source commit `a5e4d7a` から新たにビルドした binary の比較ではない。
+- 2D は双方とも最初のビューが 1 ページ・body レイヤで、ページ寸法は約 1190.55 × 1061.32 pt。抽出文字の置換文字は双方 0 件だが、テキスト索引は upstream 86 run、修正後 60 run で一致しない。これは文字デコードの改善を示すが、文字列やグリフの一致を示さない。
+- AutoCAD.DXF は双方とも最初のビューが 1 ページ・body レイヤ、同じ寸法、テキスト索引 0 run。2D とは独立の描画比較が必要であり、文字化けを原因と断定しない。
+- 両者ともフォントなしの警告を返した。描画命令・画像の比較、グリフの確認、差分の分類と修正 Issue の分割、固定 source commit でビルドした upstream との再比較は未実施のため、本 Issue は open のままとする。

@@ -291,7 +291,7 @@ test "DOCX empty paragraph line height uses the mark size" {
     "<body><p><r><rPr><sz val=\"60\"/></rPr><t>A</t></r></p></body>",
   )
   let ref_paragraph = reference.paragraphs[0]
-  let ref = docx_layout_paragraph(
+  let reference_layout = docx_layout_paragraph(
     ref_paragraph.items,
     ref_paragraph.props,
     468.0,
@@ -299,8 +299,8 @@ test "DOCX empty paragraph line height uses the mark size" {
     10.0,
     false,
   )
-  assert_eq(ref.lines.length(), 1)
-  assert_eq(empty.lines[0].height, ref.lines[0].height)
+  assert_eq(reference_layout.lines.length(), 1)
+  assert_eq(empty.lines[0].height, reference_layout.lines[0].height)
   assert_eq(empty.lines[0].height, 36.0)
 }
 

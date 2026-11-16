@@ -105,10 +105,10 @@ fn visio_text(node : VisioXmlNode?) -> String {
 
 ///|
 fn visio_read_xml(
-  package : @ooxml.OoxmlPackage,
+  visio_package : @ooxml.OoxmlPackage,
   part : String,
 ) -> VisioXmlNode raise VisioError {
-  let data = package.read(part) catch {
+  let data = visio_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise VisioInvalid(message)
   }
   visio_parse_xml(@utf8.decode_lossy(data[:], ignore_bom=true))

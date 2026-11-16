@@ -74,10 +74,10 @@ fn pptx_placeholder_attribute(
 ///|
 // Read the direct shape placeholders in a slide, layout, or master.
 fn pptx_placeholders(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
 ) -> Array[PptxPlaceholder] raise {
-  let root = pptx_read_xml(package, part)
+  let root = pptx_read_xml(pptx_package, part)
   let tree = pptx_child(pptx_child(Some(root), "cSld"), "spTree")
   let result : Array[PptxPlaceholder] = []
   for shape in pptx_children(tree) {

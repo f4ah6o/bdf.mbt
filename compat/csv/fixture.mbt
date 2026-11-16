@@ -1,8 +1,8 @@
 ///|
 #export_name("read_fixture")
 pub fn read_fixture(data : Bytes, label : String) -> String {
-  let parsed = try! @csv.parse(data, charset=label)
-  let decoded = try! @csv.decode_text(data, charset=label)
+  let parsed = try! @source_csv.parse(data, charset=label)
+  let decoded = try! @source_csv.decode_text(data, charset=label)
   let rows = parsed.rows.map(row => Json::array(row.map(Json::string)))
   Json::object({
     "charset": Json::string(parsed.charset),
@@ -21,13 +21,13 @@ pub fn read_fixture(data : Bytes, label : String) -> String {
 ///|
 #export_name("decode_only")
 pub fn decode_only(data : Bytes, label : String) -> String {
-  (try! @csv.decode_text(data, charset=label)).text
+  (try! @source_csv.decode_text(data, charset=label)).text
 }
 
 ///|
 #export_name("table_fixture")
 pub fn table_fixture(value : String) -> String {
-  let parsed : @csv.ParseResult = {
+  let parsed : @source_csv.ParseResult = {
     rows: [[value]],
     columns: 1,
     charset: "UTF-8",
@@ -36,7 +36,7 @@ pub fn table_fixture(value : String) -> String {
     header: false,
     warnings: [],
   }
-  let table = @csv.values_table(parsed).unwrap()
+  let table = @source_csv.values_table(parsed).unwrap()
   let kind = match table.columns[0].kind {
     TextColumn => "string"
     NumberColumn => "number"
@@ -74,18 +74,18 @@ fn conversion(
   mode : String,
   no_text_index : Bool,
   table_style : String,
-) -> @csv.NoFontResult {
-  let header : @csv.Header = match header {
+) -> @source_csv.NoFontResult {
+  let header : @source_csv.Header = match header {
     1 => HeaderYes
     2 => HeaderNo
     _ => HeaderAuto
   }
-  let data_mode : @csv.DataMode = match mode {
+  let data_mode : @source_csv.DataMode = match mode {
     "none" => DataNone
     "all" => DataAll
     _ => DataDefault
   }
-  try! @csv.convert_no_fonts(
+  try! @source_csv.convert_no_fonts(
     data,
     name~,
     title~,
@@ -141,7 +141,7 @@ pub fn convert_summary(
     "header": Json::boolean(result.parsed.header),
     "rows": Json::number(result.parsed.rows.length().to_double()),
     "columns": Json::number(result.parsed.columns.to_double()),
-    "summary": Json::string(@csv.summary(result.parsed)),
+    "summary": Json::string(@source_csv.summary(result.parsed)),
     "warnings": Json::array(result.warnings.map(Json::string)),
   }).stringify()
 }
@@ -149,7 +149,7 @@ pub fn convert_summary(
 ///|
 #export_name("detect_fixture")
 pub fn detect_fixture(data : Bytes) -> Bool {
-  try! @csv.detect(data)
+  try! @source_csv.detect(data)
 }
 
 ///|

@@ -43,12 +43,12 @@ fn sealing_nonce(data : Bytes) -> String {
 }
 
 ///|
-fn sealing_check_parts(plan : SealingPlan, sealed : Array[Bytes]) -> Unit raise {
-  if sealed.length() != plan.parts.length() {
+fn sealing_check_parts(plan : SealingPlan, sealed_parts : Array[Bytes]) -> Unit raise {
+  if sealed_parts.length() != plan.parts.length() {
     raise BadFormat("sealed part count mismatch")
   }
   let nonces : Map[String, Bool] = Map([])
-  for i, data in sealed {
+  for i, data in sealed_parts {
     let length = plan.parts[i].data.length()
     if length > 2147483547 || data.length() != length + 28 {
       raise BadFormat("invalid sealed part length")
@@ -64,9 +64,9 @@ fn sealing_check_parts(plan : SealingPlan, sealed : Array[Bytes]) -> Unit raise 
 /// item must contain a 12-byte nonce, ciphertext, and a 16-byte GCM tag.
 pub fn SealingPlan::inner_manifest(
   self : SealingPlan,
-  sealed : Array[Bytes],
+  sealed_parts : Array[Bytes],
 ) -> SealingManifest raise {
-  sealing_check_parts(self, sealed)
+  sealing_check_parts(self, sealed_parts)
   let (root, manifest, encrypted) = writer_manifest(self.manifest)
   if encrypted || manifest.parts.length() != self.parts.length() {
     raise BadFormat("invalid sealing plan")
@@ -76,7 +76,7 @@ pub fn SealingPlan::inner_manifest(
     guard entry is Object(fields) else { raise BadFormat("expected part object") }
     writer_check_stored(manifest.parts[i], self.parts[i].data)
     fields["off"] = Json::number(0.0)
-    fields["sealed"] = Json::string(sha256(sealed[i]).unsafe_substring(start=0, end=32))
+    fields["sealed"] = Json::string(sha256(sealed_parts[i]).unsafe_substring(start=0, end=32))
   }
   let plain = @utf8.encode(root.stringify())
   if plain.length() > 268435456 { raise BadFormat("manifest exceeds 256 MiB") }
@@ -93,12 +93,12 @@ pub fn SealingPlan::inner_manifest(
 /// `keys` contains the BDF key-slot objects created by the crypto host.
 pub fn SealingPlan::finish(
   self : SealingPlan,
-  sealed : Array[Bytes],
+  sealed_parts : Array[Bytes],
   inner : SealingManifest,
   sealed_manifest : Bytes,
   keys : Array[Json],
 ) -> SplitOutput raise {
-  let expected = self.inner_manifest(sealed)
+  let expected = self.inner_manifest(sealed_parts)
   if expected.data != inner.data || expected.encoding != inner.encoding {
     raise BadFormat("sealing manifest does not match parts")
   }
@@ -108,11 +108,11 @@ pub fn SealingPlan::finish(
   }
   if keys.length() == 0 { raise BadFormat("encrypted document needs a key") }
   let nonce = sealing_nonce(sealed_manifest)
-  for part in sealed {
+  for part in sealed_parts {
     if sealing_nonce(part) == nonce { raise BadFormat("reused sealing nonce") }
   }
   let stored : Array[SplitPart] = []
-  for data in [sealed_manifest, ..sealed] {
+  for data in [sealed_manifest, ..sealed_parts] {
     stored.push({ hash: sha256(data).unsafe_substring(start=0, end=32), data, })
   }
   let entries = stored.map(part => Json::object({

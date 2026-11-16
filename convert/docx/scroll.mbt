@@ -42,7 +42,7 @@ fn docx_scroll_merge(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
 ///|
 fn docx_scroll_draw(
   writer : @core.DocumentWriter,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   warnings : Array[String],
   lines : Array[DocxScrollLine],
@@ -62,7 +62,7 @@ fn docx_scroll_draw(
   let ctx : DocxEmitContext = {
     object,
     writer,
-    package,
+    docx_package,
     part,
     fonts,
     warnings,
@@ -139,7 +139,7 @@ fn docx_scroll_draw(
     }
     for image in line.images {
       docx_emit_placed_image(
-        object, writer, package, part, image, 0.0, y, warnings,
+        object, writer, docx_package, part, image, 0.0, y, warnings,
       )
     }
     y += line.height
@@ -388,7 +388,7 @@ fn docx_scroll_note_lines(
 fn docx_render_scroll(
   document : DocxTextDocument,
   writer : @core.DocumentWriter,
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
 ) -> (Array[Json], Array[@core.IndexRun], Int32) raise {
   let warnings : Array[String] = []
   let mut body_width = 0.0
@@ -596,7 +596,7 @@ fn docx_render_scroll(
     let height = Double::max(1.0, end - start)
     let page = docx_scroll_draw(
       writer,
-      package,
+      docx_package,
       document.part,
       warnings,
       strip,
@@ -611,7 +611,7 @@ fn docx_render_scroll(
   if pages.is_empty() {
     let page = docx_scroll_draw(
       writer,
-      package,
+      docx_package,
       document.part,
       warnings,
       [],

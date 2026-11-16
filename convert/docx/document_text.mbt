@@ -2499,19 +2499,21 @@ fn docx_paragraph_border(props : DocxXmlNode?) -> (Double, UInt32?) {
 
 ///|
 fn docx_note_map(
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   rel_type : String,
   note_name : String,
+  styles : DocxStyles,
+  warnings : Array[String],
 ) -> Map[String, Array[String]] raise {
   let notes : Map[String, Array[String]] = Map([])
-  match package.relationship_of_type(part, rel_type) {
+  match docx_package.relationship_of_type(part, rel_type) {
     Some(rel) => {
       if rel.external {
         docx_text_unsupported("external " + rel_type)
       }
       let root = docx_text_xml(
-        @utf8.decode_lossy(package.read(rel.target)[:], ignore_bom=true),
+        @utf8.decode_lossy(docx_package.read(rel.target)[:], ignore_bom=true),
       )
       for child in root.children {
         if child.name() != note_name {
@@ -2525,6 +2527,23 @@ fn docx_note_map(
         for paragraph in child.children {
           if paragraph.name() != "p" {
             continue
+          }
+          // Notes still use plain text rather than the paragraph layout model.
+          // Resolve the style chain as well as direct numPr to detect labels
+          // that this fallback will omit, without rejecting unsupported notes.
+          let numbered = try {
+            let (_, props) = styles.resolve_paragraph(paragraph.child("pPr"))
+            props.number_id != "" && props.number_id != "0"
+          } catch {
+            _ => {
+              let direct = docx_style_child(paragraph.child("pPr"), "numPr")
+              let id = docx_style_value(docx_style_child(direct, "numId"))
+              id != "" && id != "0"
+            }
+          }
+          let warning = "DOCX " + note_name + " list labels are not rendered"
+          if numbered && !warnings.contains(warning) {
+            warnings.push(warning)
           }
           let text = StringBuilder()
           fn collect(node : DocxXmlNode) -> Unit {
@@ -2550,33 +2569,33 @@ fn docx_note_map(
 
 ///|
 fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
-  let package = @ooxml.open_ooxml(data)
-  let part = match package.relationship_of_type("", "/officeDocument") {
+  let docx_package = @ooxml.open_ooxml(data)
+  let part = match docx_package.relationship_of_type("", "/officeDocument") {
     Some(rel) => rel.target
     None => "word/document.xml"
   }
   // Settings, footnotes and endnotes are read by later layout stages; a
   // document that has them is not rejected here.
   for typ in ["/footnotes", "/endnotes"] {
-    match package.relationship_of_type(part, typ) {
+    match docx_package.relationship_of_type(part, typ) {
       Some(rel) => if rel.external { docx_text_unsupported("external " + typ) }
       None => ()
     }
   }
-  let theme_fonts = package.theme_fonts(part)
-  let styles = match package.relationship_of_type(part, "/styles") {
+  let theme_fonts = docx_package.theme_fonts(part)
+  let styles = match docx_package.relationship_of_type(part, "/styles") {
     Some(rel) => {
       if rel.external {
         docx_text_unsupported("external styles")
       }
-      let data = package.read(rel.target)
+      let data = docx_package.read(rel.target)
       docx_styles_from_xml(
         @utf8.decode(data[:], ignore_bom=true), theme_fonts~,
       )
     }
     None => docx_styles_from_xml("<styles/>", theme_fonts~)
   }
-  let bytes = package.read(part)
+  let bytes = docx_package.read(part)
   let xml = @utf8.decode(bytes[:], ignore_bom=true)
   let root = docx_text_xml(xml)
   if root.name() != "document" {
@@ -2640,18 +2659,20 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
   if part != section_part || walker.section_index >= sections.length() {
     raise InvalidDocx("inconsistent DOCX sections")
   }
-  let numbering = match package.relationship_of_type(part, "/numbering") {
+  let numbering = match docx_package.relationship_of_type(part, "/numbering") {
     Some(rel) => {
       if rel.external {
         docx_text_unsupported("external numbering")
       }
       docx_numbering_from_xml(
-        @utf8.decode_lossy(package.read(rel.target)[:], ignore_bom=true),
+        @utf8.decode_lossy(docx_package.read(rel.target)[:], ignore_bom=true),
       )
     }
     None => docx_numbering_empty()
   }
-  docx_apply_numbering(walker.blocks, numbering)
+  docx_apply_numbering(
+    walker.blocks, numbering, theme_fonts=styles.theme_fonts, warnings~,
+  )
   let stories : Map[String, Array[DocxTextParagraph]] = Map([])
   let story_tables : Map[String, Array[DocxTable]] = Map([])
   for section in sections {
@@ -2659,7 +2680,7 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       let story_part = story.1
       if !stories.contains(story_part) {
         let (paragraphs, tables, story_math, story_notes) = docx_story_content(
-          package, story_part, styles,
+          docx_package, story_part, styles, numbering,
         )
         if story_math {
           has_math = true
@@ -2677,7 +2698,7 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       let story_part = story.1
       if !stories.contains(story_part) {
         let (paragraphs, tables, story_math, story_notes) = docx_story_content(
-          package, story_part, styles,
+          docx_package, story_part, styles, numbering,
         )
         if story_math {
           has_math = true
@@ -2692,8 +2713,12 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
       }
     }
   }
-  let footnotes = docx_note_map(package, part, "/footnotes", "footnote")
-  let endnotes = docx_note_map(package, part, "/endnotes", "endnote")
+  let footnotes = docx_note_map(
+    docx_package, part, "/footnotes", "footnote", styles, warnings,
+  )
+  let endnotes = docx_note_map(
+    docx_package, part, "/endnotes", "endnote", styles, warnings,
+  )
   let bookmark_text : Map[String, String] = {}
   for name, text in walker.bookmarks {
     bookmark_text[name] = text.to_string()
@@ -2708,7 +2733,7 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
     bookmark_text,
     footnotes,
     endnotes,
-    even_odd: docx_even_odd(package, part),
+    even_odd: docx_even_odd(docx_package, part),
     language: docx_pick_language(styles, walker.paragraphs),
     background,
     has_math,
@@ -2718,16 +2743,17 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
 
 ///|
 fn docx_story_content(
-  package : @ooxml.OoxmlPackage,
+  docx_package : @ooxml.OoxmlPackage,
   part : String,
   styles : DocxStyles,
+  numbering : DocxNumbering,
 ) -> (Array[DocxTextParagraph], Array[DocxTable], Bool, Array[String]) {
-  if part == "" || !package.has(part) {
+  if part == "" || !docx_package.has(part) {
     return ([], [], false, [])
   }
   try {
     let root = docx_text_xml(
-      @utf8.decode_lossy(package.read(part)[:], ignore_bom=true),
+      @utf8.decode_lossy(docx_package.read(part)[:], ignore_bom=true),
     )
     let walker : DocxTextWalker = {
       styles,
@@ -2742,6 +2768,11 @@ fn docx_story_content(
       warnings: [],
     }
     walker.blocks(root, true)
+    docx_apply_numbering(
+      walker.blocks, numbering, theme_fonts=styles.theme_fonts, warnings=walker.warnings,
+    ) catch {
+      _ => walker.warnings.push("DOCX header or footer numbering could not be fully applied")
+    }
     let paragraphs : Array[DocxTextParagraph] = []
     let tables : Array[DocxTable] = []
     for block in walker.blocks {
@@ -2757,15 +2788,15 @@ fn docx_story_content(
 }
 
 ///|
-fn docx_even_odd(package : @ooxml.OoxmlPackage, part : String) -> Bool {
-  match package.relationship_of_type(part, "/settings") {
+fn docx_even_odd(docx_package : @ooxml.OoxmlPackage, part : String) -> Bool {
+  match docx_package.relationship_of_type(part, "/settings") {
     Some(rel) =>
-      if rel.external || !package.has(rel.target) {
+      if rel.external || !docx_package.has(rel.target) {
         false
       } else {
         try {
           let root = docx_text_xml(
-            @utf8.decode_lossy(package.read(rel.target)[:], ignore_bom=true),
+            @utf8.decode_lossy(docx_package.read(rel.target)[:], ignore_bom=true),
           )
           let mut found = false
           for child in root.children {

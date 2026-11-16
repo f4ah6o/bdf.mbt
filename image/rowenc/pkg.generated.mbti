@@ -1,0 +1,55 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/image/rowenc"
+
+import {
+  "gaato/deflate/zlib",
+}
+
+// Values
+pub fn new_png(Int32, Int32, PixelKind, (Bytes) -> Unit raise, level? : Int32, dpi? : Double) -> PngWriter raise
+
+pub fn new_tiff(Int32, Int32, PixelKind, (Bytes) -> Unit raise, dpi? : Double) -> TiffWriter raise
+
+// Errors
+pub suberror RowError {
+  RowError(String)
+}
+
+// Types and methods
+pub(all) enum PixelKind {
+  RGBA
+  Gray
+  Bilevel
+  BilevelIndexed
+} derive(Eq)
+pub fn PixelKind::equal(Self, Self) -> Bool
+pub fn PixelKind::not_equal(Self, Self) -> Bool
+
+pub struct PngWriter {
+  width : Int32
+  height : Int32
+  kind : PixelKind
+  sink : (Bytes) -> Unit raise
+  compressor : @zlib.Encoder
+  mut written : Int32
+  mut closed : Bool
+  mut failed : Bool
+}
+pub fn PngWriter::close(Self) -> Unit raise
+pub fn PngWriter::write_rows(Self, Bytes, Int32) -> Unit raise
+
+pub struct TiffWriter {
+  width : Int32
+  height : Int32
+  kind : PixelKind
+  sink : (Bytes) -> Unit raise
+  mut written : Int32
+  mut closed : Bool
+  mut failed : Bool
+}
+pub fn TiffWriter::close(Self) -> Unit raise RowError
+pub fn TiffWriter::write_rows(Self, Bytes, Int32) -> Unit raise
+
+// Type aliases
+
+// Traits

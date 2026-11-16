@@ -138,10 +138,10 @@ fn pptx_child(node : PptxXmlNode?, name : String) -> PptxXmlNode? {
 
 ///|
 fn pptx_read_xml(
-  package : @ooxml.OoxmlPackage,
+  pptx_package : @ooxml.OoxmlPackage,
   part : String,
 ) -> PptxXmlNode raise {
-  let data = package.read(part)
+  let data = pptx_package.read(part)
   pptx_parse_xml(@utf8.decode_lossy(data[:], ignore_bom=true))
 }
 

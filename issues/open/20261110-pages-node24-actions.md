@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-10
+Updated: 2026-11-15
 Branch: fix/20261110-pages-warnings
 
 ## 概要
@@ -60,11 +60,11 @@ Pages デプロイ run 42746639394 は成功したが、Node 20 Action の depre
 
 ## 受け入れ条件
 
-- [ ] `pages-deploy.yml` が `checkout@v6`、`setup-node@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5` を使う。
-- [ ] `pages-deploy.yml` のトリガー、権限、concurrency、artifact path が変わっていない。
-- [ ] `node --test .github/local/verify.test.mjs` が 34/34 通る。
-- [ ] `node .github/local/lint-workflows.mjs` が exit 0（4 ファイル、既存の parity 警告 1 件のみ）。
-- [ ] ローカル actrun の skip 対象が新しい Action 文字列に追随している。
+- [x] `pages-deploy.yml` が `checkout@v6`、`setup-node@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5` を使う。
+- [x] `pages-deploy.yml` のトリガー、権限、concurrency、artifact path が変わっていない。
+- [x] `node --test .github/local/verify.test.mjs` は現行 39 件中 37 件成功、固定 oracle 未設定に依存する 2 件は skip（旧 34 件からテストが追加された）。
+- [x] `node .github/local/lint-workflows.mjs` が exit 0（4 ファイル、既存の parity 警告 1 件のみ）。
+- [x] ローカル actrun の skip 対象が新しい Action 文字列に追随している。
 - [ ] ホスト型 Pages デプロイを再実行し、Node 20 警告が消えることを確認する（未実行）。
 
 ## テスト計画
@@ -89,3 +89,5 @@ Pages デプロイ run 42746639394 は成功したが、Node 20 Action の depre
 
 - 変更ファイル: `.github/workflows/{ci,pages,pages-deploy,parity,visual}.yml`、`.github/local/verify.mjs`、`.github/local/verify.test.mjs`、`docs/verification-scope.md`。
 - 更新候補は別ブランチにあり、ホスト型デプロイでの確認は未実施。
+- 2026-11-15: `checkout` / `setup-node` / Pages upload / deploy と actrun の skip 名を更新し、self-test と workflow lint を実施。ホスト型デプロイは実行していないため open を維持する。`CHANGES.md` への追記は不要と判断。
+- 2026-11-15: 公式 `upload-pages-artifact@v5` の既定値は隠しファイルを除外するが、v3 の tar は `.git` と `.github` 以外の隠しファイルを含んでいた。artifact 入力は依頼どおり変更していない。既存のサイト入力ディレクトリには隠しファイルを確認できなかったが、生成物全体および hosted artifact は未検証。将来 `.well-known` 等が必要な場合は、この既定値を見直す。

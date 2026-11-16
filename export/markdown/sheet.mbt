@@ -1,0 +1,177 @@
+///|
+priv struct MarkdownSheetCell {
+  row : Int32
+  col : Int32
+  cols : Int32
+  scope : String?
+  text : String
+}
+
+///|
+fn markdown_sheet_cell_owner(
+  content : @render.TextContent,
+  run : @render.TextRun,
+) -> Bool {
+  let mut node = run.node
+  let mut steps = 0
+  let mut cell = false
+  while node >= 0 &&
+        node < content.nodes.length() &&
+        steps < content.nodes.length() {
+    let item = content.nodes[node]
+    if item.kind == "table" {
+      return false
+    }
+    if item.kind == "cell" && item.row is Some(_) && item.col is Some(_) {
+      cell = true
+    }
+    node = item.parent
+    steps += 1
+  }
+  cell && node < 0
+}
+
+///|
+fn markdown_sheet_grid(cells : Array[MarkdownSheetCell]) -> String? {
+  if cells.is_empty() {
+    return None
+  }
+  let rows : Array[Int32] = []
+  let present_rows : Map[Int32, Bool] = Map([])
+  let positions : Map[(Int32, Int32), String] = Map([])
+  let mut first_col = 2147483647
+  let mut last_col = 0L
+  for cell in cells {
+    if !present_rows.contains(cell.row) {
+      rows.push(cell.row)
+      present_rows[cell.row] = true
+    }
+    let pos = (cell.row, cell.col)
+    if !positions.contains(pos) {
+      positions[pos] = cell.text
+    }
+    first_col = Int32::min(first_col, cell.col)
+    last_col = Int64::max(last_col, cell.col.to_int64() + cell.cols.to_int64())
+  }
+  rows.sort()
+  let width = last_col - first_col.to_int64()
+  // Bound output from sparse, untrusted cell coordinates.
+  if width <= 0L ||
+    width > 16384L ||
+    width * rows.length().to_int64() > 2000000L {
+    return None
+  }
+  let count = width.to_int()
+  let mut header = false
+  for cell in cells {
+    if cell.row == rows[0] && cell.scope == Some("col") {
+      header = true
+    }
+  }
+  let output = StringBuilder()
+  if !header {
+    output.write_string("|")
+    for _ in 0..<count {
+      output.write_string("  |")
+    }
+    output.write_string("\n|")
+    for _ in 0..<count {
+      output.write_string(" --- |")
+    }
+    output.write_string("\n")
+  }
+  for row_index, row in rows {
+    output.write_string("|")
+    for offset in 0..<count {
+      output.write_string(" ")
+      output.write_string(
+        positions.get((row, first_col + offset)).unwrap_or(""),
+      )
+      output.write_string(" |")
+    }
+    output.write_string("\n")
+    if row_index == 0 && header {
+      output.write_string("|")
+      for _ in 0..<count {
+        output.write_string(" --- |")
+      }
+      output.write_string("\n")
+    }
+  }
+  Some(output.to_string().trim_end().to_string())
+}
+
+///|
+fn markdown_sheet_blocks(
+  document : @core.Document,
+  view : @core.View,
+  options : MarkdownOptions,
+  resolve : (String) -> @core.ObjectResources? raise,
+) -> Array[String]? raise {
+  let tiles = if !view.tiles.is_empty() {
+    [
+      for tile in view.tiles => tile
+    ]
+  } else {
+    match view.tiles_ref {
+      Some(hash) => @core.decode_tile_index(document.part(hash))
+      None => []
+    }
+  }
+  tiles.sort_by((a, b) => {
+    if a.y == b.y {
+      a.x.compare(b.x)
+    } else {
+      a.y.compare(b.y)
+    }
+  })
+  let size = if view.tile_size > 0.0 { view.tile_size } else { 2048.0 }
+  let cells : Array[MarkdownSheetCell] = []
+  let other : Array[String] = []
+  let budget = @render.TextExtractionBudget::new()
+  for tile in tiles {
+    let resources = match resolve(tile.object) {
+      Some(value) => value
+      None => raise MarkdownError("sheet tile object could not be read")
+    }
+    let content = @render.extract_text_with_budget(resources, resolve, budget)
+    let kept : Array[@render.TextRun] = []
+    for run in content.runs {
+      if run.x >= 0.0 && run.x < size && run.y >= 0.0 && run.y < size {
+        kept.push(run)
+      }
+    }
+    let clipped = { ..content, runs: kept, }
+    let links = markdown_table_links(clipped, -1, options)
+    for cell in @render.table_cells(clipped) {
+      let value = links
+        .get((cell.row, cell.col))
+        .unwrap_or(markdown_escape(cell.text))
+      cells.push({
+        row: cell.row,
+        col: cell.col,
+        cols: cell.cols,
+        scope: cell.scope,
+        text: value.replace(old="\n", new="<br>"),
+      })
+    }
+    let unscoped : Array[@render.TextRun] = []
+    for run in kept {
+      if !markdown_sheet_cell_owner(clipped, run) {
+        unscoped.push(run)
+      }
+    }
+    if !unscoped.is_empty() {
+      let outside = { ..clipped, runs: unscoped, }
+      for block in content_blocks(outside, options) {
+        other.push(block)
+      }
+    }
+  }
+  match markdown_sheet_grid(cells) {
+    None if !cells.is_empty() =>
+      raise MarkdownError("sheet table exceeds output limits")
+    None => None
+    Some(table) => Some([table, ..other])
+  }
+}

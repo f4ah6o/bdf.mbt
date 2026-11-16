@@ -47,7 +47,7 @@ fn xlsx_inspect_put(
 /// cells, with the cell each tag is in ("Sheet1!B5"). A section may open
 /// in one cell and close in another, as the fill reads it.
 pub fn inspect(data : Bytes) -> Array[@tag.Field] raise XlsxFormError {
-  let workbook = @xlsx.read_xlsx_workbook(data) catch {
+  let workbook = @source_xlsx.read_xlsx_workbook(data) catch {
     _ => raise XlsxFormError("form/xlsx: the workbook cannot be read")
   }
   let out : Array[@tag.Field] = []
@@ -68,7 +68,7 @@ pub fn inspect(data : Bytes) -> Array[@tag.Field] raise XlsxFormError {
         }
         let at = sheet.name +
           "!" +
-          @xlsx.xlsx_col_name(cell.column) +
+          @source_xlsx.xlsx_col_name(cell.column) +
           (row.index + 1).to_string()
         let parsed = @tag.parse(cell.text) catch {
           @tag.TagError(message, _) =>

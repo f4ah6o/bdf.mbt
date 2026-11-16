@@ -47,7 +47,7 @@ test "ipp attribute helpers" {
       let collections = attribute.collections()
       assert_eq(collections.length(), 1)
       match find_attr(collections[0], "media-type") {
-        Some(member) => assert_eq(member.text(), "stationery")
+        Some(collection_member) => assert_eq(collection_member.text(), "stationery")
         None => fail("missing media-type")
       }
     }

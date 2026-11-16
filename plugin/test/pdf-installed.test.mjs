@@ -13,8 +13,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { PNG } from "pngjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const installed = process.env.BDF_LIBRARY_INSTALLED;
@@ -42,6 +44,54 @@ if (!installed) {
     assert.equal(filled.ok, true, filled.error);
     return { template, values, bdf: Buffer.from(filled.bdf, "base64"), filled };
   }
+
+  const popplerAvailable = spawnSync("pdftoppm", ["-v"], { encoding: "utf8" }).status === 0;
+  const visualRequired = process.env.BDF_PDF_VISUAL_REQUIRED === "1";
+
+  test("PDF visual test has its renderer when required", () => {
+    if (visualRequired) assert.ok(popplerAvailable, "BDF_PDF_VISUAL_REQUIRED=1 requires pdftoppm");
+  });
+
+  test("rendered PDF pages preserve receipt and multi-page form layout", {
+    skip: !popplerAvailable && !visualRequired ? "pdftoppm is not installed" : false,
+  }, async () => {
+    assert.ok(popplerAvailable, "pdftoppm is required for PDF visual regression");
+    const temp = await mkdtemp(join(tmpdir(), "bdf-pdf-visual-"));
+    try {
+      for (const spec of [
+        { name: "receipt", sample: "text-receipt.txt", data: "text-receipt.data.json", font: mono, pages: 1, rendered: [1] },
+        { name: "pages", sample: "form-pages.docx", data: "form-pages.json", font: proportional, pages: 15, rendered: [1, 2] },
+      ]) {
+        const { bdf } = await fill(spec.sample, spec.data);
+        const result = await exportPdf(new Uint8Array(bdf), { fallbackFont: spec.font });
+        assert.equal(result.pages, spec.pages, `${spec.name}: page count`);
+        const pdf = join(temp, `${spec.name}.pdf`);
+        await writeFile(pdf, result.bytes);
+        const prefix = join(temp, spec.name);
+        const run = spawnSync("pdftoppm", ["-r", "72", "-aa", "no", "-aaVector", "no", "-f", "1", "-l", String(spec.rendered.length), "-png", pdf, prefix], { encoding: "utf8" });
+        assert.equal(run.status, 0, `pdftoppm failed: ${run.stderr}`);
+        for (const page of spec.rendered) {
+          const reference = PNG.sync.read(await readFile(resolve(root, `plugin/test/fixtures/pdf-visual/${spec.name}-${page}.png`)));
+          const padded = String(page).padStart(String(spec.pages).length, "0");
+          const actual = PNG.sync.read(await readFile(`${prefix}-${padded}.png`));
+          assert.equal(actual.width, reference.width, `${spec.name} page ${page}: width`);
+          assert.equal(actual.height, reference.height, `${spec.name} page ${page}: height`);
+          let ink = 0;
+          let changed = 0;
+          for (let i = 0; i < reference.data.length; i += 4) {
+            const a = reference.data;
+            const b = actual.data;
+            if (Math.min(a[i], a[i + 1], a[i + 2], b[i], b[i + 1], b[i + 2]) < 230) ink++;
+            if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 64) changed++;
+          }
+          assert.ok(ink > 100, `${spec.name} page ${page}: blank reference`);
+          assert.ok(changed / ink < 0.03, `${spec.name} page ${page}: ${changed}/${ink} ink pixels changed`);
+        }
+      }
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
+  });
 
   // The PDF objects, cut per /Length, the ToUnicode CMaps and the content
   // streams: enough of the PDF's own structure to read back what the
@@ -229,11 +279,43 @@ if (!installed) {
       JSON.stringify(result.warnings));
   });
 
+  test("exportPdf warns when the supplied font lacks a glyph", async () => {
+    const template = new Uint8Array(await readFile(resolve(root, "site/form/samples/text-receipt.txt")));
+    const values = JSON.parse(await readFile(resolve(root, "site/form/samples/text-receipt.data.json"), "utf8"));
+    values.shop = "\uE000";
+    const filled = JSON.parse(form.bdf_form_fill(template, JSON.stringify(values), "[]", false));
+    assert.equal(filled.ok, true, filled.error);
+    const result = await exportPdf(new Uint8Array(Buffer.from(filled.bdf, "base64")), { fallbackFont: mono });
+    assert.ok(result.warnings.some(warning => warning.includes("the fallback font has no glyph for:") && warning.includes("\uE000")),
+      JSON.stringify(result.warnings));
+  });
+
   test("exportPdf reports the tagged limitation as a warning", async () => {
     const { bdf } = await fill("text-receipt.txt", "text-receipt.data.json");
     const result = await exportPdf(new Uint8Array(bdf), { fallbackFont: mono, tagged: true });
     assert.ok(result.warnings.includes("tagged PDF structure is not written yet"),
       JSON.stringify(result.warnings));
+  });
+
+  test("exportPdf preserves warnings for omitted image features", async () => {
+    for (const [file, expected] of [
+      ["compat/visual/fixture.bdf", ["an image is omitted"]],
+      ["compat/continuous/svg.bdf", ["an image is omitted", "a cropped image is omitted"]],
+      ["plugin/test/fixtures/pdf-warnings.bdf", ["a shadow is omitted", "an image filter is omitted"]],
+    ]) {
+      const bdf = new Uint8Array(await readFile(resolve(root, file)));
+      const result = await exportPdf(bdf);
+      for (const warning of expected) {
+        assert.ok(result.warnings.includes(warning), `${file}: missing ${warning}: ${JSON.stringify(result.warnings)}`);
+      }
+    }
+  });
+
+  test("exportPdf writes the fixture's opaque gradient as a PDF shading", async () => {
+    const bdf = new Uint8Array(await readFile(resolve(root, "compat/visual/fixture.bdf")));
+    const result = await exportPdf(bdf);
+    assert.ok(new TextDecoder("latin1").decode(result.bytes).includes("/ShadingType 2"));
+    assert.ok(!result.warnings.includes("gradients are approximated with a solid colour"));
   });
 
   test("exportPdf accepts the reserved compress option", async () => {
