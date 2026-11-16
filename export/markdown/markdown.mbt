@@ -202,7 +202,11 @@ fn node_text(content : @render.TextContent, index : Int32) -> String {
 }
 
 ///|
-fn table_markdown(content : @render.TextContent, index : Int32) -> String {
+fn table_markdown(
+  content : @render.TextContent,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String {
   let cells = @render.table_cells(content, table=index)
   if cells.length() == 0 {
     return ""
@@ -224,13 +228,16 @@ fn table_markdown(content : @render.TextContent, index : Int32) -> String {
     }
     grid.push(row)
   }
+  let linked = markdown_table_links(content, index, options)
   for cell in cells {
     if cell.row >= 0 &&
       cell.row < max_row &&
       cell.col >= 0 &&
       cell.col < max_col {
-      grid[cell.row][cell.col] = markdown_escape(cell.text)
-        .replace(old="\n", new="<br>")
+      let value = linked
+        .get((cell.row, cell.col))
+        .unwrap_or(markdown_escape(cell.text))
+      grid[cell.row][cell.col] = value.replace(old="\n", new="<br>")
     }
   }
   let out = StringBuilder()
@@ -303,7 +310,7 @@ fn render_node(
       }
     }
     "table" => {
-      let table = table_markdown(content, index)
+      let table = table_markdown(content, index, options)
       if table != "" {
         blocks.push(table)
       }

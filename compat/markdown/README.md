@@ -99,5 +99,6 @@ by this detection and remains an open compatibility gap.
 `generate-links-fixture.go` produces a synthetic BDF and the expected
 Markdown with and without internal links using the same pinned upstream.
 The exporter matches text-run anchors to link rectangles in order, as
-upstream does. Links in structured table cells and styling are not yet
-reconstructed.
+upstream does. `generate-table-links-fixture.go` covers links in structured
+page-view tables; the test normalizes the existing delimiter spacing before
+comparing upstream output. Sheet-view links and text styling remain gaps.

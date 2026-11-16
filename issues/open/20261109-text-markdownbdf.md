@@ -4,7 +4,7 @@ Status: open
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-16
-Branch: feat/20261116-markdown-links
+Branch: feat/20261116-markdown-table-links
 
 ## 概要
 
@@ -78,3 +78,8 @@ Branch: feat/20261116-markdown-links
 - テキスト run の基準点を BDF LINK 矩形と照合し、段落・見出し・リスト・未構造テキストの外部リンクを Markdown に復元する。内部リンクは `internal_links` 指定時だけ保持し、重複矩形は最初の非空リンクを使う。
 - 上流が生成した合成文書は内部リンクあり・なしの Markdown 全文が一致し、上流 Word フィクスチャの外部リンクも確認した。表セル内リンク、フォント由来の書式、画像の位置などは残件のため open を維持する。
 - `moon test export/markdown` は js、wasm-gc、native の各ターゲットで 17/17 成功。
+
+## 2026-11-16 表セル内リンク
+
+- ページビューの構造化表でも、セルに属する run と LINK 矩形からリンクを復元する。既存のセル内改行・重複セル結合を維持し、内部リンクの既定は引き続き無効。シートビューや文字書式は未対応。
+- 上流合成フィクスチャの表セル内リンクを、区切り行の空白だけを正規化して比較した。`moon test export/markdown` は js、wasm-gc、native で各 19/19 成功。未完了項目があるため open を維持する。

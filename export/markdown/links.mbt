@@ -54,13 +54,20 @@ fn markdown_inline(
   content : @render.TextContent,
   runs : Array[@render.TextRun],
   options : MarkdownOptions,
+  preserve_newlines~ : Bool = false,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
   let mut current = ""
   for index, run in runs {
     let url = markdown_run_link(content, run, options)
-    let separator = if index > 0 && run.separator != 0 { " " } else { "" }
+    let separator = if index == 0 || run.separator == 0 {
+      ""
+    } else if preserve_newlines && run.separator == 2 {
+      "\n"
+    } else {
+      " "
+    }
     if index > 0 && current != url {
       markdown_flush_link(output, segment.to_string(), current)
       segment.reset()
@@ -69,7 +76,13 @@ fn markdown_inline(
       segment.write_string(separator)
     }
     current = url
-    segment.write_string(run.text.replace(old="\n", new=" "))
+    segment.write_string(
+      if preserve_newlines {
+        run.text
+      } else {
+        run.text.replace(old="\n", new=" ")
+      },
+    )
   }
   markdown_flush_link(output, segment.to_string(), current)
   output.to_string().trim().to_string()
