@@ -146,6 +146,46 @@ claims about a later integrated commit. Use the manifest and logs of a run for
 its fixed HEAD, selected gates, commands, counts and exit codes. A successful
 subset is recorded as `partial-pass`, rather than a full pass.
 
+## PR-scoped acceptance
+
+A pull request may be reviewed against its demonstrated impact without waiting
+for an unrelated aggregate prerequisite. This is a separate acceptance decision,
+not a full-suite pass, a change to branch protection, or release authorization.
+Use the existing `npm run verify:local -- --only <gate,...>` selector for selected
+gates. A successful subset remains `partial-pass`; unselected gates remain
+`not-selected`. Do not use `--skip` to turn a required failure into acceptance.
+
+Record the following together with the review:
+
+- Immutable base and head SHAs, the changed paths, and the dependency/runtime
+  impact assessment used to select coverage. Include shared dependencies and
+  affected consumers, not just the names of edited files.
+- The relevant regression tests and integration paths, exact commands, exit
+  codes, and retained logs. Link the local runner manifest and summary for each
+  selected-gate run; identify separately executed tests as such.
+- Every unselected aggregate gate, why its coverage is unrelated or which
+  relevant tests cover the affected path separately, and any known failure or
+  missing prerequisite. A narrower test is not a pass for the aggregate gate.
+- The independent review outcome, remaining work and who owns it, and the
+  explicit scope of the acceptance decision. Distinguish PASS, FAIL, blocked,
+  not-run and not-selected; do not infer success from an absent result.
+
+Do not exclude a failing check merely because it is inconvenient. A failure in
+changed code, a shared dependency, or an affected consumer must be resolved or
+explicitly addressed in review; uncertainty about impact is not evidence that
+it is unrelated. An unrelated prerequisite can be tracked independently while
+relevant verification proceeds. Preserve its original blocked/failure evidence.
+
+Reassess changed paths, dependencies and evidence whenever the candidate HEAD
+or integration base changes. Earlier results remain evidence only for the
+recorded revision; record any justified reuse rather than relabeling old runs.
+
+Full verification and release requirements are unchanged. A scoped acceptance
+does not complete `verify:local` or `verify:suite`, waive required release gates,
+or change oracle identity pins. In particular, inability to reproduce a pinned
+oracle is not permission to substitute a different binary or report its gate
+as passing. Keep the full/release status separate from the PR-scoped decision.
+
 ## Hosted-only behavior
 
 The local flow never runs the GitHub-hosted setup steps, the Pages artifact
