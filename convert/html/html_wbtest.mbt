@@ -12,12 +12,113 @@ test "HTML article becomes reader pages" {
   let result = convert(data)
   assert_eq(result.pages > 0, true)
   let doc = @core.open_single(result.bdf)
-  let index = @core.decode_text_index(doc.part(doc.manifest.views[0].text_index.unwrap()))
+  let index = @core.decode_text_index(
+    doc.part(doc.manifest.views[0].text_index.unwrap()),
+  )
   let mut text = ""
   for run in index {
     text += run.text
   }
-  for want in ["How Canvas Documents Load Quickly", "Canvas", "Subscribe"] {
+  for want in ["How Canvas Documents Load Quickly", "Canvas"] {
     assert_eq(text.contains(want), true)
   }
+}
+
+///|
+test "article modes preserve short notes and explicit whole-document requests" {
+  let data = html_test_fixture(html_article_fixture)
+  let source = @utf8.decode_lossy(data[:])
+  let (selected, extracted) = article_source(source, "auto")
+  assert_true(extracted)
+  assert_true(selected.contains("How Canvas Documents Load Quickly"))
+  assert_false(selected.contains("Advertisement"))
+  assert_false(selected.contains("Privacy"))
+  let (whole, extracted) = article_source(source, "none")
+  assert_eq(whole, source)
+  assert_false(extracted)
+  let short = "<html><body><nav>Home</nav><p>Hello.</p></body></html>"
+  assert_eq(article_source(short, "auto"), (short, false))
+  let forced = convert(@utf8.encode(short), extract="article")
+  assert_true(
+    forced.warnings.contains(
+      "HTML: no article found; the whole document is kept",
+    ),
+  )
+  let rejected = try {
+    ignore(convert(b"<p>x", extract="bogus"))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+}
+
+///|
+test "article selection handles quoted delimiters raw text unicode and noise" {
+  let prose = "日本語の長い文章。".repeat(30)
+  let source = "<html><head><title>Original</title><script>let x = '<article>fake</article>';</script></head><body class='page'><nav>Menu</nav><article data-x='a > b'><h1>Title</h1><p>" +
+    prose +
+    "</p><aside>Advertisement</aside><p>End.</p></article><footer>Privacy</footer></body></html>"
+  let (selected, extracted) = article_source(source, "auto")
+  assert_true(extracted)
+  assert_true(selected.contains(prose))
+  assert_true(selected.contains("Original"))
+  assert_true(selected.contains("class='page'"))
+  assert_false(selected.contains("Advertisement"))
+  assert_false(selected.contains("Privacy"))
+  assert_true(selected.contains("End."))
+}
+
+///|
+test "article selection rejects navigation pages and excessive nesting" {
+  let links = "<a href='/'>navigation link words repeated many times</a>".repeat(
+    20,
+  )
+  let source = "<body><main><p>" + links + "</p></main></body>"
+  assert_eq(article_source(source, "auto"), (source, false))
+  let deep = "<div>".repeat(520) +
+    "<article><p>" +
+    "Long text. ".repeat(40) +
+    "</p></article>" +
+    "</div>".repeat(520)
+  assert_eq(article_source(deep, "auto"), (deep, false))
+}
+
+///|
+test "article subsection score keeps introduction and later sections" {
+  let source = "<body><article><h1>Title</h1><p>Introduction</p><section>" +
+    ("<p>" + "Long content. ".repeat(30) + "</p>").repeat(12) +
+    "</section><p>Conclusion</p></article></body>"
+  let (selected, extracted) = article_source(source, "auto")
+  assert_true(extracted)
+  assert_true(selected.contains("Introduction"))
+  assert_true(selected.contains("Conclusion"))
+}
+
+///|
+test "source spans preserve non-BMP text and omitted paragraph ends" {
+  let source = "<body><aside>discard</aside><article><p>" +
+    "😀日本語".repeat(50) +
+    "<p>Second paragraph</article><footer>discard</footer></body>"
+  let (selected, extracted) = article_source(source, "auto")
+  assert_true(extracted)
+  assert_true(selected.contains("😀日本語".repeat(50)))
+  assert_true(selected.contains("Second paragraph"))
+  assert_false(selected.contains("discard"))
+}
+
+///|
+test "raw-text fake article and comment cannot win selection" {
+  let source = "<body><script><article><p>" +
+    "Fake text. ".repeat(100) +
+    "</p></article></script><!-- <article>" +
+    "Comment. ".repeat(100) +
+    "</article> --><article><p>" +
+    "Real text. ".repeat(30) +
+    "</p></article></body>"
+  let (selected, extracted) = article_source(source, "auto")
+  assert_true(extracted)
+  assert_false(selected.contains("Fake text"))
+  assert_false(selected.contains("Comment."))
+  assert_true(selected.contains("Real text"))
 }

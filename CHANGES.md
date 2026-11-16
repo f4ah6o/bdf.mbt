@@ -4,6 +4,12 @@
 
 ### Added
 
+- HTML conversion selects article content in `extract="auto"` mode, with
+  `article` to request extraction and `none` to retain the complete document.
+  Short or uncertain documents fall back to the original content. The shared
+  `reader_document` API continues to retain full chapters for existing callers.
+  This is conservative article selection, not full HTML5/Readability parity.
+
 - `render.extract_text_with_baselines` returns legacy text content and a
   parallel array marking the currently supported top-baseline runs.
 - `segment.plan` validates requested and previously held page ranges and

@@ -10,24 +10,32 @@ pub(all) struct HtmlResult {
   pages : Int32
   summary : String
   warnings : Array[String]
+  extracted : Bool
 }
 
 ///|
 /// Detect an HTML document or a web archive from its opening bytes.
 pub fn detect(data : Bytes) -> Bool {
-  let head = @utf8.decode_lossy(data[:data.length().min(2048)], ignore_bom=true)
-    .to_lower()
-  head.contains("<html") || head.contains("<!doctype html") ||
-  head.contains("<body") || head.contains("<meta charset")
+  let head = @utf8.decode_lossy(data[:data.length().min(2048)], ignore_bom=true).to_lower()
+  head.contains("<html") ||
+  head.contains("<!doctype html") ||
+  head.contains("<body") ||
+  head.contains("<meta charset")
 }
 
 ///|
 fn html_entity(text : String) -> String {
   let mut out = text
-  for (entity, replacement) in [
-    ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
-    ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " "),
-  ] {
+  for
+    (entity, replacement) in [
+      ("&amp;", "&"),
+      ("&lt;", "<"),
+      ("&gt;", ">"),
+      ("&quot;", "\""),
+      ("&#39;", "'"),
+      ("&apos;", "'"),
+      ("&nbsp;", " "),
+    ] {
     out = out.replace(old=entity, new=replacement)
   }
   out
@@ -81,7 +89,12 @@ fn html_trim_start(text : String) -> String {
   let chars = text.to_array()
   let mut i = 0
   while i < chars.length() &&
-    (chars[i] == ' ' || chars[i] == '\t' || chars[i] == '\n' || chars[i] == '\r') {
+        (
+          chars[i] == ' ' ||
+          chars[i] == '\t' ||
+          chars[i] == '\n' ||
+          chars[i] == '\r'
+        ) {
     i += 1
   }
   String::from_array(chars[i:]).to_string()
@@ -92,8 +105,12 @@ fn html_trim_end(text : String) -> String {
   let chars = text.to_array()
   let mut i = chars.length()
   while i > 0 &&
-    (chars[i - 1] == ' ' || chars[i - 1] == '\t' ||
-     chars[i - 1] == '\n' || chars[i - 1] == '\r') {
+        (
+          chars[i - 1] == ' ' ||
+          chars[i - 1] == '\t' ||
+          chars[i - 1] == '\n' ||
+          chars[i - 1] == '\r'
+        ) {
     i -= 1
   }
   String::from_array(chars[:i]).to_string()
@@ -128,8 +145,7 @@ fn css_strip_comments(css : String) -> String {
   while i < chars.length() {
     if i + 1 < chars.length() && chars[i] == '/' && chars[i + 1] == '*' {
       i += 2
-      while i + 1 < chars.length() &&
-        !(chars[i] == '*' && chars[i + 1] == '/') {
+      while i + 1 < chars.length() && !(chars[i] == '*' && chars[i + 1] == '/') {
         i += 1
       }
       i += 2
@@ -164,14 +180,17 @@ fn css_parse_decl(css : String) -> Map[String, String] {
 fn css_parse_compound(text : String) -> CssCompound {
   let chars = text.to_array()
   let mut i = 0
-  while i < chars.length() &&
-    (chars[i] == ' ' || chars[i] == '\t') {
+  while i < chars.length() && (chars[i] == ' ' || chars[i] == '\t') {
     i += 1
   }
   let start = i
   while i < chars.length() &&
-    chars[i] != '.' && chars[i] != '#' && chars[i] != ':' &&
-    chars[i] != '[' && chars[i] != ' ' && chars[i] != '\t' {
+        chars[i] != '.' &&
+        chars[i] != '#' &&
+        chars[i] != ':' &&
+        chars[i] != '[' &&
+        chars[i] != ' ' &&
+        chars[i] != '\t' {
     i += 1
   }
   let tag = if chars[start] == '*' {
@@ -187,9 +206,13 @@ fn css_parse_compound(text : String) -> CssCompound {
       let kind = c
       i += 1
       let s = i
-      while i < chars.length() && chars[i] != '.' && chars[i] != '#' &&
-        chars[i] != ':' && chars[i] != '[' && chars[i] != ' ' &&
-        chars[i] != '\t' {
+      while i < chars.length() &&
+            chars[i] != '.' &&
+            chars[i] != '#' &&
+            chars[i] != ':' &&
+            chars[i] != '[' &&
+            chars[i] != ' ' &&
+            chars[i] != '\t' {
         i += 1
       }
       let value = String::from_array(chars[s:i]).to_string()
@@ -207,7 +230,7 @@ fn css_parse_compound(text : String) -> CssCompound {
       i += 1
     }
   }
-  { tag, classes, id }
+  { tag, classes, id, }
 }
 
 ///|
@@ -266,7 +289,7 @@ fn css_parse(css : String) -> Array[CssRule] {
         }
       }
       if !selectors.is_empty() {
-        rules.push({ selectors, decls: css_parse_decl(body) })
+        rules.push({ selectors, decls: css_parse_decl(body), })
       }
     }
     pos = end
@@ -289,7 +312,10 @@ fn css_selector_match(
   if compounds.is_empty() || stack.is_empty() {
     return false
   }
-  if !css_compound_match(compounds[compounds.length() - 1], stack[stack.length() - 1]) {
+  if !css_compound_match(
+      compounds[compounds.length() - 1],
+      stack[stack.length() - 1],
+    ) {
     return false
   }
   let mut si = compounds.length() - 2
@@ -307,9 +333,20 @@ fn css_selector_match(
 }
 
 ///|
-fn css_elem_decls(elem_tag : String, elem_id : String, elem_classes : Array[String], rules : Array[CssRule], stack : Array[HtmlElem]) -> Map[String, String] {
+fn css_elem_decls(
+  elem_tag : String,
+  elem_id : String,
+  elem_classes : Array[String],
+  rules : Array[CssRule],
+  stack : Array[HtmlElem],
+) -> Map[String, String] {
   let decls : Map[String, String] = Map([])
-  let elem : HtmlElem = { tag: elem_tag, id: elem_id, classes: elem_classes, decls }
+  let elem : HtmlElem = {
+    tag: elem_tag,
+    id: elem_id,
+    classes: elem_classes,
+    decls,
+  }
   let trial = stack.copy()
   trial.push(elem)
   for rule in rules {
@@ -335,17 +372,18 @@ fn html_attr(tag_text : String, name : String) -> String {
         let found = pos + rel
         let after = found + name.length()
         // ensure boundary: preceded by space and followed by =
-        let before_ok = found == 0 || tag_text[found - 1] == ' ' ||
+        let before_ok = found == 0 ||
+          tag_text[found - 1] == ' ' ||
           tag_text[found - 1] == '\t'
         let mut p = after
         while p < tag_text.length() &&
-          (tag_text[p] == ' ' || tag_text[p] == '\t') {
+              (tag_text[p] == ' ' || tag_text[p] == '\t') {
           p += 1
         }
         if before_ok && p < tag_text.length() && tag_text[p] == '=' {
           p += 1
           while p < tag_text.length() &&
-            (tag_text[p] == ' ' || tag_text[p] == '\t') {
+                (tag_text[p] == ' ' || tag_text[p] == '\t') {
             p += 1
           }
           if p < tag_text.length() &&
@@ -430,11 +468,10 @@ fn html_is_tcy(stack : Array[HtmlElem]) -> Bool {
 ///|
 fn html_is_emphasis(stack : Array[HtmlElem]) -> Bool {
   let (prop, value) = stack_prop(stack, [
-    "text-emphasis-style", "text-emphasis", "-webkit-text-emphasis-style",
-    "-webkit-text-emphasis", "-epub-text-emphasis-style",
+    "text-emphasis-style", "text-emphasis", "-webkit-text-emphasis-style", "-webkit-text-emphasis",
+    "-epub-text-emphasis-style",
   ])
-  prop != "" && value != "" && value != "normal" &&
-  !value.has_prefix("none")
+  prop != "" && value != "" && value != "normal" && !value.has_prefix("none")
 }
 
 ///|
@@ -461,8 +498,8 @@ fn html_blocks(
   let title = StringBuilder()
   let pending = StringBuilder()
   let void_tags = [
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
-    "meta", "param", "source", "track", "wbr",
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+    "source", "track", "wbr",
   ]
   let runs : Array[@reader.ReaderRun] = []
   let mut kind = 0 // 0 paragraph, 1 heading, 2 list, 3 code, 4 quote
@@ -487,18 +524,12 @@ fn html_blocks(
     let emphasis = html_is_emphasis(stack)
     if !runs.is_empty() {
       let last = runs[runs.length() - 1]
-      if last.upright == upright && last.tcy == tcy &&
-        last.emphasis == emphasis {
+      if last.upright == upright && last.tcy == tcy && last.emphasis == emphasis {
         last.text = last.text + value
         return
       }
     }
-    runs.push({
-      text: value,
-      upright,
-      tcy,
-      emphasis,
-    })
+    runs.push({ text: value, upright, tcy, emphasis, })
   }
   let flush = fn() -> Unit {
     emit_pending()
@@ -509,7 +540,7 @@ fn html_blocks(
     for run in runs {
       let value = html_run_clean(run.text, in_pre)
       if value != "" {
-        cleaned.push({ ..run, text: value })
+        cleaned.push({ ..run, text: value, })
       }
     }
     runs.clear()
@@ -545,12 +576,17 @@ fn html_blocks(
       if end >= chars.length() {
         break
       }
-      let tag_text = String::from_array(chars[i + 1:end]).to_lower().trim().to_string()
+      let tag_text = String::from_array(chars[i + 1:end])
+        .to_lower()
+        .trim()
+        .to_string()
       let closing = tag_text.has_prefix("/")
       let self_closing = tag_text.has_suffix("/")
       let mut name_end = if closing { 1 } else { 0 }
-      while name_end < tag_text.length() && tag_text[name_end] != ' ' &&
-        tag_text[name_end] != '\t' && tag_text[name_end] != '/' {
+      while name_end < tag_text.length() &&
+            tag_text[name_end] != ' ' &&
+            tag_text[name_end] != '\t' &&
+            tag_text[name_end] != '/' {
         name_end += 1
       }
       let name = tag_text[if closing { 1 } else { 0 }:name_end].to_owned()
@@ -566,7 +602,7 @@ fn html_blocks(
         // script/style content is not reader markup
       } else if name == "title" {
         in_title = !closing
-      } else if closing && name == "rt" || closing && name == "rp" {
+      } else if (closing && name == "rt") || (closing && name == "rp") {
         if rt_depth > 0 {
           rt_depth -= 1
         }
@@ -596,15 +632,14 @@ fn html_blocks(
         emit_pending()
         let alt = html_attr(tag_text, "alt")
         if alt != "" {
-          runs.push({
-            text: alt,
-            upright: true,
-            tcy: false,
-            emphasis: false,
-          })
+          runs.push({ text: alt, upright: true, tcy: false, emphasis: false, })
         }
-      } else if name == "h1" || name == "h2" || name == "h3" || name == "h4" ||
-        name == "h5" || name == "h6" {
+      } else if name == "h1" ||
+        name == "h2" ||
+        name == "h3" ||
+        name == "h4" ||
+        name == "h5" ||
+        name == "h6" {
         flush()
         emit_pending()
         level = name[1].to_int() - '0'.to_int()
@@ -613,7 +648,10 @@ fn html_blocks(
         if align >= 0 {
           pending_align = align
         }
-      } else if name == "p" || name == "div" || name == "tr" || name == "section" ||
+      } else if name == "p" ||
+        name == "div" ||
+        name == "tr" ||
+        name == "section" ||
         name == "article" {
         flush()
         kind = 0
@@ -655,10 +693,20 @@ fn html_blocks(
               break
             }
           }
-          if (name == "p" || name == "div" || name == "li" ||
-            name == "h1" || name == "h2" || name == "h3" ||
-            name == "h4" || name == "h5" || name == "h6" ||
-            name == "blockquote" || name == "tr") && !doc_mode_seen {
+          if (
+              name == "p" ||
+              name == "div" ||
+              name == "li" ||
+              name == "h1" ||
+              name == "h2" ||
+              name == "h3" ||
+              name == "h4" ||
+              name == "h5" ||
+              name == "h6" ||
+              name == "blockquote" ||
+              name == "tr"
+            ) &&
+            !doc_mode_seen {
             // no-op; mode checked on open
           }
         } else if !self_closing {
@@ -672,16 +720,14 @@ fn html_blocks(
               if mode == "vertical-rl" || mode == "tb-rl" || mode == "tb" {
                 doc_vertical = true
               } else if mode == "vertical-lr" || mode == "tb-lr" {
-                warnings.push(
-                  "HTML: vertical-lr text is laid out horizontally",
-                )
+                warnings.push("HTML: vertical-lr text is laid out horizontally")
               }
             }
           }
           let classes = html_classes(tag_text)
           let id = html_attr(tag_text, "id")
           let decls = css_elem_decls(name, id, classes, rules, stack)
-          stack.push({ tag: name, id, classes, decls })
+          stack.push({ tag: name, id, classes, decls, })
         }
       }
       if skip == 2 && !closing && name != "style" {
@@ -748,7 +794,7 @@ pub fn reader_document(
   let all_css = css + html_style_texts(source)
   let (document_title, blocks, vertical) = html_blocks(source, all_css, [])
   let title = if title != "" { title } else { document_title }
-  { title, blocks, vertical }
+  { title, blocks, vertical, }
 }
 
 ///|
@@ -756,9 +802,23 @@ pub fn reader_document(
 pub fn convert(
   data : Bytes,
   title~ : String = "",
+  extract~ : String = "auto",
 ) -> HtmlResult raise HtmlError {
+  if !["auto", "article", "none", ""].contains(extract) {
+    raise HtmlInvalid("unknown extraction mode (want auto, article or none)")
+  }
   let warnings : Array[String] = []
-  let document = reader_document(data, title~)
+  let source = @utf8.decode_lossy(data[:], ignore_bom=true)
+  let mode = if extract == "" { "auto" } else { extract }
+  let (selected, extracted) = article_source(source, mode)
+  if mode == "article" && !extracted {
+    warnings.push("HTML: no article found; the whole document is kept")
+  }
+  let document = reader_document(
+    @utf8.encode(selected),
+    title~,
+    css=if extracted { html_style_texts(source) } else { "" },
+  )
   let title = document.title
   let meta : Map[String, Json] = {
     "source": Json::string("html"),
@@ -794,10 +854,5 @@ pub fn convert(
     _ => raise HtmlInvalid("HTML document could not be written")
   }
   let count = layout.pages.length()
-  {
-    bdf,
-    pages: count,
-    summary: "\{count} page(s)",
-    warnings,
-  }
+  { bdf, pages: count, summary: "\{count} page(s)", warnings, extracted, }
 }
