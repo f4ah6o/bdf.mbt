@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- HTML conversion decodes supported character references exactly once in text,
+  titles and image alternative text, preserving escaped references as literal text.
+
 ### Added
 
 - `render.extract_text_with_baselines` returns legacy text content and a
