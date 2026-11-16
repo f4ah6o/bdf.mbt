@@ -122,3 +122,30 @@ test "raw-text fake article and comment cannot win selection" {
   assert_false(selected.contains("Comment."))
   assert_true(selected.contains("Real text"))
 }
+
+///|
+test "ambiguous sibling sections keep all substantial prose" {
+  let section = "<section><p>" +
+    "Substantial section prose. ".repeat(20) +
+    "</p></section>"
+  let source = "<body><div>" + section.repeat(4) + "</div></body>"
+  let (selected, _) = article_source(source, "auto")
+  assert_eq(
+    selected.split("Substantial section prose.").length(),
+    source.split("Substantial section prose.").length(),
+  )
+}
+
+///|
+test "negative hints use words and invisible articles cannot win" {
+  let prose = "Important text. ".repeat(30)
+  let source = "<body><article style='display: none'><p>" +
+    "Hidden text. ".repeat(100) +
+    "</p></article><article class='naval-history commentary'><p>" +
+    prose +
+    "</p></article></body>"
+  let (selected, extracted) = article_source(source, "auto")
+  assert_true(extracted)
+  assert_true(selected.contains(prose))
+  assert_false(selected.contains("Hidden text"))
+}

@@ -156,18 +156,32 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       let parent = stack[stack.length() - 1]
       let attrs = token.to_lower()
       let hint = html_attr(attrs, "class") + " " + html_attr(attrs, "id")
-      let positive = ["article", "content", "entry", "post", "story", "main"].any(fn(
-          s,
-        ) {
-          hint.contains(s)
-        },
-      )
-      let negative = [
-        "comment", "sidebar", "advert", "social", "related", "menu", "nav", "footer",
-      ].any(fn(s) { hint.contains(s) })
+      let words = hint
+        .replace(old="-", new=" ")
+        .replace(old="_", new=" ")
+        .split(" ")
+      let positive = words.any(fn(s) {
+        ["article", "content", "entry", "post", "story", "main"].contains(
+          s.to_string(),
+        )
+      })
+      let negative = words.any(fn(s) {
+        [
+          "comment", "comments", "sidebar", "advert", "advertisement", "social",
+          "related", "menu", "nav", "footer", "ad", "ads",
+        ].contains(s.to_string())
+      })
+      let style = html_attr(attrs, "style")
+        .replace(old=" ", new="")
+        .replace(old="\t", new="")
+        .replace(old="\n", new="")
+      // Hidden MathML can be the accessible alternative to a visual formula.
+      let hidden = !hint.contains("mwe-math") &&
+        (style.contains("display:none") || style.contains("visibility:hidden"))
       let excluded = nodes[parent].excluded ||
         article_excluded(tag, attrs) ||
-        negative
+        negative ||
+        hidden
       let score = if tag == "article" {
         25.0
       } else if tag == "main" {
@@ -271,6 +285,18 @@ fn article_source(source : String, mode : String) -> (String, Bool) {
       best = enclosing
     }
     enclosing = nodes[enclosing].parent
+  }
+  // Keep ambiguous documents rather than discard another substantial section.
+  if nodes[best].tag != "article" {
+    for node in nodes {
+      if node.tag == "p" &&
+        !node.excluded &&
+        node.text >= 140 &&
+        (node.start < nodes[best].start || node.start >= nodes[best].end) &&
+        node.links * 2 < node.text {
+        return (source, false)
+      }
+    }
   }
   let ancestors : Array[Int32] = []
   let mut p = nodes[best].parent
