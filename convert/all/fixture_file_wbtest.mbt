@@ -86,5 +86,7 @@ test "実ファイルの HTML を名前から検出して変換する" {
   }
   assert_eq(pages, 2)
   assert_true(text.length() > 1000)
-  expect_contains(text, "Tech", "article.html")
+  expect_contains(text, "How Canvas Documents Load Quickly", "article.html")
+  assert_false(text.contains("Advertisement"))
+  assert_false(text.contains("Privacy"))
 }

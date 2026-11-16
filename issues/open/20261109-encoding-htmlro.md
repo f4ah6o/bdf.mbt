@@ -1,40 +1,40 @@
-# encoding/htmlro の移植: HTML リーダーモード
+# encoding/htmlro の移植: HTML トークナイザー・ツリーパーサー
 
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-16
 Branch: feat/20261109-encoding-htmlro
 
 ## 概要
 
-上流 `encoding/htmlro`（5,278 行）を移植し、HTML からリーダーモードのブロックモデルを抽出する。
+固定上流 `encoding/htmlro` の読み取り専用 HTML トークナイザー・ツリーパーサーとの互換性を整備する。
 
 ## 背景
 
-`convert/html` は既にリーダーモードのブロックモデルを持つが、上流の `encoding/htmlro` は Readability 相当の抽出を含む。`convert/reader` がブロックモデルを提供する。
+[固定上流 README](https://github.com/shibukawa/bdf/blob/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/encoding/htmlro/README.md) は読み取り専用 HTML tokenizer / tree parser と値の参照復号を説明している。Readability 本文抽出器という旧記載は誤り。`convert/reader` の描画用ブロックモデルとは異なる責務である。
 
 ## 問題
 
-HTML から本文を抽出する経路が `convert/html` の簡易版に限られる。
+現 `convert/html` の簡易タグ・属性処理と上流 tokenizer / tree parser の互換性が未検証。
 
 ## 目標
 
-`encoding/htmlro` 相当の API が HTML から本文ブロックを返す。
+上流に対応するトークン、属性値、ツリーの契約を確認し、必要な HTML 読み取り機能を提供する。
 
 ## 対象外
 
-CSS レイアウト。完全な Readability 互換。
+CSS レイアウト、Readability による本文選定、既定の全文変換を記事だけへ変更すること。
 
 ## 提案する方針
 
-`convert/reader` のブロックモデルを出力先にする。抽出規則を上流から移植する。5,278 行あるため、抽出、スコアリング、ブロック変換の 3 段に分けて進める。
+上流の tokenizer、値の復号、tree parser を独立して照合する。まず既存 HTML 変換の参照復号を修正し、完全な名前付き参照・数値参照、トークン境界、HTML ツリー構築は後続とする。既存の全文変換とブロック描画は維持し、薄い別名パッケージだけで移植完了としない。
 
 ## 受け入れ条件
 
 - [ ] `encoding/htmlro` パッケージが存在する
-- [ ] 上流 fixture（`html/math.html` を含む）で本文が抽出される
-- [ ] `convert/html` が新しい抽出器を使う
+- [ ] 上流 fixture のトークン・属性値・ツリー構造を照合する
+- [ ] `convert/html` の既存契約を維持した統合と回帰検証を行う
 - [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
 ## テスト計画
@@ -55,3 +55,12 @@ CSS レイアウト。完全な Readability 互換。
 ## 注記
 
 上流の行数は 5,278。`convert/reader` の既存ブロックモデルを再利用できるか最初に確認する。
+
+## 2026-11-16: 既存参照復号の限定修正
+
+- `convert/html` が現在対応する7種類の参照を入力から一度だけ復号する。`&amp;lt;` は `&lt;` に留め、繰り返し出現も処理する。タイトル・本文run・画像altを検証し、altの属性処理とrun処理による二重復号も避ける。未知参照はそのまま保持する。
+- 完全なHTML5参照集合・一般数値参照・tokenizer/tree parser移植は未完。新規パッケージ追加や記事選択は行っておらず、このissueはopenのまま。
+
+## 関連課題
+
+記事選定は [HTML リーダーモードの記事抽出](../done/20261116-html-reader-extraction.md) で独立して扱う。この記事選定の追加は tokenizer / tree parser 移植完了を意味しない。

@@ -2,7 +2,23 @@
 
 ## Unreleased
 
+- HTML conversion decodes supported character references exactly once in text,
+  titles and image alternative text, preserving escaped references as literal text.
+- DOCX footnotes and endnotes now render numbered paragraphs with their list-level
+  font, size, weight and color in both page and scroll views, including table
+  cells. Notes retain their separate kind/ID and list counters follow first
+  reference order together with the document body. Formatted note heights are
+  reserved before short referring paragraphs are drawn.
+- DOCX run colors already stored as RGBA are no longer shifted a second time
+  during rendering, preserving the requested label and body colors.
+
 ### Added
+
+- HTML conversion selects article content in `extract="auto"` mode, with
+  `article` to request extraction and `none` to retain the complete document.
+  Short or uncertain documents fall back to the original content. The shared
+  `reader_document` API continues to retain full chapters for existing callers.
+  This is conservative article selection, not full HTML5/Readability parity.
 
 - `render.extract_text_with_baselines` returns legacy text content and a
   parallel array marking the currently supported top-baseline runs.

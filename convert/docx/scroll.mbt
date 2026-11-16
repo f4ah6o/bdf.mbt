@@ -334,87 +334,29 @@ fn docx_scroll_table_row(
 }
 
 ///|
-fn docx_scroll_note_lines(
+fn docx_scroll_note_blocks(
   document : DocxTextDocument,
-  width : Double,
-) -> Array[String] {
-  let note_ids : Array[String] = []
-  for id, _lines in document.footnotes {
-    note_ids.push(id)
-  }
-  for id, _lines in document.endnotes {
-    note_ids.push(id)
-  }
-  for i in 1..<note_ids.length() {
-    let mut j = i
-    while j > 0 {
-      let left = @string.parse_int(note_ids[j]) catch { _ => 0 }
-      let right = @string.parse_int(note_ids[j - 1]) catch { _ => 0 }
-      if left < right {
-        let tmp = note_ids[j]
-        note_ids[j] = note_ids[j - 1]
-        note_ids[j - 1] = tmp
-        j -= 1
-      } else {
-        break
-      }
-    }
-  }
-  let out : Array[String] = []
-  for id in note_ids {
-    let source = match document.footnotes.get(id) {
-      Some(value) => Some(value)
-      None => document.endnotes.get(id)
-    }
-    let note_lines = match source {
-      Some(value) => value
-      None => []
-    }
-    let mut first = true
-    for text in note_lines {
-      let prefix = if first { id + ". " } else { "" }
-      first = false
-      for wrapped in docx_wrap_note(prefix + text, width, 8.5) {
-        out.push(wrapped)
-      }
+) -> Array[DocxBlock] {
+  let out : Array[DocxBlock] = []
+  // Use the body traversal's referenced-note order, shared with numbering.
+  // Kind is part of the identity: footnotes and endnotes can share an ID.
+  for (kind, id) in document.note_order {
+    for block in docx_note_blocks(document, kind, id) {
+      out.push(block)
     }
   }
   out
 }
 
 ///|
-/// Lay the body text out once more as the page-free scroll view upstream
-/// produces: one column of the text width, cut into strips between lines.
-fn docx_render_scroll(
+fn docx_scroll_append_blocks(
+  lines : Array[DocxScrollLine],
   document : DocxTextDocument,
-  writer : @core.DocumentWriter,
-  docx_package : @ooxml.OoxmlPackage,
-) -> (Array[Json], Array[@core.IndexRun], Int32) raise {
-  let warnings : Array[String] = []
-  let mut body_width = 0.0
-  for section in document.sections {
-    let width = section.width - section.left - section.right
-    if width > body_width {
-      body_width = width
-    }
-  }
-  if body_width <= 0.0 {
-    body_width = 451.0
-  }
-  let pad = 36.0
-  let strip_width = body_width + pad * 2.0
-  let lines : Array[DocxScrollLine] = []
-  let blank_height = 12.0
-  lines.push({
-    items: [],
-    images: [],
-    height: pad,
-    width: body_width,
-    align: "left",
-    fills: [],
-    rules: [],
-  })
-  for block in document.blocks {
+  blocks : Array[DocxBlock],
+  body_width : Double,
+  pad : Double,
+) -> Unit {
+  for block in blocks {
     match block {
       DocxParaBlock(paragraph) => {
         let section = docx_section_at(document, paragraph.section_index)
@@ -433,7 +375,7 @@ fn docx_render_scroll(
         let mark_size = if paragraph.mark.size > 0.0 {
           paragraph.mark.size
         } else {
-          blank_height / 1.2
+          10.0
         }
         let layout = docx_layout_paragraph(
           paragraph.items,
@@ -487,8 +429,42 @@ fn docx_render_scroll(
       }
     }
   }
-  let note_lines = docx_scroll_note_lines(document, body_width)
-  if !note_lines.is_empty() {
+}
+
+///|
+/// Lay the body text out once more as the page-free scroll view upstream
+/// produces: one column of the text width, cut into strips between lines.
+fn docx_render_scroll(
+  document : DocxTextDocument,
+  writer : @core.DocumentWriter,
+  docx_package : @ooxml.OoxmlPackage,
+) -> (Array[Json], Array[@core.IndexRun], Int32) raise {
+  let warnings : Array[String] = []
+  let mut body_width = 0.0
+  for section in document.sections {
+    let width = section.width - section.left - section.right
+    if width > body_width {
+      body_width = width
+    }
+  }
+  if body_width <= 0.0 {
+    body_width = 451.0
+  }
+  let pad = 36.0
+  let strip_width = body_width + pad * 2.0
+  let lines : Array[DocxScrollLine] = []
+  lines.push({
+    items: [],
+    images: [],
+    height: pad,
+    width: body_width,
+    align: "left",
+    fills: [],
+    rules: [],
+  })
+  docx_scroll_append_blocks(lines, document, document.blocks, body_width, pad)
+  let note_blocks = docx_scroll_note_blocks(document)
+  if !note_blocks.is_empty() {
     lines.push({
       items: [],
       images: [],
@@ -498,41 +474,9 @@ fn docx_render_scroll(
       fills: [],
       rules: [],
     })
-    for text in note_lines {
-      lines.push({
-        items: [
-          {
-            kind: "text",
-            text,
-            link: "",
-            field_format: "",
-            language: "",
-            font: "sans-serif",
-            weight: 400,
-            style: 0,
-            size: 8.5,
-            color: 0x000000ffU,
-            rise: 0.0,
-            underline: "",
-            strike: false,
-              shadow: false,
-              emphasis: "",
-            x: pad,
-            advance: docx_text_width(text, 8.5),
-            shade: None,
-            border_width: 0.0,
-            border_color: None,
-          },
-        ],
-        images: [],
-        height: 10.2,
-        width: body_width,
-        align: "left",
-        fills: [],
-        rules: [],
-      })
-    }
+    docx_scroll_append_blocks(lines, document, note_blocks, body_width, pad)
   }
+
   lines.push({
     items: [],
     images: [],
