@@ -63,4 +63,4 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 
 ## 関連課題
 
-記事選定は [HTML リーダーモードの記事抽出](20261116-html-reader-extraction.md) で独立して扱う。この記事選定の追加は tokenizer / tree parser 移植完了を意味しない。
+記事選定は [HTML リーダーモードの記事抽出](../done/20261116-html-reader-extraction.md) で独立して扱う。この記事選定の追加は tokenizer / tree parser 移植完了を意味しない。

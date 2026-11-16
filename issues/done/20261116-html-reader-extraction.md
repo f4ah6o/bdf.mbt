@@ -1,6 +1,6 @@
 # HTML リーダーモードの記事抽出
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-16
 Updated: 2026-11-16
@@ -85,9 +85,12 @@ HTML5 tree construction 全体、Readabilityの完全互換、数学表現の正
 すべて成功し、3 ターゲットの check/build も成功した。
 独立 snapshot の JS 23 件も成功し、引用なし属性・全 HTML 空白・値内の偽属性・
 空の重複属性を含む再レビューで阻害事項は残らなかった。
-このブランチの受け入れ条件は満たした。main 統合前のため状態は open とし、
-統合時に done へ移動する。
+main #51 統合後の固定 `9c88646` でも retained の js 3505、wasm-gc 3420、native 3418 件がすべて成功し、3 ターゲットの check/build も成功した。
+[PR #53](https://github.com/f4ah6o/bdf.mbt/pull/53) は `acb8ffd0a113901890e5c6a359dbce13e1e7103f` として main に統合済み。
 
 ## 関連課題
 
-[encoding/htmlro tokenizer / tree parser](20261109-encoding-htmlro.md) は別責務として未完のまま維持する。main の参照一回復号修正も保持する。
+[encoding/htmlro tokenizer / tree parser](../open/20261109-encoding-htmlro.md) は別責務として未完のまま維持する。main の参照一回復号修正も保持する。
+
+## 注記
+- 2026-11-16: PR #53 を main にマージ済み。3 ターゲット検証と独立レビューを通過。tokenizer/parser は別の open 課題として維持。
