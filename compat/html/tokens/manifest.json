@@ -1,0 +1,18 @@
+{
+  "upstream": "a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22",
+  "source_sha256": {
+    "reader.go": "60b7383b8b2cd5ede02afea117d23e445976dd224b51178794c17ef5d7c906b1",
+    "scan.go": "82f7613a16bf9f3bdc0485962953d7a9e3e862e021c5b9fa1a806c1adf0d63ed",
+    "value.go": "5263df1c402b53062dead73203ae406fd670a18de0a1fe985093979b2ff322ba",
+    "entity.go": "a19558b5750b2bc12d79d63e26d27acbc7def2d618071b92fb40fe49c57d5599",
+    "table.go": "6577f5df522082ac2b4cf8106730d185f5cb72fa76b20e1a2014035074c6ce10",
+    "tokentests_test.go": "528ee89158464b7f477755acb79ef9203f85e661f08d6fd261a7e472fcd6abc8",
+    "reader_test.go": "07ac7379cda86b027166a4e5e4f27c9a39f05a577d9c42117bcd5c5bdb448207",
+    "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+  },
+  "cases": 529,
+  "phases": 910,
+  "next_calls": 4248,
+  "fixtures_sha256": "debf023f34fa6df20af1a2174c3f49dc058669b450a811ea55e068f43b3f72e3",
+  "moonbit_sha256": "08c80857df81471a9e208c927ab5c20dd7baeaf0a7e0b386268d5ea41bdf4d61"
+}
