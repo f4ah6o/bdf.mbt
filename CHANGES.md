@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- DOCX conversion preserves word separation when a space falls just beyond a
+  line boundary, instead of joining the surrounding words on the next line.
+
 - PPTX text emits list and list-item structure for bullets and numbering,
   including nested levels, without changing their visual layout.
 
