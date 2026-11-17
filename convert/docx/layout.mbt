@@ -245,6 +245,7 @@ fn docx_layout_paragraph(
       size,
       color: docx_run_color(item.props),
       rise,
+      scale: item.props.scale,
       underline: item.props.underline,
       strike: (item.props.toggles & 16) != 0 ||
         (item.props.toggles & 32) != 0,
@@ -330,6 +331,7 @@ fn docx_layout_paragraph(
                 size: item.props.size,
                 color: 0x000000ffU,
                 rise: 0.0,
+                scale: 1.0,
                 underline: "",
                 strike: false,
                 shadow: false,
@@ -401,6 +403,7 @@ fn docx_layout_paragraph(
               size,
               color: docx_run_color(item.props),
               rise: 0.0,
+              scale: 1.0,
               underline: "",
               strike: false,
               shadow: false,
@@ -532,6 +535,7 @@ fn docx_layout_paragraph(
             size,
             color: 0x000000ffU,
             rise: 0.0,
+            scale: 1.0,
             underline: "",
             strike: false,
             shadow: false,
@@ -561,6 +565,7 @@ fn docx_layout_paragraph(
             size,
             color: 0x000000ffU,
             rise: 0.0,
+            scale: 1.0,
             underline: "",
             strike: false,
             shadow: false,
@@ -588,6 +593,7 @@ fn docx_layout_paragraph(
           size: 10.0,
           color: 0x000000ffU,
           rise: 0.0,
+          scale: 1.0,
           underline: "",
           strike: false,
           shadow: false,
@@ -617,6 +623,7 @@ fn docx_layout_paragraph(
           size,
           color: docx_run_color(item.props),
           rise: 0.0,
+          scale: 1.0,
           underline: "",
           strike: false,
           shadow: false,
@@ -649,7 +656,7 @@ fn docx_layout_paragraph(
           }
           let small = item.small_caps && c >= 'a' && c <= 'z'
           let char_size = if small { size * 0.8 } else { size }
-          let advance = docx_char_width(c, char_size) + item.props.spacing
+          let advance = docx_char_width(c, char_size) * item.props.scale + item.props.spacing
           if line_x + advance > right && line_started {
             if c == ' ' {
               // Remember the invisible word boundary. Do not backtrack
@@ -758,6 +765,7 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         last.color == item.color &&
         last.link == item.link &&
         last.rise == item.rise &&
+        last.scale == item.scale &&
         last.shade == item.shade &&
         last.border_width == item.border_width &&
         last.border_color == item.border_color &&
@@ -783,7 +791,7 @@ fn docx_tab_run_width(text : String, props : DocxRunProps) -> Double {
   let size = if props.size > 0.0 { props.size } else { 10.0 }
   let mut width = 0.0
   for c in text.iter() {
-    width += docx_char_width(c, size) + props.spacing
+    width += docx_char_width(c, size) * props.scale + props.spacing
   }
   width
 }
