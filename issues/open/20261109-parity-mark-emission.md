@@ -73,3 +73,9 @@ MARK は出力の広い範囲に影響する。ケース単位で退行を確認
 複数段落の title / ctrTitle で、先頭だけでなく各段落に HEADING を出力する。
 上流 drawingml/layout.go の段落開始処理と同じく、箇条書きより見出しを優先する。
 通常テキストボックスと空段落を回帰対象に含める。明示 a:br の扱い変更と他形式の残差は対象外で、この issue は open を維持する。
+
+## 2026-11-17: PPTX explicit breaks
+
+a:br を自動折返しの LINE と区別し、通常段落と list item 継続には PARAGRAPH、title / ctrTitle には HEADING を出力する。
+先頭・連続・末尾 break の境界も保持する。末尾 break 後の空行を既存レイアウトが省略する点は変更せず、描画不変のまま意味境界のみ補う。
+上流の空行高さ・垂直配置とのレイアウト差や他形式は別課題で、issue は open を維持する。

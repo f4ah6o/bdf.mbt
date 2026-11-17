@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX explicit line breaks preserve paragraph or title-heading boundaries
+  instead of being reported as automatic wrapping; slide drawing is unchanged.
+
 - DOCX right, center and decimal tabs account for run letter spacing; decimal
   tabs stop at the decimal character in character-based text runs.
 

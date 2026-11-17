@@ -453,7 +453,7 @@ fn pptx_layout_paragraph(
       end += 1
     }
     let mut line_end = end
-    let mut wrap : Byte = 1
+    let mut wrap : Byte = if hard { 0 } else { 1 }
     if !hard && end < chars.length() && last_break > segment_start {
       line_end = last_break
       wrap = last_break_wrap
@@ -864,7 +864,11 @@ fn pptx_draw_shape_text(
     let mut previous_wrap : Byte = 1
     for line in paragraph.lines {
       if !first_line {
-        object.mark(previous_wrap, "")
+        if previous_wrap == 0 && heading {
+          object.mark(6, "1")
+        } else {
+          object.mark(previous_wrap, "")
+        }
       }
       previous_wrap = line.wrap
       first_line = false
@@ -905,6 +909,11 @@ fn pptx_draw_shape_text(
         )
       }
       line_y += line.height
+    }
+    // A trailing explicit break has a semantic boundary even though the
+    // existing layout omits its final empty line. Keep drawing unchanged.
+    if previous_wrap == 0 {
+      if heading { object.mark(6, "1") } else { object.mark(0, "") }
     }
     line_y += paragraph.space_after
   }
