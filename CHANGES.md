@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- PDF conversion respects font embedding permissions: restricted and bitmap-only
+  fonts use system fallback, while permitted no-subsetting fonts retain every
+  glyph. Repeated uses do not repeat the permission warnings.
+
 - PDF text extraction honors inline and named ActualText replacements across
   horizontal and vertical text runs, including nested and empty replacements,
   without changing the displayed glyphs. Nested optional-content markers no

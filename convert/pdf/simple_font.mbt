@@ -19,6 +19,7 @@ priv struct PdfSimpleFont {
   collection : String
   embedded : Bytes?
   fallback : Bool
+  permission_warning : String?
   type3 : Bool
   char_procs : PdfObject
   font_matrix : (Double, Double, Double, Double, Double, Double)
@@ -386,6 +387,16 @@ fn PdfFile::simple_font(
       None
     }
   }
+  let base_name = match self.page_deref(pdf_dict_get(dict, b"BaseFont")) {
+    PdfName(value) => @utf8.decode_lossy(value[:])
+    _ => ""
+  }
+  let mut permission_warning : String? = None
+  if embedded is Some(data) {
+    let (allowed, warning) = pdf_font_permission(data, base_name)
+    permission_warning = warning
+    if !allowed { embedded = None }
+  }
   // Chrome rejects some TrueType programs a PDF ships as they are (the point
   // flags of their glyph data); rewriting the face through the shared sfnt
   // writer produces a program Canvas 2D accepts.
@@ -414,10 +425,6 @@ fn PdfFile::simple_font(
         }
       }
     None => ()
-  }
-  let base_name = match self.page_deref(pdf_dict_get(dict, b"BaseFont")) {
-    PdfName(value) => @utf8.decode_lossy(value[:])
-    _ => ""
   }
   let raw_name = @utf8.encode(base_name)
   let mut earlier_plus = false
@@ -562,6 +569,7 @@ fn PdfFile::simple_font(
     collection,
     embedded,
     fallback,
+    permission_warning,
     type3,
     char_procs: match pdf_dict_get(dict, b"CharProcs") {
       Some(value) => value

@@ -61,3 +61,10 @@ JPX の残差（別 Issue）。
 - 空置換、ネスト復元、複数 text run、UTF-16BE/PDFDocEncoding、optional-content の非表示 entry 境界を回帰テストで保護する。
 - 固定上流 a5e4d7a に合わせ、Type3 は ActualText を適用せず、Form は親の置換状態を継承しない。Type3 対応済みとは扱わない。
 - StructTree、段落 MARK、フォームフィールド、子オブジェクト再構成は未実装のまま。ActualText の改善だけで本 Issue を完了しない。
+
+## 部分実装: font embedding permissions (2026-11-17)
+
+- PDF-local で OS/2 fsType の Restricted/BitmapOnly を尊重し、輪郭を埋め込まず system font に fallback する。
+- 埋め込みが許可された NoSubset font は全 glyph を保持し、実出力時に警告する。同一警告を重複させない。
+- 短い OS/2 table と reserved bit を含む permission の組合せも固定上流の判定に合わせる。
+- PUA/multi-character Unicode、StructTree、段落 MARK は別の未完課題であり、weasyprint-webfonts の全差分解消とは扱わない。
