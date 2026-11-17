@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Experimental source-only linear-wasm CLI inspects a single BDF with `manifest`
+  and versioned `ls` JSON. Input reads are bounded and read-only; an isolated
+  matching experimental core bundle is required. No CLI package is published.
+
 ### Fixed
 
 - XLSX sheet selection honors page ranges and hidden-sheet options, preserving
