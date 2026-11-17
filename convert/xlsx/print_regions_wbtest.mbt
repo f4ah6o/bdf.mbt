@@ -42,13 +42,25 @@ test "XLSX print composition clips fills but preserves edge border layer" {
   part.fill_color(255U)
   part.fill_rect(0.0F, 0.0F, 60.0F, 15.0F)
   let layers : Array[XlsxPrintLayer] = [
-    { region: target.id, layer: 0, object: part.encode(), drawn: true, },
-    { region: target.id, layer: 1, object: part.encode(), drawn: true, },
+    {
+      region: target.id,
+      layer: 0,
+      object: part.encode(),
+      drawn: true,
+      end_language: "",
+    },
+    {
+      region: target.id,
+      layer: 1,
+      object: part.encode(),
+      drawn: true,
+      end_language: "",
+    },
   ]
   let writer = @core.DocumentWriter::new()
   let (body, x, y) = xlsx_print_page_body(writer, regions, layers, 0)
   assert_eq((x, y), (50.4, 54.0))
-  let ops = @render.compile_object(@core.decode_object(body.encode()))
+  let ops = @render.compile_object(@core.decode_object(body.object.encode()))
   let mut clips = 0
   let mut uses = 0
   for op in ops {
@@ -59,4 +71,77 @@ test "XLSX print composition clips fills but preserves edge border layer" {
     }
   }
   assert_eq((clips, uses), (1, 2))
+}
+
+///|
+test "XLSX print transforms preserve upstream instruction choice" {
+  let object = @core.ObjectBuilder::new()
+  xlsx_print_transform(object, 1.0, 0.0, 0.0)
+  assert_eq(
+    @render.compile_object(@core.decode_object(object.encode())).length(),
+    0,
+  )
+  xlsx_print_transform(object, 1.0, 2.0, 3.0)
+  xlsx_print_transform(object, 1.5, 0.0, 0.0)
+  let ops = @render.compile_object(@core.decode_object(object.encode()))
+  assert_eq(ops.length(), 2)
+  match ops[0] {
+    Translate(x, y) => assert_eq((x, y), (2.0, 3.0))
+    _ => fail("expected translate")
+  }
+  match ops[1] {
+    Transform(a, b, c, d, e, f) =>
+      assert_eq((a, b, c, d, e, f), (1.5, 0.0, 0.0, 1.5, 0.0, 0.0))
+    _ => fail("expected transform")
+  }
+}
+
+///|
+test "XLSX print USE language persists through restore and resets before next region" {
+  let plan = print_test_plan("<worksheet/>", used_row=0, used_column=0)
+  let regions : XlsxPrintRegions = { plan, regions: [], keys: Map([]), }
+  let target = regions.targets(0, 0, 60, 15)[0]
+  let ja = @core.ObjectBuilder::new()
+  ja.mark(12, "ja")
+  let en = @core.ObjectBuilder::new()
+  en.mark(12, "en")
+  let layers : Array[XlsxPrintLayer] = [
+    {
+      region: target.id,
+      layer: 0,
+      object: ja.encode(),
+      drawn: true,
+      end_language: "ja",
+    },
+    {
+      region: target.id,
+      layer: 1,
+      object: en.encode(),
+      drawn: true,
+      end_language: "en",
+    },
+  ]
+  let writer = @core.DocumentWriter::new()
+  let canvas : XlsxPrintCanvas = {
+    object: @core.ObjectBuilder::new(),
+    language: "",
+  }
+  xlsx_print_place(writer, canvas, regions, layers, target.key, 0, 0)
+  assert_eq(canvas.language, "en")
+  xlsx_print_place(writer, canvas, regions, layers, target.key, 0, 0)
+  assert_eq(canvas.language, "en")
+  let sequence : Array[String] = []
+  for op in @render.compile_object(@core.decode_object(canvas.object.encode())) {
+    match op {
+      Mark(12, lang) => sequence.push("lang=" + lang)
+      Use(_) => sequence.push("use")
+      Save => sequence.push("save")
+      Restore => sequence.push("restore")
+      _ => ()
+    }
+  }
+  assert_eq(sequence, [
+    "save", "use", "restore", "lang=", "save", "use", "restore", "lang=", "save",
+    "use", "restore", "lang=", "save", "use", "restore",
+  ])
 }

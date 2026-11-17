@@ -237,6 +237,8 @@ type XlsxPrintArea
 
 type XlsxPrintAxis
 
+type XlsxPrintCanvas
+
 type XlsxPrintHeaderFooter
 
 #derive(Eq, @debug.Debug)

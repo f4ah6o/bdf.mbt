@@ -4,12 +4,32 @@ struct XlsxPrintLayer {
   layer : Int32
   object : Bytes
   drawn : Bool
+  // Normalized terminal language, empty for the document language.
+  end_language : String
+}
+
+///|
+struct XlsxPrintCanvas {
+  object : @core.ObjectBuilder
+  mut language : String
+}
+
+///|
+fn xlsx_print_transform(object : @core.ObjectBuilder, scale : Double, x : Double, y : Double) -> Unit {
+  if scale == 1.0 {
+    if x != 0.0 || y != 0.0 {
+      object.translate(Float::from_double(x), Float::from_double(y))
+    }
+  } else {
+    let s = Float::from_double(scale)
+    object.transform(s, 0.0F, 0.0F, s, Float::from_double(x), Float::from_double(y))
+  }
 }
 
 ///|
 fn xlsx_print_place(
   writer : @core.DocumentWriter,
-  object : @core.ObjectBuilder,
+  canvas : XlsxPrintCanvas,
   regions : XlsxPrintRegions,
   layers : Array[XlsxPrintLayer],
   key : String,
@@ -20,6 +40,7 @@ fn xlsx_print_place(
     Some(id) => id
     None => return
   }
+  let object = canvas.object
   let region = regions.regions[id]
   for phase in 0..<3 {
     for layer in layers {
@@ -27,6 +48,12 @@ fn xlsx_print_place(
         continue
       }
       let hash = writer.add_part("obj", layer.object)
+      // Language is structural state: SAVE/RESTORE does not restore it.
+      // Each region was generated starting in the document language.
+      if canvas.language != "" {
+        object.mark(12, "")
+        canvas.language = ""
+      }
       object.save()
       if phase != 1 {
         object.clip_rect(
@@ -36,15 +63,7 @@ fn xlsx_print_place(
           Float::from_double(region.height * regions.plan.scale),
         )
       }
-      let scale = Float::from_double(regions.plan.scale)
-      object.transform(
-        scale,
-        0.0F,
-        0.0F,
-        scale,
-        Float::from_double(x),
-        Float::from_double(y),
-      )
+      xlsx_print_transform(object, regions.plan.scale, x, y)
       let ref = object.add_object(
         hash,
         (
@@ -55,6 +74,7 @@ fn xlsx_print_place(
         ),
       )
       object.use_object(ref)
+      canvas.language = layer.end_language
       object.restore()
     }
   }
@@ -68,11 +88,11 @@ fn xlsx_print_page_body(
   regions : XlsxPrintRegions,
   layers : Array[XlsxPrintLayer],
   page : Int32,
-) -> (@core.ObjectBuilder, Double, Double) raise {
+) -> (XlsxPrintCanvas, Double, Double) raise {
   let p = regions.plan
-  let object = @core.ObjectBuilder::new()
+  let canvas : XlsxPrintCanvas = { object: @core.ObjectBuilder::new(), language: "" }
   if p.pages.is_empty() {
-    return (object, p.margins[0], p.margins[2])
+    return (canvas, p.margins[0], p.margins[2])
   }
   let (a, i, j) = p.pages[page]
   let area = p.areas[a]
@@ -108,14 +128,14 @@ fn xlsx_print_page_body(
   let bx = hx + (if col_titles { p.title_width * p.scale } else { 0.0 })
   let by = hy + (if row_titles { p.title_height * p.scale } else { 0.0 })
   if row_titles && col_titles {
-    xlsx_print_place(writer, object, regions, layers, "corner", hx, hy)
+    xlsx_print_place(writer, canvas, regions, layers, "corner", hx, hy)
   }
   if row_titles {
-    xlsx_print_place(writer, object, regions, layers, "a\{a}:t:\{j}", bx, hy)
+    xlsx_print_place(writer, canvas, regions, layers, "a\{a}:t:\{j}", bx, hy)
   }
   if col_titles {
-    xlsx_print_place(writer, object, regions, layers, "a\{a}:l:\{i}", hx, by)
+    xlsx_print_place(writer, canvas, regions, layers, "a\{a}:l:\{i}", hx, by)
   }
-  xlsx_print_place(writer, object, regions, layers, "a\{a}:b:\{i}:\{j}", bx, by)
-  (object, x, y)
+  xlsx_print_place(writer, canvas, regions, layers, "a\{a}:b:\{i}:\{j}", bx, by)
+  (canvas, x, y)
 }
