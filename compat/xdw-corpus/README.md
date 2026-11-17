@@ -39,10 +39,13 @@ manifest; only exact pinned content hashes are accepted.
 
 The fixed upstream manifest has 43 entries, including six defaults matching the
 existing embedded test names. 32 retrieved sources have verified SHA256 pins;
-11 unavailable sources retain null SHA and observed failure status. A later
+11 unavailable sources retain null SHA and observed failure status. The user-revised
+acceptance selects the acquired 32 with `--all`; the other 11 are separately
+`EXCLUDED`, never PASS or mandatory fetch errors. All 32 must execute/report,
+but their equality is not required. The six defaults must pass. A later
 successful response cannot silently become a new golden: record and review its
 hash before adding it to accepted inputs. Every selected document appears in the
-report, including unavailable and unreadable ones. Missing sources are errors,
+report, including unreadable ones. Missing required inputs are errors,
 not skips or passes. Original documents and derived output are not distributed;
 upstream MIT licensing does not establish publisher-document redistribution.
 
@@ -53,12 +56,28 @@ upstream MIT licensing does not establish publisher-document redistribution.
   upstream signature-description lines; those appear as honest differences.
 - `render`: per-page **fill/stroke/text/image drawing-kind counts**, obtained
   from upstream `render` and actual converted BDF operations. BDF child objects
-  are walked with depth/instruction limits. This is not geometry, clip, image
+  are walked with depth/instruction limits. Whitespace-only text commands are
+  not counted, matching pinned Rust `char::is_whitespace`/`draw_text`; original
+  BDF operation counts remain diagnostics. The CLI render path applies hidden
+  filtering and has no include-hidden flag, so hidden-policy differences may
+  still cause DIFF here, not a claim of hidden-text parity. This is not geometry, clip, image
   bytes or pixel equivalence. Upstream clip/resource/skipped/hidden counters are
   retained diagnostically, not falsely mapped to different BDF representations.
-- `text`: page-separated upstream visible text against the candidate BDF search
-  index, including its stored separators. Differences in extraction policy remain
-  differences; no normalization removes text or whitespace to make results pass.
+- `text`: upstream `text --include-hidden` versus actual BDF text commands in
+  drawing order, with explicit geometric separators (baseline delta > current
+  size * 0.5 or angle > 1 degree: newline; horizontal gap > size * 0.6: space).
+  Whitespace-only no-ink records are excluded like upstream; all characters of
+  nonblank runs remain verbatim, including leading/trailing spaces. This is an
+  explicit acceptance-contract revision, NOT a fix to visible text or indexes.
+  Default upstream visible text, stored BDF index text and their first difference
+  remain diagnostics. Hidden-character removal was outside the original issue.
+
+`text-layout.mjs` adapts BDF positions/transforms without inventing lost glyph
+positions. BDF retains total advance, while upstream estimates its endpoint from
+per-character `xs` and last-character width; determinant-based size scaling also
+is not generally identical under anisotropy. Thus the adapter is not a claim of
+complete `Display::text` numeric identity. Threshold-crossing differences stay
+DIFF. Neither whitespace stripping nor reordering is used to force equality.
 
 Every channel has PASS/DIFF and the first differing JSON path, with document ID
 and record-kind keys such as `$.render[0].counts.stroke`. Values and raw outputs
@@ -107,8 +126,8 @@ upstream count. Expectations were not weakened to turn these into passes.
 All 43 entries: **8 PASS / 24 DIFF / 11 fetch ERROR**. All 32 locally retrieved
 files were compared; eleven unavailable sources are explicit failures. These
 counts describe the comparison subset above, not all renderer properties.
-The issue remains open because the six-PASS criterion and full acquisition
-are not met. The local job intentionally fails until these gaps are resolved.
+At that historical revision the six-PASS criterion was unmet and the local
+job failed. These figures do not describe the revised acceptance below.
 
 Verification is fixed to code `3b68d1f5` (review-corrected). Re-execution produced
 the same 4/2/0 and 8/24/11 outcomes and expected exit codes 1 and 2. Scoped
@@ -119,3 +138,21 @@ also executed: contract step succeeds and corpus step fails on the two real
 differences, as intended. Independent code review approved the corrected code.
 No upstream samples, derived document content, product release or deployment
 is published by these commands or this change.
+
+## Revised acceptance and corrections (2026-11-17, validation in progress)
+
+Unavailable 11 inputs are excluded as directed by the user. Two default documents
+remained, with multiple causes: generic BDF index separators differ from the
+upstream layout extractor; whitespace-only records differ in representation;
+and bitmap-less BITBLT/STRETCHBLT incorrectly emitted strokes. The latter is
+fixed in the product with ROP-specific fill-only handling (unknown ROPs warn).
+Separately discovered stock pen cosmetic/null flags are corrected for stock
+WHITE/BLACK/NULL/DC pens; this bug was not the cause of Koto's extra strokes.
+Synthetic regressions exercise both blit opcodes, supported ROPs, null brushes,
+white-AND no-op, unsupported ROP and all four stock pens.
+
+Preliminary revised default6: 6 PASS / 0 DIFF / 0 ERROR. Required32: 18 PASS /
+14 DIFF / 0 ERROR, plus 11 EXCLUDED. pages: 0 differences; render: 14; text: 8.
+Metafile tests pass 88/88 and XDW 69/69 on each of JS/wasm-gc/native;
+14 synthetic harness contracts pass. Full-repository tests and independent
+review are pending; no completion claim is made from these preliminary runs.

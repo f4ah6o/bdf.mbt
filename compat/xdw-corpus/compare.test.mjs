@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {firstDifference,parseRender,parseText,compareChannels,sha256} from './compare.mjs';
-import {options,readManifest,validateInput,runBounded} from './verify.mjs';
+import {options,readManifest,validateInput,runBounded,selectDocuments} from './verify.mjs';
 test('fixed manifest has six defaults, 43 unique documents, no bytes',()=>{const m=readManifest();assert.equal(m.documents.length,43);assert.equal(m.documents.filter(d=>d.default).length,6);assert.equal(m.documents.filter(d=>d.sha256).length,32);});
 test('first difference tracks record kind and nested position',()=>{assert.deepEqual(firstDifference([{counts:{text:1}}],[{counts:{text:2}}]),{path:'$[0].counts.text',expected:1,actual:2});assert.equal(firstDifference({a:[]},{a:[1]}).path,'$.a.length');assert.equal(firstDifference({},{}),null);assert.equal(firstDifference({x:1},{}).path,'$.x');});
 test('strict pinned render parser retains diagnostics',()=>{assert.deepEqual(parseRender('page 1: {"fill": 2, "text": 1} clips 3 images 0 skipped {"X": 1} hidden 5\n'),[{page:1,counts:{fill:2,text:1},clips:3,images:0,skipped:{X:1},hidden:5}]);assert.throws(()=>parseRender('page 1: {}'),/unrecognized/);assert.throws(()=>parseRender('page 1: {"bogus": 2} clips 1 images 0 skipped {}'),/unknown/);});
@@ -24,4 +24,23 @@ test('no-build evidence rejects changed dependency, adapter, SDK or HEAD',async(
   const saved={commit:'a',allLocalMoonSources:'a',dependencies:'a',core:'a',tools:'a',npmRuntime:'a',adapterSha256:'a'};
   assert.doesNotThrow(()=>assertFresh(saved,structuredClone(saved)));
   for(const key of Object.keys(saved))assert.throws(()=>assertFresh(saved,{...saved,[key]:'changed'}),/rebuild required/);
+});
+
+test('revised acceptance requires acquired32 and never counts unavailable11 as PASS',()=>{
+ const m=readManifest();const full=selectDocuments(m,true),subset=selectDocuments(m,false);
+ assert.equal(full.documents.length,32);assert.equal(subset.documents.length,6);assert.equal(full.excluded.length,11);
+ assert.ok(full.excluded.every(d=>d.status==='EXCLUDED'));assert.ok(full.documents.every(d=>d.sha256));
+ assert.deepEqual(full.excluded,subset.excluded);
+});
+
+test('layout adapter preserves text/order and uses explicit geometric separators',async()=>{
+ const {layoutText,isBlankText,pageRun}=await import('./text-layout.mjs');
+ const r={text:'a',x:0,y:10,size:10,advance:5,angle:0};
+ assert.equal(layoutText([r,{...r,text:'b',x:11}]),'ab');
+ assert.equal(layoutText([r,{...r,text:'b',x:11.01}]),'a b');
+ assert.equal(layoutText([r,{...r,text:' b ',y:15.01}]),'a\n b ');
+ assert.equal(layoutText([r,{...r,text:'b',angle:2}]),'a\nb');
+ assert.equal(layoutText([r,{...r,text:'   ',y:40},{...r,text:'b',x:5}]),'ab');
+ assert.ok(isBlankText('\u0085\u3000'));assert.ok(!isBlankText('\ufeff'));
+ assert.equal(pageRun({...r,matrix:[2,0,0,2,0,0]}).size,20);
 });

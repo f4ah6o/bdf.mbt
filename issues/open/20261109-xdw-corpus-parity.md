@@ -3,12 +3,12 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-10
+Updated: 2026-11-17
 Branch: feat/20261109-xdw-corpus-parity
 
 ## 概要
 
-上流 `ezpzfile/ezpzfile-xdw` の `corpus/manifest.tsv` が挙げる 43 文書すべてについて、上流 CLI の `render`/`text` 出力と bdf.mbt の変換結果を比較するハーネスを作る。
+上流 `ezpzfile/ezpzfile-xdw` の `corpus/manifest.tsv` が挙げる43文書のうち取得済み32文書について、上流 CLI の `render`/`text` 出力と bdf.mbt の変換結果を比較するハーネスを作る。
 
 ## 背景
 
@@ -25,7 +25,7 @@ Branch: feat/20261109-xdw-corpus-parity
 
 ## 目標
 
-- 43 文書すべてで、上流 CLI と bdf.mbt の出力を比較できる。
+- 取得済み32文書で、上流 CLI と bdf.mbt の出力を比較できる。取得不能11文書は必須対象から除外し、除外理由を残す。
 - 差分を文書単位・レコード種別単位で一覧できる。
 - ローカル actrun で回せる時間に収まる(全件は重いので、既定はサブセット + 手動で全件)。
 
@@ -47,10 +47,10 @@ Branch: feat/20261109-xdw-corpus-parity
 ## 受け入れ条件
 
 - [ ] `node compat/xdw/verify.mjs` が 6 件で動き、レポートを書く。
-- [ ] `node compat/xdw/verify.mjs --all` が 43 件で動く。
+- [ ] `node compat/xdw/verify.mjs --all` が取得済み32件で動き、取得不能11件をEXCLUDEDとして別記する（PASSに含めない）。
 - [ ] レポートに文書ごとの pass/diff と最初の差分パスが入る。
 - [ ] 現在の 6 件は pass する。
-- [ ] ローカル検証に 6 件のジョブを足す(43 件は手動)。
+- [ ] ローカル検証に 6 件のジョブを足す(32 件は手動)。
 
 ## テスト計画
 
@@ -67,7 +67,7 @@ Branch: feat/20261109-xdw-corpus-parity
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes (metafile stock pen and bitmap-less blit corrections)
 
 ## 注記
 
@@ -110,3 +110,14 @@ PR #5 の「既知のギャップ」2 番がこれにあたる。`compat/parity`
 - 全43選択は8 PASS/24 DIFF/11 fetch ERROR。取得済32件は全て比較し、未取得11件をpassへ混ぜない。原本/派生documentはGit外に保持、既存埋込を新規再配布しない。
 - `.github/local/xdw-corpus.yml` にdefault6実比較jobを追加。現状は上記差があるため意図通り非green。全43一致は受入条件ではないが、6件差・取得不能・比較未対応領域が残るためissueはopen維持。
 - 検証固定コードは `3b68d1f5`。再実行もdefault4/2/0、全体8/24/11、CLI exitはそれぞれ1/2。`convert/xdw` scoped3target各69/69、contract等83PASS/既存Windows専用1SKIP（新corpus12/12）、localjoblint成功。localjob実行は合成step成功、実比較stepは2差のため非green。独立reviewでcached-build freshness/quoted-name serializationを修正しAPPROVE。コードの一般公開push/PR・releaseはこの作業では未実施。
+
+## 2026-11-17: ユーザー指定による受入前提の変更（実装中）
+
+- 取得不能11文書は必須対象から除外する。manifest43件は保持し、`--all`はSHA固定の取得済み32件を比較する。除外11件を成功として数えない。
+- 全32件の一致は条件ではない。比較実行と差分報告、既定6件の一致を受入条件とする。従来24 DIFFは引き続き報告対象。既定で残る文書は沖縄と江東区の2件だが、文書内には複数の差がある。
+- 原因を比較モデル差と製品バグに分けて調査中。textの索引空白区切りと描画位置に基づく行区切りは別契約。stock penのnull/cosmetic指定逆転は製品バグとして限定修正を検証中。過去の4/2・8/24/11は変更前の実測履歴であり、新しい結果ではない。
+
+- 限定修正後の予備検証は既定6 PASS、必須32件は18 PASS/14 DIFF/0 ERROR、11 EXCLUDED。pages差0/render差14/text差8。32件全一致は主張しない。
+- Kotoの余stroke直接原因はbitmap無しBITBLT/STRETCHBLTを通常rectangleとして線描画していたこと。ROP別fill-onlyへ修正。stock pen4種のbool逆転も別の実バグとして修正。
+- text受入は両側のinclude-hidden描画文字列を位置ベースで比較する契約へ変更。blank-only text itemは上流同様no-ink扱い、非blankの文字・順序・前後空白は保持。BDF全幅と上流glyph位置由来行末推定の一般差は残し、差が出たらDIFFにする。従来visible text/index差・raw件数はdiagnostic保持。これは可視textや検索索引の修正ではない。
+- metafile88/88・xdw69/69を各3target、harness14/14確認。全体検証・独立レビュー・固定HEAD再実行待ち。Issueはその完了までopen維持。

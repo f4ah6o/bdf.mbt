@@ -16,6 +16,9 @@ export function readManifest(){
   if(m.schema!==1||m.documents.length!==43||m.documents.filter(d=>d.default).length!==6)throw Error('manifest cardinality mismatch');
   const ids=new Set();for(const d of m.documents){if(typeof d.id!=='string'||!d.id||d.id==='.'||d.id==='..'||/[\\/\x00-\x1f]/.test(d.id)||ids.has(d.id)||!Number.isSafeInteger(d.size)||d.size<=0||d.size>maxInput||!/^https?:\/\//.test(d.url)||!(d.sha256===null||/^[a-f0-9]{64}$/.test(d.sha256)))throw Error('invalid pinned manifest');ids.add(d.id);}return m;
 }
+export function selectDocuments(manifest,all){
+  return {documents:manifest.documents.filter(d=>d.sha256&&(all||d.default)),excluded:manifest.documents.filter(d=>!d.sha256).map(d=>({id:d.id,status:'EXCLUDED',reason:'unavailable source excluded by revised acceptance',observedStatus:d.observedStatus}))};
+}
 export function validateInput(bytes,d){
   if(bytes.length!==d.size||bytes.length>maxInput)throw Error('input size differs from pinned manifest');
   if(bytes.subarray(0,16).toString('hex')!==d.first16)throw Error('input magic differs from pinned manifest');
@@ -46,19 +49,19 @@ export function runBounded(command,args,{node=false}={}){
 }
 export async function main(args=process.argv.slice(2)){
   let o,report;try{
-    o=options(args);const manifest=readManifest();const docs=manifest.documents.filter(d=>o.all||d.default);
+    o=options(args);const manifest=readManifest();const selection=selectDocuments(manifest,o.all);const docs=selection.documents;
     if(!path.resolve(o.out).startsWith(path.join(root,'_scratch')+path.sep))throw Error('output must be under checkout _scratch');
     fs.mkdirSync(o.corpus,{recursive:true});fs.mkdirSync(o.out,{recursive:true});
     if(!fs.realpathSync(o.out).startsWith(fs.realpathSync(path.join(root,'_scratch'))+path.sep))throw Error('reports must stay under this checkout _scratch (document-derived content is not publishable)');
     if(fs.readdirSync(o.out).some(n=>fs.lstatSync(path.join(o.out,n)).isSymbolicLink()))throw Error('symlink in report directory');
-    report={schema:1,status:'ERROR',mode:o.all?'all43':'default6',oracle:'upstream Rust CLI, NOT genuine DocuWorks',upstreamCommit:manifest.upstream,manifestSha256:sha256(fs.readFileSync(new URL('manifest.json',import.meta.url))),candidateCommit:spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).stdout.trim(),results:[]};
+    report={schema:1,status:'ERROR',mode:o.all?'acquired32':'default6',excluded:selection.excluded,oracle:'upstream Rust CLI, NOT genuine DocuWorks',upstreamCommit:manifest.upstream,manifestSha256:sha256(fs.readFileSync(new URL('manifest.json',import.meta.url))),candidateCommit:spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).stdout.trim(),results:[]};
     let buildError=null;try{if(o.build)report.candidateSources=buildCandidate();else report.candidateSources=candidateEvidence();}catch(e){buildError=e.message;}
     let upstreamError=null;try{if(!o.upstream||!fs.statSync(o.upstream).isFile())throw Error('set --upstream or XDW_UPSTREAM_CLI to the approved pinned upstream build');report.upstreamBinarySha256=sha256(fs.readFileSync(o.upstream));const proof=JSON.parse(fs.readFileSync(o.upstream+'.provenance.json','utf8'));if(proof.binarySha256!==report.upstreamBinarySha256||proof.upstreamCommit!==upstreamCommit||proof.lockSha256!==lockSha256)throw Error('upstream provenance/binary mismatch');report.upstreamBuild=proof;}catch(e){upstreamError=e.message;}
     for(const d of docs){const r={id:d.id,inputSha256:d.sha256,status:'ERROR',stage:'fetch'};report.results.push(r);let file;
       try{file=await input(d,o);}catch(e){r.reason=e.message;continue;}
       if(buildError){r.stage='candidate-build';r.reason=buildError;continue;}if(upstreamError){r.stage='upstream-build';r.reason=upstreamError;continue;}
       try{
-        r.stage='upstream';const oracle={};for(const command of ['pages','render','text'])oracle[command]=runBounded(o.upstream,[command,file]);
+        r.stage='upstream';const oracle={};for(const command of ['pages','render','text'])oracle[command]=runBounded(o.upstream,[command,file]);oracle.visibleText=oracle.text;oracle.text=runBounded(o.upstream,['text',file,'--include-hidden']);
         fs.writeFileSync(path.join(o.out,d.id+'.oracle.json'),JSON.stringify(oracle));
         r.stage='candidate';const candidate=JSON.parse(runBounded(process.execPath,['--max-old-space-size=512','compat/xdw-corpus/candidate.mjs',file],{node:true}));
         fs.writeFileSync(path.join(o.out,d.id+'.candidate.json'),JSON.stringify(candidate));

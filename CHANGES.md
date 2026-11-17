@@ -38,6 +38,10 @@
 
 ### Fixed
 
+- Metafile conversion corrects stock pen null/cosmetic flags and renders
+  supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,
+  without spurious outlines. Unsupported bitmap-less operations warn.
+
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
 
