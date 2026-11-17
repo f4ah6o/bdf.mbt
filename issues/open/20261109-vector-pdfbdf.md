@@ -71,3 +71,10 @@ Branch: feat/20261109-vector-pdfbdf
 - `npm run test:pdf-gradient` は Poppler `pdftoppm` を必要とし、平行移動した軸・放射グラデーション、even-odd パス、パスと矩形の線の色を実際の描画ピクセルで確認する。`moon test export/pdf` は js / wasm-gc / native 各 9/9、配布物の pack/install smoke は Node 32/32 と Chromium が成功した。残件があるため Issue は open に維持する。
 - 描画中の save / restore で変更可能な状態が共有され、透明度等が後続の描画に漏れる問題を修正した。半透明グラデーションの後に不透明の単色図形を描く Poppler 回帰を追加した。
 - 指定のない色は黒とし、文字描画モードを PDF の文字オブジェクト内に置く。文字の塗り・線と既定色も Poppler で確認する。
+
+## 2026-11-17: JPEG DCT passthrough
+
+- export/pdf のIMAGE/IMAGE_SUB省略をRGB/Gray 8-bit JPEG DCT passthroughへ拡張。元streamを再圧縮せず、hash cacheを全page/child objectで共有、source crop・負寸法・y反転・global alphaをq/Q隔離で描画する。smoothingはSave/Restore対応、同hash初回値を使用。
+- segment/scan/table/EOI境界とEXIFのII/MM offset/countを検証。CMYK/YCCK、EXIF変換、壊れたmetadata等はfallback decodeせず警告。固定上流のSOF即returnより厳格な受入境界と明示ColorTransformを文書化。entropy pixel復号/完全validity検証ではない。
+- 非有限image/crop/alphaとoverflow配置を省略、Transform/Translate/Scale/UseAtの非有限値を警告して無効PDF数値を出さない。PNG/SMask/SVG/decoder、shadow/filter等は対象外、本issueはopen維持。
+- scoped `moon test export/pdf` は JS / wasm-gc / native 各 14/14 PASS。独立 synthetic 63 cases は DCT byte一致、Poppler全pixel最大差0でPASS。全repo検証と独立reviewは固定commit後に実施する。

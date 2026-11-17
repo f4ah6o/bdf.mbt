@@ -1,0 +1,90 @@
+{
+  "fixtures/adobe-rgb.jpg": {
+    "accepted_header": true,
+    "components": 3,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/cmyk.jpg": {
+    "accepted_header": false,
+    "components": 4,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/exif6.jpg": {
+    "accepted_header": true,
+    "components": 3,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/gray-adobe.jpg": {
+    "accepted_header": true,
+    "components": 1,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/gray.jpg": {
+    "accepted_header": true,
+    "components": 1,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/not-jpeg.jpg": {
+    "accepted_header": false,
+    "components": 0,
+    "height": 0,
+    "width": 0
+  },
+  "fixtures/progressive.jpg": {
+    "accepted_header": true,
+    "components": 3,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/rgb.jpg": {
+    "accepted_header": true,
+    "components": 3,
+    "height": 16,
+    "width": 16
+  },
+  "fixtures/truncated.jpg": {
+    "accepted_header": true,
+    "components": 3,
+    "height": 16,
+    "width": 16
+  },
+  "matrices": {
+    "crop": [
+      80,
+      0,
+      0,
+      -80,
+      -20,
+      100
+    ],
+    "full": [
+      40,
+      0,
+      0,
+      -40,
+      20,
+      60
+    ],
+    "negative_source": [
+      -40,
+      0,
+      0,
+      -40,
+      60,
+      60
+    ],
+    "outside_source": [
+      40,
+      0,
+      0,
+      -40,
+      40,
+      80
+    ]
+  }
+}
