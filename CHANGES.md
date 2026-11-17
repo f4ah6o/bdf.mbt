@@ -4,6 +4,11 @@
 
 ### Added
 
+- Shared barcode encoding supports the basic Code 93 alphabet with C/K
+  checksums, vector paths/objects and BARCODE mark round trips. PDFMe reuses
+  identical module rows while preserving its existing output and long-input
+  checksum behavior.
+
 - `encoding/htmlro` adds a UTF-8 Bytes-input document/fragment tree parser
   with opaque read-only nodes, adoption/table/foreign/template handling and
   depth/token limits. Invalid UTF-8 is explicitly rejected; six pinned-upstream
