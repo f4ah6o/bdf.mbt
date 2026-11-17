@@ -40,7 +40,9 @@ moon / moonrun / moonx は `0.1.20261104`、moonは
 [package宣言](cli-probe/moon.pkg.txt) は製品CLIではなく、通常build対象外。
 [結果一覧](cli-probe/results.json) の11ケースが成功した。
 
-- help/versionはstdout、exit 0。
+- help/versionはwrapper固有のstdout完全一致と空stderr、exit 0を検証。
+  helpは `probe manifest INPUT | csv INPUT OUTPUT (no overwrite)`、
+  versionは `research-only 7c702731`（いずれも末尾改行）。
 - 不正引数はstderr、exit 2。
 - CSV生成とmanifest取得はexit 0。
 - 空白・日本語を含む入力／出力パスを使用。
@@ -69,8 +71,14 @@ CSV書込コマンドは別の実装範囲とし、最初は読み取り専用�
 5. `moon build cli_probe --target wasm`。
 6. 合成CSVは `name,value\nalpha,42\n日本語,7\n`。
    policy例は `{"fs":{"read":["./probe-data"],"write":["./probe-data"]}}`。
-7. `moonrun --policy probe-policy.json _build/wasm/debug/build/cli_probe/cli_probe.wasm csv INPUT OUTPUT`、
-   同様に `manifest OUTPUT` を実行。
+7. `moonrun --policy probe-policy.json _build/wasm/debug/build/cli_probe/cli_probe.wasm -- csv INPUT OUTPUT`、
+   同様に `-- manifest OUTPUT` を実行。
+   `--` は必須。これを省略した初回help/versionはmoonrun自身の出力だった。
+   exit 0だけの初回判定を撤回し、separator付きで11ケース全てを再測定した。
+   [再測定スクリプト](cli-probe/recheck.py) は終了値とstdout/stderrの完全一致を
+   assertし、BDF bytesとwasm-gc manifestの一致も確認する。
+   snapshotで `python3 recheck.py "probe-data/空 白/fresh-output.bdf"` を実行する。
+   既存ファイルを削除しないよう、新しい出力パスを指定する。
 8. wasm-gc比較は対応bundleのあるcoreを指定し、targetをwasm-gcへ変更して実行。
    .mbtxの実証は `fn main { println("moonx linear wasm probe") }` をmoonxで実行。
 
