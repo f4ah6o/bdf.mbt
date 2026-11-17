@@ -109,3 +109,13 @@ files were compared; eleven unavailable sources are explicit failures. These
 counts describe the comparison subset above, not all renderer properties.
 The issue remains open because the six-PASS criterion and full acquisition
 are not met. The local job intentionally fails until these gaps are resolved.
+
+Verification is fixed to code `3b68d1f5` (review-corrected). Re-execution produced
+the same 4/2/0 and 8/24/11 outcomes and expected exit codes 1 and 2. Scoped
+`convert/xdw` tests pass 69/69 on JS, wasm-gc and native. Contract/genuine-gate
+checks pass 83 tests with one existing Windows-only skip on Linux; the new
+corpus contracts pass 12/12. Local workflow lint passes. The local workflow was
+also executed: contract step succeeds and corpus step fails on the two real
+differences, as intended. Independent code review approved the corrected code.
+No upstream samples, derived document content, product release or deployment
+is published by these commands or this change.

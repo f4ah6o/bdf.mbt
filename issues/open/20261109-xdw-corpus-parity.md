@@ -109,3 +109,4 @@ PR #5 の「既知のギャップ」2 番がこれにあたる。`compat/parity`
 - default6は4 PASS/2 DIFF/0 ERROR。Okinawaは改行対space差、Kotoは同種text差とstroke162件対上流0件。pagesは6一致。期待値を候補へ合わせていないため「6件pass」は未達。
 - 全43選択は8 PASS/24 DIFF/11 fetch ERROR。取得済32件は全て比較し、未取得11件をpassへ混ぜない。原本/派生documentはGit外に保持、既存埋込を新規再配布しない。
 - `.github/local/xdw-corpus.yml` にdefault6実比較jobを追加。現状は上記差があるため意図通り非green。全43一致は受入条件ではないが、6件差・取得不能・比較未対応領域が残るためissueはopen維持。
+- 検証固定コードは `3b68d1f5`。再実行もdefault4/2/0、全体8/24/11、CLI exitはそれぞれ1/2。`convert/xdw` scoped3target各69/69、contract等83PASS/既存Windows専用1SKIP（新corpus12/12）、localjoblint成功。localjob実行は合成step成功、実比較stepは2差のため非green。独立reviewでcached-build freshness/quoted-name serializationを修正しAPPROVE。コードの一般公開push/PR・releaseはこの作業では未実施。
