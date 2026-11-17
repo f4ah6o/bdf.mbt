@@ -805,7 +805,7 @@ fn pptx_draw_shape_text(
     if paragraph_index > 0 {
       line_y += paragraph.space_before
     }
-    if paragraph_index == 0 && heading {
+    if heading {
       object.mark(6, "1")
     } else {
       let listed = pptx_list_paragraph(object, lists, paragraph.level, paragraph.list_kind, paragraph.has_text)

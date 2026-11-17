@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX title and centered-title placeholders mark every paragraph as a heading,
+  including bulleted title paragraphs, without changing their drawing.
+
 - DOCX fallback layout treats nonbreaking spaces like ordinary spaces and gives
   zero-width space and zero-width no-break space zero advance without removing text.
 

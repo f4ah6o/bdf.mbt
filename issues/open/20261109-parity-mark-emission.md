@@ -67,3 +67,9 @@ MARK は出力の広い範囲に影響する。ケース単位で退行を確認
 - PPTX tableのtext passにTABLE/CELL/ENDを追加し、非空cellの論理座標・結合範囲・header roleを記録する。firstRowがfirstColに優先する。
 - 論理cell位置は既存の描画位置から分離し、merge継続cellや空cellでも座標を維持する。全空表はsemantic tableを作らない。
 - 既存の文字配置・font・fill/border描画は変更しない。他MARK、結合cellの視覚配置、PPTX全パリティは未完了のまま。
+
+## 2026-11-17: PPTX title paragraphs
+
+複数段落の title / ctrTitle で、先頭だけでなく各段落に HEADING を出力する。
+上流 drawingml/layout.go の段落開始処理と同じく、箇条書きより見出しを優先する。
+通常テキストボックスと空段落を回帰対象に含める。明示 a:br の扱い変更と他形式の残差は対象外で、この issue は open を維持する。
