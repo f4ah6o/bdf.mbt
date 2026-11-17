@@ -81,6 +81,6 @@ wasm 非対応の依存やホスト API が CLI 全体の移植範囲を広げ�
 既存APIのsource変更なしでCSV→BDF→manifestをlinear wasm実行できた。
 wasm-gc出力とも一致し、入出力11ケースが成功した。moonx standalone scriptも成功。
 
-[読み取り専用CLI実装](20261117-bdf-cli-readonly-wasm.md) を次の独立scopeとする。
+[読み取り専用CLI実装](../done/20261117-bdf-cli-readonly-wasm.md) は独立scopeとして実装・検証・統合済み。公開・配布確認は本課題に残す。
 公開package coordinateの実行は未検証、原子的な出力保護も未実装なので、
 この調査issueは配布契約の確認が済むまでopenを維持する。
