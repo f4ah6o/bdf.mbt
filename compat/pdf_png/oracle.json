@@ -1,0 +1,1666 @@
+{
+  "after-iend.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "ancillary-crc.png": {
+    "error": "png: invalid format: invalid checksum"
+  },
+  "apng.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "chromaticity.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "concat-zlib.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "crc.png": {
+    "error": "png: invalid format: invalid checksum"
+  },
+  "depth1.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "depth16.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "duplicate-ihdr.png": {
+    "error": "png: invalid format: chunk out of order"
+  },
+  "exif1.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "exif6.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "filter5.png": {
+    "error": "png: invalid format: bad filter type"
+  },
+  "gAMA-allowed.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-filter0.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-filter1.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-filter2.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-filter3.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-filter4.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-trns-high-byte.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "gray-trns.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "gray-varied0.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-varied1.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-varied2.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-varied3.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "gray-varied4.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff2985e13d99f551ad52c1309f0e7dec5b7bfd7f0183058709a439ce63f88d22b7cd751dc56d15bd65f6b16c27e29d58131fedbb895725f3c1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-filter0.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-filter1.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-filter2.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-filter3.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-filter4.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-opaque.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-varied0.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-varied1.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-varied2.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-varied3.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-varied4.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "49db6dff9123b547853df5ad651dd58dc19f7d5b3917f5d3fd0105090d11151939638db7e10b355f75c51565b50555a5b1279d1389ff75ebed8925c15df99531",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "009224b648da6cfe29e1995109c1793152300eeccaa886647b7f83878b8f9397a4cef8224c76a0cacd1d6dbd0d5dadfdf66ce258ce44ba301fbb57f38f2bc763",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "grayalpha-zero.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "2020202060606060202020206060606020202020606060602020202060606060a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0a0a0a0a0e0e0e0e0",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "icc-profile.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-filter0.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-filter1.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-filter2.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-filter3.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-filter4.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-opaque.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-short-trns.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc1400000000000000000000000014dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "indexed-zero.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "inflate-extra-row.png": {
+    "error": "png: invalid format: too much pixel data"
+  },
+  "inflate-overrun.png": {
+    "error": "png: invalid format: too much pixel data"
+  },
+  "inflate-short.png": {
+    "error": "png: invalid format: not enough pixel data"
+  },
+  "interlace.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "late-trns.png": {
+    "error": "png: invalid format: chunk out of order"
+  },
+  "noncontiguous-idat.png": {
+    "error": "png: invalid format: not enough pixel data"
+  },
+  "nonstandard-gamma.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "oversize.png": {
+    "not_decoded": "deliberately exceeds candidate pixel bound; avoid huge Go allocation"
+  },
+  "palette-index-outside.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "palette-length.png": {
+    "error": "png: invalid format: bad PLTE length"
+  },
+  "palette-missing.png": {
+    "error": "png: invalid format: chunk out of order"
+  },
+  "palette-trns-overflow.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-filter0.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-filter1.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-filter2.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-filter3.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-filter4.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-trns-high-byte.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-trns.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-varied0.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-varied1.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-varied2.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-varied3.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgb-varied4.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "004992db246db6ff4891da236cb5fe4790d9226bb4fd468f2985e13d99f551ad0965c11d79d5318de945a1fd59b5116d52c1309f0e7dec5bca39a81786f564d342b1208ffe6ddc4b7bfd7f01830587098b0d8f11931597199b1d9f21a325a729a439ce63f88d22b74ce1760ba035ca5ff4891eb348dd7207cd751dc56d15bd650db55d05ad55fda54df59d45ed953de5f6b16c27e29d5813ce8944ffba7530eba6611cd7924d08c31fedbb895725f3c18f5d2bf9c7956331ffcd9b693705d3a1",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-filter0.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-filter1.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-filter2.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-filter3.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-filter4.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "000000004040404000000000404040400000000040404040000000004040404080808080ffffffff80808080ffffffff80808080ffffffff80808080ffffffff",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-opaque.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-varied0.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-varied1.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-varied2.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-varied3.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-varied4.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "dbff23476b8fb3d73dad1d8dfd6ddd4d9f5b17d38f4b07c3010911192129313963b70b5fb3075bafc56505a545e585252713ffebd7c3af9b89c1f93169a1d911",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "004992246db64891da6cb5fe90d922b4fd46d8216afc458e2985e199f5510965c179d531e945a159b511c925813995f152c1300e7decca39a886f56442b120fe6ddcba299876e5547bfd7f8305878b0d8f9315979b1d9fa325a7ab2dafb335b7a439cef88d224ce176a035caf4891e48dd729c31c6f0851acd751d6d15bd0db55dad55fd4df59ded953d8d35dd2dd57df6b16ce29d58ce8944ba7530a6611c924d087e39f46a25e01fedbb5725f38f5d2bc79563ffcd9b3705d36f3d0ba77543",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "rgba-zero.png": {
+    "height": 8,
+    "image_ref": 2,
+    "straight_image_ref": 2,
+    "straight_streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "streams": [
+      {
+        "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8"
+      },
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 1 0 R"
+      }
+    ],
+    "width": 8
+  },
+  "sRGB-allowed.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "split-idat-bytewise.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "split-idat.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "tEXt-allowed.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "truncated.png": {
+    "error": "unexpected EOF"
+  },
+  "unknown-critical.png": {
+    "height": 8,
+    "image_ref": 1,
+    "straight_image_ref": 1,
+    "straight_streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "streams": [
+      {
+        "data": "f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc14f01414f01414f01414f0141414dc1414dc1414dc1414dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc141414f01414f01414f01414f0e6dc14e6dc14e6dc14e6dc14",
+        "dict": " /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+      }
+    ],
+    "width": 8
+  },
+  "zero-width.png": {
+    "error": "png: invalid format: non-positive dimension"
+  }
+}

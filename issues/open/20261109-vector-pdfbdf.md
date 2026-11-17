@@ -78,3 +78,9 @@ Branch: feat/20261109-vector-pdfbdf
 - segment/scan/table/EOI境界とEXIFのII/MM offset/countを検証。CMYK/YCCK、EXIF変換、壊れたmetadata等はfallback decodeせず警告。固定上流のSOF即returnより厳格な受入境界と明示ColorTransformを文書化。entropy pixel復号/完全validity検証ではない。
 - 非有限image/crop/alphaとoverflow配置を省略、Transform/Translate/Scale/UseAtの非有限値を警告して無効PDF数値を出さない。PNG/SMask/SVG/decoder、shadow/filter等は対象外、本issueはopen維持。
 - scoped `moon test export/pdf` は JS / wasm-gc / native 各 14/14 PASS。独立 synthetic 63 cases は DCT byte一致、Poppler全pixel最大差0でPASS。固定 code HEAD `c6671360` の全repo check/test/buildも3targetで成功（JS 7103/7103、wasm-gc 7018/7018、native 7016/7016）。同HEADで独立63casesも再生成・再描画PASS。独立reviewは別途実施する。
+
+## 2026-11-17: PNG and image alpha masks
+
+- noninterlaced 8-bit RGB/Gray/RGBA/GrayAlpha/indexed+tRNSをbounded decodeし、straight pixel planesとSMaskを出力。全5row filters、CRC/chunk順序/zlib全消費・Adler/長さ上限を検証。JPEG placement/cache/state契約を再利用する。
+- input/filtered bytes各64MiB、16Mi pixelsを上限とする。unsupported depth/interlace/APNG、色管理metadata、EXIF変換は警告して省略。Go palette丸めとGray最適化との差を明示し、PNG完全移植とは扱わない。
+- 独立Go PNG 89fixtures（subset受入60/拒否29）を使用。Poppler116casesは独立straight-color referenceと全pixel差0。上流palette変換との差は縮小1caseで最大30として別記録し、完全上流一致を主張しない。全repo検証・独立reviewは固定commit後。本issueはopen維持。
