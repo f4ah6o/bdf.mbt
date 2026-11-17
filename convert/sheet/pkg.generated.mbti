@@ -202,8 +202,9 @@ pub(all) struct GridRegionLayer {
 }
 
 pub(all) struct GridRegionSink {
-  targets : (Double, Double, Double, Double) -> Array[GridRegion]
+  targets : (Double, Double, Double, Double, Int32) -> Array[GridRegion]
   new_object : (GridRegion, Int32) -> (@core.ObjectBuilder, Bool)
+  measure_only : Bool
   initial_regions : Array[GridRegion]
   output : Array[GridRegionLayer]
 }

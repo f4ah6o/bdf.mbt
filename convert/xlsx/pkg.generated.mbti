@@ -9,9 +9,9 @@ import {
 }
 
 // Values
-pub fn convert_plain_no_fonts(Bytes, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool) -> XlsxPlainResult raise
+pub fn convert_plain_no_fonts(Bytes, file_name? : String, views? : String, paper? : String, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool) -> XlsxPlainResult raise
 
-pub fn convert_plain_with_font(Bytes, Bytes, font_index? : Int32, no_subset? : Bool, no_woff2? : Bool, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool) -> XlsxPlainResult raise
+pub fn convert_plain_with_font(Bytes, Bytes, font_index? : Int32, no_subset? : Bool, no_woff2? : Bool, file_name? : String, views? : String, paper? : String, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool) -> XlsxPlainResult raise
 
 pub fn detect_xlsx(Bytes, Bytes) -> Bool
 
@@ -257,8 +257,12 @@ type XlsxPrintRegion
 
 type XlsxPrintRegions
 
+type XlsxPrintRequest
+
 #derive(@debug.Debug)
 type XlsxPrintSetup
+
+type XlsxPrintText
 
 pub(all) struct XlsxRange {
   row_start : Int64

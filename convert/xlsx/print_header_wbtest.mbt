@@ -2,6 +2,7 @@
 fn print_hf_test_style() -> XlsxPrintHfStyle {
   {
     family: "Arial",
+    east_asian: "Arial",
     size: 11,
     bold: false,
     italic: false,

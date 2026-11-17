@@ -37,8 +37,10 @@ pub(all) struct GridRegionLayer {
 /// Optional region output. The caller owns bounded target lookup and may seed
 /// phase 0 objects with gridlines before the existing cell emitter adds fills.
 pub(all) struct GridRegionSink {
-  targets : (Double, Double, Double, Double) -> Array[GridRegion]
+  targets : (Double, Double, Double, Double, Int32) -> Array[GridRegion]
   new_object : (GridRegion, Int32) -> (@core.ObjectBuilder, Bool)
+  // Observe cell/fill bounds without constructing drawing objects.
+  measure_only : Bool
   initial_regions : Array[GridRegion]
   output : Array[GridRegionLayer]
 }
@@ -128,7 +130,9 @@ fn GridDrawContext::in_bounds(
   y1 : Double,
 ) -> Array[DrawTile] {
   if self.sink is Some(sink) {
-    return (sink.targets)(x0, y0, x1, y1).map(region => self.region_tile(sink, region))
+    let regions = (sink.targets)(x0, y0, x1, y1, self.phase)
+    if sink.measure_only { return [] }
+    return regions.map(region => self.region_tile(sink, region))
   }
   let x0 = Double::max(x0, 0.0)
   let y0 = Double::max(y0, 0.0)

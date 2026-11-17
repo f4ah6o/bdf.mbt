@@ -112,6 +112,7 @@ fn xlsx_read_print_hf(text : String) -> XlsxPrintHeaderFooter raise {
 ///|
 #derive(Eq, Debug)
 struct XlsxPrintHfStyle {
+  east_asian : String
   family : String
   size : Double
   bold : Bool
@@ -272,6 +273,11 @@ fn xlsx_print_hf_sections(
               ..style,
               family: if family == "" || family == "-" {
                 base.family
+              } else {
+                family
+              },
+              east_asian: if family == "" || family == "-" {
+                base.east_asian
               } else {
                 family
               },

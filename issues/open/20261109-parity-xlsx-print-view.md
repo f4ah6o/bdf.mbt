@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-17
 Branch: fix/20261109-parity-xlsx-print-view
 
 ## 概要
@@ -32,7 +32,7 @@ XLSX の 7 ケースが pass する。
 
 ## 受け入れ条件
 
-- [ ] `views=print` が `print1` などの view id を返す
+- [x] `views=print` が `print1` などの view id を返す
 - [ ] 数値書式のランが一致する
 - [ ] XLSX の 7 ケースが pass する
 
@@ -48,8 +48,18 @@ XLSX の 7 ケースが pass する。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes
 
 ## 注記
 
 `docs/parity.md` の Next gates 6 番目に対応する。
+
+
+## 2026-11-17 印刷ビュー実装
+
+- `views=print` / `views=both` をAPI・汎用変換・Workerから指定できる。
+- 印刷範囲、繰り返しタイトル、用紙、改ページ、拡大縮小、ヘッダー・フッター、見出しを実装。
+- 固定上流 a5e4d7a の `xlsx/print#print` と `xlsx/print#both` は canonical 比較で差分0。
+- 同一の既定フォント条件で Report 3 / Wide 6 / Fit 1 / Areas 2 / Used 2 ページ。
+  MPLUSを明示した上流単体テストの Wide 9 ページとはフォント条件が異なる。
+- 数値書式ラン分割は今回の対象外で未解決。XLSX全ケースの完了とは扱わず、このIssueはopenを維持する。

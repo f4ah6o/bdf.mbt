@@ -301,7 +301,7 @@ pub fn draw_sized_grid_no_fonts(
     sink: region_sink,
     phase: 0,
   }
-  if region_sink is Some(sink) {
+  if region_sink is Some(sink) && !sink.measure_only {
     for region in sink.initial_regions { ignore(context.region_tile(sink, region)) }
   }
   let family = grid_family("")
@@ -878,6 +878,9 @@ pub fn draw_sized_grid_no_fonts(
         )
       }
     }
+  }
+  if region_sink is Some(sink) && sink.measure_only {
+    return { geometry, tiles: [] }
   }
   context.phase = 1
   context.sized_grid_borders(
