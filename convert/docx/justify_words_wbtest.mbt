@@ -77,3 +77,9 @@ test "DOCX justified page emits natural word runs and preserves extraction" {
     }
   }
 }
+///|
+test "DOCX no tab pending spaces remain eligible" {
+ let blocks = "<w:p><w:pPr><w:jc w:val=\"both\"/></w:pPr>" + docx_test_float("distT=\"0\" distB=\"0\" distL=\"0\" distR=\"114300\" behindDoc=\"0\" relativeHeight=\"1\"",docx_test_float_in_column(),"<wp:wrapSquare wrapText=\"right\"/>","cx=\"914400\" cy=\"152400\"") + "<w:r><w:t xml:space=\"preserve\">"+docx_test_repeat("one ",24)+"</w:t><br/><t>two three</t><br/><t>last</t></w:r></w:p>"
+ let commands = docx_test_page_commands(convert(docx_test_float_docx(blocks)),"pages",0,"body")
+ for command in commands { if command is @render.FillText(text,_,y,_) { if y > 82.1 && y < 100.0 { assert_false(text.contains("one one"),msg=text) } } }
+}
