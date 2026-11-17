@@ -72,6 +72,9 @@ priv struct PptxTextLine {
 
 ///|
 priv struct PptxParagraphLayout {
+  level : Int32
+  has_text : Bool
+  list_kind : String
   lines : Array[PptxTextLine]
   align : Int32
   bullet : PptxBullet
@@ -524,6 +527,9 @@ fn pptx_layout_paragraph(
   let space_before = props.bef_pts + props.bef_pct * natural
   let space_after = props.aft_pts + props.aft_pct * natural
   {
+    level: props.level,
+    has_text: pptx_chars_have_text(chars),
+    list_kind: if pptx_chars_have_text(chars) && (bullet_text != "" || bullet_blip != "") { "bullet" } else { "" },
     lines,
     align: props.align,
     bullet: {
@@ -737,6 +743,9 @@ fn pptx_draw_shape_text(
       available,
       ctx.font_ctx,
     )
+    let layout = if bullet.kind == "auto" && layout.list_kind != "" {
+      { ..layout, list_kind: "ordered" }
+    } else { layout }
     total += layout.space_before + layout.space_after
     for line in layout.lines {
       total += line.height
@@ -790,6 +799,7 @@ fn pptx_draw_shape_text(
   if !paragraphs.is_empty() {
     object.mark(3, "")
   }
+  let lists : Array[Int32] = []
   let mut paragraph_index = 0
   for paragraph in paragraphs {
     if paragraph_index > 0 {
@@ -797,8 +807,9 @@ fn pptx_draw_shape_text(
     }
     if paragraph_index == 0 && heading {
       object.mark(6, "1")
-    } else if paragraph_index > 0 {
-      object.mark(0, "")
+    } else {
+      let listed = pptx_list_paragraph(object, lists, paragraph.level, paragraph.list_kind, paragraph.has_text)
+      if !listed && paragraph_index > 0 { object.mark(0, "") }
     }
     paragraph_index += 1
     let mut bullet_drawn = false
@@ -897,6 +908,7 @@ fn pptx_draw_shape_text(
     }
     line_y += paragraph.space_after
   }
+  pptx_close_lists(object, lists, -1)
   if rotated {
     object.restore()
   }
@@ -911,5 +923,31 @@ fn PptxShapeContext::warn_once(
   if !self.warned.contains(key) {
     self.warned[key] = true
     self.warnings.push(message)
+  }
+}
+
+///|
+// Lists at deeper levels nest in the current item. A style change at the
+// same level does not reopen the list, matching the pinned DrawingML emitter.
+fn pptx_close_lists(object : @core.ObjectBuilder, levels : Array[Int32], level : Int32) -> Unit {
+  while !levels.is_empty() && levels[levels.length() - 1] > level {
+    object.mark(11, "")
+    ignore(levels.pop())
+  }
+}
+
+///|
+fn pptx_list_paragraph(object : @core.ObjectBuilder, levels : Array[Int32], level : Int32, kind : String, has_text : Bool) -> Bool {
+  if kind != "" {
+    pptx_close_lists(object, levels, level)
+    if levels.is_empty() || levels[levels.length() - 1] < level {
+      object.mark(7, kind)
+      levels.push(level)
+    }
+    object.mark(8, "")
+    true
+  } else {
+    if has_text { pptx_close_lists(object, levels, -1) }
+    false
   }
 }

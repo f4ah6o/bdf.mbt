@@ -13,6 +13,9 @@
 - DOCX conversion preserves word separation when a space falls just beyond a
   line boundary, instead of joining the surrounding words on the next line.
 
+- PPTX text emits list and list-item structure for bullets and numbering,
+  including nested levels, without changing their visual layout.
+
 - PDF conversion respects font embedding permissions: restricted and bitmap-only
   fonts use system fallback, while permitted no-subsetting fonts retain every
   glyph. Repeated uses do not repeat the permission warnings.

@@ -50,8 +50,14 @@ MARK は出力の広い範囲に影響する。ケース単位で退行を確認
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes (PPTX list structure)
 
 ## 注記
 
 `docs/parity.md` の Next gates 2 番目に対応する。
+
+## 部分実装: PPTX list structure (2026-11-17)
+
+- PPTX-local の段落レイアウトで level と ordered/bullet 情報を保持し、LIST/LI/END MARK を出力する。
+- 固定上流の list stack に合わせ、同levelのbullet style変更では再openせず、深いlevelから戻るとcloseする。空段落ではlistを閉じず、通常段落またはtextbox末尾で閉じる。
+- glyph、座標、font、画像bulletの描画経路は変更しない。PPTXのその他MARK、OMML、DOCX/PDFの残課題は未完了のまま。
