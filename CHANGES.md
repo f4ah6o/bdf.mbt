@@ -4,6 +4,11 @@
 
 ### Added
 
+- PDF export draws supported RGB/Gray 8-bit JPEG image parts without
+  recompression, with shared XObjects, crop/transform/alpha placement and
+  save/restore isolation. Unsupported or malformed images remain explicit
+  warnings; PNG, SVG and alpha masks are not added.
+
 - Shared barcode encoding supports the basic Code 93 alphabet with C/K
   checksums, vector paths/objects and BARCODE mark round trips. PDFMe reuses
   identical module rows while preserving its existing output and long-input
