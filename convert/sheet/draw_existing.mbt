@@ -228,6 +228,7 @@ pub fn draw_sized_grid_no_fonts(
   column_axis_default~ : Float? = None,
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
+  region_sink~ : GridRegionSink? = None,
 ) -> DrawnGrid raise {
   let region_rows : Map[Int32, Map[Int32, GridMergeRegion]] = Map([])
   let mut region_room = 4194304L
@@ -297,6 +298,11 @@ pub fn draw_sized_grid_no_fonts(
     width: col_positions[16384],
     height: row_positions[count],
     document_language,
+    sink: region_sink,
+    phase: 0,
+  }
+  if region_sink is Some(sink) {
+    for region in sink.initial_regions { ignore(context.region_tile(sink, region)) }
   }
   let family = grid_family("")
   let visible_columns = grid_positions(geometry.columns).length() - 1
@@ -873,10 +879,12 @@ pub fn draw_sized_grid_no_fonts(
       }
     }
   }
+  context.phase = 1
   context.sized_grid_borders(
     rows, borders, border_colors, border_color_keys, diagonals, diagonal_color_keys,
     spans, region_rows, merge_regions, col_positions, row_positions, visible_columns,
   )
+  context.phase = 2
   for (row, column) in notes {
     if row < 0 || row >= count || column < 0 || column >= visible_columns {
       continue
@@ -904,8 +912,8 @@ pub fn draw_sized_grid_no_fonts(
     }
     let size = 3.75
     for tile in context.in_bounds(x1 - size, y0, x1, y0 + size) {
-      let ox = tile.x.to_double() * 2048.0
-      let oy = tile.y.to_double() * 2048.0
+      let ox = tile.origin_x
+      let oy = tile.origin_y
       let path : @core.Path = {
         verbs: b"\x00\x01\x01\x04",
         coordinates: [
@@ -981,8 +989,8 @@ pub fn draw_sized_grid_no_fonts(
     link_room -= (tile_count - 1L).to_int()
     for tile in context.in_bounds(x0, y0, x1, y1) {
       tile.object.link(
-        Float::from_double(x0 - tile.x.to_double() * 2048.0),
-        Float::from_double(y0 - tile.y.to_double() * 2048.0),
+        Float::from_double(x0 - tile.origin_x),
+        Float::from_double(y0 - tile.origin_y),
         Float::from_double(x1 - x0),
         Float::from_double(y1 - y0),
         link.target,
@@ -1098,9 +1106,16 @@ pub fn draw_sized_grid_no_fonts(
       )
     }
   }
-  let tiles = context.tiles.map(fn(tile) {
+  if region_sink is Some(sink) {
+    for tile in context.tiles {
+      sink.output.push({ region: tile.x, phase: tile.y,
+        object: tile.object.encode(), drawn: tile.drawn, end_language: tile.lang })
+    }
+  }
+  let tiles = if region_sink is Some(_) { [] } else { context.tiles.map(fn(tile) {
     { x: tile.x, y: tile.y, object: tile.object.encode(), drawn: tile.drawn, }
   })
+  }
   let mut last_exception = 0
   if column_axis_default is Some(default_size) {
     let mut offset = 0
@@ -1372,8 +1387,8 @@ fn GridDrawContext::sized_fill_rect(
       Some(paint) =>
         if paint.kind == 2 && paint.image != "" {
           let image = tile.image_ref(paint.image)
-          let ox = tile.x.to_double() * 2048.0
-          let oy = tile.y.to_double() * 2048.0
+          let ox = tile.origin_x
+          let oy = tile.origin_y
           let index = tile.object.add_paint(
             @core.Pattern(image, 0, [0.75, 0.0, 0.0, 0.75, -ox, -oy]),
           )
@@ -1381,8 +1396,8 @@ fn GridDrawContext::sized_fill_rect(
           tile.has_color = false
           tile.rectangle(fill.x0, fill.y0, fill.x1 - fill.x0, fill.y1 - fill.y0)
         } else {
-          let ox = tile.x.to_double() * 2048.0
-          let oy = tile.y.to_double() * 2048.0
+          let ox = tile.origin_x
+          let oy = tile.origin_y
           let (kind, coordinates) = grid_gradient_geometry(paint, fill, ox, oy)
           let index = tile.object.add_paint(
             @core.Gradient(kind, coordinates, paint.stops),
@@ -1505,8 +1520,8 @@ fn GridDrawContext::sized_grid_data_bars(
           return
         }
         if bar.gradient {
-          let ox = tile.x.to_double() * 2048.0
-          let oy = tile.y.to_double() * 2048.0
+          let ox = tile.origin_x
+          let oy = tile.origin_y
           let index = tile.object.add_paint(
             @core.Gradient(
               0,

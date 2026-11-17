@@ -15,6 +15,35 @@ pub(all) struct DrawnGrid {
 }
 
 ///|
+/// An absolute worksheet rectangle supplied by a format-local page planner.
+pub(all) struct GridRegion {
+  id : Int32
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+}
+
+///|
+pub(all) struct GridRegionLayer {
+  region : Int32
+  phase : Int32
+  object : Bytes
+  drawn : Bool
+  end_language : String
+}
+
+///|
+/// Optional region output. The caller owns bounded target lookup and may seed
+/// phase 0 objects with gridlines before the existing cell emitter adds fills.
+pub(all) struct GridRegionSink {
+  targets : (Double, Double, Double, Double) -> Array[GridRegion]
+  new_object : (GridRegion, Int32) -> (@core.ObjectBuilder, Bool)
+  initial_regions : Array[GridRegion]
+  output : Array[GridRegionLayer]
+}
+
+///|
 priv struct DrawLine {
   text : String
   x : Double
@@ -44,6 +73,9 @@ priv struct DrawCell {
 priv struct DrawTile {
   x : Int32
   y : Int32
+  origin_x : Double
+  origin_y : Double
+  bounds : GridRegion?
   object : @core.ObjectBuilder
   fonts : Map[String, Int32]
   images : Map[String, Int32]
@@ -63,6 +95,8 @@ priv struct GridDrawContext {
   indexes : Map[String, Int32]
   width : Double
   height : Double
+  sink : GridRegionSink?
+  mut phase : Int32
   document_language : String
 }
 
@@ -93,6 +127,9 @@ fn GridDrawContext::in_bounds(
   x1 : Double,
   y1 : Double,
 ) -> Array[DrawTile] {
+  if self.sink is Some(sink) {
+    return (sink.targets)(x0, y0, x1, y1).map(region => self.region_tile(sink, region))
+  }
   let x0 = Double::max(x0, 0.0)
   let y0 = Double::max(y0, 0.0)
   let x1 = Double::min(x1, self.width)
@@ -115,6 +152,9 @@ fn DrawTile::new(x : Int32, y : Int32, document_language : String) -> DrawTile {
   {
     x,
     y,
+    origin_x: x.to_double() * 2048.0,
+    origin_y: y.to_double() * 2048.0,
+    bounds: None,
     object,
     fonts: Map([]),
     images: Map([]),
@@ -127,4 +167,22 @@ fn DrawTile::new(x : Int32, y : Int32, document_language : String) -> DrawTile {
     document_language,
     drawn: false,
   }
+}
+
+///|
+fn GridDrawContext::region_tile(self : GridDrawContext, sink : GridRegionSink, region : GridRegion) -> DrawTile {
+  let key = "\{region.id},\{self.phase}"
+  let index = match self.indexes.get(key) {
+    Some(index) => index
+    None => {
+      let index = self.tiles.length()
+      let (object, drawn) = (sink.new_object)(region, self.phase)
+      let tile = DrawTile::new(region.id, self.phase, self.document_language)
+      self.tiles.push({ ..tile, origin_x: region.x, origin_y: region.y,
+        bounds: Some(region), object, drawn })
+      self.indexes[key] = index
+      index
+    }
+  }
+  self.tiles[index]
 }

@@ -145,3 +145,30 @@ test "XLSX print USE language persists through restore and resets before next re
     "use", "restore", "lang=", "save", "use", "restore",
   ])
 }
+
+///|
+test "XLSX print sink gridlines survive empty cells and precede fills" {
+  let plan = print_test_plan("<worksheet><printOptions gridLines=\"1\"/></worksheet>", used_row=0, used_column=0)
+  let regions : XlsxPrintRegions = { plan, regions: [], keys: Map([]) }
+  let sink = regions.sink(0,0,[])
+  let geometry : @sheet.GridGeometry = {
+    rows: [{count:1,size:15.0F}], columns:[{count:1,size:60.0F}], frozen_rows:0,
+  }
+  let fills : Map[Int32,Map[Int32,@sheet.GridSolidFill]] = Map([
+    (0,Map([(0,{ key:"red", color:0xff0000ffU, paint:None })]))
+  ])
+  ignore(@sheet.draw_sized_grid_no_fonts([{index:0,cells:[]}],geometry,
+    [{count:16384,size:60.0F}],"","",fills~,region_sink=Some(sink)))
+  assert_eq(sink.output.length(),1)
+  assert_true(sink.output[0].drawn)
+  let mut stroke = -1
+  let mut fill = -1
+  for i, op in @render.compile_object(@core.decode_object(sink.output[0].object)) {
+    match op {
+      StrokePath(_) => stroke = i
+      FillRect(_,_,_,_) => fill = i
+      _ => ()
+    }
+  }
+  assert_true(stroke >= 0 && fill > stroke)
+}
