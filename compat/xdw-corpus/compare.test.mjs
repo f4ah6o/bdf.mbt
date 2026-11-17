@@ -11,3 +11,17 @@ test('CLI rejects unknown and missing options',()=>{assert.equal(options(['--all
 test('bounded process failure does not become pass',()=>{assert.throws(()=>runBounded(process.execPath,['--max-old-space-size=64','-e','process.exit(3)'],{node:true}),/exit 3/);});
 test('strings report first differing code point without whole document text',()=>{const d=firstDifference('hello\nworld','hello world','$.text[0]');assert.equal(d.codePointIndex,5);assert.equal(d.expected,'\nworld');assert.equal(d.actual,' world');});
 test('report distinguishes compared and uncompared rendering properties',()=>{const o={pages:'page 1 1x1\n',render:'page 1: {} clips 1 images 0 skipped {}\n',text:'--- page 1\n\n'};const r=compareChannels(o,{pages:['page 1 1x1'],render:[{page:1,counts:{}}],text:['']});assert.equal(r.status,'PASS');assert.ok(r.uncompared.includes('render.operationGeometry'));assert.ok(r.compared.includes('render.drawingKindCounts'));});
+test('binder names compare decoded Rust Debug and JSON escapes without false differences',async()=>{
+  const {parsePages,decodeQuoted}=await import('./compare.mjs');
+  const value='quote" slash\\ newline\n tab\t nul\0 control\x01 unicode\u0085';
+  const rust='"quote\\" slash\\\\ newline\\n tab\\t nul\\0 control\\u{1} unicode\\u{85}"';
+  assert.equal(decodeQuoted(rust).value,value);
+  assert.deepEqual(parsePages(`binder ${rust}\n  document 1 ${rust}: pages 1..2\n`),parsePages(`binder ${JSON.stringify(value)}\n  document 1 ${JSON.stringify(value)}: pages 1..2\n`));
+  assert.throws(()=>decodeQuoted('"\\u{110000}"'));assert.throws(()=>decodeQuoted('"\\bad'));
+});
+test('no-build evidence rejects changed dependency, adapter, SDK or HEAD',async()=>{
+  const {assertFresh}=await import('./build-evidence.mjs');
+  const saved={commit:'a',allLocalMoonSources:'a',dependencies:'a',core:'a',tools:'a',npmRuntime:'a',adapterSha256:'a'};
+  assert.doesNotThrow(()=>assertFresh(saved,structuredClone(saved)));
+  for(const key of Object.keys(saved))assert.throws(()=>assertFresh(saved,{...saved,[key]:'changed'}),/rebuild required/);
+});

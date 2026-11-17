@@ -19,7 +19,7 @@ fn xdw_hex(v : Int) -> String {
 ///|
 /// The name in quotes, like the upstream CLI's Debug string.
 fn xdw_quote(s : String) -> String {
-  "\"" + s + "\""
+  Json::string(s).stringify()
 }
 
 ///|

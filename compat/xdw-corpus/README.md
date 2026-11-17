@@ -70,7 +70,9 @@ its output is not a complete image-payload oracle either.
 The private pages bridge is reproducible: `build-candidate.mjs` copies only
 non-test `convert/xdw/*.mbt` source into ignored `generated/`, adds the committed
 diagnostic template and builds that package. Source SHA256 values and candidate
-commit are recorded with the report. The real `xdw_convert` implementation is
+commit are recorded with the report. Binder/document names are compared after
+decoding Rust Debug or JSON string escapes, so quotes, backslashes and control
+characters do not create serialization-only differences. The real `xdw_convert` implementation is
 used unchanged; no private API is added to the product package. Generated code
 and compiler output are disposable only after retaining evidence.
 
@@ -89,7 +91,11 @@ Exit 0 = all selected documents PASS; 1 = one or more DIFF without errors;
 2 = configuration, fetch, build, oracle, candidate or parse error. Build/source
 retrieval failures never count as successful comparisons. `--no-build` is only
 for a retained, reviewed candidate build; current sources and the built JS hash
-are checked against its build record, refusing stale artifacts.
+are checked against its build record, refusing stale artifacts. The record also
+includes all local MoonBit sources/manifests (including untracked source files),
+core/dependency source trees, SDK binary identities, Node and npm runtime bytes,
+and the candidate adapter. HEAD changes, even docs-only commits, require a
+rebuild. This is a strict freshness check, not reproducible-build attestation.
 
 ## Initial measured outcome (2026-11-17)
 

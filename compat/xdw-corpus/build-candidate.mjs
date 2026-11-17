@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import {environmentEvidence,assertFresh} from './build-evidence.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 export function buildCandidate() {
   const dir = path.join(root,'compat/xdw-corpus/generated');
@@ -19,11 +20,12 @@ export function buildCandidate() {
   const p=spawnSync('moon',['build','compat/xdw-corpus/generated','--target','js'],{cwd:root,encoding:'utf8',timeout:180000,maxBuffer:16*1024*1024});
   if(p.error||p.status!==0)throw Error(`candidate build failed: ${p.error?.message??p.stderr}`);
   const binary=path.join(root,'_build/js/debug/build/compat/xdw-corpus/generated/generated.js');
-  fs.writeFileSync(path.join(dir,'build.json'),JSON.stringify({sources:hashes,binarySha256:createHash('sha256').update(fs.readFileSync(binary)).digest('hex')},null,2));
+  fs.writeFileSync(path.join(dir,'build.json'),JSON.stringify({environment:environmentEvidence(),sources:hashes,binarySha256:createHash('sha256').update(fs.readFileSync(binary)).digest('hex')},null,2));
   return candidateEvidence();
 }
 export function candidateEvidence(){
   const info=JSON.parse(fs.readFileSync(path.join(root,'compat/xdw-corpus/generated/build.json'),'utf8'));
+  assertFresh(info.environment,environmentEvidence());
   const expected=fs.readdirSync(path.join(root,'convert/xdw')).filter(n=>n.endsWith('.mbt')&&!n.endsWith('test.mbt')).concat('moon.pkg','corpus_probe.mbt').sort();
   if(JSON.stringify(Object.keys(info.sources).sort())!==JSON.stringify(expected))throw Error('candidate source inventory changed');
   for(const [name,hash] of Object.entries(info.sources)){

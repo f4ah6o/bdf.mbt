@@ -14,7 +14,26 @@ export function firstDifference(a,b,path='$'){
     const d=firstDifference(a[k],b[k],`${path}.${k}`);if(d)return d;
   }return null;
 }
-export function parsePages(text){return text.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');}
+// Canonicalize only binder/document Debug-string serialization, not text whitespace.
+export function decodeQuoted(text){
+  if(text[0] !== '"')throw Error('name must be quoted');let value='';let i=1;
+  for(;i<text.length;i++){
+    const c=text[i];if(c==='"')return {value,tail:text.slice(i+1)};
+    if(c!=='\\'){value+=c;continue;}
+    const e=text[++i];const simple={'n':'\n','r':'\r','t':'\t','0':'\0','\\':'\\','"':'"','b':'\b','f':'\f','/':'/'};
+    if(Object.hasOwn(simple,e)){value+=simple[e];continue;}
+    if(e==='u'){
+      if(text[i+1]==='{'){const end=text.indexOf('}',i+2);const hex=text.slice(i+2,end);if(end<0||!/^[0-9a-fA-F]{1,6}$/.test(hex))throw Error('invalid Rust Unicode escape');const cp=parseInt(hex,16);if(cp>0x10ffff||(cp>=0xd800&&cp<=0xdfff))throw Error('invalid Unicode scalar');value+=String.fromCodePoint(cp);i=end;}
+      else {const hex=text.slice(i+1,i+5);if(!/^[0-9a-fA-F]{4}$/.test(hex))throw Error('invalid JSON Unicode escape');value+=String.fromCharCode(parseInt(hex,16));i+=4;}
+      continue;
+    }
+    throw Error('unrecognized quoted name escape');
+  }throw Error('unterminated quoted name');
+}
+export function parsePages(text){return text.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n').map(line=>{
+  const m=/^(binder |  document \d+ )/.exec(line);if(!m)return line;
+  const q=decodeQuoted(line.slice(m[0].length));return m[0]+JSON.stringify(q.value)+q.tail;
+});}
 export function parseRender(text){
   return text.trimEnd().split('\n').map(line=>{
     const m=/^page (\d+): (\{.*?\}) clips (\d+) images (\d+) skipped (\{.*?\})(?: hidden (\d+))?$/.exec(line);
@@ -31,6 +50,6 @@ export function parseText(text,count){
 }
 export function compareChannels(oracle,candidate){
   const expected={pages:parsePages(oracle.pages),render:parseRender(oracle.render).map(({page,counts})=>({page,counts})),text:parseText(oracle.text,parseRender(oracle.render).length)};
-  const channels={};for(const key of ['pages','render','text']){const diff=firstDifference(expected[key],candidate[key],`$.${key}`);channels[key]={status:diff?'DIFF':'PASS',firstDifference:diff};}
+  const channels={};for(const key of ['pages','render','text']){const diff=firstDifference(expected[key],key==='pages'?parsePages(candidate[key].join('\n')):candidate[key],`$.${key}`);channels[key]={status:diff?'DIFF':'PASS',firstDifference:diff};}
   return {compared:['pages.metadataLines','render.drawingKindCounts','text.indexTextWithSeparators'],uncompared:['render.clipGeometry','render.clipCount','render.imageResourceCount','render.imagePayload','render.skippedRecords','render.hiddenCharacterCount','render.operationGeometry','render.operationOrder','pixels'],status:Object.values(channels).every(x=>x.status==='PASS')?'PASS':'DIFF',channels,upstreamRender:parseRender(oracle.render),candidateWarnings:candidate.warnings??[],limitations:['render compares drawing-kind counts, not geometry/pixels or image payloads','clip/image-resource/skipped/hidden counters have no equivalent BDF representation and are retained only as diagnostics','pages diagnostic bridge does not implement upstream signature description lines']};
 }
