@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- PDF JPEG 2000 decoding uses the upstream 9/7 wavelet scaling and float32
+  rounding boundaries, correcting one-level RGB pixel differences in lossy images.
+
 - HTML conversion decodes decimal and hexadecimal numeric character references,
   including optional semicolons and HTML Unicode replacement rules, without
   recursively decoding escaped references.
