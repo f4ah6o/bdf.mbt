@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- DOCX right, center and decimal tabs account for run letter spacing; decimal
+  tabs stop at the decimal character in character-based text runs.
+
 - PPTX title and centered-title placeholders mark every paragraph as a heading,
   including bulleted title paragraphs, without changing their drawing.
 

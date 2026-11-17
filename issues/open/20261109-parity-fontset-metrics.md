@@ -60,3 +60,9 @@ DOCX、Markdown、XLSX が共有する fontset のメトリクスとフォント
 - フォント未埋め込み時の DOCX 推定幅で、NBSP を通常空白と同じ 0.25 em、ZWSP と FEFF を 0 にする。固定上流 `a5e4d7a6` の `converter/internal/fontset/fontset.go` の fallback に合わせ、文字自体は保持する。
 - 既存の CJK 判定や共有 fontset は変更しない。書体名を指定した場合も現在の DOCX は推定幅を使い、実フォントの glyph advance を検証・実装したものではない。
 - 合成入力で通常文字の幅、書体名保持、page/scroll の描画文字と幅を検証する。共有メトリクス・埋め込み等の残件があるため issue は open を維持する。
+
+## 2026-11-17: DOCX タブ揃えの文字間隔
+
+- 右・中央・小数点タブの先読み幅へ run の文字間隔を反映し、実際の描画 advance と揃える。文字単位に分割された run でも小数点前で測定を止める。
+- 固定上流の `wordproc/model.go` の spacing 込み advance と `inline.go` のタブ配置が根拠。フィールドの従来幅・scale・smallcaps・上下付き文字・実フォントメトリクスは変更しない。
+- 正負・ゼロ文字間隔、複数サイズ/run、小数点 prefix、次のタブ/改行、pages/scroll と非タブの回帰を検証する。共有 fontset の残件は open を維持する。
