@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-13
+Updated: 2026-11-17
 Branch: research/20261113-bdf-cli-moonx
 
 ## 概要
@@ -73,3 +73,14 @@ wasm 非対応の依存やホスト API が CLI 全体の移植範囲を広げ�
 ## 注記
 
 本 issue は調査。利用者向け CLI の実装時は `CHANGES.md` impact を yes とする実装 issue に引き継ぐ。
+
+## 2026-11-17 実証結果
+
+[調査報告](../../docs/research/bdf-cli-moonx-20261117.md) に固定環境と再現手順を記録した。
+無変更のwasmは宣言で拒否。隔離snapshotのtarget宣言変更と隔離core bundle生成後、
+既存APIのsource変更なしでCSV→BDF→manifestをlinear wasm実行できた。
+wasm-gc出力とも一致し、入出力11ケースが成功した。moonx standalone scriptも成功。
+
+[読み取り専用CLI実装](20261117-bdf-cli-readonly-wasm.md) を次の独立scopeとする。
+公開package coordinateの実行は未検証、原子的な出力保護も未実装なので、
+この調査issueは配布契約の確認が済むまでopenを維持する。
