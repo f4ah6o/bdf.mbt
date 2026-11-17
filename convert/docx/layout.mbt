@@ -3852,6 +3852,7 @@ fn docx_flow_emit_paragraph(
   docx_flow_place_anchors(flow, layout.anchors, flow.y)
   let right_limit = flow.width - ind_right
   let mut pending : Array[DocxLineItem] = []
+  let mut pending_trailing_space = false
   let mut index = 0
   let mut last_height = if layout.lines.is_empty() {
     12.0
@@ -3866,18 +3867,20 @@ fn docx_flow_emit_paragraph(
       break
     }
     let fresh = pending.is_empty()
+    // A consumed source space is a boundary even when a float splits its line.
+    let deferred_boundary = !fresh && pending_trailing_space
     let mut items : Array[DocxLineItem] = []
     let mut images : Array[DocxPlacedImage] = []
     let mut height = last_height
     let mut align = last_align
     let mut justify = false
     let mut distribute = false
-    let mut trailing_space = false
+    let mut trailing_space = pending_trailing_space
     let mut line_shade : UInt32? = None
     let mut line_borders : Array[DocxLineBorder?] = []
     let mut line_border_top = false
     let mut line_border_bottom = false
-    if index < layout.lines.length() {
+    if index < layout.lines.length() && !deferred_boundary {
       let base = layout.lines[index]
       if fresh && index > 0 {
         if base.break_before == "page" {
@@ -3914,6 +3917,7 @@ fn docx_flow_emit_paragraph(
       items = pending
     }
     pending = []
+    pending_trailing_space = false
     // Place the line beside the floating objects, breaking it into more
     // lines while a left or right object leaves it too little room.
     let mut placed = false
@@ -3956,7 +3960,7 @@ fn docx_flow_emit_paragraph(
           )
         }
         flow.y += height
-        index += 1
+        if !deferred_boundary { index += 1 }
         placed = true
         continue
       }
@@ -3985,7 +3989,7 @@ fn docx_flow_emit_paragraph(
           available,
         )
         flow.y += height
-        index += 1
+        if !deferred_boundary { index += 1 }
         placed = true
         continue
       }
@@ -4003,7 +4007,7 @@ fn docx_flow_emit_paragraph(
           Double::max(available, 1.0),
         )
         flow.y += height
-        index += 1
+        if !deferred_boundary { index += 1 }
         placed = true
         continue
       }
@@ -4048,7 +4052,8 @@ fn docx_flow_emit_paragraph(
       )
       flow.y += height
       pending = docx_line_rebase(rest_items, ind_left)
-      index += 1
+      pending_trailing_space = trailing_space
+      if !deferred_boundary { index += 1 }
       placed = true
     }
     if attempts > 1000 {

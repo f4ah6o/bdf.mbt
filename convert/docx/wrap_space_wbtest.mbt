@@ -98,3 +98,22 @@ test "DOCX overflow whitespace survives pages and scroll semantic marks" {
     }
   }
 }
+///|
+test "DOCX float reflow preserves an overflowing source space" {
+  let blocks = "<w:p>" +
+    docx_test_float(
+      "distT=\"0\" distB=\"0\" distL=\"0\" distR=\"114300\" behindDoc=\"0\" relativeHeight=\"1\"",
+      docx_test_float_in_column(),
+      "<wp:wrapSquare wrapText=\"right\"/>",
+      "cx=\"914400\" cy=\"914400\"",
+    ) + "<w:r><w:t xml:space=\"preserve\">" +
+    docx_test_repeat("a", 83) + "at the</w:t></w:r></w:p>"
+  let result = convert(docx_test_float_docx(blocks))
+  let commands = docx_test_page_commands(result, "pages", 0, "body")
+  for command in commands {
+    if command is @render.FillText(value, _, _, _) {
+      assert_false(value.contains("atthe"), msg=value)
+    }
+  }
+  assert_eq(docx_test_commands_text(commands), docx_test_repeat("a", 83) + "atthe")
+}
