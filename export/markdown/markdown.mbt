@@ -618,12 +618,6 @@ fn view_blocks(
       for block in content_blocks(content, options) {
         blocks.push(block)
       }
-      let alts : Array[String] = []
-      for node in content.nodes {
-        if node.kind == "figure" {
-          alts.push(node.alt.unwrap_or(""))
-        }
-      }
       let images : Array[ImagePlacement] = []
       for
         warning in collect_images(
@@ -635,13 +629,12 @@ fn view_blocks(
         ) {
         warnings.push(warning)
       }
-      for index, image in images {
-        let alt = if index < alts.length() { alts[index] } else { "" }
+      for image in images {
         let already = emitted.contains(image.hash)
         let markdown = image_markdown(
           document,
           image,
-          alt,
+          image.alt,
           options.images,
           files,
           warnings,

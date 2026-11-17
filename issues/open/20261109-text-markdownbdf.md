@@ -3,8 +3,8 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-16
-Branch: fix/20261116-markdown-image-dedup
+Updated: 2026-11-17
+Branch: fix/20261117-markdown-figure-alt
 
 ## 概要
 
@@ -94,3 +94,10 @@ Branch: fix/20261116-markdown-image-dedup
 
 - 同じ画像をページ・ビューをまたいで再利用し、付属ファイルと `images` 件数を内容ハッシュごとに一度だけ出力する。ファイル名を連番から上流と同じハッシュ先頭 16 桁へ変更し、接頭辞が衝突した場合は完全なハッシュを使う。BMP・AVIF・XML 宣言付き SVG も判別する。
 - 上流が生成した画像重複フィクスチャで、既存の既定 alt 表記の差だけを正規化して Markdown を比較した。zip / embed / none、複数ビューおよび画像種別を検証し、`moon test export/markdown` は js、wasm-gc、native で各 27/27 成功。画像の位置や alt の上流との差などは残るため open のまま。
+
+## 2026-11-17 figure と画像 alt の対応
+
+- figure だけの alt 配列を全画像の番号で参照する方式をやめ、描画コマンドを走査して各画像 placement に所属 figure の alt を保持する。空 figure や複数画像、同じハッシュの別配置でも対応をずらさない。空 alt と無所属画像の `image` フォールバックを維持する。
+- list/item、table/cell の親閉じ、入れ子 figure、Use/UseAt の継承と呼び出し元への復元、mask 内 Mark の無視、ページ・レイヤー境界を合成 BDF で検証する。画像の重複排除、件数、zip/embed/none モードは維持する。
+- 本文と画像の全面的な順序再構成、シート画像、convert/markdown は変更しない。上流全 fixture の完全一致も主張せず、Issue は open を維持する。
+- 新規 5 テストを含む `moon test export/markdown` は js / wasm-gc / native 各 32/32 成功。修正前の実装に最初の 4 回帰テストを適用すると 31 件中 3 件が失敗し、誤対応を再現した。missing resource の警告と none モードの読み出し抑制も保持を確認した。
