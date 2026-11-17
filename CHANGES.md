@@ -4,6 +4,11 @@
 
 ### Added
 
+- Shared barcode encoding supports the basic Code 93 alphabet with C/K
+  checksums, vector paths/objects and BARCODE mark round trips. PDFMe reuses
+  identical module rows while preserving its existing output and long-input
+  checksum behavior.
+
 - `encoding/htmlro` exposes standalone context-sensitive byte values with
   single-pass reference, CRLF and NUL decoding. The HTML converter shares its
   reference-only decoder without changing existing output. HTML tokenization
