@@ -155,7 +155,7 @@ Acceptance tests:
 
 ### Slice 2 — DOCX: paragraph-mark run properties (`w:pPr/w:rPr`)
 
-Issue: `issues/open/20261112-docx-mark-rpr.md`.
+Issue: `issues/done/20261112-docx-mark-rpr.md`.
 
 - In `convert/docx/document_text.mbt:2196` pass
   `docx_style_child(direct, "rPr")` instead of `None` into

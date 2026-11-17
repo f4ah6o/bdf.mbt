@@ -330,7 +330,8 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
 | Follow-up | `20261112-docx-drawing-degrade` | — | done |
-| Follow-up | `20261112-docx-mark-rpr` | — | open |
+| Follow-up | `20261112-docx-mark-rpr` | — | done |
+| Follow-up | `20261117-bdf-cli-readonly-wasm` | — | done |
 | Follow-up | `20261112-pdf-export-public-api` | — | done |
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
