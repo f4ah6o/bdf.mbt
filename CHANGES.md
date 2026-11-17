@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- DOCX fallback layout treats nonbreaking spaces like ordinary spaces and gives
+  zero-width space and zero-width no-break space zero advance without removing text.
+
 - PPTX tables expose table and cell structure, including header roles and
   merged-cell ranges, without changing the table drawing.
 

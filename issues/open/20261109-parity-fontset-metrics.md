@@ -54,3 +54,9 @@ DOCX、Markdown、XLSX が共有する fontset のメトリクスとフォント
 ## 注記
 
 `docs/parity.md` の Next gates 1 番目に対応する。
+
+## 2026-11-17: DOCX の特殊空白の推定幅
+
+- フォント未埋め込み時の DOCX 推定幅で、NBSP を通常空白と同じ 0.25 em、ZWSP と FEFF を 0 にする。固定上流 `a5e4d7a6` の `converter/internal/fontset/fontset.go` の fallback に合わせ、文字自体は保持する。
+- 既存の CJK 判定や共有 fontset は変更しない。書体名を指定した場合も現在の DOCX は推定幅を使い、実フォントの glyph advance を検証・実装したものではない。
+- 合成入力で通常文字の幅、書体名保持、page/scroll の描画文字と幅を検証する。共有メトリクス・埋め込み等の残件があるため issue は open を維持する。
