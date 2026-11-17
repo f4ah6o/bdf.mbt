@@ -9,14 +9,19 @@
   identical module rows while preserving its existing output and long-input
   checksum behavior.
 
+- `encoding/htmlro` adds a UTF-8 Bytes-input document/fragment tree parser
+  with opaque read-only nodes, adoption/table/foreign/template handling and
+  depth/token limits. Invalid UTF-8 is explicitly rejected; six pinned-upstream
+  fixture exclusions remain. The existing HTML converter is unchanged.
+
 - `encoding/htmlro` adds an immutable Bytes-input pull tokenizer with raw,
-  script/RCDATA, attribute, declaration and bounded-token handling. Stream I/O,
-  HTML tree construction and converter integration remain out of scope.
+  script/RCDATA, attribute, declaration and bounded-token handling. Stream I/O and
+  converter integration remain out of scope for the tokenizer API.
 
 - `encoding/htmlro` exposes standalone context-sensitive byte values with
   single-pass reference, CRLF and NUL decoding. The HTML converter shares its
-  reference-only decoder without changing existing output. Tree parsing
-  remains outside this foundation.
+  reference-only decoder without changing existing output. The standalone Value API
+  remains independent of tree construction.
 
 - Experimental source-only linear-wasm CLI inspects a single BDF with `manifest`
   and versioned `ls` JSON. Input reads are bounded and read-only; an isolated

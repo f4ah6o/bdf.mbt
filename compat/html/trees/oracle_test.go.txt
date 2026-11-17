@@ -1,0 +1,80 @@
+// Copyright 2026 The bdf.mbt Authors. All rights reserved.
+// Uses the pinned upstream parse_test.go helpers under its BSD license.
+package htmlro
+
+import (
+ "bytes"
+ "encoding/hex"
+ "encoding/json"
+ "fmt"
+ "os"
+ "strings"
+ "testing"
+ "golang.org/x/net/html"
+ "golang.org/x/net/html/atom"
+)
+
+type treeCase struct {
+ ID string `json:"id"`
+ Input string `json:"input"`
+ Fragment bool `json:"fragment"`
+ Context string `json:"context"`
+ Scripting bool `json:"scripting"`
+ Depth int `json:"depth"`
+ Limit int `json:"limit"`
+ Error string `json:"error"`
+ Dump string `json:"dump"`
+ Skip string `json:"skip"`
+ SuiteMatch *bool `json:"suite_match,omitempty"`
+}
+func TestTreeOracle(t *testing.T) {
+ var out []treeCase
+ run := func(id, input, context string, fragment, scripting bool, depth, limit int, suite *string) {
+  c := treeCase{ID:id, Input:hex.EncodeToString([]byte(input)), Context:context, Fragment:fragment, Scripting:scripting, Depth:depth, Limit:limit}
+  if parseTestBlacklist[input] { c.Skip="upstream parseTestBlacklist (6 distinct inputs)"; out=append(out,c); return }
+  opts:=Options{NoScripting:!scripting,MaxDepth:depth,MaxBufferBytes:limit}
+  var doc *html.Node
+  var err error
+  if fragment {
+   var ctx *html.Node
+   if context!="" { ns,name:="",context; if i:=strings.IndexByte(name,' ');i>=0 {ns,name=name[:i],name[i+1:]}; ctx=&html.Node{Type:html.ElementNode,Data:name,DataAtom:atom.Lookup([]byte(name)),Namespace:ns} }
+   var nodes []*html.Node
+   nodes,err=ParseFragment(bytes.NewReader([]byte(input)),ctx,opts)
+   doc=&html.Node{Type:html.DocumentNode}
+   for _,n:=range nodes {if n.Parent!=nil || n.NextSibling!=nil || n.PrevSibling!=nil {t.Fatal("fragment output not detached")};doc.AppendChild(n)}
+  } else {doc,err=ParseBytes([]byte(input),opts)}
+  if err!=nil {c.Error=err.Error()} else {
+   if err=checkTreeConsistency(doc);err!=nil {t.Fatal(err)}
+   d,e:=dump(doc);if e!=nil {t.Fatal(e)}; c.Dump=hex.EncodeToString([]byte(d))
+   if suite!=nil {v:=d==*suite;c.SuiteMatch=&v;if !v {t.Fatalf("upstream suite mismatch %s",id)}}
+  }
+  out=append(out,c)
+ }
+ parseTestCases(t,func(file string,i int,ta *testAttrs){run(fmt.Sprintf("%s/%d",file,i),ta.text,ta.context,ta.context!="",ta.scripting,0,0,&ta.want)})
+ for i,input:=range []string{
+  "", "<p>x</p>", "<math><html><template><mn><template></template></template>","<math><math><head><template><mn><template>",
+  "a<!---->b</p>c","<table>x<tr>y</tr>z</table>","<b>1<table><b>2</b>3","<p>a\x00b<table>c\x00d<tr>e","<svg>\x00a\x00b</svg>c","<pre>\r\nx</pre><textarea>\ny</textarea><listing>\nz",
+  "<p a='\xff'>\xff\xc0\xaf\xed\xa0\x80</p>","<\xff a\xff=x>\xfe","\xef\xbb\xbf<p>\x00\xff&copy;","<!doctype html PUBLIC 'a' 'b'><noscript><p>x</p></noscript>",
+  "<script><!--<script>x</script>y--></script>z","<template><table><tr><td>x</template>y",
+  "<!DOCTYPE Ä>", "<svg><aÖ>x</aö><b>y", "<svg><aΣ>x</aς><b>y", "<svg><aK>x</ak>", "<!DOCTYPE html SYSTEM 'http://www.ibm.com/data/dtd/v11/ibmxhtml1-tranſitional.dtd'><table><p>x", "<!DOCTYPE html PUBLIC '-//W3C//DTD HTML 4.01 Tranſitional//EN'><table><p>x",
+ } {
+  for _,scripting:=range []bool{true,false} {
+   run(fmt.Sprintf("extra/document/%d/%v",i,scripting),input,"",false,scripting,0,0,nil)
+   for _,ctx:=range []string{"","div","table","tbody","tr","select","template","script","textarea","svg svg","svg foreignObject","math math","math mi","tagfromthefuture"} {
+    run(fmt.Sprintf("extra/fragment/%d/%v/%s",i,scripting,ctx),input,ctx,true,scripting,0,0,nil)
+   }
+  }
+ }
+ for _,n:=range []int{0,1,2,3,4,8,20,500,509,510,511,512,513,600} {
+  for _,max:=range []int{-1,0,1,2,3,4,8,20,512,1000} {
+   run(fmt.Sprintf("extra/depth/%d/%d",n,max),strings.Repeat("<div>",n),"",false,true,max,0,nil)
+  }
+ }
+ for i,input:=range []string{"", "x", "<p>","<p>x</p>","<!--x-->","<p a='xyz'>z</p>","<p>"+strings.Repeat("x",100)+"</p>"} {
+  for _,max:=range []int{-1,0,1,2,3,4,5,7,8,9,16,63,64,65,100,101,127,128} {
+   run(fmt.Sprintf("extra/limit/%d/%d",i,max),input,"",false,true,0,max,nil)
+   run(fmt.Sprintf("extra/fragment-limit/%d/%d",i,max),input,"div",true,true,0,max,nil)
+  }
+ }
+ b,err:=json.Marshal(out);if err!=nil {t.Fatal(err)};if err=os.WriteFile(os.Getenv("FIXTURE_OUTPUT"),b,0600);err!=nil {t.Fatal(err)}
+}
