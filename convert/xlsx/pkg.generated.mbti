@@ -237,9 +237,23 @@ type XlsxPrintArea
 
 type XlsxPrintAxis
 
+type XlsxPrintHeaderFooter
+
+#derive(Eq, @debug.Debug)
+type XlsxPrintHfRun
+
+#derive(Eq, @debug.Debug)
+type XlsxPrintHfStyle
+
+type XlsxPrintLayer
+
 type XlsxPrintNames
 
 type XlsxPrintPlan
+
+type XlsxPrintRegion
+
+type XlsxPrintRegions
 
 #derive(@debug.Debug)
 type XlsxPrintSetup

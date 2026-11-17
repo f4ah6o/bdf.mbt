@@ -121,3 +121,21 @@ test "XLSX print safety caps and scoped titles preserve manual breaks" {
   assert_eq(capped.pages.length(), 16384)
   assert_eq(capped.warnings.length(), 1)
 }
+
+///|
+test "XLSX print unsignedInt values clamp before narrowing" {
+  let plan = print_test_plan(
+    "<worksheet><sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr><pageSetup fitToWidth=\"4294967295\" fitToHeight=\"0\" firstPageNumber=\"4294967295\"/></worksheet>",
+    used_column=13,
+  )
+  assert_eq(plan.setup.fit_width, 16384)
+  assert_eq(plan.setup.first_page, 1048576)
+  assert_eq(plan.scale, 1.0)
+  let setup = xlsx_read_print_setup(
+    "<worksheet><pageSetup fitToWidth=\"2147483648\" fitToHeight=\"4294967295\" firstPageNumber=\"-2147483649\"/></worksheet>",
+  )
+  assert_eq(
+    (setup.fit_width, setup.fit_height, setup.first_page),
+    (16384, 16384, -1048576),
+  )
+}

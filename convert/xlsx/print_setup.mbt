@@ -1,4 +1,5 @@
 // Print semantics ported from shibukawa/bdf a5e4d7a (MIT), converter/xlsx/print.go.
+
 ///|
 // XLSX-local print configuration, in points; not the sheet-view geometry.
 #derive(Debug)
@@ -129,20 +130,14 @@ fn xlsx_read_print_setup(text : String) -> XlsxPrintSetup raise {
               if scale > 0 && !scale.is_inf() {
                 result.scale = scale
               }
-              result.fit_width = Int32::min(
-                Int32::max(xlsx_node_int(element, "fitToWidth", 1), 0),
-                16384,
+              result.fit_width = xlsx_print_clamped_int(
+                element, "fitToWidth", 1L, 0L, 16384L,
               )
-              result.fit_height = Int32::min(
-                Int32::max(xlsx_node_int(element, "fitToHeight", 1), 0),
-                16384,
+              result.fit_height = xlsx_print_clamped_int(
+                element, "fitToHeight", 1L, 0L, 16384L,
               )
-              result.first_page = Int32::min(
-                Int32::max(
-                  xlsx_node_int(element, "firstPageNumber", 1),
-                  -1048576,
-                ),
-                1048576,
+              result.first_page = xlsx_print_clamped_int(
+                element, "firstPageNumber", 1L, -1048576L, 1048576L,
               )
               result.use_first_page = xlsx_bool_or(
                 element, "useFirstPageNumber", false,
@@ -197,4 +192,30 @@ fn xlsx_read_print_setup(text : String) -> XlsxPrintSetup raise {
   result.row_breaks.sort()
   result.column_breaks.sort()
   result
+}
+
+///|
+// Clamp the parsed 64-bit OOXML value before narrowing to the plan's indices.
+fn xlsx_print_clamped_int(
+  element : @xml.NamespaceElement,
+  name : String,
+  default : Int64,
+  low : Int64,
+  high : Int64,
+) -> Int32 {
+  let text = xlsx_trim(xlsx_attr(element, name, ""))
+  let value = match xlsx_int(text) {
+    Some(value) => value
+    None => {
+      let number = @string.parse_double(text) catch {
+        _ => return default.to_int()
+      }
+      if number.is_nan() || number.is_inf() {
+        return default.to_int()
+      }
+      // The upstream attribute reader also accepts finite decimal/exponent forms.
+      Double::min(Double::max(number, low.to_double()), high.to_double()).to_int64()
+    }
+  }
+  Int64::min(Int64::max(value, low), high).to_int()
 }
