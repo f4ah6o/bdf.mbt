@@ -7,6 +7,11 @@
 - PDF JPEG 2000 decoding uses the upstream 9/7 wavelet scaling and float32
   rounding boundaries, correcting one-level RGB pixel differences in lossy images.
 
+- HTML conversion recognizes the full named character-reference table with
+  text/attribute-specific semicolon omission. Image alternative text preserves
+  case and reference context. Named nonbreaking spaces now retain U+00A0 instead
+  of being replaced with ASCII spaces.
+
 - HTML conversion decodes decimal and hexadecimal numeric character references,
   including optional semicolons and HTML Unicode replacement rules, without
   recursively decoding escaped references.
