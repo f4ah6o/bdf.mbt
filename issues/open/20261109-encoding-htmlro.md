@@ -79,3 +79,13 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 - 画像altの大小文字と属性文脈を保持し、後続本文へ文脈が漏れないようにした。復号は単一pass、数値参照は変更なし。
 - `&nbsp;` を従来のASCII空白ではなく正式な U+00A0 に揃える互換変更を明示し、別名・数値参照との一致を固定した。
 - HTML scoped testsはjs/wasm-gc/native各29/29成功。全2231名・未知名・最大長・長い不正名・title/body/altを確認。完全なtokenizer/tree parserは未実装のためopenを維持する。
+
+## 2026-11-17: Value と文脈別復号の基盤
+
+- `encoding/htmlro` に独立した Bytes ベースの `Value` と明示的な文脈を追加。raw/needs_decoding/bytes復号/append/文字列化/比較を提供する。名前付き2231参照と数値参照を `convert/html` から共有パッケージへ移し、generator の出力先・ライセンス・全件テストを追随する。
+- CRLF/CR 正規化、文脈別の literal NUL 置換、属性の曖昧なセミコロン省略を single-pass で扱う。`&#13;` が生成した CR や `&amp;lt;` の出力は再処理しない。未知の `&bogus;` も needs_decoding=true になる保守的契約を保持する。
+- 固定上流の Comment/Doctype は文字参照を復号するため、その直感と異なる挙動も文書化。一般WHATWG互換の主張ではない。tokenizerが文脈を選ぶ機能、token/属性列挙、tree parserそのものは未実装であり、本issueはopenを維持する。
+- 不正UTF-8はraw/decoded bytesでそのまま保持する。MoonBit文字列化はlossyでBOMは保持し、equal(String)はUTF-8 bytes比較とする。upstreamの借用bufferではなくimmutable Bytesを保持し、reader無割当・寿命の同等性は主張しない。
+- `convert/html` はCRLF/NULを変更しない references-only APIへ委譲。旧 `b43db35e` から取得した7入力のBDF全体hashと既存title/body/alt/numeric回帰を保持する。
+- 固定上流 Value の3ソースをSHA固定したGo実行oracleで203ケースを比較。これは明示flag値の比較であり、Reader/tokenizer/parser全体の比較ではない。
+- scoped tests は js/wasm-gc/native 各34/34成功（203 oracleケースと2231名の全件ループを含む）。pristine baselineの変換テストは30/30成功。全repo検証は独立レビューと並行して実行予定。

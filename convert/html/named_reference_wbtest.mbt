@@ -1,6 +1,5 @@
 ///|
 test "named references longest match text and attribute context" {
-  assert_eq(html_named_entities.length(), 2231)
   assert_eq(html_entity("&copy; &NotEqualTilde; &Afr;"), "© ≂̸ 𝔄")
   assert_eq(
     html_entity("&copy &copy=1 &copyx &notin &notin;"),
@@ -23,20 +22,6 @@ test "named references longest match text and attribute context" {
   assert_eq(html_entity("&CounterClockwiseContourIntegral;"), "∳")
 }
 
-///|
-test "all fixed named references roundtrip including legacy attribute boundaries" {
-  for name, expected in html_named_entities {
-    assert_eq(html_entity("&" + name), expected)
-    assert_eq(html_entity("&" + name, attribute=true), expected)
-    if !name.has_suffix(";") {
-      assert_eq(
-        html_entity("&" + name + "=x", attribute=true),
-        "&" + name + "=x",
-      )
-      assert_eq(html_entity("&" + name + "0", attribute=true), "&" + name + "0")
-    }
-  }
-}
 
 ///|
 test "named NBSP aliases preserve nonbreaking scalar consistently" {
