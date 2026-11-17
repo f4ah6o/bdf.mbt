@@ -13,6 +13,9 @@
 - PPTX centered and bottom-aligned text ignores paragraph spacing outside the
   text body, while preserving spacing between paragraphs.
 
+- DOCX scroll text shares a line baseline across mixed sizes and retains distinct
+  run positions, so superscript, subscript and explicit shifts are rendered.
+
 - PPTX trailing explicit breaks reserve empty-line height, correcting vertical
   alignment and following-paragraph placement while preserving break structure.
 
