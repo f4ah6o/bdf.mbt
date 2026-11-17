@@ -15,6 +15,9 @@ fn Gdi::emf_pattern_rect(
     0xff0062 => 0xffffffffU
     0xf00021 | 0xa000c9 | 0xfa0089 | 0x5a0049 => {
       if self.state.brush_null { return }
+      if self.state.brush_hatch >= 0 {
+        self.warn("metafile hatch brushes are approximated")
+      }
       self.state.brush_color
     }
     _ => {

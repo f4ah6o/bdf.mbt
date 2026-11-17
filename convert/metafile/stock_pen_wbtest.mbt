@@ -69,3 +69,23 @@ test "bitmap-less blits use fill-only raster operations and never a pen" {
     }
   }
 }
+
+///|
+test "bitmap-less brush raster operations retain hatch approximation warnings" {
+  for rop in [0xf00021, 0xa000c9, 0xfa0089, 0x5a0049] {
+    let payload : Array[Int32] = Array::make(25, 0)
+    payload[4] = 100
+    payload[5] = 200
+    payload[6] = 300
+    payload[7] = 400
+    payload[8] = rop
+    let emf = t_emf([0, 0, 2540, 2540], [960, 960], [25, 25], [
+      t_record(39, t_i32s([1, 2, 0, 0])), // CREATEBRUSHINDIRECT: BS_HATCHED
+      t_record(37, t_i32s([1])),
+      t_record(76, t_i32s(payload)),
+      t_record(14, t_i32s([0, 0, 0])),
+    ])
+    let (_, warnings) = t_draw(emf, 72.0, 72.0, false)
+    assert_true(warnings.contains("metafile hatch brushes are approximated"))
+  }
+}
