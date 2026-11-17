@@ -1,0 +1,37 @@
+///|
+fn run() -> Unit raise {
+  let args = @env.args()
+  if args.length() == 2 && args[1] == "--help" {
+    println("probe manifest INPUT | csv INPUT OUTPUT (no overwrite)")
+    return
+  }
+  if args.length() == 2 && args[1] == "--version" {
+    println("research-only 7c702731")
+    return
+  }
+  if args.length() == 3 && args[1] == "manifest" {
+    let bytes = @fs.read_file_to_bytes(args[2])
+    ignore(@core.open_single(bytes))
+    println(@core.manifest_json(bytes).stringify())
+  } else if args.length() == 4 && args[1] == "csv" {
+    if @fs.path_exists(args[3]) {
+      eprintln("output already exists")
+      @env.exit(3)
+    }
+    let bytes = @fs.read_file_to_bytes(args[2])
+    let result = @csv.convert_no_fonts(bytes)
+    @fs.write_bytes_to_file(args[3], result.bdf)
+  } else {
+    eprintln("usage: probe manifest INPUT | csv INPUT OUTPUT")
+    @env.exit(2)
+  }
+}
+///|
+fn main {
+  try run() catch {
+    _ => {
+      eprintln("read, conversion, or write error")
+      @env.exit(1)
+    }
+  }
+}

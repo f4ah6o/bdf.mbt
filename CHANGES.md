@@ -10,6 +10,9 @@
   whitespace before a source newline now keeps a separating space; other
   code-span newline normalization gaps remain.
 
+- XLSX sheet selection honors page ranges and hidden-sheet options, preserving
+  requested order across worksheets and chart sheets.
+
 - PDF JPEG 2000 decoding uses the upstream 9/7 wavelet scaling and float32
   rounding boundaries, correcting one-level RGB pixel differences in lossy images.
 

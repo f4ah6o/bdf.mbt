@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/convert/csv",
+}
+options(is_main: true)
