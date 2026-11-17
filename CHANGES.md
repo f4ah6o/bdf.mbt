@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX centered and bottom-aligned text ignores paragraph spacing outside the
+  text body, while preserving spacing between paragraphs.
+
 - DOCX scroll text shares a line baseline across mixed sizes and retains distinct
   run positions, so superscript, subscript and explicit shifts are rendered.
 
