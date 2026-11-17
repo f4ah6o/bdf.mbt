@@ -1,0 +1,64 @@
+///|
+test "CJK source soft breaks cross inline styles without adding spaces" {
+  for (source, expected) in [
+    ("日本\n語", "日本語"),
+    ("日本**語**\n文章", "日本語文章"),
+    ("日本\n**語**", "日本語"),
+    ("**日本\n語**", "日本語"),
+    ("[日本](https://example.com)\n語", "日本語"),
+    ("日本\n[語](https://example.com)", "日本語"),
+    ("한\n글", "한글"),
+    ("かな\nカナ", "かなカナ"),
+    ("English\ntext", "English text"),
+    ("日本\ntext", "日本 text"),
+    ("text\n日本", "text 日本"),
+    ("日本 語", "日本 語"),
+    ("`日本 語`", "日本 語"),
+  ] {
+    let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [])
+    assert_eq(md_runs_text(runs), expected)
+    let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
+    assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), expected)
+  }
+}
+
+///|
+test "soft break resolution preserves hard breaks explicit spaces and code" {
+  for (source, expected) in [
+    ("日本  \n語", "日本   語"),
+    ("日本\\\n語", "日本\n語"),
+    ("日本 \n語", "日本  語"),
+    ("`日本\n語`", "日本\n語"),
+  ] {
+    let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [])
+    assert_eq(md_runs_text(runs), expected)
+  }
+}
+
+///|
+test "soft-break scalar boundaries and explicit hard-break node" {
+  let runs : Array[MdRun] = []
+  md_collect_inlines(
+    [@mmtypes.Inline::Text("𠀀"), @mmtypes.Inline::SoftBreak, @mmtypes.Inline::Text("𰀀")],
+    md_style(), "", runs, [], [], [], StringBuilder(), [],
+  )
+  assert_eq(md_runs_text(md_resolve_soft_breaks(runs)), "𠀀𰀀")
+  let hard : Array[MdRun] = []
+  md_collect_inlines(
+    [@mmtypes.Inline::Text("日本"), @mmtypes.Inline::HardBreak, @mmtypes.Inline::Text("語")],
+    md_style(), "", hard, [], [], [], StringBuilder(), [],
+  )
+  assert_eq(md_runs_text(md_resolve_soft_breaks(hard)), "日本\n語")
+  assert_false(md_soft_break_cjk('😀'))
+  assert_false(md_soft_break_cjk('é'))
+  assert_false(md_soft_break_cjk('\u{40000}'))
+  assert_true(md_soft_break_cjk('\u{3FFFF}'))
+}
+
+///|
+test "paragraph reader retains existing explicit trailing space boundary" {
+  for source in ["日本 \n語", "日本  \n語", "日本\t\n語"] {
+    let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
+    assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "日本 語")
+  }
+}

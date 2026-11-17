@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-16
+Updated: 2026-11-17
 Branch: fix/20261116-markdown-legacy-encoding
 
 ## 概要
@@ -59,3 +59,10 @@ Markdown の 6 ケースが pass する。
 - 上流の Markdown 入力と同じ順序で UTF-8、Shift_JIS、EUC-JP、Windows-1252 を判定する。先頭の UTF-8 BOM は非 UTF-8 データでも除き、候補が複数成立する場合は上流の優先順位を使う。既存 CSV の Go 互換デコーダを再利用した。
 - `moon test convert/markdown` は native、js、wasm-gc の各ターゲットで 27/27 成功。`node compat/converter/phase11-markdown-test.mjs` は上流と移植版の文字索引を Shift_JIS、EUC-JP、Windows-1252、曖昧な入力、BOM、UTF-8 の置換文字で比較して成功した。
 - `node compat/parity/verify.mjs --format=markdown` は 0 pass / 6 diff / 0 error のまま。行レイアウトやリソース解決はこの変更の対象外であり、受け入れ条件は未達のため Issue を open に維持する。
+
+## 2026-11-17 CJK source soft breaks
+
+- 固定上流 `a5e4d7a` の `wordproc/html.go` と `fontdb.IsCJK` に合わせ、source-only soft break の前後が東アジア文字なら余計な空白を挿入しない。inline走査後に判定し、装飾・リンク境界も越えて扱う。フォント・レイアウト・HTML converter・Markdown export は変更しない。
+- 明示空白、HardBreak node、code内容は従来処理を保持する。元のblock readerが行末空白を除去するため、行末空白を持つ境界は従来の1空白として保持する。
+- 既存parserは補助面文字を落とし、2空白hardbreakやcode-span改行も上流と異なる。これらはbase `7c702731` の実Workerと比較して既存差として確認し、今回の修正で解決したとは扱わない。CJK補助面判定そのものは直接ASTテストで検証する。
+- 対象テストはjs/wasm-gc/native各31/31成功。実Workerの19例は14例が上流の抽出テキストと一致、残る5例は上記既存差の保持を確認。固定6fixture比較は上流digest不変、0 pass / 6 diff / 0 errorのままであり、diff件数減少や全体互換の達成とは扱わない。本issueはopenを維持する。

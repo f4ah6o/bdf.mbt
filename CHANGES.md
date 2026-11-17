@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Markdown source-only line breaks between East Asian characters no longer add
+  unwanted spaces, including across emphasis and links. Explicit whitespace,
+  hard-break nodes, and code contents retain their existing handling.
+
 - PDF JPEG 2000 decoding uses the upstream 9/7 wavelet scaling and float32
   rounding boundaries, correcting one-level RGB pixel differences in lossy images.
 
