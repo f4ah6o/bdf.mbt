@@ -21,6 +21,7 @@ fn docx_scroll_merge(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         last.weight == item.weight &&
         last.style == item.style &&
         last.size == item.size &&
+        last.rise == item.rise &&
         last.color == item.color &&
         (item.x - (last.x + last.advance)).abs() < 0.25
       None => false
@@ -91,6 +92,9 @@ fn docx_scroll_draw(
     }
     let runs = docx_scroll_merge(line.items)
     if !runs.is_empty() {
+      // Same fallback baseline approximation as page rendering.
+      let mut baseline = 0.0
+      for item in runs { baseline = Double::max(baseline, item.size) }
       let mut text_width = 0.0
       for item in runs {
         if item.x + item.advance > text_width {
@@ -132,7 +136,7 @@ fn docx_scroll_draw(
         object.fill_text(
           text,
           Float::from_double(offset + item.x),
-          Float::from_double(y + item.size),
+          Float::from_double(y + baseline - item.rise),
           Float::from_double(advance),
         )
       }

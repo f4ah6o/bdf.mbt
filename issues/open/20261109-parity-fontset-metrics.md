@@ -71,3 +71,9 @@ DOCX、Markdown、XLSX が共有する fontset のメトリクスとフォント
 
 - 固定上流 `wordproc/model.go:902-911` に合わせ、上付き文字の移動量を元サイズの 0.33、下付き文字を -0.08 とする。サイズ縮小 0.65 と明示 position の加算を維持する。
 - 複数サイズ・正負 position・通常文字の対照、pages の描画座標と幅を検証する。scroll は既存レンダラーが rise を無視する別の欠陥を保持し、未解決として追跡する（10pt 上付きの相対移動が期待 3.3pt に対し 3.5pt）。今回 scroll を修正済みとは扱わない。OMML・共有フォントメトリクス・タブ等は変更せず、本 issue の残件は open を維持する。
+
+## 2026-11-17: scroll の行基準線と run 位置
+
+- scroll の同一行を pages と同じ最大 run サイズの近似基準線に揃え、各 run の rise を引く。異なる rise の run を結合しない。直前の上下付き係数修正で残した scroll の位置無視に対応する。
+- mixed-size の座標差は意図した修正。通常同サイズ・位置0の合成全文書と、mixed-size を含む pages の BDF SHA256 を修正前から固定して不変を検証する。幅・行高・文字と改行を保持する。
+- これは固定上流の共通 baseline-minus-shift 契約に沿う限定修正であり、フォント ascender/descender による上流の絶対基準線一致は未達。共有 fontset・OMML・その他装飾の完全互換は別課題として open を維持する。
