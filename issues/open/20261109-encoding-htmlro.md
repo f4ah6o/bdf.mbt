@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-16
+Updated: 2026-11-17
 Branch: feat/20261109-encoding-htmlro
 
 ## 概要
@@ -72,3 +72,10 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 - 入力を一回だけ読み、復号結果を再解釈しない。タイトル・本文・pre・画像alt・最終BDFテキスト索引を検証する。既存の名前付き参照集合は変更しない。
 - この変更は完全な名前付き参照集合やHTML tokenizer/tree parserの移植ではなく、issueはopenを維持する。
 - `moon test convert/html --target <js|wasm-gc|native>` は各25/25成功。固定上流の `TestValueDecoding|TestUnescapeString` も成功。全体検証結果はPRに記録する。
+
+## 2026-11-17: 名前付き文字参照
+
+- 固定上流の2231名をハッシュ固定した生成処理で取り込み、Go Authors BSDライセンスを保持した。最長一致、複数scalar、本文のlegacy省略と属性の曖昧な省略拒否を実装。
+- 画像altの大小文字と属性文脈を保持し、後続本文へ文脈が漏れないようにした。復号は単一pass、数値参照は変更なし。
+- `&nbsp;` を従来のASCII空白ではなく正式な U+00A0 に揃える互換変更を明示し、別名・数値参照との一致を固定した。
+- HTML scoped testsはjs/wasm-gc/native各29/29成功。全2231名・未知名・最大長・長い不正名・title/body/altを確認。完全なtokenizer/tree parserは未実装のためopenを維持する。
