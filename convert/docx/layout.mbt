@@ -46,6 +46,7 @@ priv struct DocxParaLine {
   justify : Bool
   distribute : Bool
   break_before : String
+  trailing_space : Bool
   mut shade : UInt32?
   mut borders : Array[DocxLineBorder?]
   mut border_top : Bool
@@ -221,6 +222,7 @@ fn docx_layout_paragraph(
   let align = props.alignment
   let mut pending_break = ""
   let mut line_started = false
+  let mut overflow_space = false
 
   fn push_text(
     text : String,
@@ -261,6 +263,8 @@ fn docx_layout_paragraph(
   }
 
   fn flush() -> Unit {
+    let trailing_space = overflow_space
+    overflow_space = false
     if current.is_empty() && current_images.is_empty() && !line_started {
       return
     }
@@ -278,6 +282,7 @@ fn docx_layout_paragraph(
       justify: false,
       distribute: false,
       break_before: pending_break,
+      trailing_space,
       shade: None,
       borders: [],
       border_top: false,
@@ -292,6 +297,9 @@ fn docx_layout_paragraph(
   }
 
   for item_index, item in items {
+    if overflow_space && item.kind != "text" && item.kind != "char" && item.kind != "bookmark" {
+      flush()
+    }
     match item.kind {
       "page" | "column" => {
         flush()
@@ -630,12 +638,18 @@ fn docx_layout_paragraph(
         }
         let rise = rise + item.props.position
         for c in item.text {
+          if overflow_space {
+            if c == ' ' { continue }
+            flush()
+          }
           let small = item.small_caps && c >= 'a' && c <= 'z'
           let char_size = if small { size * 0.8 } else { size }
           let advance = docx_char_width(c, char_size) + item.props.spacing
           if line_x + advance > right && line_started {
             if c == ' ' {
-              // A space at the end of a line is not drawn.
+              // Remember the invisible word boundary. Do not backtrack
+              // to an older space and concatenate the words on the next line.
+              overflow_space = true
               continue
             }
             let mut space_index = -1
@@ -692,6 +706,7 @@ fn docx_layout_paragraph(
       justify: false,
       distribute: false,
       break_before: "",
+      trailing_space: false,
       shade: None,
       borders: [],
       border_top: false,
@@ -1110,7 +1125,7 @@ fn docx_line_edges(line : DocxParaLine) -> (Char, Char) {
       last = c
     }
   }
-  (first, last)
+  (first, if line.trailing_space { ' ' } else { last })
 }
 
 ///|
@@ -3857,6 +3872,7 @@ fn docx_flow_emit_paragraph(
     let mut align = last_align
     let mut justify = false
     let mut distribute = false
+    let mut trailing_space = false
     let mut line_shade : UInt32? = None
     let mut line_borders : Array[DocxLineBorder?] = []
     let mut line_border_top = false
@@ -3875,6 +3891,7 @@ fn docx_flow_emit_paragraph(
       align = base.align
       justify = base.justify
       distribute = base.distribute
+      trailing_space = base.trailing_space
       line_shade = base.shade
       line_borders = base.borders
       line_border_top = base.border_top
@@ -3928,6 +3945,7 @@ fn docx_flow_emit_paragraph(
               justify,
               distribute,
               break_before: "",
+              trailing_space,
               shade: line_shade,
               borders: line_borders,
               border_top: line_border_top,
@@ -3962,7 +3980,7 @@ fn docx_flow_emit_paragraph(
           shifted.push({ ..image, x: image.x + shift, })
         }
         emit(
-          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           available,
         )
@@ -3980,7 +3998,7 @@ fn docx_flow_emit_paragraph(
         }
         let rebased = docx_line_rebase(items, 0.0)
         emit(
-          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           Double::max(available, 1.0),
         )
@@ -4019,6 +4037,7 @@ fn docx_flow_emit_paragraph(
           justify: false,
           distribute: false,
           break_before: "",
+          trailing_space: false,
           shade: line_shade,
           borders: line_borders,
           border_top: line_border_top,

@@ -138,6 +138,7 @@ fn docx_story_lines(segments : Array[String]) -> Array[DocxStoryLine] {
   let lines : Array[DocxStoryLine] = []
   let current : Array[Char] = []
   let mut width = 0.0
+  let mut boundary = false
   fn push_line() -> Unit {
     let text = StringBuilder()
     for c in current {
@@ -148,7 +149,9 @@ fn docx_story_lines(segments : Array[String]) -> Array[DocxStoryLine] {
     } else {
       current[0]
     }
-    let last = if current.is_empty() {
+    let last = if boundary {
+      ' '
+    } else if current.is_empty() {
       '\u{0}'
     } else {
       current[current.length() - 1]
@@ -156,16 +159,22 @@ fn docx_story_lines(segments : Array[String]) -> Array[DocxStoryLine] {
     lines.push({ text: text.to_string(), first, last })
     current.clear()
     width = 0.0
+    boundary = false
   }
   for index, segment in segments {
     if index > 0 && !current.is_empty() {
       push_line()
     }
     for c in segment {
+      if boundary {
+        if c == ' ' { continue }
+        push_line()
+      }
       let advance = docx_story_advance(c)
       if width + advance > DOCX_STORY_WIDTH && !current.is_empty() {
         if c == ' ' {
-          // A space that does not fit is not drawn.
+          // Undrawn overflow spaces still separate words.
+          boundary = true
           continue
         }
         let mut space = -1
