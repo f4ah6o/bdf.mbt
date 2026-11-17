@@ -4,6 +4,11 @@
 
 ### Added
 
+- Shared barcode encoding supports the basic Code 93 alphabet with C/K
+  checksums, vector paths/objects and BARCODE mark round trips. PDFMe reuses
+  identical module rows while preserving its existing output and long-input
+  checksum behavior.
+
 - Experimental source-only linear-wasm CLI inspects a single BDF with `manifest`
   and versioned `ls` JSON. Input reads are bounded and read-only; an isolated
   matching experimental core bundle is required. No CLI package is published.
