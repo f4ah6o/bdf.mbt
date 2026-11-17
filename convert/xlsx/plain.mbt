@@ -2164,6 +2164,12 @@ fn convert_plain_impl(
       ": want sheet, print or both",
     )
   }
+  if paper != "" && xlsx_print_paper_name(paper) is None {
+    raise InvalidXlsxInput(
+      "xlsx: paper " + xlsx_go_quote(paper, '\"') +
+      ": want one of a3, a4, a5, a6, b4, b5, b6, legal, letter, postcard, tabloid",
+    )
+  }
   let workbook = read_xlsx_workbook(data)
   let print_request : XlsxPrintRequest? = if views == "print" || views == "both" {
     Some({

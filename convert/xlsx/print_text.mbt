@@ -49,7 +49,9 @@ fn xlsx_print_line(
     while !chars.is_empty() &&
           (
             chars.last().unwrap() == ' ' ||
-            chars.last().unwrap() == '\t' ||
+            chars.last().unwrap() == '\u{2009}' ||
+            chars.last().unwrap() == '\u{2002}' ||
+            chars.last().unwrap() == '\u{2003}' ||
             chars.last().unwrap() == '\u{3000}'
           ) {
       ignore(chars.pop())

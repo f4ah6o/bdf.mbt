@@ -91,3 +91,29 @@ test "XLSX print picture children remain resolvable after reopening" {
     assert_true(images>0)
   }
 }
+
+///|
+test "XLSX invalid paper is rejected even for the default sheet view" {
+  let data=fixture_workbook(print_integration_fixture)
+  for views in ["","sheet","print","both"] {
+    let message=try {ignore(convert_plain_no_fonts(data,views~,paper="bogus"));""} catch {InvalidXlsxInput(message)=>message; error=>raise error}
+    assert_eq(message,"xlsx: paper \"bogus\": want one of a3, a4, a5, a6, b4, b5, b6, legal, letter, postcard, tabloid")
+  }
+  for paper in ["A4","a4","Letter"] {ignore(convert_plain_no_fonts(data,paper~))}
+}
+
+///|
+test "XLSX header trailing spaces match pinned linebreak IsSpace and preserve tabs" {
+  let style=print_hf_test_style()
+  let (plain,width,_,_)=xlsx_print_line([{text:"A",style}],style,None)
+  for space in [" ","\u{3000}","\u{2009}","\u{2002}","\u{2003}"] {
+    let (runs,actual,_,_)=xlsx_print_line([{text:"A"+space,style}],style,None)
+    assert_eq(runs,plain)
+    assert_eq(actual,width)
+  }
+  let (tabs,_,_,_)=xlsx_print_line([{text:"A\t",style}],style,None)
+  assert_eq(tabs[0].text,"A\t")
+  let (runs,actual,_,_)=xlsx_print_line([{text:"A",style},{text:"\u{2009}\u{2002}\u{2003}",style}],style,None)
+  assert_eq(runs,plain)
+  assert_eq(actual,width)
+}
