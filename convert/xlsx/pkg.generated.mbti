@@ -5,6 +5,7 @@ import {
   "f4ah6o/bdf/convert/ooxml",
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/encoding/parquet",
+  "moonbitlang/core/debug",
 }
 
 // Values
@@ -231,6 +232,17 @@ pub(all) struct XlsxPlainResult {
   warnings : Array[String]
   sheets : Int32
 }
+
+type XlsxPrintArea
+
+type XlsxPrintAxis
+
+type XlsxPrintNames
+
+type XlsxPrintPlan
+
+#derive(@debug.Debug)
+type XlsxPrintSetup
 
 pub(all) struct XlsxRange {
   row_start : Int64
