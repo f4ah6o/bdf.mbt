@@ -24,31 +24,7 @@ pub fn detect(data : Bytes) -> Bool {
 
 ///|
 fn html_entity(text : String, attribute~ : Bool = false) -> String {
-  let chars = text.to_array()
-  let out = StringBuilder()
-  let mut i = 0
-  while i < chars.length() {
-    let mut consumed = 0
-    if chars[i] == '&' {
-      if html_numeric_reference(chars, i) is Some((value, length)) {
-        out.write_char(value)
-        i += length
-        continue
-      }
-      if html_named_reference(chars, i, attribute) is Some((value, length)) {
-        out.write_string(value)
-        consumed = length
-      }
-    }
-    if consumed == 0 {
-      out.write_char(chars[i])
-      i += 1
-    } else {
-      // Advance over source only: decoded output is never scanned again.
-      i += consumed
-    }
-  }
-  out.to_string()
+  @htmlro.unescape_string(text, attribute~)
 }
 
 ///|

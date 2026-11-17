@@ -9,6 +9,11 @@
   identical module rows while preserving its existing output and long-input
   checksum behavior.
 
+- `encoding/htmlro` exposes standalone context-sensitive byte values with
+  single-pass reference, CRLF and NUL decoding. The HTML converter shares its
+  reference-only decoder without changing existing output. HTML tokenization
+  and tree parsing are not implemented by this foundation.
+
 - Experimental source-only linear-wasm CLI inspects a single BDF with `manifest`
   and versioned `ls` JSON. Input reads are bounded and read-only; an isolated
   matching experimental core bundle is required. No CLI package is published.

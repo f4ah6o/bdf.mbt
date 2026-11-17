@@ -1,4 +1,5 @@
 import {
+  "f4ah6o/bdf/encoding/htmlro",
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/convert/reader",
   "moonbitlang/core/string",

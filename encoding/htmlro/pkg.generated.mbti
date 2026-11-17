@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/encoding/htmlro"
+
+// Values
+pub fn unescape_string(String, attribute? : Bool) -> String
+
+// Errors
+
+// Types and methods
+pub enum Context {
+  Literal
+  Text
+  Attribute
+  RawText
+  Rcdata
+  Comment
+  Doctype
+}
+
+pub struct Value {
+  source : Bytes
+  references : Bool
+  attribute : Bool
+  replace_nul : Bool
+  normalize_lines : Bool
+}
+pub fn Value::append_to(Self, Array[Byte]) -> Unit
+pub fn Value::decode(Self) -> Bytes
+pub fn Value::equal(Self, String) -> Bool
+pub fn Value::needs_decoding(Self) -> Bool
+pub fn Value::new(Bytes, Context) -> Self
+pub fn Value::raw(Self) -> Bytes
+pub fn Value::to_string(Self) -> String
+
+// Type aliases
+
+// Traits
