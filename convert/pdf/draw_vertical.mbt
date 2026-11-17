@@ -53,7 +53,7 @@ fn PdfGraphics::show_vertical(
         turn,
       })
     }
-    text.vertical_text.write_string(actual)
+    text.vertical_text.write_string(self.actual_replacement(actual))
     let advance = pdf_matrix_fma(w1, size, text.state.char_spacing)
     text.state.y += if glyph.size == 1 && glyph.code == 32L {
       advance + text.state.word_spacing

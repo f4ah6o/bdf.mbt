@@ -49,8 +49,15 @@ JPX の残差（別 Issue）。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes (ActualText replacement)
 
 ## 注記
 
 `docs/parity.md` の Next gates 2 番目に対応する。
+
+## 部分実装: ActualText (2026-11-17)
+
+- inline/named property の ActualText を復号し、水平・縦書きの glyph 描画を維持したまま意味テキストを一度だけ置換する。
+- 空置換、ネスト復元、複数 text run、UTF-16BE/PDFDocEncoding、optional-content の非表示 entry 境界を回帰テストで保護する。
+- 固定上流 a5e4d7a に合わせ、Type3 は ActualText を適用せず、Form は親の置換状態を継承しない。Type3 対応済みとは扱わない。
+- StructTree、段落 MARK、フォームフィールド、子オブジェクト再構成は未実装のまま。ActualText の改善だけで本 Issue を完了しない。

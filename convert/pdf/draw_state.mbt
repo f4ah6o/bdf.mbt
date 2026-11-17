@@ -1,4 +1,17 @@
 ///|
+// A reference shared by nested frames; consumed once, including empty text.
+priv struct PdfActualText {
+  text : String
+  mut used : Bool
+}
+
+///|
+priv struct PdfMarkedContent {
+  outer : PdfActualText?
+  hidden : Bool
+}
+
+///|
 priv struct PdfDrawState {
   mut matrix : (Double, Double, Double, Double, Double, Double)
   mut fill : UInt32
@@ -42,6 +55,8 @@ priv struct PdfGraphics {
   mut resources : PdfObject?
   mut form_depth : Int32
   optional_content : Map[Int64, Bool]
+  mut actual_text : PdfActualText?
+  mut marked_content : Array[PdfMarkedContent]
   mut hidden : Int32
   mut compatibility : Int32
   warnings : Array[String]
@@ -139,6 +154,8 @@ fn PdfGraphics::new(
     form_depth: 0,
     optional_content,
     hidden: 0,
+    actual_text: None,
+    marked_content: [],
     compatibility: 0,
     warnings: [],
     text: PdfLimitedText::new(),
