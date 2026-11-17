@@ -13,7 +13,7 @@
     "goos": "linux",
     "goarch": "arm64",
     "goamd64": null,
-    "binarySha256": "6425c89b0af6753bfc03735695f655e7d4d11c7fcaab33b325049fe2b6fc7035",
+    "binarySha256": "ff8cdade0ecc6413c48bd226d1057352b02eb658f3805d6a18abacae82a02686",
     "adapters": {
       "generate_actionButtonBlank_hsl_colors_test.go": "7f51f426b0ebcd165e81e34e17338f9408169d589af2836d8f35b6624686c6de",
       "generate_actionButtonBlank_zero_test.go": "09f162772d8166185a21ff80a8ee278aada443f2977ee851741a70523ffd10b9",

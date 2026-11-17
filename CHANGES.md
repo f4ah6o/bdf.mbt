@@ -203,6 +203,9 @@
 
 ### Fixed
 
+- Re-pin the XLSX compatibility oracle to a Linux ARM64 binary independently
+  reproduced on Linux and macOS; historical fixture expectations remain fixed.
+
 - DOCX footnote and endnote list-label omission warnings now include nested
   paragraphs such as table cells. Note text extraction and rendering are unchanged.
 
@@ -335,6 +338,10 @@
 ### Security
 
 ### Migration
+
+- Rebuild the cached XLSX oracle with the documented pinned Go toolchain before
+  running compatibility or visual checks. Old build caches fail the new exact
+  identity check; see `compat/xlsx/oracle/README.md`.
 
 ## 2026.11.1 - 2026-11-12
 

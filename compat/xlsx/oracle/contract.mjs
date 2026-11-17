@@ -13,7 +13,7 @@ export const sha = data => createHash('sha256').update(data).digest('hex');
 export const valueSha = value => sha(JSON.stringify(value));
 export const lockBytes = await readFile(new URL('./lock.manifest', import.meta.url));
 export const lock = JSON.parse(lockBytes);
-if (lock.version !== 1 || lock.baseline !== 'ab0b102ced2ef6e43bdb00590daff83d0f316986' || lock.build?.binarySha256 !== '6425c89b0af6753bfc03735695f655e7d4d11c7fcaab33b325049fe2b6fc7035') throw Error('Invalid pinned XLSX oracle lock');
+if (lock.version !== 1 || lock.baseline !== 'ab0b102ced2ef6e43bdb00590daff83d0f316986' || lock.build?.binarySha256 !== 'ff8cdade0ecc6413c48bd226d1057352b02eb658f3805d6a18abacae82a02686') throw Error('Invalid pinned XLSX oracle lock');
 const notes = ['sheet-multiple-notes-filter.json', 'sheet-multiple-notes-legacy.json', 'sheet-multiple-notes.json'];
 const extras = ['percent-links-unsupported.json', 'rich-run-data-unsupported.json', 'rich-run-wrap-unsupported.json', 'sheet-multiple-notes-filter-unsupported.json', 'sheet-multiple-notes-unsupported.json', 'sheet-notes-filter-unsupported.json'];
 assert.equal(Object.keys(lock.fixtures).length, 804); assert.equal(Object.keys(lock.seedHashes).length, 44);
