@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX tables expose table and cell structure, including header roles and
+  merged-cell ranges, without changing the table drawing.
+
 - Markdown places supported standalone root figures between their surrounding
   text blocks using exact command provenance. Mixed/nested figures and layers
   containing ActualText retain the previous image-at-end fallback.

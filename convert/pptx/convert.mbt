@@ -1827,11 +1827,17 @@ fn pptx_emit_table(
   object.font(index, 12.0)
   object.fill_color(0x000000ffU)
   let mut text_row = 0
+  let semantic_props = match table_props { Some(value) => value.element; None => shape.element }
+  let header_row = pptx_bool(semantic_props, "firstRow", false)
+  let header_col = pptx_bool(semantic_props, "firstCol", false)
+  let mut in_table = false
+  let mut logical_row = -1
   let mut text_top = y
   for row in rows {
     if row.element.name.local_name != "tr" {
       continue
     }
+    logical_row += 1
     let row_height = row_heights[text_row]
     let cells = pptx_children(Some(row))
     let mut cell_count = 0
@@ -1846,10 +1852,11 @@ fn pptx_emit_table(
     let cell_width = width / cell_count.to_double()
     let mut cell_index = 0.0
     let mut cell_x = x
+    let mut logical_col = -1
     for cell in cells {
-      if cell.element.name.local_name != "tc" || pptx_cell_is_vmerge(cell) {
-        continue
-      }
+      if cell.element.name.local_name != "tc" { continue }
+      logical_col += 1
+      if pptx_cell_is_vmerge(cell) { continue }
       let span = pptx_cell_grid_span(cell)
       let grid_index = cell_index.to_int()
       let mut column_width = if grid_index >= 0 && grid_index < grid.length() {
@@ -1922,7 +1929,14 @@ fn pptx_emit_table(
           "bottom" => text_top + row_height - margin_bottom - total
           _ => text_top + margin_top
         }
-        object.mark(0, "")
+        if !pptx_bool(cell.element, "hMerge", false) &&
+          !pptx_bool(cell.element, "vMerge", false) && pptx_trim(text) != "" {
+          if !in_table { object.mark(9, ""); in_table = true }
+          object.mark(2, pptx_table_cell_mark(
+            logical_row, logical_col, pptx_cell_row_span(cell), span,
+            row_count, col_count, header_row, header_col,
+          ))
+        }
         let mut previous_wrap : Byte = 1
         for i, line in layout.lines {
           if i > 0 {
@@ -1967,6 +1981,7 @@ fn pptx_emit_table(
     text_top += row_height
     text_row += 1
   }
+  if in_table { object.mark(11, "") }
 }
 
 ///|
@@ -5640,4 +5655,27 @@ pub fn convert(
     summary: "\{count} slide(s), \{embedded_fonts} embedded font(s)",
     warnings,
   }
+}
+
+///|
+fn pptx_table_cell_ref(row : Int32, col : Int32) -> String {
+  let mut column = col + 1
+  let mut name = ""
+  while column > 0 {
+    let digit = (column - 1) % 26
+    name = Char::from_int(65 + digit).to_string() + name
+    column = (column - 1) / 26
+  }
+  name + (row + 1).to_string()
+}
+
+///|
+fn pptx_table_cell_mark(row : Int32, col : Int32, rows : Int32, cols : Int32, row_count : Int32, col_count : Int32, first_row : Bool, first_col : Bool) -> String {
+  let end_row = row + Int32::min(rows, Int32::max(1, row_count - row)) - 1
+  let end_col = col + Int32::min(cols, Int32::max(1, col_count - col)) - 1
+  let mut value = pptx_table_cell_ref(row, col)
+  if end_row > row || end_col > col { value += ":" + pptx_table_cell_ref(end_row, end_col) }
+  if first_row && row == 0 { value += " col" }
+  else if first_col && col == 0 { value += " row" }
+  value
 }
