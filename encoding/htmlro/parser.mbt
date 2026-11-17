@@ -45,6 +45,8 @@ fn new_parser(
       max_depth
     },
     error: None,
+    text_node: None,
+    text_buf: [],
     doc: new_node(Document),
     oe: [],
     afe: [],

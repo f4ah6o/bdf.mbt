@@ -84,7 +84,7 @@ Source attribution: [Go Authors BSD](LICENSE),
 [Shibukawa BDF MIT](../../licenses/Shibukawa-bdf.txt), and the
 [html5lib fixture license](../../compat/html/trees/HTML5LIB-LICENSE).
 
-Scoped validation: 3,404/3,404 tests pass on JS, wasm-gc and native. The Go
+Scoped validation: 3,405/3,405 tests pass on JS, wasm-gc and native. The Go
 oracle records 2,841 cases: six known skips, 90 explicit UTF-8 contract
 differences, and the remaining comparable outcomes. It emits 2,835 executable
 MoonBit tests; the UTF-8 differences remain assertions, not silent skips.

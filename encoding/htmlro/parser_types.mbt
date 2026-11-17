@@ -74,6 +74,8 @@ struct Parser {
   mut has_self_closing_token : Bool
   max_depth : Int32
   mut error : ParseError?
+  mut text_node : Node?
+  text_buf : Array[Byte]
   doc : Node
   oe : Array[Node]
   afe : Array[Node]

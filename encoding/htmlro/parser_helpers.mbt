@@ -169,16 +169,23 @@ fn Parser::foster_parent(p : Parser, n : Node, text : Bytes) -> Unit {
     None => parent.last_child
   }
   if prev is Some(v) && v.node_type == TextNode && n.node_type == TextNode {
-    v.data += if text.length() == 0 {
-      n.data
+    if text.length() == 0 {
+      // A node moved by adoption may still own the pending text buffer.
+      if p.text_node == Some(n) {
+        p.flush_text()
+      }
+      p.append_text(v, b"")
+      for b in @utf8.encode(n.data) {
+        p.text_buf.push(b)
+      }
     } else {
-      @utf8.decode_lossy(text, ignore_bom=false)
+      p.append_text(v, text)
     }
     return
   }
   parent.insert_before(n, table)
   if n.node_type == TextNode && text.length() > 0 {
-    n.data += @utf8.decode_lossy(text, ignore_bom=false)
+    p.append_text(n, text)
   }
 }
 
@@ -193,17 +200,35 @@ fn Parser::add_text(p : Parser, text : Bytes) -> Unit {
   }
   let top = p.top()
   if top.last_child is Some(n) && n.node_type == TextNode {
-    n.data += @utf8.decode_lossy(text, ignore_bom=false)
+    p.append_text(n, text)
     return
   }
-  p.add_child(
-    new_node(TextNode, data=@utf8.decode_lossy(text, ignore_bom=false)),
-  )
+  let n = new_node(TextNode)
+  p.add_child(n)
+  p.append_text(n, text)
 }
 
 ///|
-fn Parser::flush_text(_p : Parser) -> Unit {
-  ()
+fn Parser::append_text(p : Parser, n : Node, text : Bytes) -> Unit {
+  if p.text_node != Some(n) {
+    p.flush_text()
+    p.text_node = Some(n)
+    for b in @utf8.encode(n.data) {
+      p.text_buf.push(b)
+    }
+  }
+  for b in text {
+    p.text_buf.push(b)
+  }
+}
+
+///|
+fn Parser::flush_text(p : Parser) -> Unit {
+  if p.text_node is Some(n) {
+    n.data = @utf8.decode_lossy(Bytes::from_array(p.text_buf), ignore_bom=false)
+    p.text_node = None
+    p.text_buf.clear()
+  }
 }
 
 ///|

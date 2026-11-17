@@ -57,3 +57,26 @@ test "tree attribute ordering uses Go byte lex order rather than shortlex" {
   }
   assert_eq(p.attributes()[0].key, "action")
 }
+
+///|
+test "tree text accumulates in one pending byte buffer" {
+  let p = new_parser(Reader::new(b""), 512, false, false, None)
+  let n = new_node(TextNode)
+  for _ in 0..<20000 {
+    p.append_text(n, b"x")
+  }
+  assert_eq(n.data, "")
+  assert_eq(p.text_buf.length(), 20000)
+  p.flush_text()
+  assert_eq(n.data.length(), 20000)
+  assert_eq(p.text_buf.length(), 0)
+  let input = "<p>" + "x</unknown>".repeat(20000)
+  match parse_bytes(@utf8.encode(input)) {
+    Ok(doc) =>
+      assert_eq(
+        doc.children()[0].children()[1].children()[0].children()[0].data(),
+        "x".repeat(20000),
+      )
+    Err(_) => fail("many short text tokens failed")
+  }
+}
