@@ -2076,30 +2076,39 @@ fn xlsx_check_plain_style(styles : XlsxStyles, style : Int32) -> Unit raise {
 /// with base borders to 200,000 cells. External links support simple ASCII
 /// HTTP(S) and mailto URLs with simple ASCII authorities; other URL forms are
 /// rejected.
+/// `pages` selects one-based sheet ranges (for example `1,3-`). An empty
+/// selection excludes hidden sheets unless `include_hidden` is true; explicit
+/// selections include hidden sheets and preserve order and repetitions.
 ///|
 pub fn convert_plain_no_fonts(
   data : Bytes,
+  pages~ : String = "",
+  include_hidden~ : Bool = false,
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
 ) -> XlsxPlainResult raise {
-  convert_plain_impl(data, data_mode~, no_text_index~)
+  convert_plain_impl(data, pages~, include_hidden~, data_mode~, no_text_index~)
 }
 
 ///|
 /// Convert worksheets with one explicitly supplied TrueType/OpenType font.
 /// The font is embedded as a BDF font part and used for cell advances and
-/// line metrics.
+/// line metrics. Sheet selection follows `convert_plain_no_fonts`.
 pub fn convert_plain_with_font(
   data : Bytes,
   font_data : Bytes,
   font_index~ : Int32 = 0,
   no_subset~ : Bool = false,
   no_woff2~ : Bool = false,
+  pages~ : String = "",
+  include_hidden~ : Bool = false,
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
 ) -> XlsxPlainResult raise {
   convert_plain_impl(
     data,
+    pages~,
+    include_hidden~,
     data_mode~,
     no_text_index~,
     font_data=Some(font_data),
@@ -2112,6 +2121,8 @@ pub fn convert_plain_with_font(
 ///|
 fn convert_plain_impl(
   data : Bytes,
+  pages~ : String = "",
+  include_hidden~ : Bool = false,
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
@@ -2126,6 +2137,7 @@ fn convert_plain_impl(
     raise InvalidXlsxInput("xlsx: invalid data mode")
   }
   let workbook = read_xlsx_workbook(data)
+  let selected = xlsx_selected_sheets(workbook.sheets, pages, include_hidden)
   let metadata = workbook.package.core_properties()
   let locale = workbook.locale()
   let styles = workbook.styles()
@@ -2172,32 +2184,24 @@ fn convert_plain_impl(
   let grids : Array[@sheet.NamedGrid] = []
   let picture_children : Array[Array[(Int32, Int32, Bytes)]] = []
   let mut counter = 0
+  let stored_table_ids : Map[String, Bool] = Map([])
   let mut warned_rtl = false
   let chart_views : Array[(String, String, Double, Double, Bytes)] = []
   let warned_sheets : Map[String, Bool] = Map([])
   let warned_table_styles : Map[String, Bool] = Map([])
   let doc_language = metadata.language.get(0).unwrap_or("")
-  let mut visible_sheets = 0
   let mut sheet_bytes = 0L
-  for sheet_ref in workbook.sheets {
-    if !sheet_ref.hidden {
-      visible_sheets += 1
-      sheet_bytes += workbook.package
-        .part_size(sheet_ref.part)
-        .unwrap_or(0)
-        .to_int64()
-    }
+  for sheet_ref in selected {
+    let size = workbook.package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
+    sheet_bytes += Int64::min(size, 2097152L - sheet_bytes)
   }
-  let batched = visible_sheets > 1 && sheet_bytes >= 2097152L
+  let batched = selected.length() > 1 && sheet_bytes >= 2097152L
   let tile_maps : Array[Map[String, Json]] = []
   let mut pending = 0
   let mut batch_bytes = 0L
-  for index, sheet_ref in workbook.sheets {
-    if sheet_ref.hidden {
-      continue
-    }
+  for sheet_ref in selected {
     if sheet_ref.chart {
-      let number = index + 1
+      let number = sheet_ref.index + 1
       let id = "sheet" + number.to_string()
       let (width, height, chart_part) = workbook.xlsx_chart_sheet_parts(
         sheet_ref.part,
@@ -2213,7 +2217,7 @@ fn convert_plain_impl(
       chart_views.push((id, sheet_ref.name, width, height, object.encode()))
       continue
     }
-    let number = index + 1
+    let number = sheet_ref.index + 1
     let id = "sheet" + number.to_string()
     let table_events : Array[(String, String)] = []
     let children : Array[(Int32, Int32, Bytes)] = []
@@ -2226,6 +2230,7 @@ fn convert_plain_impl(
       mode,
       counter,
       locale.number_locale,
+      stored_ids=stored_table_ids,
     )
     let (drawn, geo, missing_formula_values) = workbook.xlsx_draw_plain_sheet(
       sheet_ref, styles, locale, doc_language, theme_colors, shared_runs, table_events,
@@ -2287,22 +2292,27 @@ fn convert_plain_impl(
       }
     }
   }
-  if batched {
-    while pending < grids.length() {
-      tile_maps.push(
-        @sheet.store_grid_parts(
-          writer,
-          grids[pending].grid,
-          picture_children[pending],
-        ),
-      )
-      pending += 1
-    }
-    @sheet.store_grid_views(writer, grids, tile_maps, !no_text_index)
-  } else {
-    @sheet.store_grids(writer, grids, !no_text_index, picture_children~)
+  while pending < grids.length() {
+    tile_maps.push(
+      @sheet.store_grid_parts(writer, grids[pending].grid, picture_children[pending]),
+    )
+    pending += 1
   }
-  for (id, title, width, height, encoded) in chart_views {
+  let mut grid_index = 0
+  let mut chart_index = 0
+  for sheet_ref in selected {
+    if !sheet_ref.chart {
+      @sheet.store_grid_views(
+        writer,
+        [grids[grid_index]],
+        [tile_maps[grid_index]],
+        !no_text_index,
+      )
+      grid_index += 1
+      continue
+    }
+    let (id, title, width, height, encoded) = chart_views[chart_index]
+    chart_index += 1
     let hash = writer.add_part("obj", encoded)
     let view : Map[String, Json] = {
       "id": Json::string(id),

@@ -68,6 +68,7 @@ fn xlsx_store_range(
   mode : String,
   date1904 : Bool,
   locale : String,
+  stored_ids : Map[String, Bool],
 ) -> String? raise {
   let nrows = range.row_end - range.row_start + 1L
   let ncols = range.column_end.to_int64() - range.column_start.to_int64() + 1L
@@ -95,7 +96,14 @@ fn xlsx_store_range(
       "sheet \{sheet}: the values (\{nrows} rows, \{data.length() >> 20} MiB) are not stored as the table \{id}: more than the default allows (data=all stores them)",
     )
   }
+  if stored_ids.contains(id) {
+    return Some(
+      "sheet \{sheet}: the values are not stored as the table \{id}: bdf: a table " +
+      xlsx_go_quote(id, '"') + " already",
+    )
+  }
   xlsx_store_encoded_table(writer, table, data, id, title, view)
+  stored_ids[id] = true
   None
 }
 
@@ -112,6 +120,7 @@ pub fn XlsxWorkbook::store_sheet_tables(
   mode : String,
   table_counter : Int32,
   locale : String,
+  stored_ids~ : Map[String, Bool] = Map([]),
 ) -> (Int32, Array[String]) raise {
   if mode == "none" {
     return (table_counter, [])
@@ -134,6 +143,7 @@ pub fn XlsxWorkbook::store_sheet_tables(
         mode,
         self.date1904,
         locale,
+        stored_ids,
       )
       is Some(warning) {
       warnings.push(warning)
@@ -164,6 +174,7 @@ pub fn XlsxWorkbook::store_sheet_tables(
         mode,
         self.date1904,
         locale,
+        stored_ids,
       )
       is Some(warning) {
       warnings.push(warning)

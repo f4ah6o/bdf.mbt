@@ -104,16 +104,24 @@ fn run_pptx(
 ///|
 fn run_xlsx(
   data : Bytes,
+  params : Map[String, String],
   database : @fontdb.Database?,
 ) -> Outcome raise AllError {
+  let pages = params.get("pages").unwrap_or("")
+  let hidden = params.get("hidden").unwrap_or("")
+  let include_hidden = match hidden {
+    "1" | "t" | "T" | "true" | "TRUE" | "True" => true
+    "" | "0" | "f" | "F" | "false" | "FALSE" | "False" => false
+    _ => raise AllFailure("xlsx: invalid hidden boolean: " + hidden)
+  }
   let font_data = match database {
     Some(db) if db.faces().length() > 0 => Some(db.face(0).unwrap().font.data())
     _ => None
   }
   let result = try {
     match font_data {
-      Some(font) => @xlsx.convert_plain_with_font(data, font)
-      None => @xlsx.convert_plain_no_fonts(data)
+      Some(font) => @xlsx.convert_plain_with_font(data, font, pages~, include_hidden~)
+      None => @xlsx.convert_plain_no_fonts(data, pages~, include_hidden~)
     }
   } catch {
     @xlsx.InvalidXlsxInput(message) => raise AllFailure(message)
@@ -518,7 +526,7 @@ fn run_by_name(
   let strong_other = @hpgl.detect(head) || @utf8.decode_lossy(head).contains("%PDF-")
   let office = office_named(lower)
   if office == "xlsx" && !strong_other {
-    return run_xlsx(data, database)
+    return run_xlsx(data, params, database)
   }
   if office == "docx" && !strong_other {
     return run_docx(data, params)
@@ -630,7 +638,7 @@ pub fn convert(
     return run_pptx(data, database)
   }
   if format == "xlsx" || (format == "" && @xlsx.detect_xlsx(head, data)) {
-    return run_xlsx(data, database)
+    return run_xlsx(data, params, database)
   }
   if format == "csv" {
     return run_csv(data, name, database)
