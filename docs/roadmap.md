@@ -142,7 +142,9 @@ The detailed issues are `20261109-xdw-hidden-text`,
 `20261109-xdw-annotation-index` and `20261109-xdw-corpus-parity`.
 `20261109-xdw-remaining-gaps` is superseded by them. Hidden-text and
 annotation indexing are integrated in main `b05cd93` (`8e968da`, `959c032`,
-`9f224fc`, `bb16d5b`); the 43-document corpus comparison remains open.
+`9f224fc`, `bb16d5b`). The corpus harness is complete under the revised
+32-acquired-input scope: six defaults pass, while 14 of 32 retain differences
+and 11 unavailable inputs are excluded. This is not full rendering fidelity.
 
 ## Targets
 
@@ -314,7 +316,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | XDW | `20261109-xdw-remaining-gaps` | — | superseded: see the three XDW issues below |
 | XDW | `20261109-xdw-hidden-text` | — | done: `8e968da`, `959c032` |
 | XDW | `20261109-xdw-annotation-index` | — | done: `8e968da`, `959c032`, `bb16d5b` |
-| XDW | `20261109-xdw-corpus-parity` | — | open: 43-document corpus validation |
+| XDW | `20261109-xdw-corpus-parity` | — | done: default6 pass; acquired32 reported (14 diffs), 11 excluded; no full-fidelity claim |
 | Local | `20261110-async-cancellation-cleanup` | — | done |
 | Local | `20261110-compiler-warning-classes` | — | done |
 | Local | `20261110-docx-page-count-sample` | — | open |
@@ -379,8 +381,10 @@ See [the triage disposition](issue-triage-20261113.md).
 - **`convert/xdw` is outside the upstream scope but inside the test suite.**
   Its remaining gaps must not be counted as upstream parity, and its fixtures
   must keep passing on `js`, `wasm-gc` and `native`. Hidden-text and
-  annotation indexing are integrated; the 43-document corpus comparison is
-  still open in `20261109-xdw-corpus-parity`.
+  annotation indexing are integrated. The corpus harness is done under the
+  revised acquired32 scope in `issues/done/20261109-xdw-corpus-parity.md`:
+  default6 pass, 14 other-document differences remain, and 11 unavailable
+  sources are excluded. Visible-index/geometry/pixel parity is not claimed.
 
 ## Local Font Access usability status (2026-11-13)
 

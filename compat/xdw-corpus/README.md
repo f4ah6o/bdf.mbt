@@ -139,7 +139,7 @@ differences, as intended. Independent code review approved the corrected code.
 No upstream samples, derived document content, product release or deployment
 is published by these commands or this change.
 
-## Revised acceptance and corrections (2026-11-17, validation in progress)
+## Revised acceptance and verified corrections (2026-11-17)
 
 Unavailable 11 inputs are excluded as directed by the user. Two default documents
 remained, with multiple causes: generic BDF index separators differ from the
@@ -151,8 +151,18 @@ WHITE/BLACK/NULL/DC pens; this bug was not the cause of Koto's extra strokes.
 Synthetic regressions exercise both blit opcodes, supported ROPs, null brushes,
 white-AND no-op, unsupported ROP and all four stock pens.
 
-Preliminary revised default6: 6 PASS / 0 DIFF / 0 ERROR. Required32: 18 PASS /
-14 DIFF / 0 ERROR, plus 11 EXCLUDED. pages: 0 differences; render: 14; text: 8.
-Metafile tests pass 88/88 and XDW 69/69 on each of JS/wasm-gc/native;
-14 synthetic harness contracts pass. Full-repository tests and independent
-review are pending; no completion claim is made from these preliminary runs.
+Fixed code `ade5dbcd`: default6 **6 PASS / 0 DIFF / 0 ERROR**; required32
+**18 PASS / 14 DIFF / 0 ERROR**, plus **11 EXCLUDED**. pages: 0 differences;
+render: 14; text: 8. All 32 executed; no source failed or silently passed.
+Full-repository check/test/build pass on JS (7197 tests), wasm-gc (7112) and
+native (7110), including the stock/blit/hatch regressions. The 14 harness
+contracts and existing genuine gate tests (73 PASS, one existing Windows-only
+skip on Linux) pass. The actual local job completes both steps successfully.
+Independent review APPROVE includes preservation of hatch approximation warnings.
+
+The local corpus issue is done under this expressly revised scope, not because
+all documents or rendering properties match. The 14 differences, 11 exclusions,
+visible-index diagnostics and endpoint/transform limitations remain recorded.
+The product corrections follow fixed upstream `emf.rs`; its MIT notice remains
+in `licenses/EZPZFile-xdw.txt`. No publisher sample or derived document is added.
+The earlier published draft PR is not equivalent to these unpushed local commits.

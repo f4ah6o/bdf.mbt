@@ -1,10 +1,10 @@
-# xdw: 上流 43 文書のコーパスで変換結果を比較する
+# xdw: 取得済み32文書のコーパスで変換結果を比較する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-17
-Branch: feat/20261109-xdw-corpus-parity
+Branch: feat/20261117-xdw-corpus-comparison
 
 ## 概要
 
@@ -46,11 +46,11 @@ Branch: feat/20261109-xdw-corpus-parity
 
 ## 受け入れ条件
 
-- [ ] `node compat/xdw/verify.mjs` が 6 件で動き、レポートを書く。
-- [ ] `node compat/xdw/verify.mjs --all` が取得済み32件で動き、取得不能11件をEXCLUDEDとして別記する（PASSに含めない）。
-- [ ] レポートに文書ごとの pass/diff と最初の差分パスが入る。
-- [ ] 現在の 6 件は pass する。
-- [ ] ローカル検証に 6 件のジョブを足す(32 件は手動)。
+- [x] `node compat/xdw/verify.mjs` が 6 件で動き、レポートを書く。
+- [x] `node compat/xdw/verify.mjs --all` が取得済み32件で動き、取得不能11件をEXCLUDEDとして別記する（PASSに含めない）。
+- [x] レポートに文書ごとの pass/diff と最初の差分パスが入る。
+- [x] 現在の6件は改定したinclude-hidden layout契約でpassする（可視index完全一致ではない）。
+- [x] ローカル検証に 6 件のジョブを足す(32 件は手動)。
 
 ## テスト計画
 
@@ -72,6 +72,7 @@ Branch: feat/20261109-xdw-corpus-parity
 ## 注記
 
 PR #5 の「既知のギャップ」2 番がこれにあたる。`compat/parity` の canonical 比較を再利用できるため、新規に比較器を書く必要はない。
+- 2026-11-17: User-revised acceptance: default6 pass and acquired32 compared; unavailable11 excluded; remaining14 differences retained. No all-corpus fidelity claim.
 
 
 ## 2026-11-10 公開サンプルでの追加検証
@@ -111,7 +112,7 @@ PR #5 の「既知のギャップ」2 番がこれにあたる。`compat/parity`
 - `.github/local/xdw-corpus.yml` にdefault6実比較jobを追加。現状は上記差があるため意図通り非green。全43一致は受入条件ではないが、6件差・取得不能・比較未対応領域が残るためissueはopen維持。
 - 検証固定コードは `3b68d1f5`。再実行もdefault4/2/0、全体8/24/11、CLI exitはそれぞれ1/2。`convert/xdw` scoped3target各69/69、contract等83PASS/既存Windows専用1SKIP（新corpus12/12）、localjoblint成功。localjob実行は合成step成功、実比較stepは2差のため非green。独立reviewでcached-build freshness/quoted-name serializationを修正しAPPROVE。コードの一般公開push/PR・releaseはこの作業では未実施。
 
-## 2026-11-17: ユーザー指定による受入前提の変更（実装中）
+## 2026-11-17: ユーザー指定による受入前提の変更
 
 - 取得不能11文書は必須対象から除外する。manifest43件は保持し、`--all`はSHA固定の取得済み32件を比較する。除外11件を成功として数えない。
 - 全32件の一致は条件ではない。比較実行と差分報告、既定6件の一致を受入条件とする。従来24 DIFFは引き続き報告対象。既定で残る文書は沖縄と江東区の2件だが、文書内には複数の差がある。
@@ -121,3 +122,11 @@ PR #5 の「既知のギャップ」2 番がこれにあたる。`compat/parity`
 - Kotoの余stroke直接原因はbitmap無しBITBLT/STRETCHBLTを通常rectangleとして線描画していたこと。ROP別fill-onlyへ修正。stock pen4種のbool逆転も別の実バグとして修正。
 - text受入は両側のinclude-hidden描画文字列を位置ベースで比較する契約へ変更。blank-only text itemは上流同様no-ink扱い、非blankの文字・順序・前後空白は保持。BDF全幅と上流glyph位置由来行末推定の一般差は残し、差が出たらDIFFにする。従来visible text/index差・raw件数はdiagnostic保持。これは可視textや検索索引の修正ではない。
 - metafile88/88・xdw69/69を各3target、harness14/14確認。全体検証・独立レビュー・固定HEAD再実行待ち。Issueはその完了までopen維持。
+
+## 2026-11-17: 改定受入の完了
+
+- 固定コード `ade5dbcd7967298173639e7095e83ce133399fa7` で再実行: 既定6 PASS/0 DIFF/0 ERROR、取得済み32は18 PASS/14 DIFF/0 ERROR、取得不能11はEXCLUDED。pages差0/render差14/text差8。全32件の一致は条件でなく、未達差はそのまま保存している。
+- 全repo check/test/buildはJS7197、wasm-gc7112、native7110テストを含み全成功。harness14/14、既存genuine gate73 PASS/既存Windows専用1 SKIP。local actrunの両stepも成功。
+- 独立レビューAPPROVE。レビューで発見したhatch近似警告の欠落を復元し、brush使用4ROP回帰を追加。生成検証probeはJS専用へ修正したが、製品の対応targetは不変。
+- 元の43件必須条件を32取得対象へ変更し、hidden除去を対象外としてinclude-hidden layout比較へ明示的に揃えた受入を達成したためdoneへ移動。これは可視文字・検索索引の完全一致や、全32描画/画像/clip/pixel/DocuWorks fidelityの達成ではない。旧visible/index差、raw件数、14文書の残差と11除外を記録し続ける。
+- 原本・派生文書はGit外に保持。この追補の一般公開push/merge/npmは実施していない。
