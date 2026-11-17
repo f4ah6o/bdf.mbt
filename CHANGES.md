@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- Markdown places supported standalone root figures between their surrounding
+  text blocks using exact command provenance. Mixed/nested figures and layers
+  containing ActualText retain the previous image-at-end fallback.
+
 - DOCX ASCII justified paragraphs expand inter-word gaps instead of stretching
   whole text runs, excluding trailing spaces and respecting the last tab stop.
 

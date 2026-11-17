@@ -4,7 +4,7 @@ Status: open
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-17
-Branch: fix/20261117-markdown-figure-alt
+Branch: fix/20261117-markdown-image-order
 
 ## 概要
 
@@ -101,3 +101,10 @@ Branch: fix/20261117-markdown-figure-alt
 - list/item、table/cell の親閉じ、入れ子 figure、Use/UseAt の継承と呼び出し元への復元、mask 内 Mark の無視、ページ・レイヤー境界を合成 BDF で検証する。画像の重複排除、件数、zip/embed/none モードは維持する。
 - 本文と画像の全面的な順序再構成、シート画像、convert/markdown は変更しない。上流全 fixture の完全一致も主張せず、Issue は open を維持する。
 - 新規 5 テストを含む `moon test export/markdown` は js / wasm-gc / native 各 32/32 成功。修正前の実装に最初の 4 回帰テストを適用すると 31 件中 3 件が失敗し、誤対応を再現した。missing resource の警告と none モードの読み出し抑制も保持を確認した。
+
+## 2026-11-17 独立 root figure の順序
+
+- render に互換 sidecar `extract_text_with_figure_origins` を追加し、処理した Mark10 の Use 呼び出し経路とコマンド位置を返す。既存 TextContent/TextNode の全フィールドと API は変更しない。sidecar 未使用時は追加の path 配列を生成しない。
+- 同一 layer 内で識別子が一意に一致する、閉じた独立 root figure だけを root block 順へ配置する。空 figure、複数画像、同じ画像の再利用と Use/UseAt を扱い、alt・重複排除・モードは保持する。
+- 構造が一致しないもの、入れ子・混在・未閉鎖 figure、masked 画像は旧末尾 fallback を維持する。ActualText は child を越えて pending 状態を共有するため、Mark4 のある layer 全体（無関係な figure も含む）を保守的に fallback する。未構造画像の全体順序を直したとは主張しない。詳細は [制限と識別子契約](../../docs/markdown-image-order.md)。Issue は open を維持する。
+- `moon test render export/markdown` は js / wasm-gc / native 各 443/443 成功。legacy の全フィールド等価、repeated Use、mask/ActualText、depth と sticky budget、running filter、曖昧な識別子の fallback を含む。
