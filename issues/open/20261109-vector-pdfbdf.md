@@ -83,4 +83,4 @@ Branch: feat/20261109-vector-pdfbdf
 
 - noninterlaced 8-bit RGB/Gray/RGBA/GrayAlpha/indexed+tRNSをbounded decodeし、straight pixel planesとSMaskを出力。全5row filters、CRC/chunk順序/zlib全消費・Adler/長さ上限を検証。JPEG placement/cache/state契約を再利用する。
 - input/filtered bytes各64MiB、16Mi pixelsを上限とする。unsupported depth/interlace/APNG、色管理metadata、EXIF変換は警告して省略。Go palette丸めとGray最適化との差を明示し、PNG完全移植とは扱わない。
-- 独立Go PNG 89fixtures（subset受入60/拒否29）を使用。Poppler116casesは独立straight-color referenceと全pixel差0。上流palette変換との差は縮小1caseで最大30として別記録し、完全上流一致を主張しない。全repo検証・独立reviewは固定commit後。本issueはopen維持。
+- 独立Go PNG 89fixtures（subset受入60/拒否29）を使用。Poppler116casesは独立straight-color referenceと全pixel差0。上流palette変換との差は縮小1caseで最大30として別記録し、完全上流一致を主張しない。固定 code `ceb34798` でscoped各105/105、全repo check/test/build（JS7194、wasm-gc7109、native7107）全PASS。PNG116/JPEG63PDFも同HEADで再生成・再描画PASS。独立reviewは別途。本issueはopen維持。

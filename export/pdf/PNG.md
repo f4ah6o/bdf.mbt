@@ -54,3 +54,12 @@ rendering, and both differences are reported.
 Independent Go decode and Poppler verification live in
 [compat/pdf_png](../../compat/pdf_png/README.md). No parity with the complete
 upstream exporter or general-purpose PNG decoder is claimed.
+
+## Verification snapshot
+
+Code commit `ceb34798`: scoped JS / wasm-gc / native tests each pass 105/105,
+including 89 independent Go-derived fixture cases. Whole-repository check, test
+and build pass on all targets: JS 7194, wasm-gc 7109, native 7107 tests.
+PNG 116 PDF cases and the existing JPEG 63 cases were regenerated and rendered
+from this fixed code commit. Straight-reference pixel errors are all zero; the
+declared upstream palette-interpolation difference is retained separately.
