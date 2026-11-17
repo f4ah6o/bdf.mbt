@@ -33,6 +33,10 @@
 
 ### Added
 
+- XLSX conversion supports `views=print` and `views=both`, with print areas,
+  repeated titles, page breaks, paper settings, scale/fit, headers, footers and
+  row/column headings. The default sheet view remains unchanged.
+
 - HTML conversion selects article content in `extract="auto"` mode, with
   `article` to request extraction and `none` to retain the complete document.
   Short or uncertain documents fall back to the original content. The shared

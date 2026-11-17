@@ -2082,12 +2082,24 @@ fn xlsx_check_plain_style(styles : XlsxStyles, style : Int32) -> Unit raise {
 ///|
 pub fn convert_plain_no_fonts(
   data : Bytes,
+  file_name~ : String = "",
+  views~ : String = "",
+  paper~ : String = "",
   pages~ : String = "",
   include_hidden~ : Bool = false,
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
 ) -> XlsxPlainResult raise {
-  convert_plain_impl(data, pages~, include_hidden~, data_mode~, no_text_index~)
+  convert_plain_impl(
+    data,
+    file_name~,
+    views~,
+    paper~,
+    pages~,
+    include_hidden~,
+    data_mode~,
+    no_text_index~,
+  )
 }
 
 ///|
@@ -2100,6 +2112,9 @@ pub fn convert_plain_with_font(
   font_index~ : Int32 = 0,
   no_subset~ : Bool = false,
   no_woff2~ : Bool = false,
+  file_name~ : String = "",
+  views~ : String = "",
+  paper~ : String = "",
   pages~ : String = "",
   include_hidden~ : Bool = false,
   data_mode~ : String = "",
@@ -2107,6 +2122,9 @@ pub fn convert_plain_with_font(
 ) -> XlsxPlainResult raise {
   convert_plain_impl(
     data,
+    file_name~,
+    views~,
+    paper~,
     pages~,
     include_hidden~,
     data_mode~,
@@ -2121,6 +2139,9 @@ pub fn convert_plain_with_font(
 ///|
 fn convert_plain_impl(
   data : Bytes,
+  file_name~ : String = "",
+  views~ : String = "",
+  paper~ : String = "",
   pages~ : String = "",
   include_hidden~ : Bool = false,
   data_mode~ : String = "",
@@ -2136,7 +2157,37 @@ fn convert_plain_impl(
     data_mode != "none" {
     raise InvalidXlsxInput("xlsx: invalid data mode")
   }
+  if views != "" && views != "sheet" && views != "print" && views != "both" {
+    raise InvalidXlsxInput(
+      "xlsx: views " +
+      xlsx_go_quote(views, '\"') +
+      ": want sheet, print or both",
+    )
+  }
+  if paper != "" && xlsx_print_paper_name(paper) is None {
+    raise InvalidXlsxInput(
+      "xlsx: paper " + xlsx_go_quote(paper, '\"') +
+      ": want one of a3, a4, a5, a6, b4, b5, b6, legal, letter, postcard, tabloid",
+    )
+  }
   let workbook = read_xlsx_workbook(data)
+  let print_request : XlsxPrintRequest? = if views == "print" || views == "both" {
+    Some({
+      paper,
+      file_name,
+      names: xlsx_read_print_names(
+        @utf8.decode_lossy(
+          workbook.package.read(workbook.part)[:],
+          ignore_bom=true,
+        ),
+      ),
+      views: [],
+      both: views == "both",
+      no_text_index,
+    })
+  } else {
+    None
+  }
   let selected = xlsx_selected_sheets(workbook.sheets, pages, include_hidden)
   let metadata = workbook.package.core_properties()
   let locale = workbook.locale()
@@ -2226,15 +2277,29 @@ fn convert_plain_impl(
       sheet_ref.part,
       sheet_ref.name,
       number,
-      id,
+      if views == "print" {
+        "print" + number.to_string()
+      } else {
+        id
+      },
       mode,
       counter,
       locale.number_locale,
       stored_ids=stored_table_ids,
     )
     let (drawn, geo, missing_formula_values) = workbook.xlsx_draw_plain_sheet(
-      sheet_ref, styles, locale, doc_language, theme_colors, shared_runs, table_events,
-      writer, children, font=font_face, hash=font_hash,
+      sheet_ref,
+      styles,
+      locale,
+      doc_language,
+      theme_colors,
+      shared_runs,
+      table_events,
+      writer,
+      children,
+      font=font_face,
+      hash=font_hash,
+      print_request~,
     )
     picture_children.push(children)
     counter = next
@@ -2300,14 +2365,21 @@ fn convert_plain_impl(
   }
   let mut grid_index = 0
   let mut chart_index = 0
+  let mut print_index = 0
   for sheet_ref in selected {
     if !sheet_ref.chart {
-      @sheet.store_grid_views(
-        writer,
-        [grids[grid_index]],
-        [tile_maps[grid_index]],
-        !no_text_index,
-      )
+      if views != "print" {
+        @sheet.store_grid_views(
+          writer,
+          [grids[grid_index]],
+          [tile_maps[grid_index]],
+          !no_text_index,
+        )
+      }
+      if print_request is Some(request) {
+        writer.add_view(Json::object(request.views[print_index]))
+        print_index += 1
+      }
       grid_index += 1
       continue
     }
@@ -2370,6 +2442,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   children : Array[(Int32, Int32, Bytes)],
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
+  print_request~ : XlsxPrintRequest? = None,
 ) -> (@sheet.DrawnGrid, XlsxSheetGeometry, Int32) raise {
   let (parsed, rich_cells) = workbook.xlsx_read_sheet_cells_with_runs(
     sheet_ref.part,
@@ -3767,75 +3840,202 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   } else {
     cells
   }
-  let drawn = @sheet.draw_sized_grid_no_fonts(
-    draw_cells,
-    geometry,
-    all_columns,
-    locale.language,
-    doc_language,
-    verticals~,
-    horizontals~,
-    bolds~,
-    fills~,
-    data_bars~,
-    data_icons~,
-    hidden_values~,
-    sizes~,
-    borders~,
-    spans~,
-    border_colors~,
-    border_color_keys~,
-    diagonal_color_keys~,
-    merge_regions~,
-    east_asian_fonts~,
-    wraps~,
-    diagonals~,
-    font_families~,
-    italics~,
-    decorations~,
-    scripts~,
-    shrink_scales~,
-    indents~,
-    rotations~,
-    center_across~,
-    links~,
-    auto_filter=match filter_range {
-      Some(range) if range.row_start >= 0L &&
-        range.row_start < row_count.to_int64() =>
-        Some((range.row_start.to_int(), range.column_start, range.column_end))
-      _ => None
-    },
-    notes~,
-    rich_colors~,
-    rich_base_sizes=run_base_sizes,
-    table_headers~,
-    table_filters~,
-    pictures~,
-    hidden_pictures~,
-    shape_fills~,
-    shape_strokes~,
-    shape_no_fills~,
-    shape_dashes~,
-    shape_geometries~,
-    shape_adjustments~,
-    shape_extra_adjustments~,
-    shape_texts~,
-    picture_writer=Some(writer),
-    picture_children=Some(children),
-    column_axis_default=Some(
-      Float::from_double(
-        if geo.default_column_width > 0.0 {
-          xlsx_col_width_points(geo.default_column_width, mdw)
+  let draw = fn(
+    region_sink : @sheet.GridRegionSink?,
+  ) -> @sheet.DrawnGrid raise {
+    @sheet.draw_sized_grid_no_fonts(
+      draw_cells,
+      geometry,
+      all_columns,
+      locale.language,
+      doc_language,
+      verticals~,
+      horizontals~,
+      bolds~,
+      fills~,
+      data_bars~,
+      data_icons~,
+      hidden_values~,
+      sizes~,
+      borders~,
+      spans~,
+      border_colors~,
+      border_color_keys~,
+      diagonal_color_keys~,
+      merge_regions~,
+      east_asian_fonts~,
+      wraps~,
+      diagonals~,
+      font_families~,
+      italics~,
+      decorations~,
+      scripts~,
+      shrink_scales~,
+      indents~,
+      rotations~,
+      center_across~,
+      links~,
+      auto_filter=match filter_range {
+        Some(range) if range.row_start >= 0L &&
+          range.row_start < row_count.to_int64() =>
+          Some((range.row_start.to_int(), range.column_start, range.column_end))
+        _ => None
+      },
+      notes~,
+      rich_colors~,
+      rich_base_sizes=run_base_sizes,
+      table_headers~,
+      table_filters~,
+      pictures~,
+      hidden_pictures~,
+      shape_fills~,
+      shape_strokes~,
+      shape_no_fills~,
+      shape_dashes~,
+      shape_geometries~,
+      shape_adjustments~,
+      shape_extra_adjustments~,
+      shape_texts~,
+      picture_writer=Some(writer),
+      picture_children=Some(children),
+      region_sink~,
+      column_axis_default=Some(
+        Float::from_double(
+          if geo.default_column_width > 0.0 {
+            xlsx_col_width_points(geo.default_column_width, mdw)
+          } else {
+            ((geo.base_column_width * mdw + 5.0) / 8.0).ceil() * 8.0 * 0.75
+          },
+        ),
+      ),
+      font~,
+      hash~,
+    ) catch {
+      @sheet.InvalidArgument(message) => raise InvalidXlsxInput(message)
+      error => raise error
+    }
+  }
+  let drawn : @sheet.DrawnGrid = if print_request is Some(request) && !request.both {
+    { geometry, tiles: [] }
+  } else {
+    draw(None)
+  }
+  if print_request is Some(request) {
+    let xml = @utf8.decode_lossy(
+      workbook.package.read(sheet_ref.part)[:],
+      ignore_bom=true,
+    )
+    let setup = xlsx_read_print_setup(xml)
+    let mut used_row = -1
+    let mut used_column = -1
+    for row in rows {
+      for cell in row.cells {
+        if cell.kind != 0 ||
+          (fills.get(row.index) is Some(fs) && fs.contains(cell.column)) ||
+          (borders.get(row.index) is Some(bs) && bs.contains(cell.column)) {
+          used_row = Int32::max(used_row, row.index)
+          used_column = Int32::max(used_column, cell.column)
+        }
+      }
+    }
+    for merge in merge_regions {
+      used_row = Int32::max(used_row, merge.row_end)
+      used_column = Int32::max(used_column, merge.column_end)
+    }
+    for (r, c) in extent_points {
+      used_row = Int32::max(used_row, r)
+      used_column = Int32::max(used_column, c)
+    }
+    // Ask the existing layout for its actual overflow bounds, without allocating
+    // cell objects. Border padding is not content and must not enlarge use.
+    let mut right = 0.0
+    let bounds_sink : @sheet.GridRegionSink = {
+      targets: fn(_, _, x1, _, phase) {
+        if phase == 0 {
+          right = Double::max(right, x1)
+        }
+        []
+      },
+      new_object: fn(_, _) { (@core.ObjectBuilder::new(), false) },
+      measure_only: true,
+      initial_regions: [],
+      output: [],
+    }
+    let previous_children = children.length()
+    ignore(draw(Some(bounds_sink)))
+    while children.length() > previous_children {
+      ignore(children.pop())
+    }
+    let column_axis = xlsx_print_axis(
+      all_columns,
+      all_columns.last().map(r => r.size.to_double()).unwrap_or(48.0),
+    )
+    if right > 0 {
+      let mut lo = 0
+      let mut hi = 16384
+      while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if column_axis.pos(mid + 1) > right - 0.01 {
+          hi = mid
         } else {
-          ((geo.base_column_width * mdw + 5.0) / 8.0).ceil() * 8.0 * 0.75
+          lo = mid + 1
+        }
+      }
+      used_column = Int32::max(used_column, Int32::min(lo, 16383))
+    }
+    let plan = xlsx_plan_print(
+      setup,
+      request.names.get(sheet_ref.index).unwrap_or(xlsx_print_names_new()),
+      xlsx_print_axis(
+        heights,
+        if geo.default_row_height > 0 {
+          geo.default_row_height
+        } else {
+          15.0
         },
       ),
-    ),
-    font~,
-    hash~,
-  ) catch {
-    @sheet.InvalidArgument(message) => raise InvalidXlsxInput(message)
-    error => raise error
+      xlsx_print_axis(
+        all_columns,
+        all_columns.last().map(r => r.size.to_double()).unwrap_or(48.0),
+      ),
+      used_row,
+      used_column,
+      mdw,
+      locale.language,
+      request.paper,
+    )
+    let regions : XlsxPrintRegions = { plan, regions: [], keys: Map([]), }
+    let sink = regions.sink(used_row, used_column, merge_regions)
+    let first_child = children.length()
+    ignore(draw(Some(sink)))
+    let print_children = children[first_child:].to_array()
+    while children.length() > first_child {
+      ignore(children.pop())
+    }
+    let title = sheet_ref.name + (if request.both { " (print)" } else { "" })
+    request.views.push(
+      xlsx_print_store_view(
+        writer,
+        regions,
+        sink,
+        print_children,
+        "print" + (sheet_ref.index + 1).to_string(),
+        title,
+        request.no_text_index,
+        xlsx_read_print_hf(xml),
+        xlsx_print_base_style(styles, theme, locale.script, theme_colors),
+        sheet_ref.name,
+        request.file_name,
+        font,
+        hash,
+        table_events,
+      ),
+    )
+    for warning in plan.warnings {
+      table_events.push(
+        ("", "sheet " + xlsx_go_quote(sheet_ref.name, '\"') + ": " + warning),
+      )
+    }
   }
   (drawn, geo, parsed.missing_formula_values)
 }

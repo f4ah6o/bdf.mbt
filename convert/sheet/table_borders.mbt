@@ -260,6 +260,13 @@ fn GridDrawContext::draw_grid_edges(
           Double::max(segment.x0, segment.x1) + pad,
           Double::max(segment.y0, segment.y1) + pad,
         ) {
+        let segment = match tile.bounds {
+          None => segment
+          Some(bounds) => match grid_region_clip(segment, bounds) {
+            Some(clipped) => clipped
+            None => continue
+          }
+        }
         let mut index = -1
         for i, stroke in strokes {
           if stroke.tile.x == tile.x && stroke.tile.y == tile.y {
@@ -272,8 +279,8 @@ fn GridDrawContext::draw_grid_edges(
           strokes.push({ tile, verbs: [], coordinates: [], })
         }
         let stroke = strokes[index]
-        let ox = tile.x.to_double() * 2048.0
-        let oy = tile.y.to_double() * 2048.0
+        let ox = tile.origin_x
+        let oy = tile.origin_y
         if weight == 12 {
           let dx = if segment.x0 == segment.x1 { 0.75 } else { 0.0 }
           let dy = if segment.x0 == segment.x1 { 0.0 } else { 0.75 }
@@ -329,5 +336,26 @@ fn GridDrawContext::draw_grid_edges(
     if dashed_tiles.get(key).unwrap_or(false) {
       tile.object.dash([], 0.0F)
     }
+  }
+}
+
+///|
+fn grid_region_clip(segment : GridSegment, region : GridRegion) -> GridSegment? {
+  let dx = segment.x1 - segment.x0
+  let dy = segment.y1 - segment.y0
+  let mut t0 = 0.0
+  let mut t1 = 1.0
+  for (p, q) in [(-dx, segment.x0 - region.x),
+    (dx, region.x + region.width - segment.x0),
+    (-dy, segment.y0 - region.y),
+    (dy, region.y + region.height - segment.y0)] {
+    if p == 0 {
+      if q < 0 { return None }
+    } else if p < 0 { t0 = Double::max(t0, q / p) }
+    else { t1 = Double::min(t1, q / p) }
+  }
+  if t0 > t1 { None } else {
+    Some({ x0: segment.x0 + t0 * dx, y0: segment.y0 + t0 * dy,
+      x1: segment.x0 + t1 * dx, y1: segment.y0 + t1 * dy })
   }
 }
