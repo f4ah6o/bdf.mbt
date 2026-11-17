@@ -9,8 +9,12 @@ bdf.mbt は MoonBit のパッケージ群で、JavaScript と wasm-gc の両方�
 | `core` | BDF ファイルの読み書き、テキスト索引、オブジェクトの復号 |
 | `render` | 描画命令への展開、検索、表計算のシート、再生位置のカーソル |
 | `convert/*` | 形式ごとの変換器（pdf、docx、xlsx、pptx、csv、markdown、html、font、image、drawio、dxf、jww、sxf、cgm、visio、idml、psd、tiff、emf、parquet、audio、ai、hpgl） |
+| `convert/all` | すべての形式を 1 つの入口から変換する振り分け。変換 Worker と wasm-gc の橋が共用する |
+| `form` | テンプレートのタグから JSON Schema を作り、データを記入して BDF にする帳票の中身 |
+| `form_page` | フォームのページが呼ぶ JS 側の入口（`bdf_form_describe`・`bdf_form_fill`・`bdf_form_compile`） |
 | `browser` | ブラウザ用のビューア、変換 Worker のクライアント、描画 Worker |
 | `export/pdf` | BDF から PDF を書き出す |
+| `export/pdf_js` | `export/pdf` の JS 側の入口（npm の `bdf.mbt/pdf` が呼ぶ） |
 | `export/markdown` | BDF から Markdown を書き出す |
 | `export/search` | BDF から検索用テキストを取り出す |
 | `bridge/wasm` | wasm-gc の入口（文字列と JSON だけをやりとりする） |
@@ -35,6 +39,8 @@ const { bdf, summary } = await converter.convert(bytes, { name: "basic.docx" });
 ```
 
 そのほか、`mount_bdf`・`mount_bdf_async`・`mount_bdf_interactive_async`（文書をそのまま描く）、`render_bdf_sheet_region_async`（シートの一部だけを描く）、`bdf_selection_text`（選択中のテキスト）があります。
+
+npm に出ている `bdf.mbt` パッケージは、この `browser` のビルド（`bdf.mbt`・`bdf.mbt/workers/native`・`bdf.mbt/workers/render`）に加えて、`bdf.mbt/forms`（`bdf_form_describe`・`bdf_form_fill`・`bdf_form_compile`）、`bdf.mbt/pdf`（BDF を PDF に書き出す `exportPdf`）、`bdf.mbt/xdw`（DocuWorks の検出と変換の生のバインディング）を用意しています。
 
 ## プラグイン API（JavaScript）
 
@@ -80,10 +86,12 @@ const { instance } = await WebAssembly.instantiate(bytes, {
   spectest: { print_char() {} },
 });
 
-JSON.parse(instance.exports.bdf_wasm_pdf(pdfBase64, ""));         // PDF → BDF
-JSON.parse(instance.exports.bdf_wasm_export_pdf(bdfBase64, 0));  // BDF → PDF
-JSON.parse(instance.exports.bdf_wasm_markdown(bdfBase64, "zip"));// BDF → Markdown
-JSON.parse(instance.exports.bdf_wasm_search_text(bdfBase64));    // BDF → 検索用テキスト
+JSON.parse(instance.exports.bdf_wasm_pdf(pdfBase64, ""));              // PDF → BDF
+JSON.parse(instance.exports.bdf_wasm_convert(b64, "basic.docx", ""));  // 任意の形式 → BDF（"" で判別）
+JSON.parse(instance.exports.bdf_wasm_export_pdf(bdfBase64, 0));       // BDF → PDF
+JSON.parse(instance.exports.bdf_wasm_export_pdf_font(bdfBase64, 0, fontBase64)); // BDF → PDF（代替フォントつき）
+JSON.parse(instance.exports.bdf_wasm_markdown(bdfBase64, "zip"));     // BDF → Markdown
+JSON.parse(instance.exports.bdf_wasm_search_text(bdfBase64));         // BDF → 検索用テキスト
 ```
 
 ## ビルド
@@ -98,5 +106,5 @@ node site/build.mjs
 
 - 上流の `bdf` コマンド（Go の CLI）はありません。変換はブラウザの Worker か、wasm-gc の入口から呼びます。
 - プリント基板（Gerber・Excellon、KiCad）、楽譜（MML・MIDI・MusicXML）、EPUB の変換器は移植の対象から外しました。ソースとフィクスチャはリポジトリに残していますが、保守対象ではなく、変換 Worker の一覧にも含めていません。音声ファイルの再生と、プリント基板以外の CAD は引き続き対象です。
-- サーバー側の Go パッケージ（`converter/*`、`form`、`printd`）は移植していません。帳票とプリントサーバーの文書はこのサイトにはありません（[上流の文書](https://shibukawa.github.io/bdf/docs/forms.ja.html)を参照）。
-- wasm-gc は canvas を呼べないため、描画を伴う機能（ビューア・サムネイル）は JS ターゲットだけです。変換は PDF→BDF と、BDF→PDF・Markdown・検索テキストが wasm-gc でも動きます。PDF 以外の入力形式は JavaScript の変換 Worker が担当します（wasm-gc の入口に足すのは、必要な変換器だけを link すれば済みます）。
+- サーバー側の Go パッケージ（`converter/*`、`printd`）は移植していません。帳票のテンプレートは `form` パッケージが担い、このサイトのフォームのページがテンプレートの読み込み・記入・PDF の書き出しに使っています（画像の埋め込みなど、上流にあってこちらに無いものはページの「このページでできないこと」を参照）。プリントサーバーの文書はこのサイトにはありません（[上流の文書](https://shibukawa.github.io/bdf/docs/forms.ja.html)を参照）。
+- wasm-gc は canvas を呼べないため、描画を伴う機能（ビューア・サムネイル）は JS ターゲットだけです。変換は JS と同じ `convert/all` の振り分けで、対応しているすべての形式を `bdf_wasm_convert` が BDF にします（`bdf_wasm_pdf` は PDF 専用の入口で、パスワードを渡せます）。書き出しも、BDF→PDF（タグ付きと代替フォントの埋め込みも）・Markdown・検索用テキストが wasm-gc で動きます。このサイトの wasm-gc デモがそのまま使っています。
