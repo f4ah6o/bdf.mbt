@@ -210,7 +210,7 @@ ${header({ current: "home" })}
 </section>
 <section class="wrap" aria-labelledby="back-title">
 <h2 id="back-title">BDF から元に戻す</h2>
-<p class="lead">上の文書 demo.bdf を PDF ファイルと Markdown に書き戻し、テキストを検索エンジン向けに取り出します。どれも、このブラウザの中で、wasm-gc にコンパイルした MoonBit のコードが行います。アップロードはしません。</p>
+<p class="lead">上の文書 demo.bdf を PDF ファイルと Markdown に書き戻し、テキストを検索エンジン向けに取り出します。どれも、このブラウザの中で、JS にコンパイルした MoonBit のコード（export.js）が行います。アップロードはしません。</p>
 <div class="back">
 <div class="tabs" role="tablist" aria-label="BDF から戻す形">
 <button type="button" role="tab" id="tab-pdf" aria-controls="panel-pdf" aria-selected="true">PDF</button>
@@ -225,7 +225,7 @@ ${header({ current: "home" })}
 <span class="status" data-export-status role="status"></span></div>
 <p class="links" data-export-links hidden><a class="button" data-export-pdf-open target="_blank" rel="noopener">新しいタブで開く</a> <a class="button" data-export-pdf-save>PDF を保存</a></p>
 <iframe data-export-frame hidden title="文書から書き出した PDF（ブラウザの PDF ビューア）"></iframe>
-<pre><code>bdf_wasm_export_pdf(base64, { tagged: false })</code></pre>
+<pre><code>bdf_wasm_export_pdf(base64, 0) // 第 2 引数が 1 でタグ付き</code></pre>
 </div>
 <div class="panel" id="panel-md" role="tabpanel" aria-labelledby="tab-md" hidden>
 <p class="about">文書を Markdown に書き出します。見出し・リスト・表はそのまま。図は zip にファイルとして同梱するか、データ URL で本文に埋め込むか、省きます。</p>
@@ -234,7 +234,7 @@ ${header({ current: "home" })}
 <span class="status" data-export-status role="status"></span></div>
 <textarea class="output" data-export-markdown readonly spellcheck="false" aria-label="文書から書き出した Markdown"></textarea>
 <p class="links" data-export-links hidden><button type="button" class="button" data-export-md-copy>コピー</button> <a class="button" data-export-md-save>保存</a></p>
-<pre><code>bdf_wasm_markdown(base64, { images: "zip" })</code></pre>
+<pre><code>bdf_wasm_markdown(base64, "zip") // "embed"・"none" も可</code></pre>
 </div>
 <div class="panel" id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
 <p class="about">ページごとのテキストと文書のメタデータを JSON に取り出します。サーバーが検索エンジンに渡すものと同じ形で、1 ページが 1 レコードです。</p>
@@ -256,7 +256,7 @@ const index = new MiniSearch({ fields: ["text", "title"], storeFields: ["page"],
 index.addAll(records); // bdf_wasm_search_text の 1 ページ 1 レコード</code></pre>
 </div>
 </div>
-<p class="note">書き出しは <code>export.js</code>（wasm-gc）が行います。JS 版の同じ処理も <code>browser.js</code> に含まれています。</p>
+<p class="note">書き出しは <code>export.js</code>（<code>bridge/wasm</code> の JS ビルド）が行います。同じ入口を WebAssembly にした <code>wasm-gc.wasm</code> を、wasm-gc デモとフォームのページが使います。</p>
 </section>
 ${benchmarkSection()}
 ${gallerySection()}
@@ -268,7 +268,7 @@ ${gallerySection()}
 <li class="card"><div class="body"><h3><a href="form/">フォーム</a></h3><p>タグを書いたテンプレートにデータを入れて、記入済みの帳票をプレビューし、BDF と PDF で保存。</p></div></li>
 <li class="card"><div class="body"><h3><a href="thumbnail/">サムネイル</a></h3><p>4 つの大きさのサムネイルを一度に。ブラウザの外のエンジンなしで描きます。</p></div></li>
 <li class="card"><div class="body"><h3><a href="text/">検索用テキスト</a></h3><p>検索エンジンに渡す、ページごとのテキストとメタデータ。</p></div></li>
-<li class="card"><div class="body"><h3><a href="wasm-gc.html">wasm-gc デモ</a></h3><p>同じ実装を WebAssembly にしたもの。PDF から BDF への変換と、PDF・Markdown・テキストの書き出し。</p></div></li>
+<li class="card"><div class="body"><h3><a href="wasm-gc.html">wasm-gc デモ</a></h3><p>同じ実装を WebAssembly にしたもの。PDF・Office 文書などを BDF に変換し、PDF・Markdown・テキストを書き出します。</p></div></li>
 </ul>
 </section>
 <section class="wrap" aria-labelledby="arch-title">
