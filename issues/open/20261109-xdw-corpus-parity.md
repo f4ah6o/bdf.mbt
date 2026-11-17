@@ -101,3 +101,11 @@ PR #5 の「既知のギャップ」2 番がこれにあたる。`compat/parity`
 - 覆われた文字の除去と `include_hidden` は main `b05cd93` に統合済み（`8e968da`、`959c032`、`9f224fc`）。詳細は `20261109-xdw-hidden-text.md`。
 - 注釈テキストの索引化と注釈レイヤー分離は main `b05cd93` に統合済み（`8e968da`、`959c032`、`bb16d5b`）。詳細は `20261109-xdw-annotation-index.md`。
 - この Issue の残りは 43 文書のコーパス比較と、その差分の文書・レコード単位への分解。6 件の埋め込み fixture と公開サンプルの確認は上記のとおりで、43 件全体の一致はまだ主張しない。
+
+## 2026-11-17: 固定上流 CLI 比較 harness
+
+- `compat/xdw-corpus` に固定上流 `cdc5be54` と43文書manifest/hash、bounded input/process比較を追加。既存 `compat/xdw/verify.mjs` のgenuine DocuWorks検証関数/3JSON引数は維持し、noargs/`--all`のみ新runnerへ委譲する。
+- 比較はpages metadata行、renderのfill/stroke/text/image件数、textのpage別index文字列。JSON first differing path/record kind/text code-point位置とstage別ERRORを記録。clip/image-resource/skipped/hidden countersはdiagnosticのみ、geometry/順序/image payload/pixelは未比較と機械可読に記録。上流render全出力一致やgenuine fidelityは主張しない。
+- default6は4 PASS/2 DIFF/0 ERROR。Okinawaは改行対space差、Kotoは同種text差とstroke162件対上流0件。pagesは6一致。期待値を候補へ合わせていないため「6件pass」は未達。
+- 全43選択は8 PASS/24 DIFF/11 fetch ERROR。取得済32件は全て比較し、未取得11件をpassへ混ぜない。原本/派生documentはGit外に保持、既存埋込を新規再配布しない。
+- `.github/local/xdw-corpus.yml` にdefault6実比較jobを追加。現状は上記差があるため意図通り非green。全43一致は受入条件ではないが、6件差・取得不能・比較未対応領域が残るためissueはopen維持。
