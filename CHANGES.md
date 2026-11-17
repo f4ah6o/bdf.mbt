@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- Markdown places supported standalone root figures between their surrounding
+  text blocks using exact command provenance. Mixed/nested figures and layers
+  containing ActualText retain the previous image-at-end fallback.
+
 - DOCX conversion preserves word separation when a space falls just beyond a
   line boundary, instead of joining the surrounding words on the next line.
 

@@ -251,6 +251,8 @@ fn collect_object(
   depth : Int32,
   repeated : Bool,
   clip : TextRect?,
+  figure_origins~ : Array[FigureOrigin]? = None,
+  path~ : Array[Int32]? = None,
 ) -> Unit raise {
   let commands = compile_object(object.object)
   let mut baseline_safe = depth == 0 && collector.baselines is Some(_) && matrix == (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
@@ -270,7 +272,7 @@ fn collect_object(
   let mut st : TextState = { matrix, font: None, size: 10.0, align: 0, baseline: 0, baseline_safe, clip, }
   let stack : Array[TextState] = []
   let mut masking = 0
-  for command in commands {
+  for command_index, command in commands {
     if repeated {
       if collector.budget.reused >= 134217728 {
         raise InvalidOperands("objects are drawn too many times")
@@ -351,6 +353,13 @@ fn collect_object(
             collector.flush_alt(st)
             collector.mark(2)
             collector.structure(kind, payload, st)
+            if kind == 10 {
+              if figure_origins is Some(origins) && path is Some(parent_path) {
+                let origin = parent_path.copy()
+                origin.push(command_index)
+                origins.push({ node: collector.nodes.length() - 1, path: origin, })
+              }
+            }
           }
           4 => {
             collector.flush_alt(st)
@@ -418,6 +427,12 @@ fn collect_object(
             depth + 1,
             repeated || again,
             st.clip,
+            figure_origins~,
+            path=path.map(parent_path => {
+              let child_path = parent_path.copy()
+              child_path.push(command_index)
+              child_path
+            }),
           )
         }
       }
@@ -471,6 +486,7 @@ fn extract_text_internal(
   resolve : (String) -> @core.ObjectResources? raise,
   budget : TextExtractionBudget,
   collect_baselines : Bool,
+  figure_origins~ : Array[FigureOrigin]? = None,
   matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
 ) -> (TextContent, Array[Int32]) raise {
   if budget.failure is Some(message) {
@@ -493,7 +509,10 @@ fn extract_text_internal(
     lang: "",
   }
   try {
-    collect_object(collector, object, resolve, matrix, 0, false, None)
+    collect_object(
+      collector, object, resolve, matrix, 0, false, None,
+      figure_origins~, path=figure_origins.map(_ => []),
+    )
     collector.flush_alt({
       matrix,
       font: None,
