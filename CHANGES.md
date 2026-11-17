@@ -13,6 +13,9 @@
 - PPTX trailing explicit breaks reserve empty-line height, correcting vertical
   alignment and following-paragraph placement while preserving break structure.
 
+- DOCX page-view superscript and subscript baseline offsets match upstream,
+  retaining reduced text size and explicit position adjustments.
+
 - PPTX explicit line breaks preserve paragraph or title-heading boundaries
   instead of being reported as automatic wrapping; slide drawing is unchanged.
 
