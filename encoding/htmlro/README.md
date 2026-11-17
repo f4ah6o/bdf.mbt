@@ -4,8 +4,9 @@ This package implements standalone values and character-reference decoding from
 fixed `shibukawa/bdf` `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`.
 The standalone Value API does not recognize tags or choose parsing states.
 The [Bytes-input pull tokenizer](TOKENIZER.md) supplies contexts while reading
-tokens. Tree construction and article extraction are not implemented here;
-callers constructing standalone values still choose their context explicitly.
+tokens. The [UTF-8 tree parser](TREE.md) adds document/fragment construction;
+article extraction and converter integration remain separate. Callers
+constructing standalone values still choose their context explicitly.
 
 `Value::new(raw_bytes, context)` retains immutable `Bytes`. `raw()` returns those
 bytes unchanged. Unlike the upstream borrowed reader slice, this value has no

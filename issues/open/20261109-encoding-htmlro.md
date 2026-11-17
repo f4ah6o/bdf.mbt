@@ -95,3 +95,11 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 - 固定上流 reader/scan のBytes入力版を追加。raw/script/RCDATA、tag/属性の先頭重複保持、comment/doctype、CDATA、fragment、token上限、resetとEOF/error契約を移植する。既存Valueを利用し、raw bytesとoffsetを公開する。
 - EOF繰返し、`>=`上限とlookahead、部分token後のerrorなど固定実装の挙動を明記。上流コメントと実装の差を隠さない。stream I/O・借用buffer寿命・tree construction・convert/html切替は対象外。本issueはtree parser未実装のためopen維持。
 - SHA固定の上流Go Reader実行oracleは529ケース・910フェーズ・4248 Next callsを比較。upstream tokentestsの全入力、CDATA両値、raw/script/fragment、malformed/不正UTF-8/NUL/重複属性、上限境界、resetとEOF繰返しを含む。scoped js/wasm-gc/nativeは各565/565成功。固定コードHEAD `81e2c25ba955c911e5b153c1b18195de50bd29c9` で全repo check/test/buildも3target成功（js 4253/4253、wasm-gc 4168/4168、native 4166/4166）。独立レビューは同HEADを対象とする。
+
+## 2026-11-17: UTF-8 Bytes-input tree parser
+
+- 固定上流 parse/node/foreign/doctype/const と x/net atom表を基にdocument/fragment構築を追加。adoption agency、table foster parenting、foreign namespace、template、noscript、doctype quirks、MaxDepth/token上限を含む。convert/htmlは切り替えない。
+- Nodeはopaque handleで外部からリンク/属性配列を変更できず、getterはコピーを返す。Eqはidentity。fragment context/祖先を変更せず、エラー時はpartial treeを返さない。
+- Go stringの不正UTF-8保持とMoonBit Stringの境界を明記し、tree APIではInvalidUtf8を返す。Reader/ValueのBytes lossless契約は維持。Unicode lower/simple-foldとGo byte lex比較を固定データで再現する。
+- upstream html5lib/Go fixture全体と追加境界を独立Go oracleで比較。既知の6 parse blacklistを明示し、不正UTF-8契約差も別分類してGo結果を保存。stream I/O・converter統合・任意入力の完全parityは主張せず、本issueはopen維持。
+- Go oracleは2,841ケース、既知skip 6、不正UTF-8別契約90を明示。生成Moon tests 2,835と既存tokenizer/Value/converter/APIを含めscoped 3target各3,404/3,404成功。Nodeは公開interfaceでopaque型となり、外部からattrsへ触るnegative compile検証も意図通り拒否された。全repo・独立レビューは固定commitで実施する。
