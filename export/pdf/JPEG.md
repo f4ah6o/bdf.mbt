@@ -68,3 +68,10 @@ constructed PDFs based on the fixed Go header/crop routines. It does not claim
 to execute the entire upstream exporter. Standalone three-target tests include
 all byte truncations and metadata mutations, EXIF endian/offset cases, cache,
 crop, alpha and finite-number behavior.
+
+## Verification snapshot
+
+Code commit `c6671360`: scoped tests pass 14/14 on JS, wasm-gc and native.
+Whole-repository check/test/build pass on all three targets; test totals are
+JS 7103, wasm-gc 7018 and native 7016. The 63 independent PDF cases were
+regenerated at this commit and all pass with maximum pixel channel error 0.
