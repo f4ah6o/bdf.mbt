@@ -80,6 +80,7 @@ fn PdfGraphics::flush_vertical(self : PdfGraphics) -> Unit raise PdfStreamError 
   } else {
     text.state.rendering_mode
   }
+  self.warn_font_permission(font)
   self.open_text_block()
   let reference = match self.font_refs.get(self.state.font_key) {
     Some(value) => value

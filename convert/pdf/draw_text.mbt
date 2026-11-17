@@ -77,6 +77,7 @@ fn pdf_default_simple_font() -> PdfSimpleFont {
     collection: "",
     embedded: None,
     fallback: false,
+    permission_warning: None,
     type3: false,
     char_procs: PdfNull,
     font_matrix: (0.001, 0.0, 0.0, 0.001, 0.0, 0.0),
@@ -109,6 +110,7 @@ fn PdfGraphics::simple_font_resource(
         Some(cached) => cached
         None => {
           let font = file.simple_font(object)
+          if font.embedded is None { self.warn_font_permission(font) }
           if font.fallback {
             let warning = "PDF font " +
               font.family +
@@ -125,6 +127,7 @@ fn PdfGraphics::simple_font_resource(
       }
     _ => {
       let font = file.simple_font(object)
+      if font.embedded is None { self.warn_font_permission(font) }
       let key = self.next_font_key
       self.next_font_key += 1
       (font, key)
@@ -208,6 +211,7 @@ fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
     Some(font) => font
     None => self.default_font
   }
+  self.warn_font_permission(font)
   self.open_text_block()
   let reference = match self.font_refs.get(self.state.font_key) {
     Some(value) => value
