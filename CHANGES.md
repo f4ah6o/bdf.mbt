@@ -10,6 +10,11 @@
 
 ### Fixed
 
+- PDF text extraction honors inline and named ActualText replacements across
+  horizontal and vertical text runs, including nested and empty replacements,
+  without changing the displayed glyphs. Nested optional-content markers no
+  longer reveal hidden content prematurely.
+
 - XLSX sheet selection honors page ranges and hidden-sheet options, preserving
   requested order across worksheets and chart sheets.
 

@@ -375,7 +375,9 @@ fn PdfGraphics::text_operator(
         } else {
           text.draw.write_string(actual)
         }
-        text.actual.write_string(actual)
+        let semantic = self.actual_replacement(actual)
+        if semantic != actual { text.alt = true }
+        text.actual.write_string(semantic)
         let width = font.glyph_width(glyph)
         let advance = if text.state.char_spacing == 0.0 {
           width * self.state.font_size + text.state.char_spacing

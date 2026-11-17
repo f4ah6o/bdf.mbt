@@ -727,6 +727,15 @@ fn PdfGraphics::draw_form_xobject(
     Some(_) => raise InvalidStream("unsupported PDF form stream filter")
     None => ()
   }
+  // Forms have their own marked-content context in the pinned interpreter.
+  // This renderer re-enters the same instance, so isolate only that context.
+  self.flush_text()
+  let old_actual = self.actual_text
+  let old_marked = self.marked_content
+  let old_hidden = self.hidden
+  self.actual_text = None
+  self.marked_content = []
+  self.hidden = 0
   let old_resources = self.resources
   match pdf_dict_get(dict, b"Resources") {
     Some(value) => self.resources = Some(file.page_deref(Some(value)))
@@ -735,6 +744,9 @@ fn PdfGraphics::draw_form_xobject(
   defer {
     self.form_depth -= 1
     self.resources = old_resources
+    self.actual_text = old_actual
+    self.marked_content = old_marked
+    self.hidden = old_hidden
   }
   self.form_depth += 1
   let depth = self.stack.length()
@@ -853,15 +865,17 @@ fn PdfGraphics::execute(
     }
     b"BDC" => {
       let count = args.length()
-      if count >= 2 && !self.property_visible(args[count - 1]) {
-        self.hidden += 1
-      }
+      if count >= 2 { self.begin_marked_content(Some(args[count - 1])) }
       return
     }
-    b"BMC" => return
+    b"BMC" => {
+      if args.length() >= 1 { self.begin_marked_content(None) }
+      return
+    }
     b"EMC" => {
-      if self.hidden > 0 {
-        self.hidden -= 1
+      if self.marked_content.pop() is Some(frame) {
+        if frame.hidden { self.hidden -= 1 }
+        self.actual_text = frame.outer
       }
       return
     }
