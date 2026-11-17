@@ -79,3 +79,9 @@ MARK は出力の広い範囲に影響する。ケース単位で退行を確認
 a:br を自動折返しの LINE と区別し、通常段落と list item 継続には PARAGRAPH、title / ctrTitle には HEADING を出力する。
 先頭・連続・末尾 break の境界も保持する。末尾 break 後の空行を既存レイアウトが省略する点は変更せず、描画不変のまま意味境界のみ補う。
 上流の空行高さ・垂直配置とのレイアウト差や他形式は別課題で、issue は open を維持する。
+
+## 2026-11-17: PPTX trailing empty-line layout
+
+末尾 a:br 後の空行を計画し、endParaRPr と既存フォント選択による終端 metrics を用いて高さ・中央/下配置・後続段落位置へ反映する。
+従来の末尾 MARK 補完は実空行の境界出力に置換し、二重出力を避ける。break を含まない空段落・空白段落は変更しない。
+先頭空行の bullet metrics 最大化や無関係なフォント/段落間隔の既存差は対象外。全体 parity 完了ではないため open 維持。

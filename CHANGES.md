@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX trailing explicit breaks reserve empty-line height, correcting vertical
+  alignment and following-paragraph placement while preserving break structure.
+
 - DOCX page-view superscript and subscript baseline offsets match upstream,
   retaining reduced text size and explicit position adjustments.
 
