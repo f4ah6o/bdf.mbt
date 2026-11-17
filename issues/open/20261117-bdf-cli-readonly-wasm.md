@@ -39,11 +39,11 @@ usageはexit 2、読取・形式エラーはstderrとexit 1、成功は0とす�
 
 ## 受け入れ条件
 
-- [ ] 固定toolchainでlinear wasm build/run、既存3target回帰が成功する。
-- [ ] help/version/manifest/ls、stdoutとstderr、終了コードがテストされる。
-- [ ] 非ASCIIパス、不存在、空・不正BDF、過大入力、読取権限拒否を確認する。
-- [ ] 入力・既存ファイルを変更せず、ネットワーク不要で動作する。
-- [ ] 未公開coordinateを実行可能と記載せず、Mooncakes公開は別承認の工程に残す。
+- [x] 固定toolchainでlinear wasm build/run、既存3target回帰が成功する。
+- [x] help/version/manifest/ls、stdoutとstderr、終了コードがテストされる。
+- [x] 非ASCIIパス、不存在、空・不正BDF、過大入力、読取権限拒否を確認する。
+- [x] 入力・既存ファイルを変更せず、ネットワーク不要で動作する。
+- [x] 未公開coordinateを実行可能と記載せず、Mooncakes公開は別承認の工程に残す。
 
 ## テスト計画
 
@@ -65,3 +65,14 @@ moduleのwasm対応宣言だけでは全package対応にならない。
 ## 注記
 
 - 2026-11-17: 調査結果から分割。CSV書込は原子的な上書き防止を別途設計する。
+
+## 実装進捗（2026-11-17）
+
+`cmd/bdf` に読み取り専用実装を追加。16 MiB+1固定buffer、open/read全体2秒deadline、opened-handle種類確認を使用する。
+通常FIFOとsymlink FIFOのtimeout終了を確認する。入力上限はparser展開メモリ/CPU上限ではない。
+[CLI手順と制約](../../docs/cli.md)に固定experimental bundleの隔離再現と未対応環境エラーを記録する。
+製品の公開・配布は未実施。独立レビューと最終検証の記録後までissueをopenに保持する。
+
+検証: 新規隔離core copyのwasm bundle 132 tasks、CLI buildとunit2/2、subprocess24/24成功。
+既存js3620/wasm-gc3535/native3533テストおよび各check/build成功。
+既定bundle不足と誤ったcore source指定は明示失敗。公開は引き続き対象外。
