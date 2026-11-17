@@ -77,3 +77,9 @@ DOCX、Markdown、XLSX が共有する fontset のメトリクスとフォント
 - scroll の同一行を pages と同じ最大 run サイズの近似基準線に揃え、各 run の rise を引く。異なる rise の run を結合しない。直前の上下付き係数修正で残した scroll の位置無視に対応する。
 - mixed-size の座標差は意図した修正。通常同サイズ・位置0の合成全文書と、mixed-size を含む pages の BDF SHA256 を修正前から固定して不変を検証する。幅・行高・文字と改行を保持する。
 - これは固定上流の共通 baseline-minus-shift 契約に沿う限定修正であり、フォント ascender/descender による上流の絶対基準線一致は未達。共有 fontset・OMML・その他装飾の完全互換は別課題として open を維持する。
+
+## 2026-11-17: DOCX run の横倍率
+
+- 既に解析済みの `w:w` を文字幅に適用し、その後に文字間隔を加算する。折返しとタブ先読みも倍率を使い、異なる倍率の run を pages/scroll で結合しない。
+- 50/100/200%、正負間隔、混在倍率、ASCII/CJK/補助漢字、実描画幅と基準線を検証する。通常100%の合成全文書は旧baseから取得した SHA256 と一致させる。
+- 私有モデルのみの変更で、bar・leader・note・bookmark・field は既存倍率1を維持する。field展開・実フォントメトリクス・OMML は対象外で、本issueの全体完了は主張しない。
