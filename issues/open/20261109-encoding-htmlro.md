@@ -1,7 +1,7 @@
 # encoding/htmlro の移植: HTML トークナイザー・ツリーパーサー
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-16
 Branch: feat/20261109-encoding-htmlro
@@ -64,3 +64,11 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 ## 関連課題
 
 記事選定は [HTML リーダーモードの記事抽出](../done/20261116-html-reader-extraction.md) で独立して扱う。この記事選定の追加は tokenizer / tree parser 移植完了を意味しない。
+
+## 2026-11-16: 数値文字参照の復号
+
+- 固定上流 `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `encoding/htmlro/entity.go` の数値参照契約に合わせ、10進・x/X接頭辞の16進・セミコロン省略を処理する。
+- NUL・surrogate・Unicode範囲外は U+FFFD、0x80–0x9F は Windows-1252 対応文字へ置換する。巨大な入力は数値蓄積を上限で停止し、残りの桁を消費するため整数オーバーフローしない。
+- 入力を一回だけ読み、復号結果を再解釈しない。タイトル・本文・pre・画像alt・最終BDFテキスト索引を検証する。既存の名前付き参照集合は変更しない。
+- この変更は完全な名前付き参照集合やHTML tokenizer/tree parserの移植ではなく、issueはopenを維持する。
+- `moon test convert/html --target <js|wasm-gc|native>` は各25/25成功。固定上流の `TestValueDecoding|TestUnescapeString` も成功。全体検証結果はPRに記録する。

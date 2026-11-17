@@ -31,7 +31,6 @@ fn html_entity(text : String) -> String {
     ("&lt;", "<"),
     ("&gt;", ">"),
     ("&quot;", "\""),
-    ("&#39;", "'"),
     ("&apos;", "'"),
     ("&nbsp;", " "),
   ]
@@ -39,6 +38,11 @@ fn html_entity(text : String) -> String {
   while i < chars.length() {
     let mut consumed = 0
     if chars[i] == '&' {
+      if html_numeric_reference(chars, i) is Some((value, length)) {
+        out.write_char(value)
+        i += length
+        continue
+      }
       for (reference, value) in references {
         let length = reference.length()
         if i + length <= chars.length() &&
