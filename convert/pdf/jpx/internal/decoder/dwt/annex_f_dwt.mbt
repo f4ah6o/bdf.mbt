@@ -621,8 +621,8 @@ fn idwt_97_1d(
     let mut fw = w_start
     for _ in 0..<imax {
       if fw - 1 >= 0 && fw < total && fl >= 0 && fl < total {
-        // Keep pair_sum in f32 for contracted lifting step precision
-        // but defer the mul+add rounding to the final store.
+        // Match upstream float32 boundaries for the neighbor sum,
+        // coefficient product, and final addition.
         wavelet[fw - 1] = step2_contract_update(
           wavelet[fw - 1],
           wavelet[fl],
