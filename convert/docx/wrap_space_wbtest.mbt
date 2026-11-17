@@ -117,3 +117,38 @@ test "DOCX float reflow preserves an overflowing source space" {
   }
   assert_eq(docx_test_commands_text(commands), docx_test_repeat("a", 83) + "atthe")
 }
+
+///|
+test "DOCX deferred wrap lines retain paragraph decoration across repeated float splits" {
+  let blocks = "<w:p><w:pPr><w:shd w:fill=\"123456\"/><w:pBdr><w:left w:val=\"single\" w:sz=\"4\" w:color=\"654321\"/></w:pBdr></w:pPr>" +
+    docx_test_float(
+      "distT=\"0\" distB=\"0\" distL=\"0\" distR=\"114300\" behindDoc=\"0\" relativeHeight=\"1\"",
+      docx_test_float_in_column(),
+      "<wp:wrapSquare wrapText=\"right\"/>",
+      "cx=\"3810000\" cy=\"914400\"",
+    ) + "<w:r><w:t xml:space=\"preserve\">" +
+    docx_test_repeat("a", 83) + "at the</w:t></w:r></w:p>"
+  let result = convert(docx_test_float_docx(blocks))
+  let commands = docx_test_page_commands(result, "pages", 0, "body")
+  let mut shade = false
+  let mut borders = 0
+  let mut backgrounds = 0
+  let mut texts = 0
+  for command in commands {
+    match command {
+      @render.FillColor(value) => shade = value == 0x123456ff
+      @render.FillRect(_, _, _, _) => if shade { backgrounds += 1 }
+      @render.StrokePath(_) => borders += 1
+      @render.FillText(value, _, _, _) => {
+        assert_false(value.contains("atthe"), msg=value)
+        texts += 1
+      }
+      _ => ()
+    }
+  }
+  assert_true(texts >= 4)
+  // Paragraph shading and its inherited run shading each cover every line.
+  assert_eq(backgrounds, texts * 2)
+  assert_eq(borders, texts)
+  assert_eq(docx_test_commands_text(commands), docx_test_repeat("a", 83) + "atthe")
+}

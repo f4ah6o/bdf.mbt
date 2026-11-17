@@ -3853,6 +3853,9 @@ fn docx_flow_emit_paragraph(
   let right_limit = flow.width - ind_right
   let mut pending : Array[DocxLineItem] = []
   let mut pending_trailing_space = false
+  let mut pending_shade : UInt32? = None
+  let mut pending_borders : Array[DocxLineBorder?] = []
+  let mut pending_border_bottom = false
   let mut index = 0
   let mut last_height = if layout.lines.is_empty() {
     12.0
@@ -3876,10 +3879,10 @@ fn docx_flow_emit_paragraph(
     let mut justify = false
     let mut distribute = false
     let mut trailing_space = pending_trailing_space
-    let mut line_shade : UInt32? = None
-    let mut line_borders : Array[DocxLineBorder?] = []
+    let mut line_shade = pending_shade
+    let mut line_borders = pending_borders
     let mut line_border_top = false
-    let mut line_border_bottom = false
+    let mut line_border_bottom = pending_border_bottom
     if index < layout.lines.length() && !deferred_boundary {
       let base = layout.lines[index]
       if fresh && index > 0 {
@@ -3918,6 +3921,9 @@ fn docx_flow_emit_paragraph(
     }
     pending = []
     pending_trailing_space = false
+    pending_shade = None
+    pending_borders = []
+    pending_border_bottom = false
     // Place the line beside the floating objects, breaking it into more
     // lines while a left or right object leaves it too little room.
     let mut placed = false
@@ -4045,7 +4051,7 @@ fn docx_flow_emit_paragraph(
           shade: line_shade,
           borders: line_borders,
           border_top: line_border_top,
-          border_bottom: line_border_bottom,
+          border_bottom: if trailing_space { false } else { line_border_bottom },
         },
         flow.x0 + left_edge,
         available,
@@ -4053,6 +4059,11 @@ fn docx_flow_emit_paragraph(
       flow.y += height
       pending = docx_line_rebase(rest_items, ind_left)
       pending_trailing_space = trailing_space
+      if trailing_space {
+        pending_shade = line_shade
+        pending_borders = line_borders
+        pending_border_bottom = line_border_bottom
+      }
       if !deferred_boundary { index += 1 }
       placed = true
     }
