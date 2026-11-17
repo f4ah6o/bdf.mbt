@@ -6,7 +6,9 @@
 
 - Markdown source-only line breaks between East Asian characters no longer add
   unwanted spaces, including across emphasis and links. Explicit whitespace,
-  hard-break nodes, and code contents retain their existing handling.
+  and hard-break nodes retain their existing handling. Inline code with trailing
+  whitespace before a source newline now keeps a separating space; other
+  code-span newline normalization gaps remain.
 
 - PDF JPEG 2000 decoding uses the upstream 9/7 wavelet scaling and float32
   rounding boundaries, correcting one-level RGB pixel differences in lossy images.

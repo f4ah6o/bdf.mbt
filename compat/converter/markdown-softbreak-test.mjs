@@ -89,6 +89,7 @@ try {
       ['literal-space', '日本 語'], ['space-before-break', '日本 \n語'],
       ['hard-break', '日本\\\n語'], ['two-space-break', '日本  \n語'],
       ['inline-code', '`日本 語`'], ['code-break', '`日本\n語`'],
+      ['code-trailing-space-cjk', '`日本 \n語`'], ['code-trailing-space-latin', '`abc \ndef`'],
       ['fenced-code', '```\n日本\n語\n```'],
       ['supplementary', '𠀀\n𰀀'], ['emoji', '😀\n語'],
     ]) {

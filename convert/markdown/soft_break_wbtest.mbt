@@ -62,3 +62,15 @@ test "paragraph reader retains existing explicit trailing space boundary" {
     assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "日本 語")
   }
 }
+
+///|
+test "inline code source newline after explicit space keeps CJK separator" {
+  let doc = @core.open_single(convert(@utf8.encode("`日本 \n語`")).bdf)
+  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "日本 語")
+}
+
+///|
+test "inline code source newline after explicit space keeps Latin separator" {
+  let doc = @core.open_single(convert(b"`abc \ndef`").bdf)
+  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "abc def")
+}

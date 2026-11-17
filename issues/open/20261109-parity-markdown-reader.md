@@ -63,6 +63,8 @@ Markdown の 6 ケースが pass する。
 ## 2026-11-17 CJK source soft breaks
 
 - 固定上流 `a5e4d7a` の `wordproc/html.go` と `fontdb.IsCJK` に合わせ、source-only soft break の前後が東アジア文字なら余計な空白を挿入しない。inline走査後に判定し、装飾・リンク境界も越えて扱う。フォント・レイアウト・HTML converter・Markdown export は変更しない。
-- 明示空白、HardBreak node、code内容は従来処理を保持する。元のblock readerが行末空白を除去するため、行末空白を持つ境界は従来の1空白として保持する。
-- 既存parserは補助面文字を落とし、2空白hardbreakやcode-span改行も上流と異なる。これらはbase `7c702731` の実Workerと比較して既存差として確認し、今回の修正で解決したとは扱わない。CJK補助面判定そのものは直接ASTテストで検証する。
-- 対象テストはjs/wasm-gc/native各31/31成功。実Workerの19例は14例が上流の抽出テキストと一致、残る5例は上記既存差の保持を確認。固定6fixture比較は上流digest不変、0 pass / 6 diff / 0 errorのままであり、diff件数減少や全体互換の達成とは扱わない。本issueはopenを維持する。
+- 明示空白とHardBreak nodeは従来処理を保持する。元のblock readerが行末空白を除去するため、行末空白を持つ境界は従来の1空白として保持する。
+- 既存parserは補助面文字を落とし、2空白hardbreakや行末空白のないcode-span改行も上流と異なる。これらはbase `7c702731` の実Workerと比較して既存差として確認し、今回の修正で解決したとは扱わない。CJK補助面判定そのものは直接ASTテストで検証する。
+- 対象テストはjs/wasm-gc/native各33/33成功。実Workerの21例は16例が上流の抽出テキストと一致、残る5例は上記既存差の保持を確認。固定6fixture比較は上流digest不変、0 pass / 6 diff / 0 errorのままであり、diff件数減少や全体互換の達成とは扱わない。本issueはopenを維持する。
+
+- 独立レビューで、inline code内の行末空白＋source改行は従来と変わることを確認した。`日本 \n語` と `abc \ndef` は従来の文字連結から1空白を残す上流一致の出力になる。この2件を回帰として追加し、code全般の従来維持という説明を限定した。
