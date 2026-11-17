@@ -385,8 +385,9 @@ let idwt97_k : Double = @math.round_to_f32(1.230174105)
 
 ///|
 // T.800-2015 F.3.8.2: high-pass unscale constant for 9/7 IDWT (≈ 2/K).
-// This is approximately 2 * (1 / K), not just 1 / K.
-let idwt97_two_invk : Double = @math.round_to_f32(1.625732422)
+// Our subband representation requires 2/K. Match the pinned Go decoder
+// reciprocal, rather than OpenJPEG's fixed-point 1.625732422 approximation.
+let idwt97_two_invk : Double = @math.round_to_f32(2.0 / 1.230174104914001)
 
 ///|
 fn print_dwt_level_trace(
@@ -485,8 +486,10 @@ fn step2_contract_update(
   right : Double,
   c : Double,
 ) -> Double {
+  // Go lift97Step explicitly rounds the product before the addition to
+  // prevent a fused multiply-add. Preserve that boundary on every target.
   let pair_sum = @math.round_to_f32(left + right)
-  @math.round_to_f32(prev + pair_sum * c)
+  @math.round_to_f32(prev + @math.round_to_f32(pair_sum * c))
 }
 
 ///|
@@ -495,8 +498,8 @@ fn step2_contract_edge_update(
   left : Double,
   c : Double,
 ) -> Double {
-  let edge_scale = @math.round_to_f32(c + c)
-  @math.round_to_f32(prev + left * edge_scale)
+  let pair_sum = @math.round_to_f32(left + left)
+  @math.round_to_f32(prev + @math.round_to_f32(pair_sum * c))
 }
 
 ///|
@@ -618,8 +621,8 @@ fn idwt_97_1d(
     let mut fw = w_start
     for _ in 0..<imax {
       if fw - 1 >= 0 && fw < total && fl >= 0 && fl < total {
-        // Keep pair_sum in f32 for contracted lifting step precision
-        // but defer the mul+add rounding to the final store.
+        // Match upstream float32 boundaries for the neighbor sum,
+        // coefficient product, and final addition.
         wavelet[fw - 1] = step2_contract_update(
           wavelet[fw - 1],
           wavelet[fl],
@@ -906,7 +909,10 @@ test "idwt_97_1d_basic" {
 }
 
 ///|
-test "idwt_97_step2_contract_rounding_precision" {
+// Expected bits calculated with the pinned upstream Go float32 expression:
+// prev + float32(c * (left + right)). These synthetic values distinguish
+// separate multiply/add rounding from a contracted operation.
+test "idwt_97_step2_float32_rounding_precision" {
   let c = -idwt97_delta
   let out0 = step2_contract_update(
     @math.round_to_f32(-541.276611328125),
@@ -914,7 +920,7 @@ test "idwt_97_step2_contract_rounding_precision" {
     @math.round_to_f32(130.36341857910156),
     c,
   )
-  assert_eq(@math.f32bits_hex(out0), "0xc2d74c0e")
+  assert_eq(@math.f32bits_hex(out0), "0xc2d74c10")
 
   let out1 = step2_contract_update(
     @math.round_to_f32(-98.41392517089844),
@@ -922,7 +928,7 @@ test "idwt_97_step2_contract_rounding_precision" {
     @math.round_to_f32(195.54513549804688),
     c,
   )
-  assert_eq(@math.f32bits_hex(out1), "0xc33923b9")
+  assert_eq(@math.f32bits_hex(out1), "0xc33923b8")
 }
 
 ///|
@@ -1242,4 +1248,23 @@ pub fn apply_inverse_dwt_53(
     }
   }
   Ok(current)
+}
+
+///|
+test "idwt_97_high_pass_scale_matches_upstream_reciprocal" {
+  // Go float32(2 * (1 / 1.230174104914001)), not the fixed-point
+  // approximation whose bits are 0x3fd01800.
+  assert_eq(@math.f32bits_hex(idwt97_two_invk), "0x3fd019c3")
+}
+
+///|
+test "idwt_97_mirrored_edge_rounds_product_before_addition" {
+  let out = step2_contract_edge_update(13.25, -1108.089111328125, -idwt97_delta)
+  assert_eq(@math.f32bits_hex(out), "0x447908fa")
+  assert_eq(
+    out,
+    step2_contract_update(
+      13.25, -1108.089111328125, -1108.089111328125, -idwt97_delta,
+    ),
+  )
 }
