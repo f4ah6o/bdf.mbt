@@ -106,8 +106,11 @@ fn docx_run_color(props : DocxRunProps) -> UInt32 {
 ///|
 fn docx_char_width(c : Char, size : Double) -> Double {
   let code = c.to_int()
-  if c == ' ' {
+  if c == ' ' || c == '\u00a0' {
     size * 0.25
+  } else if c == '\u200b' || c == '\ufeff' {
+    // Fixed upstream fontset fallback; test before the broad CJK estimate.
+    0.0
   } else if code >= 0x2e80 || c == '\u3000' {
     size
   } else {
