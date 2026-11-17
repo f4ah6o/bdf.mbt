@@ -27,7 +27,8 @@ pub struct Symbol {
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
   [
-    "ean13", "ean8", "upca", "code39", "code128", "gs1-128", "itf", "itf14", "nw7",
+    "ean13", "ean8", "upca", "code39", "code93", "code128", "gs1-128", "itf", "itf14",
+    "nw7",
   ]
 }
 
@@ -56,6 +57,7 @@ pub fn kind(name : String) -> String {
     "ean8" | "jan8" => "ean8"
     "upca" | "upc" => "upca"
     "code39" => "code39"
+    "code93" => "code93"
     "code128" => "code128"
     "gs1128" | "ean128" => "gs1-128"
     "itf" => "itf"
@@ -137,6 +139,9 @@ fn code39_pattern(c : Char) -> String? {
 /// GS1-128 supports parenthesized identifiers or raw group separators.
 /// Set `no_text` to omit the readable digits of EAN and UPC-A drawings.
 ///
+/// Code 93 accepts the basic uppercase alphabet, adds C/K checksums (20/15),
+/// and rejects full-ASCII shift input. Its default quiet margin is ten modules.
+///
 /// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
 /// Lowercase, internal `*`, non-ASCII and unsupported formats are rejected.
@@ -173,6 +178,9 @@ pub fn encode(
     if bytes > MAX_TEXT {
       raise BarcodeError("barcode: text exceeds 8192 bytes")
     }
+  }
+  if format == "code93" {
+    return encode_code93(text, quiet).with_no_text(no_text)
   }
   if format == "code128" || format == "gs1-128" {
     return encode_code128(text, format == "gs1-128", quiet).with_no_text(
