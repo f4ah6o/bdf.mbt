@@ -91,3 +91,8 @@ a:br を自動折返しの LINE と区別し、通常段落と list item 継続�
 text body 高さから最初の段落の before と最後の after を除外し、中央/下揃えの位置ずれを修正する。
 段落間の after + before は保持する。list/title/明示改行の意味構造と無関係な描画は変更しない。
 百分率間隔の natural height 選択・font・table 配置の差は別 scope。全体 issue は open 維持。
+
+## 2026-11-17: PPTX percentage paragraph spacing
+
+before の百分率基準を先頭行、after を末尾行の natural height に揃え、段落最大行高による過大な間隔を修正する。
+固定pt間隔・外側間隔除外・font metrics・line-height・table配置は変更しない。全体parity完了ではなくopen維持。

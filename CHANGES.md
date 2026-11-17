@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX percentage paragraph spacing uses the first line for spacing before and
+  the last line for spacing after, avoiding oversized gaps with mixed text sizes.
+
 - PPTX centered and bottom-aligned text ignores paragraph spacing outside the
   text body, while preserving spacing between paragraphs.
 
