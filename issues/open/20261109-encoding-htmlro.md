@@ -88,4 +88,4 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 - 不正UTF-8はraw/decoded bytesでそのまま保持する。MoonBit文字列化はlossyでBOMは保持し、equal(String)はUTF-8 bytes比較とする。upstreamの借用bufferではなくimmutable Bytesを保持し、reader無割当・寿命の同等性は主張しない。
 - `convert/html` はCRLF/NULを変更しない references-only APIへ委譲。旧 `b43db35e` から取得した7入力のBDF全体hashと既存title/body/alt/numeric回帰を保持する。
 - 固定上流 Value の3ソースをSHA固定したGo実行oracleで203ケースを比較。これは明示flag値の比較であり、Reader/tokenizer/parser全体の比較ではない。
-- scoped tests は js/wasm-gc/native 各34/34成功（203 oracleケースと2231名の全件ループを含む）。pristine baselineの変換テストは30/30成功。全repo検証は独立レビューと並行して実行予定。
+- scoped tests は js/wasm-gc/native 各34/34成功（203 oracleケースと2231名の全件ループを含む）。pristine baselineの変換テストは30/30成功。固定コードHEAD `bd162c338287b30cf62def0c5f5ae5e0b49f95c3` の全repo check/test/buildも3target成功（js 3722/3722、wasm-gc 3637/3637、native 3635/3635）。

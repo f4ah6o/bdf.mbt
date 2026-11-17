@@ -61,3 +61,7 @@ to preserve its previous conversion behavior. No new dependency is added.
 - Upstream package attribution is retained in [LICENSE](LICENSE) (Go Authors BSD).
   The existing named table attribution in [compat](../../compat/html/entities/LICENSE)
   is retained too; the upstream repository also carries [MIT](../../licenses/Shibukawa-bdf.txt).
+
+Validation at code HEAD `bd162c338287b30cf62def0c5f5ae5e0b49f95c3`: scoped
+tests pass 34/34 on JS, wasm-gc and native; full-repository check/test/build
+pass on all three targets (3722/3722, 3637/3637 and 3635/3635 tests respectively).
