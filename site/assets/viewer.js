@@ -1,5 +1,5 @@
 // ビューアのページ。bdf.mbt のビューアと変換 Worker をつなぎ、
-// 開いた BDF を wasm-gc の書き出し（PDF・Markdown・検索テキスト）に渡す。
+// 開いた BDF を export.js（bridge/wasm の JS ビルド）の書き出し（PDF・Markdown・検索テキスト）に渡す。
 import { bdf_create_native_converter, bdf_create_viewer } from "./browser.js";
 import { createExportUI } from "./export-ui.js";
 import { createLocalFontsUI } from "./local-fonts.js";

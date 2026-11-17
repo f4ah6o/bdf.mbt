@@ -36,14 +36,14 @@
 <option value="json" selected>JSON（サーバーが受け取る形）</option>
 <option value="plain">テキストだけ</option>
 </select></label>
-<span class="hint">wasm-gc にコンパイルした bdf.mbt が取り出します。</span>
+<span class="hint">JS にコンパイルした bdf.mbt（export.js）が取り出します。</span>
 </div>
 <p class="status" id="status" role="status" aria-live="polite">ファイルを選んでください。</p>
 <textarea class="output" id="output" readonly spellcheck="false" aria-label="検索エンジン向けの文書のテキスト"></textarea>
 <p class="links" id="links" hidden><button type="button" class="button" id="copy">コピー</button> <a class="button" id="save" download="search-text.json">保存</a></p>
 <details class="how">
 <summary>仕組み</summary>
-<p>まず bdf.mbt の変換 Worker でファイルを BDF にし、その BDF のテキスト索引を <code>bdf_wasm_search_text</code>（wasm-gc）で取り出します。1 ページが 1 レコードで、ビューアの検索と同じ正規化を済ませた形です。</p>
+<p>まず bdf.mbt の変換 Worker でファイルを BDF にし、その BDF のテキスト索引を <code>bdf_wasm_search_text</code>（export.js）で取り出します。1 ページが 1 レコードで、ビューアの検索と同じ正規化を済ませた形です。</p>
 </details>
 </main>
 <footer class="wrap foot">bdf.mbt（MoonBit 実装）· <a href="../docs/licenses.html">フォントとライセンス</a> · <a href="https://github.com/f4ah6o/bdf.mbt">GitHub</a></footer>

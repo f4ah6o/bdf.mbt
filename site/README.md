@@ -11,7 +11,7 @@ npm run build:site      # moon build（js・wasm-gc）と node site/build.mjs
 \`\`\`
 
 \`moon build\` でできる束（\`browser.js\`、\`render_worker.js\`、\`native_converter_worker.js\`、
-\`export.js\`、\`wasm-gc.wasm\`）と、ここのファイルを \`_build/pages\` にまとめる。
+\`form_api.js\`、\`export.js\`、\`wasm-gc.wasm\`）と、ここのファイルを \`_build/pages\` にまとめる。
 配るのは \`_build/pages\` だけで、GitHub Pages のサブパス \`/bdf.mbt/\` に置く。
 
 ## ファイル

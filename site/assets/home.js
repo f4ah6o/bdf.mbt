@@ -1,5 +1,5 @@
 // トップページのスクリプト。demo.bdf を bdf.mbt のビューアで開き、
-// 下の「BDF から元に戻す」を wasm-gc の書き出しにつなぐ。
+// 下の「BDF から元に戻す」を export.js（bridge/wasm の JS ビルド）の書き出しにつなぐ。
 import { bdf_create_viewer } from "./browser.js";
 import { createExportUI } from "./export-ui.js";
 

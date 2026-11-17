@@ -1,4 +1,4 @@
-// 検索用テキストのページ。bdf.mbt で BDF にし、wasm-gc の検索テキストを取り出す。
+// 検索用テキストのページ。bdf.mbt で BDF にし、export.js（bridge/wasm の JS ビルド）で検索テキストを取り出す。
 import { bdf_create_native_converter } from "./browser.js";
 
 const $ = (selector) => document.querySelector(selector);
