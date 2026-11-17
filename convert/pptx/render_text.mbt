@@ -530,15 +530,14 @@ fn pptx_layout_paragraph(
       wrap: 1,
     })
   }
-  let mut natural = 0.0
-  for line in lines {
-    natural = Double::max(natural, line.asc + line.desc)
-  }
-  if natural <= 0.0 {
-    natural = 14.0
-  }
-  let space_before = props.bef_pts + props.bef_pct * natural
-  let space_after = props.aft_pts + props.aft_pct * natural
+  let first_line = lines[0]
+  let last_line = lines[lines.length() - 1]
+  let before_natural = first_line.asc + first_line.desc
+  let after_natural = last_line.asc + last_line.desc
+  let space_before = props.bef_pts + props.bef_pct *
+    (if before_natural > 0.0 { before_natural } else { 14.0 })
+  let space_after = props.aft_pts + props.aft_pct *
+    (if after_natural > 0.0 { after_natural } else { 14.0 })
   {
     level: props.level,
     has_text: pptx_chars_have_text(chars),

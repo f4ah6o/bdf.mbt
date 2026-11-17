@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX percentage paragraph spacing uses the first line for spacing before and
+  the last line for spacing after, avoiding oversized gaps with mixed text sizes.
+
 - DOCX text honors horizontal run scaling when wrapping, aligning tabs and
   drawing pages/scroll, without merging runs that have different scales.
 
