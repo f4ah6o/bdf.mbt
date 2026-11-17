@@ -124,3 +124,14 @@ test "PPTX table marks keep nested paragraphs in one cell" {
     "Z1:AB3 col",
   )
 }
+
+///|
+test "PPTX table marks preserve NBSP text cells" {
+  // These are text characters, not empty XML content or ASCII-only spacing.
+  for text in ["&#160;"] {
+    let row = "<a:tr h=\"914400\">" +
+      pptx_table_mark_cell("", text) + "</a:tr>"
+    let result = pptx_table_mark_result(pptx_table_mark_frame("", row))
+    assert_eq(pptx_table_mark_sequence(result), [(9, ""), (2, "A1"), (11, "")])
+  }
+}
