@@ -2,6 +2,7 @@
 /// An image drawn by a BDF object, with its bounds in page coordinates.
 struct ImagePlacement {
   hash : String
+  alt : String
   x0 : Double
   y0 : Double
   x1 : Double
@@ -43,6 +44,7 @@ fn placement(
   y : Double,
   w : Double,
   h : Double,
+  alt : String,
 ) -> ImagePlacement {
   let (x0, y0) = matrix_point(m, x, y)
   let (x1, y1) = matrix_point(m, x + w, y)
@@ -50,6 +52,7 @@ fn placement(
   let (x3, y3) = matrix_point(m, x + w, y + h)
   {
     hash,
+    alt,
     x0: Double::min(Double::min(x0, x1), Double::min(x2, x3)),
     y0: Double::min(Double::min(y0, y1), Double::min(y2, y3)),
     x1: Double::max(Double::max(x0, x1), Double::max(x2, x3)),
@@ -64,6 +67,8 @@ fn collect_images(
   matrix : (Double, Double, Double, Double, Double, Double),
   depth : Int32,
   out : Array[ImagePlacement],
+  inherited~ : Array[(Int32, String)] = [],
+  masked~ : Int32 = 0,
 ) -> Array[String] raise {
   let warnings : Array[String] = []
   if depth > 32 {
@@ -77,9 +82,15 @@ fn collect_images(
     }
   }
   let stack : Array[(Double, Double, Double, Double, Double, Double)] = []
+  let structure = inherited.copy()
+  let mut masking = masked
   let mut current = matrix
   for command in commands {
     match command {
+      @render.MaskBegin(_, _, _) => masking += 1
+      @render.MaskEnd => if masking > masked { masking -= 1 }
+      @render.Mark(kind, payload) if masking == 0 =>
+        image_structure_mark(structure, kind, payload)
       @render.Save => stack.push(current)
       @render.Restore =>
         if stack.length() > 0 {
@@ -92,9 +103,13 @@ fn collect_images(
       @render.Scale(x, y) =>
         current = mat_mul(current, (x, 0.0, 0.0, y, 0.0, 0.0))
       @render.Image(hash, x, y, w, h) =>
-        out.push(placement(current, hash, x, y, w, h))
+        out.push(
+          placement(current, hash, x, y, w, h, image_figure_alt(structure)),
+        )
       @render.ImageSub(hash, x, y, w, h, _, _, _, _) =>
-        out.push(placement(current, hash, x, y, w, h))
+        out.push(
+          placement(current, hash, x, y, w, h, image_figure_alt(structure)),
+        )
       @render.Use(child) => {
         let child_resources = @core.decode_object_resources(
           document.part(child),
@@ -111,6 +126,8 @@ fn collect_images(
             current,
             depth + 1,
             out,
+            inherited=structure,
+            masked=masking,
           ) {
           warnings.push(warning)
         }
@@ -132,6 +149,8 @@ fn collect_images(
             moved,
             depth + 1,
             out,
+            inherited=structure,
+            masked=masking,
           ) {
           warnings.push(warning)
         }
