@@ -88,3 +88,9 @@ Scoped validation: 3,405/3,405 tests pass on JS, wasm-gc and native. The Go
 oracle records 2,841 cases: six known skips, 90 explicit UTF-8 contract
 differences, and the remaining comparable outcomes. It emits 2,835 executable
 MoonBit tests; the UTF-8 differences remain assertions, not silent skips.
+
+Full repository check/test/build at code HEAD
+`3ef9eaac30a1054b49710708499de6f4db575648` passes JS 7,093/7,093,
+wasm-gc 7,008/7,008 and native 7,006/7,006 tests. Adjacent short text tokens
+accumulate in an amortized byte buffer rather than repeated immutable-string
+copies; a 20,000-token regression covers ignored end tags between text chunks.
