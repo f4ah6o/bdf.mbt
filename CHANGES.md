@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- DOCX ASCII justified paragraphs expand inter-word gaps instead of stretching
+  whole text runs, excluding trailing spaces and respecting the last tab stop.
+
 - DOCX conversion preserves word separation when a space falls just beyond a
   line boundary, instead of joining the surrounding words on the next line.
 
