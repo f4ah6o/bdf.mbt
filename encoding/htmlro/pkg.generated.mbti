@@ -1,12 +1,18 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "f4ah6o/bdf/encoding/htmlro"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
 pub fn unescape_string(String, attribute? : Bool) -> String
 
 // Errors
 
 // Types and methods
+type AttrSpan
+
 pub enum Context {
   Literal
   Text
@@ -15,6 +21,55 @@ pub enum Context {
   Rcdata
   Comment
   Doctype
+}
+
+#derive(Eq, @debug.Debug)
+pub enum Kind {
+  NoToken
+  StartTag
+  EndTag
+  SelfClosingTag
+  Text
+  Comment
+  Doctype
+  Eof
+}
+
+pub struct Reader {
+  mut source : Bytes
+  max_token_bytes : Int32
+  fragment : String
+  mut pos : Int32
+  mut start : Int32
+  mut data_start : Int32
+  mut data_end : Int32
+  mut error : ReaderError?
+  mut current : Kind
+  attrs : Array[AttrSpan]
+  mut attr_index : Int32
+  mut raw_tag : String
+  mut text_is_raw : Bool
+  mut convert_nul : Bool
+  mut cdata : Bool
+}
+pub fn Reader::allow_cdata(Self, Bool) -> Unit
+pub fn Reader::attr(Self, String) -> Value?
+pub fn Reader::kind(Self) -> Kind
+pub fn Reader::name(Self) -> Bytes
+pub fn Reader::name_is(Self, String) -> Bool
+pub fn Reader::new(Bytes, max_token_bytes? : Int32, fragment? : String) -> Self
+pub fn Reader::next(Self) -> Result[Kind, ReaderError]
+pub fn Reader::next_attr(Self) -> (Bytes, Value)?
+pub fn Reader::next_is_not_raw_text(Self) -> Unit
+pub fn Reader::offset(Self) -> Int32
+pub fn Reader::raw(Self) -> Bytes
+pub fn Reader::reset(Self, Bytes) -> Unit
+pub fn Reader::text(Self) -> Value
+
+#derive(Eq, @debug.Debug)
+pub enum ReaderError {
+  EndOfInput
+  TokenTooLarge
 }
 
 pub struct Value {

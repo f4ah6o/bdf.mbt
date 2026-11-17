@@ -9,10 +9,14 @@
   identical module rows while preserving its existing output and long-input
   checksum behavior.
 
+- `encoding/htmlro` adds an immutable Bytes-input pull tokenizer with raw,
+  script/RCDATA, attribute, declaration and bounded-token handling. Stream I/O,
+  HTML tree construction and converter integration remain out of scope.
+
 - `encoding/htmlro` exposes standalone context-sensitive byte values with
   single-pass reference, CRLF and NUL decoding. The HTML converter shares its
-  reference-only decoder without changing existing output. HTML tokenization
-  and tree parsing are not implemented by this foundation.
+  reference-only decoder without changing existing output. Tree parsing
+  remains outside this foundation.
 
 - Experimental source-only linear-wasm CLI inspects a single BDF with `manifest`
   and versioned `ls` JSON. Input reads are bounded and read-only; an isolated

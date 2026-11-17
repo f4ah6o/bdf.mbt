@@ -89,3 +89,9 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 - `convert/html` はCRLF/NULを変更しない references-only APIへ委譲。旧 `b43db35e` から取得した7入力のBDF全体hashと既存title/body/alt/numeric回帰を保持する。
 - 固定上流 Value の3ソースをSHA固定したGo実行oracleで203ケースを比較。これは明示flag値の比較であり、Reader/tokenizer/parser全体の比較ではない。
 - scoped tests は js/wasm-gc/native 各34/34成功（203 oracleケースと2231名の全件ループを含む）。pristine baselineの変換テストは30/30成功。固定コードHEAD `bd162c338287b30cf62def0c5f5ae5e0b49f95c3` の全repo check/test/buildも3target成功（js 3722/3722、wasm-gc 3637/3637、native 3635/3635）。
+
+## 2026-11-17: Bytes-input pull tokenizer
+
+- 固定上流 reader/scan のBytes入力版を追加。raw/script/RCDATA、tag/属性の先頭重複保持、comment/doctype、CDATA、fragment、token上限、resetとEOF/error契約を移植する。既存Valueを利用し、raw bytesとoffsetを公開する。
+- EOF繰返し、`>=`上限とlookahead、部分token後のerrorなど固定実装の挙動を明記。上流コメントと実装の差を隠さない。stream I/O・借用buffer寿命・tree construction・convert/html切替は対象外。本issueはtree parser未実装のためopen維持。
+- SHA固定の上流Go Reader実行oracleは529ケース・910フェーズ・4248 Next callsを比較。upstream tokentestsの全入力、CDATA両値、raw/script/fragment、malformed/不正UTF-8/NUL/重複属性、上限境界、resetとEOF繰返しを含む。scoped js/wasm-gc/nativeは各565/565成功。固定コードHEAD `81e2c25ba955c911e5b153c1b18195de50bd29c9` で全repo check/test/buildも3target成功（js 4253/4253、wasm-gc 4168/4168、native 4166/4166）。独立レビューは同HEADを対象とする。

@@ -2,9 +2,10 @@
 
 This package implements standalone values and character-reference decoding from
 fixed `shibukawa/bdf` `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`.
-It is **not an HTML tokenizer or tree parser**. It does not recognize tags,
-choose parsing states, emit tokens, construct trees or perform article extraction.
-Callers choose a context explicitly and remain responsible for choosing it correctly.
+The standalone Value API does not recognize tags or choose parsing states.
+The [Bytes-input pull tokenizer](TOKENIZER.md) supplies contexts while reading
+tokens. Tree construction and article extraction are not implemented here;
+callers constructing standalone values still choose their context explicitly.
 
 `Value::new(raw_bytes, context)` retains immutable `Bytes`. `raw()` returns those
 bytes unchanged. Unlike the upstream borrowed reader slice, this value has no
@@ -24,7 +25,8 @@ reader-advance lifetime and makes no zero-allocation tokenizer claim.
 `Reader.Text()` flags, which decode references in those values. These names
 must not be read as a claim of general WHATWG comment/doctype tokenization.
 `Rcdata` is the title/textarea-style value behavior. CDATA from this upstream
-reader also has the Rcdata flags; no CDATA scanning API is implemented here.
+reader also has the Rcdata flags; the [tokenizer](TOKENIZER.md) enables CDATA
+scanning explicitly with `allow_cdata(true)` (off by default).
 `Literal` corresponds to a zero-flag standalone value, not an HTML raw-text
 parsing state.
 
@@ -62,6 +64,6 @@ to preserve its previous conversion behavior. No new dependency is added.
   The existing named table attribution in [compat](../../compat/html/entities/LICENSE)
   is retained too; the upstream repository also carries [MIT](../../licenses/Shibukawa-bdf.txt).
 
-Validation at code HEAD `bd162c338287b30cf62def0c5f5ae5e0b49f95c3`: scoped
+Value-foundation validation before the tokenizer addition, at code HEAD `bd162c338287b30cf62def0c5f5ae5e0b49f95c3`: scoped
 tests pass 34/34 on JS, wasm-gc and native; full-repository check/test/build
 pass on all three targets (3722/3722, 3637/3637 and 3635/3635 tests respectively).
