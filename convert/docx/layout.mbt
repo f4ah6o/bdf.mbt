@@ -637,8 +637,8 @@ fn docx_layout_paragraph(
       _ => {
         let base_size = if item.props.size > 0.0 { item.props.size } else { 10.0 }
         let (size, rise) = match item.props.vertical_align {
-          "superscript" => (base_size * 0.65, base_size * 0.4)
-          "subscript" => (base_size * 0.65, -base_size * 0.15)
+          "superscript" => (base_size * 0.65, base_size * 0.33)
+          "subscript" => (base_size * 0.65, -base_size * 0.08)
           _ => (base_size, 0.0)
         }
         let rise = rise + item.props.position
