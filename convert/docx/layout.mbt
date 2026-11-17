@@ -779,6 +779,16 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
 }
 
 ///|
+fn docx_tab_run_width(text : String, props : DocxRunProps) -> Double {
+  let size = if props.size > 0.0 { props.size } else { 10.0 }
+  let mut width = 0.0
+  for c in text.iter() {
+    width += docx_char_width(c, size) + props.spacing
+  }
+  width
+}
+
+///|
 fn docx_tab_width(
   items : Array[DocxTextItem],
   start : Int,
@@ -801,19 +811,20 @@ fn docx_tab_width(
       ""
     }
     if text != "" {
-      if before_decimal && item.kind == "text" {
+      if before_decimal && (item.kind == "text" || item.kind == "char") {
         match text.find(".") {
           Some(position) => {
-            width += docx_text_width(text[:position].to_owned(), if item.props.size > 0.0 { item.props.size } else { 10.0 })
+            width += docx_tab_run_width(text[:position].to_owned(), item.props)
             break
           }
-          None => width += docx_text_width(text, if item.props.size > 0.0 { item.props.size } else { 10.0 })
+          None => width += docx_tab_run_width(text, item.props)
         }
       } else {
         width += if item.kind == "field" {
+          // Field layout has its own legacy advance; do not change it here.
           docx_text_width(text, if item.props.size > 0.0 { item.props.size } else { 10.0 })
         } else {
-          docx_text_width(text, if item.props.size > 0.0 { item.props.size } else { 10.0 })
+          docx_tab_run_width(text, item.props)
         }
       }
     }
