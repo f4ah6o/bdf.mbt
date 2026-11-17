@@ -1626,11 +1626,14 @@ fn FieldPainter::draw_code93(
   if value == "" {
     return
   }
-  let values : Array[Int] = []
+  let values : Array[Int32] = []
   for c in value {
     let index = match code93_index(c) {
       Some(index) => index
-      None => raise PdfmeError("pdfme: Code 93 takes digits, A-Z and - . space $ / + %")
+      None =>
+        raise PdfmeError(
+          "pdfme: Code 93 takes digits, A-Z and - . space $ / + %",
+        )
     }
     values.push(index)
   }
@@ -1649,10 +1652,16 @@ fn FieldPainter::draw_code93(
   bits.write_string(patterns[47])
   bits.write_char('1')
   let text = bits.to_string()
+  // The legacy K checksum uses weight 20 instead of 15. Share only exact
+  // modules, retaining per-module rectangles and the existing BDF bytes.
+  let shared = code93_shared_symbol(value, text)
   let module_width = width / Float::from_double(text.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<text.length() {
-    if text[i] == '1' {
+    if (match shared {
+        Some(symbol) => symbol.at(i, 0)
+        None => text[i] == '1'
+      }) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
