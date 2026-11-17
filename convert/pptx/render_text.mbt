@@ -779,6 +779,8 @@ fn pptx_draw_shape_text(
   if paragraphs.is_empty() {
     return
   }
+  // Only spacing between paragraphs contributes to text-body height.
+  total -= paragraphs[0].space_before + paragraphs[paragraphs.length() - 1].space_after
   let mut anchor_offset = 0.0
   let content_height = Double::max(0.0, height - top_inset - bottom_inset)
   match anchor {

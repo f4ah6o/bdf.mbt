@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX centered and bottom-aligned text ignores paragraph spacing outside the
+  text body, while preserving spacing between paragraphs.
+
 - PPTX trailing explicit breaks reserve empty-line height, correcting vertical
   alignment and following-paragraph placement while preserving break structure.
 
