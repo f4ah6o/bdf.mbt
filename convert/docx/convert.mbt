@@ -24,6 +24,7 @@ priv struct DocxLineItem {
   size : Double
   color : UInt32
   rise : Double
+  scale : Double
   underline : String
   strike : Bool
   shadow : Bool

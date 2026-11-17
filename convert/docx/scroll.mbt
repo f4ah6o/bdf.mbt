@@ -22,6 +22,7 @@ fn docx_scroll_merge(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         last.style == item.style &&
         last.size == item.size &&
         last.rise == item.rise &&
+        last.scale == item.scale &&
         last.color == item.color &&
         (item.x - (last.x + last.advance)).abs() < 0.25
       None => false
