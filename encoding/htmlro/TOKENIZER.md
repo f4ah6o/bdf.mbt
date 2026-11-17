@@ -65,3 +65,7 @@ compares 529 cases, 910 phases and 4248 calls to Next, including all upstream
 fragment/malformed-byte cases. The expected snapshots come from executed Go
 code, not from this port. Scoped tokenizer/Value/converter tests pass 565/565
 on JS, wasm-gc and native. Tree-parser compatibility is not tested or claimed.
+
+Full-repository check/test/build at fixed code HEAD
+`81e2c25ba955c911e5b153c1b18195de50bd29c9` passes all three targets:
+JS 4253/4253, wasm-gc 4168/4168, native 4166/4166 tests.

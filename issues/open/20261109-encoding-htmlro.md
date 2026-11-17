@@ -94,4 +94,4 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 
 - 固定上流 reader/scan のBytes入力版を追加。raw/script/RCDATA、tag/属性の先頭重複保持、comment/doctype、CDATA、fragment、token上限、resetとEOF/error契約を移植する。既存Valueを利用し、raw bytesとoffsetを公開する。
 - EOF繰返し、`>=`上限とlookahead、部分token後のerrorなど固定実装の挙動を明記。上流コメントと実装の差を隠さない。stream I/O・借用buffer寿命・tree construction・convert/html切替は対象外。本issueはtree parser未実装のためopen維持。
-- SHA固定の上流Go Reader実行oracleは529ケース・910フェーズ・4248 Next callsを比較。upstream tokentestsの全入力、CDATA両値、raw/script/fragment、malformed/不正UTF-8/NUL/重複属性、上限境界、resetとEOF繰返しを含む。scoped js/wasm-gc/nativeは各565/565成功。全repo検証・独立レビューは固定commitで実施する。
+- SHA固定の上流Go Reader実行oracleは529ケース・910フェーズ・4248 Next callsを比較。upstream tokentestsの全入力、CDATA両値、raw/script/fragment、malformed/不正UTF-8/NUL/重複属性、上限境界、resetとEOF繰返しを含む。scoped js/wasm-gc/nativeは各565/565成功。固定コードHEAD `81e2c25ba955c911e5b153c1b18195de50bd29c9` で全repo check/test/buildも3target成功（js 4253/4253、wasm-gc 4168/4168、native 4166/4166）。独立レビューは同HEADを対象とする。

@@ -25,7 +25,8 @@ reader-advance lifetime and makes no zero-allocation tokenizer claim.
 `Reader.Text()` flags, which decode references in those values. These names
 must not be read as a claim of general WHATWG comment/doctype tokenization.
 `Rcdata` is the title/textarea-style value behavior. CDATA from this upstream
-reader also has the Rcdata flags; no CDATA scanning API is implemented here.
+reader also has the Rcdata flags; the [tokenizer](TOKENIZER.md) enables CDATA
+scanning explicitly with `allow_cdata(true)` (off by default).
 `Literal` corresponds to a zero-flag standalone value, not an HTML raw-text
 parsing state.
 
