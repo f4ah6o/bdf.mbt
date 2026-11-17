@@ -113,8 +113,12 @@ fn pptx_run_style(
   chain : Array[PptxXmlNode],
   run : PptxXmlNode,
   scale : Double,
+  terminal? : PptxXmlNode? = None,
 ) -> (String, String, Int32, Int32, Double, UInt32) {
-  let rpr = pptx_child(Some(run), "rPr")
+  let rpr = match terminal {
+    Some(value) => Some(value)
+    None => pptx_child(Some(run), "rPr")
+  }
   let family = pptx_font_reference(
     match pptx_chain_run_child(chain, rpr, "latin") {
       Some(value) => pptx_attribute(value.element, "typeface", "")
@@ -403,6 +407,8 @@ fn pptx_layout_paragraph(
   bullet_blip : String,
   available : Double,
   fonts : PptxFontContext,
+  terminal_asc? : Double = 14.0,
+  terminal_desc? : Double = 0.0,
 ) -> PptxParagraphLayout {
   let bullet_width = if bullet_text == "" {
     0.0
@@ -424,6 +430,7 @@ fn pptx_layout_paragraph(
   let lines : Array[PptxTextLine] = []
   let mut segment_start = 0
   let mut first = true
+  let mut after_hard = false
   let mut done = chars.is_empty()
   while !done {
     let start = if first { first_start } else { props.mar_l }
@@ -472,6 +479,11 @@ fn pptx_layout_paragraph(
       asc = Double::max(asc, item.asc)
       desc = Double::max(desc, item.desc)
     }
+    // Break-created empty lines use the paragraph end run, not a fixed height.
+    if items.is_empty() && (hard || after_hard) {
+      asc = terminal_asc
+      desc = terminal_desc
+    }
     let natural = asc + desc
     let height = if props.ln_pts > 0.0 {
       props.ln_pts
@@ -501,7 +513,8 @@ fn pptx_layout_paragraph(
       }
     }
     first = false
-    if segment_start >= chars.length() {
+    after_hard = hard
+    if segment_start >= chars.length() && !hard {
       done = true
     }
   }
@@ -730,6 +743,15 @@ fn pptx_draw_shape_text(
         pptx_solid_color(Some(node), ctx.theme).unwrap_or(bullet_color)
       None => bullet_color
     }
+    let (end_asc, end_desc) = if chars.any(c => c.hard_break) {
+      let (family, ea, weight, style, size, _) = pptx_run_style(
+        ctx, chain, paragraph, scale, terminal=pptx_child(Some(paragraph), "endParaRPr"),
+      )
+      let metrics = pptx_font_metrics(ctx.font_ctx, family, ea, weight, style, size, 120)
+      (metrics.asc, metrics.desc)
+    } else {
+      (14.0, 0.0)
+    }
     let layout = pptx_layout_paragraph(
       chars,
       props,
@@ -742,6 +764,8 @@ fn pptx_draw_shape_text(
       bullet.blip,
       available,
       ctx.font_ctx,
+      terminal_asc=end_asc,
+      terminal_desc=end_desc,
     )
     let layout = if bullet.kind == "auto" && layout.list_kind != "" {
       { ..layout, list_kind: "ordered" }
@@ -909,11 +933,6 @@ fn pptx_draw_shape_text(
         )
       }
       line_y += line.height
-    }
-    // A trailing explicit break has a semantic boundary even though the
-    // existing layout omits its final empty line. Keep drawing unchanged.
-    if previous_wrap == 0 {
-      if heading { object.mark(6, "1") } else { object.mark(0, "") }
     }
     line_y += paragraph.space_after
   }
