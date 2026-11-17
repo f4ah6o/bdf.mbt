@@ -23,17 +23,9 @@ pub fn detect(data : Bytes) -> Bool {
 }
 
 ///|
-fn html_entity(text : String) -> String {
+fn html_entity(text : String, attribute~ : Bool = false) -> String {
   let chars = text.to_array()
   let out = StringBuilder()
-  let references = [
-    ("&amp;", "&"),
-    ("&lt;", "<"),
-    ("&gt;", ">"),
-    ("&quot;", "\""),
-    ("&apos;", "'"),
-    ("&nbsp;", " "),
-  ]
   let mut i = 0
   while i < chars.length() {
     let mut consumed = 0
@@ -43,14 +35,9 @@ fn html_entity(text : String) -> String {
         i += length
         continue
       }
-      for (reference, value) in references {
-        let length = reference.length()
-        if i + length <= chars.length() &&
-          String::from_array(chars[i:i + length]) == reference {
-          out.write_string(value)
-          consumed = length
-          break
-        }
+      if html_named_reference(chars, i, attribute) is Some((value, length)) {
+        out.write_string(value)
+        consumed = length
       }
     }
     if consumed == 0 {
@@ -87,9 +74,9 @@ fn html_clean(text : String, pre : Bool) -> String {
 }
 
 ///|
-fn html_run_clean(text : String, pre : Bool) -> String {
+fn html_run_clean(text : String, pre : Bool, attribute~ : Bool = false) -> String {
   if pre || text == "\n" {
-    return html_entity(text)
+    return html_entity(text, attribute~)
   }
   let out = StringBuilder()
   let mut space = false
@@ -104,7 +91,7 @@ fn html_run_clean(text : String, pre : Bool) -> String {
       out.write_char(ch)
     }
   }
-  html_entity(out.to_string())
+  html_entity(out.to_string(), attribute~)
 }
 
 ///|
@@ -388,7 +375,7 @@ fn html_attr(tag_text : String, name : String, decode~ : Bool = true) -> String 
               p += 1
             }
             let value = tag_text[start:p].to_string()
-            return if decode { html_entity(value) } else { value }
+            return if decode { html_entity(value, attribute=true) } else { value }
           }
         }
         pos = after
@@ -497,6 +484,7 @@ fn html_blocks(
     "meta", "param", "source", "track", "wbr",
   ]
   let runs : Array[@reader.ReaderRun] = []
+  let attribute_runs : Map[Int, Bool] = {}
   let mut kind = 0 // 0 paragraph, 1 heading, 2 list, 3 code, 4 quote
   let mut level = 0
   let mut ordered = false
@@ -519,7 +507,8 @@ fn html_blocks(
     let emphasis = html_is_emphasis(stack)
     if !runs.is_empty() {
       let last = runs[runs.length() - 1]
-      if last.upright == upright && last.tcy == tcy &&
+      if !attribute_runs.contains(runs.length() - 1) &&
+        last.upright == upright && last.tcy == tcy &&
         last.emphasis == emphasis {
         last.text = last.text + value
         return
@@ -538,13 +527,14 @@ fn html_blocks(
       return
     }
     let cleaned : Array[@reader.ReaderRun] = []
-    for run in runs {
-      let value = html_run_clean(run.text, in_pre)
+    for index, run in runs {
+      let value = html_run_clean(run.text, in_pre, attribute=attribute_runs.contains(index))
       if value != "" {
         cleaned.push({ ..run, text: value })
       }
     }
     runs.clear()
+    attribute_runs.clear()
     if cleaned.is_empty() {
       return
     }
@@ -577,7 +567,8 @@ fn html_blocks(
       if end >= chars.length() {
         break
       }
-      let tag_text = String::from_array(chars[i + 1:end]).to_lower().trim().to_string()
+      let raw_tag = String::from_array(chars[i + 1:end]).trim().to_string()
+      let tag_text = raw_tag.to_lower()
       let closing = tag_text.has_prefix("/")
       let self_closing = tag_text.has_suffix("/")
       let mut name_end = if closing { 1 } else { 0 }
@@ -626,9 +617,10 @@ fn html_blocks(
         })
       } else if name == "img" {
         emit_pending()
-        // Alt text is decoded with the other runs, not once here and again there.
-        let alt = html_attr(tag_text, "alt", decode=false)
+        // Preserve attribute context until the single decoding pass at flush.
+        let alt = article_attr(raw_tag, "alt")
         if alt != "" {
+          attribute_runs[runs.length()] = true
           runs.push({
             text: alt,
             upright: true,
