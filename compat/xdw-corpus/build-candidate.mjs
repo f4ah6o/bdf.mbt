@@ -14,7 +14,7 @@ export function buildCandidate() {
   const names=fs.readdirSync(source).filter(n=>n.endsWith('.mbt')&&!n.endsWith('test.mbt')).concat('moon.pkg');
   for(const name of names){const bytes=fs.readFileSync(path.join(source,name));hashes[name]=createHash('sha256').update(bytes).digest('hex');fs.writeFileSync(path.join(dir,name),bytes);}
   for(const name of fs.readdirSync(dir)){if(name.endsWith('.mbt')&&!names.includes(name)&&name!=='corpus_probe.mbt')fs.unlinkSync(path.join(dir,name));}
-  fs.writeFileSync(path.join(dir,'moon.pkg'),fs.readFileSync(path.join(source,'moon.pkg'),'utf8')+'\npkgtype(kind: "foreign_library")\n');
+  fs.writeFileSync(path.join(dir,'moon.pkg'),fs.readFileSync(path.join(source,'moon.pkg'),'utf8').replace(/supported_targets\s*=\s*"[^"]*"/,'supported_targets = "js"')+'\npkgtype(kind: "foreign_library")\n');
   const bridge=fs.readFileSync(path.join(root,'compat/xdw-corpus/probe.mbt.txt'));hashes['corpus_probe.mbt']=createHash('sha256').update(bridge).digest('hex');fs.writeFileSync(path.join(dir,'corpus_probe.mbt'),bridge);
   fs.writeFileSync(path.join(dir,'source-hashes.json'),JSON.stringify(hashes,null,2));
   const p=spawnSync('moon',['build','compat/xdw-corpus/generated','--target','js'],{cwd:root,encoding:'utf8',timeout:180000,maxBuffer:16*1024*1024});
