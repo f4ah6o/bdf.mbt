@@ -47,6 +47,7 @@ priv struct DocxParaLine {
   distribute : Bool
   break_before : String
   trailing_space : Bool
+  justify_from : Int
   mut shade : UInt32?
   mut borders : Array[DocxLineBorder?]
   mut border_top : Bool
@@ -223,6 +224,7 @@ fn docx_layout_paragraph(
   let mut pending_break = ""
   let mut line_started = false
   let mut overflow_space = false
+  let mut last_tab = 0
 
   fn push_text(
     text : String,
@@ -283,12 +285,14 @@ fn docx_layout_paragraph(
       distribute: false,
       break_before: pending_break,
       trailing_space,
+      justify_from: Int::min(last_tab, current.length()),
       shade: None,
       borders: [],
       border_top: false,
       border_bottom: false,
     })
     current.clear()
+    last_tab = 0
     current_images.clear()
     line_x = ind_left
     line_natural = 0.0
@@ -414,6 +418,7 @@ fn docx_layout_paragraph(
             }
           }
         }
+        last_tab = current.length()
         line_x = ind_left + next
         line_started = true
       }
@@ -707,6 +712,7 @@ fn docx_layout_paragraph(
       distribute: false,
       break_before: "",
       trailing_space: false,
+      justify_from: 0,
       shade: None,
       borders: [],
       border_top: false,
@@ -1149,6 +1155,36 @@ fn docx_mark_line(
 }
 
 ///|
+fn docx_justify_ascii(line : DocxParaLine, available : Double) -> Array[DocxLineItem]? {
+  if !line.justify || line.distribute || !line.images.is_empty() { return None }
+  let items = line.items
+  for item in items {
+    if item.kind == "bookmark" { continue }
+    if item.kind != "text" { return None }
+    for ch in item.text { if ch.to_int() > 127 { return None } }
+  }
+  let mut end = items.length()
+  while end > 0 && (items[end - 1].kind == "bookmark" || items[end - 1].text == " ") { end -= 1 }
+  if end == 0 { return Some(items) }
+  let extra = available - (items[end - 1].x + items[end - 1].advance - items[0].x)
+  let mut count = 0
+  for i in line.justify_from..<end { if items[i].kind == "text" && items[i].text == " " { count += 1 } }
+  if count == 0 || extra <= 0.0 { return Some(items) }
+  let add = extra / count.to_double()
+  let result : Array[DocxLineItem] = []
+  let mut shift = 0.0
+  for i, item in items {
+    if i >= end && item.kind != "bookmark" { continue }
+    if i >= line.justify_from && i < end && item.kind == "text" && item.text == " " {
+      // Expanded spaces position words; they must not stretch their glyph runs.
+      result.push({ ..item, kind: "justify-space", x: item.x + shift, advance: item.advance + add })
+      shift += add
+    } else { result.push({ ..item, x: item.x + shift }) }
+  }
+  Some(result)
+}
+
+///|
 fn docx_emit_para_line(
   object : @core.ObjectBuilder,
   writer : @core.DocumentWriter,
@@ -1207,7 +1243,10 @@ fn docx_emit_para_line(
     }
   }
   let mut source_items = line.items
-  if line.justify && !line.items.is_empty() {
+  let ascii = docx_justify_ascii(line, available)
+  if ascii is Some(adjusted) {
+    source_items = adjusted
+  } else if line.justify && !line.items.is_empty() {
     let first = line.items[0]
     let last = line.items[line.items.length() - 1]
     let natural = last.x + last.advance - first.x
@@ -1345,7 +1384,7 @@ fn docx_emit_para_line(
       }
     }
     object.font(index, Float::from_double(item.size))
-    if item.shadow {
+    if item.shadow && item.kind != "justify-space" {
       object.fill_color(0x808080ffU)
       object.fill_text(
         text,
@@ -1354,13 +1393,15 @@ fn docx_emit_para_line(
         Float::from_double(advance),
       )
     }
-    object.fill_color(item.color)
-    object.fill_text(
-      text,
-      Float::from_double(x_origin + offset + item.x),
-      Float::from_double(top + baseline - item.rise),
-      Float::from_double(advance),
-    )
+    if item.kind != "justify-space" {
+      object.fill_color(item.color)
+      object.fill_text(
+        text,
+        Float::from_double(x_origin + offset + item.x),
+        Float::from_double(top + baseline - item.rise),
+        Float::from_double(advance),
+      )
+    }
     if item.link != "" {
       let url = if item.link.has_prefix("#anchor:") {
         let name = item.link[8:].to_owned()
@@ -3878,6 +3919,7 @@ fn docx_flow_emit_paragraph(
     let mut align = last_align
     let mut justify = false
     let mut distribute = false
+    let mut justify_from = 0
     let mut trailing_space = pending_trailing_space
     let mut line_shade = pending_shade
     let mut line_borders = pending_borders
@@ -3897,6 +3939,7 @@ fn docx_flow_emit_paragraph(
       align = base.align
       justify = base.justify
       distribute = base.distribute
+      justify_from = base.justify_from + pending.length()
       trailing_space = base.trailing_space
       line_shade = base.shade
       line_borders = base.borders
@@ -3956,6 +3999,7 @@ fn docx_flow_emit_paragraph(
               distribute,
               break_before: "",
               trailing_space,
+              justify_from,
               shade: line_shade,
               borders: line_borders,
               border_top: line_border_top,
@@ -3990,7 +4034,7 @@ fn docx_flow_emit_paragraph(
           shifted.push({ ..image, x: image.x + shift, })
         }
         emit(
-          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: 0, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           available,
         )
@@ -4008,7 +4052,7 @@ fn docx_flow_emit_paragraph(
         }
         let rebased = docx_line_rebase(items, 0.0)
         emit(
-          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: 0, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           Double::max(available, 1.0),
         )
@@ -4048,6 +4092,7 @@ fn docx_flow_emit_paragraph(
           distribute: false,
           break_before: "",
           trailing_space: false,
+          justify_from: 0,
           shade: line_shade,
           borders: line_borders,
           border_top: line_border_top,

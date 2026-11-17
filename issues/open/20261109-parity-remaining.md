@@ -66,3 +66,14 @@ Branch: fix/20261109-parity-remaining
   explicit breaks, first-line indentation, NBSP and pages/scroll text indexes.
   The story-mark property model now preserves the same source-space contract.
 - This slice does not implement font metrics or claim full DOCX parity.
+
+## 2026-11-17 DOCX ASCII justification slice
+
+- ASCII `both` lines now exclude trailing whitespace from the available-gap
+  calculation and preserve natural word widths. Only spaces after the last
+  tab are expanded. Non-ASCII/distributed and non-justified paths are unchanged.
+- Fixed `styles.docx` first justified line now matches upstream word x positions
+  and natural widths exactly; baseline y/font-metric differences remain.
+- Expanded gap records retain link/decoration metadata without drawing a space
+  glyph or merging it back into a stretched word run.
+- This is a partial layout improvement, not full DOCX or 52-case parity.
