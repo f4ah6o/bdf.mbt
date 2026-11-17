@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- Markdown image alternative text stays with its containing figure, including
+  nested figures and reused objects, instead of shifting onto unrelated images.
+  Empty alternatives retain the existing `image` fallback.
+
 - PDF text extraction honors inline and named ActualText replacements across
   horizontal and vertical text runs, including nested and empty replacements,
   without changing the displayed glyphs. Nested optional-content markers no
