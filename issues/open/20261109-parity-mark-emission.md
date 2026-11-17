@@ -61,3 +61,9 @@ MARK は出力の広い範囲に影響する。ケース単位で退行を確認
 - PPTX-local の段落レイアウトで level と ordered/bullet 情報を保持し、LIST/LI/END MARK を出力する。
 - 固定上流の list stack に合わせ、同levelのbullet style変更では再openせず、深いlevelから戻るとcloseする。空段落ではlistを閉じず、通常段落またはtextbox末尾で閉じる。
 - glyph、座標、font、画像bulletの描画経路は変更しない。PPTXのその他MARK、OMML、DOCX/PDFの残課題は未完了のまま。
+
+## 部分実装: PPTX table structure (2026-11-17)
+
+- PPTX tableのtext passにTABLE/CELL/ENDを追加し、非空cellの論理座標・結合範囲・header roleを記録する。firstRowがfirstColに優先する。
+- 論理cell位置は既存の描画位置から分離し、merge継続cellや空cellでも座標を維持する。全空表はsemantic tableを作らない。
+- 既存の文字配置・font・fill/border描画は変更しない。他MARK、結合cellの視覚配置、PPTX全パリティは未完了のまま。

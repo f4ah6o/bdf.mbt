@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX tables expose table and cell structure, including header roles and
+  merged-cell ranges, without changing the table drawing.
+
 - DOCX conversion preserves word separation when a space falls just beyond a
   line boundary, instead of joining the surrounding words on the next line.
 
