@@ -1,0 +1,126 @@
+{
+  "passed": 24,
+  "cases": [
+    {
+      "case": "help",
+      "exit": 0,
+      "seconds": 0.009
+    },
+    {
+      "case": "version",
+      "exit": 0,
+      "seconds": 0.011
+    },
+    {
+      "case": "empty-args",
+      "exit": 2,
+      "seconds": 0.008
+    },
+    {
+      "case": "missing-arg",
+      "exit": 2,
+      "seconds": 0.012
+    },
+    {
+      "case": "output-option",
+      "exit": 2,
+      "seconds": 0.011
+    },
+    {
+      "case": "write-command",
+      "exit": 2,
+      "seconds": 0.008
+    },
+    {
+      "case": "empty-path",
+      "exit": 2,
+      "seconds": 0.008
+    },
+    {
+      "case": "manifest-空 白.bdf",
+      "exit": 0,
+      "seconds": 0.023
+    },
+    {
+      "case": "manifest-ascii.bdf",
+      "exit": 0,
+      "seconds": 0.024
+    },
+    {
+      "case": "manifest-compressed.bdf",
+      "exit": 0,
+      "seconds": 0.028
+    },
+    {
+      "case": "manifest-at-limit.bdf",
+      "exit": 0,
+      "seconds": 0.158
+    },
+    {
+      "case": "ls-order-escaping",
+      "exit": 0,
+      "seconds": 0.02
+    },
+    {
+      "case": "missing",
+      "exit": 1,
+      "seconds": 0.011
+    },
+    {
+      "case": "empty",
+      "exit": 1,
+      "seconds": 0.018
+    },
+    {
+      "case": "bad",
+      "exit": 1,
+      "seconds": 0.02
+    },
+    {
+      "case": "encrypted.bdf",
+      "exit": 1,
+      "seconds": 0.018
+    },
+    {
+      "case": "oversize.bdf",
+      "exit": 1,
+      "seconds": 0.026
+    },
+    {
+      "case": "directory",
+      "exit": 1,
+      "seconds": 0.01
+    },
+    {
+      "case": "denied-read",
+      "exit": 1,
+      "seconds": 0.012
+    },
+    {
+      "case": "symlink-regular",
+      "exit": 0,
+      "seconds": 0.019
+    },
+    {
+      "case": "symlink-outside-policy",
+      "exit": 1,
+      "seconds": 0.011
+    },
+    {
+      "case": "os-permission-denied",
+      "exit": 1,
+      "seconds": 0.012
+    },
+    {
+      "case": "fifo-no-writer",
+      "exit": 1,
+      "seconds": 2.025
+    },
+    {
+      "case": "symlink-fifo",
+      "exit": 1,
+      "seconds": 2.035
+    }
+  ],
+  "input_hashes_unchanged": true
+}
