@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- PPTX title and centered-title placeholders mark every paragraph as a heading,
+  including bulleted title paragraphs, without changing their drawing.
+
 - PPTX tables expose table and cell structure, including header roles and
   merged-cell ranges, without changing the table drawing.
 
