@@ -58,8 +58,8 @@ EOI and does not decode unsupported cases. Explicit color-transform handling
 and finite-number guards are also documented differences, not hidden parity
 claims. Source attribution is retained in [Shibukawa BDF MIT](../../licenses/Shibukawa-bdf.txt).
 
-PNG, alpha soft masks, SVG rasterization, other decoders, shadows and image
-filters are not added. Unsupported image parts retain explicit warnings; the
+PNG and alpha soft masks are covered separately in [PNG export](PNG.md).
+SVG rasterization, other decoders, shadows and image filters are not added. Unsupported image parts retain explicit warnings; the
 parent PDF exporter issue stays open.
 
 [Independent synthetic verification](../../compat/pdf_jpeg/README.md) compares

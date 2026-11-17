@@ -1,0 +1,536 @@
+[
+  {
+    "name": "gray-filter0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "e06943400b89b4af9d898a672bc340405d5445486567fabe0ee3a377936ed58d"
+  },
+  {
+    "name": "gray-filter1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "0a45f14221a097f5d237a4d2e59ab239f6ba27b0a2158877720d0107e4993929"
+  },
+  {
+    "name": "gray-filter2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "2340915134957f4fe4eeb644a2be6b31c840d18d440fabc189dbceb53b561c80"
+  },
+  {
+    "name": "gray-filter3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "030b026db41839d903e6eb11181de89c3de1c18d741606a0797616f9a972f47f"
+  },
+  {
+    "name": "gray-filter4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "6c239061c5f0b5e136fcf90f4558522b68c099ec3eece5be33e29ce6090d79fe"
+  },
+  {
+    "name": "rgb-filter0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "503b3e00822831315acd442ccd47dbacb482bbb286edd912db869bc9c5dfc9e8"
+  },
+  {
+    "name": "rgb-filter1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "7efeb3b6748da4a0a1f4ea7c2c5191163fda55da74312b1f072d5d32f5a1f901"
+  },
+  {
+    "name": "rgb-filter2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "b847ab8d06322768ecb4cfeba69bdf39f67265c8da043096e37c5221a69826ae"
+  },
+  {
+    "name": "rgb-filter3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "ac228e73fe46fe5da4581d070e3141d90524e2bfee3db2ff5b7bfcfc4128832a"
+  },
+  {
+    "name": "rgb-filter4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "ff5fa93b2653eb71d4e2287c76629299cf741a91e8d4c9ade6ba776497f38b95"
+  },
+  {
+    "name": "indexed-filter0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "04ecbbe6aeed18b6e5d31d156247e350fc6d188db8b6ef3f7cbe7c1ff921576c"
+  },
+  {
+    "name": "indexed-filter1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "aaf9da74071333458a626f57876f66fad5250ec49472c84afa3f963ed9494222"
+  },
+  {
+    "name": "indexed-filter2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "054ee027fcb7110441ef59d27ab453ea049de83859d3997b3f9ec28cd5ee7bc0"
+  },
+  {
+    "name": "indexed-filter3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "775d81194d0fcc66a6c5cfa64fa3fca3d6d81f4b31a15221b317b9a42ce1c4d0"
+  },
+  {
+    "name": "indexed-filter4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "409977c538beb5e2c3ed61a856185d7e112356711311348e725aad6f32605a5e"
+  },
+  {
+    "name": "indexed-zero",
+    "accepted": true,
+    "reason": "",
+    "sha256": "d8b10d0c5db80fb47caa33f436179afeaac6b737a0617ec38db775df9f5531ef"
+  },
+  {
+    "name": "indexed-opaque",
+    "accepted": true,
+    "reason": "",
+    "sha256": "c67aae574011c9474c916c0e975dc8efe817eb0d93a4397c056b3fe60fb1d42a"
+  },
+  {
+    "name": "grayalpha-filter0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "9f268b561fa8ce35339bcff37720926fe12ed4efb30dc0ba4f533aec53454c42"
+  },
+  {
+    "name": "grayalpha-filter1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "2886a194dda2db3e8dbc7a0a489b99238c020306efebc008cd6d88fa9b4a72e6"
+  },
+  {
+    "name": "grayalpha-filter2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "b2037fd92495b403272c2f3ffaf7ad0f3a04148590572b3c867ffe1a75f905a3"
+  },
+  {
+    "name": "grayalpha-filter3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "89b0d9be78a1aab6f25b43e6998504d223dba69a4ab0b31ac1f6ae46b7459677"
+  },
+  {
+    "name": "grayalpha-filter4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "a697fd37ab3f66264051c5118773529dc0357c0e4475bc25bee35c76534f9692"
+  },
+  {
+    "name": "grayalpha-zero",
+    "accepted": true,
+    "reason": "",
+    "sha256": "6c7bfc77dc5cde03575ae42aa89710c05f6e9db91a8a9902e79b611c136743dd"
+  },
+  {
+    "name": "grayalpha-opaque",
+    "accepted": true,
+    "reason": "",
+    "sha256": "e2362e68262b2b1f7ac75f1e1a6077226f37b9d031bfbc27ac30f6d34112d28d"
+  },
+  {
+    "name": "rgba-filter0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "70a6b73cd0666cc66bc4ab4b7445f7576b830a46a347b615200c014040489491"
+  },
+  {
+    "name": "rgba-filter1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "e12b4189e651ed0ca6d4d65f7fb77508dddfa88ff22cb1075d734a3b0fe88942"
+  },
+  {
+    "name": "rgba-filter2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "dd63625be5f78c8fda6f5112054db32fc861805aed978b792f24db517d6140d0"
+  },
+  {
+    "name": "rgba-filter3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "cef3498336564999e90e46c6d9a1e26a452317b9076ddc297527e5d9c4557f2f"
+  },
+  {
+    "name": "rgba-filter4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "694a9c46cc103bb34ea313f00e4d2ef7872837cbb61e8309b8c3dcd969df921b"
+  },
+  {
+    "name": "rgba-zero",
+    "accepted": true,
+    "reason": "",
+    "sha256": "3b5bc189ebdc0d51fc5bec9708ff5ed5d19563574275e04cc3dacc0ff2883e91"
+  },
+  {
+    "name": "rgba-opaque",
+    "accepted": true,
+    "reason": "",
+    "sha256": "dc5aac0bd1a2973dbb577418493089dcda4fc5f75b8623971f05ea93e1e25872"
+  },
+  {
+    "name": "gray-trns",
+    "accepted": true,
+    "reason": "",
+    "sha256": "5c8583f631b6b450a67c68196468e35c850a9755038f78c408b386fb9c333caf"
+  },
+  {
+    "name": "rgb-trns",
+    "accepted": true,
+    "reason": "",
+    "sha256": "1eba0e54dfd81763d44b9d8e65f9570809ca9199cc7726e76d933b6a738a1242"
+  },
+  {
+    "name": "sRGB-allowed",
+    "accepted": true,
+    "reason": "",
+    "sha256": "29b5db2e5a79c95fd56751fcf4389485a6f69fef6f3481c8e37e9a8fe25d6691"
+  },
+  {
+    "name": "gAMA-allowed",
+    "accepted": true,
+    "reason": "",
+    "sha256": "f55a7e67852188f45840069c0bba50e142fa0a3cd0312363996e00b210941832"
+  },
+  {
+    "name": "tEXt-allowed",
+    "accepted": true,
+    "reason": "",
+    "sha256": "1750d9275ee1df09355d48499ea56bcb064cc4b4242713220705405303abebae"
+  },
+  {
+    "name": "split-idat",
+    "accepted": true,
+    "reason": "",
+    "sha256": "f7818ea9a0cb14e84c90f393685bbe0959dcc2355a2c5b2e91837779b1011162"
+  },
+  {
+    "name": "crc",
+    "accepted": false,
+    "reason": "CRC mismatch",
+    "sha256": "0e42c75660ddcfac83eb839d3b759ed89e8c248298f433c448e59dbd9bc9099e"
+  },
+  {
+    "name": "truncated",
+    "accepted": false,
+    "reason": "missing IEND",
+    "sha256": "f01c1a7f2ea6912de182ca634e8255c7c8be521a5f97b8cef31483d4d494fb08"
+  },
+  {
+    "name": "duplicate-ihdr",
+    "accepted": false,
+    "reason": "duplicate IHDR",
+    "sha256": "2ebef7e598ca1202fafff70ff8e7dacc6a53fbaeee3c86a880114eab3cfc4a08"
+  },
+  {
+    "name": "unknown-critical",
+    "accepted": false,
+    "reason": "unknown critical chunk",
+    "sha256": "b9d88a5cebfe0897f21ae2b1a61c9a3aa221b6a7838ee87cc6cf6348dea2e375"
+  },
+  {
+    "name": "apng",
+    "accepted": false,
+    "reason": "APNG unsupported",
+    "sha256": "2b0ad8a727b816cd7e1ec165dc9d7f1ab6ecc775d660a8e531358a439b7385c5"
+  },
+  {
+    "name": "nonstandard-gamma",
+    "accepted": false,
+    "reason": "nonstandard gamma unsupported",
+    "sha256": "c514bf6c96dc89570a9eddb3073f01d11d7fa06216e63a428000454113ac9b7a"
+  },
+  {
+    "name": "chromaticity",
+    "accepted": false,
+    "reason": "chromaticity unsupported",
+    "sha256": "42e8b53fb852ccfce0f21bf2e985207dc76efc38187c5621ef1138110770aad0"
+  },
+  {
+    "name": "icc-profile",
+    "accepted": false,
+    "reason": "ICC unsupported",
+    "sha256": "162e54e6f8ad0cb0202cca838c69746cdeae38d438b2d5e14bc14ef1f97178df"
+  },
+  {
+    "name": "interlace",
+    "accepted": false,
+    "reason": "Adam7 unsupported",
+    "sha256": "d7ce4bec02f0582a1c4381e0581d568df224b8ad1d2b0ca1c1c5a418fb28b6f9"
+  },
+  {
+    "name": "depth16",
+    "accepted": false,
+    "reason": "16-bit unsupported",
+    "sha256": "108057321ac5812d3536006f0e6a0a791a134546ef1355f8ca664d67aa9fa935"
+  },
+  {
+    "name": "depth1",
+    "accepted": false,
+    "reason": "sub-byte unsupported",
+    "sha256": "fe0f3ff64790dd9ff1595fa3f8b0bbf6f50e99a9741ef25aa67f920a36f875a9"
+  },
+  {
+    "name": "oversize",
+    "accepted": false,
+    "reason": "pixel bound",
+    "sha256": "f062c63d9d431edf78c7106cfa474134aec304855e75535b55a68e33f05f8578"
+  },
+  {
+    "name": "zero-width",
+    "accepted": false,
+    "reason": "invalid dimensions",
+    "sha256": "43ca65e555f46f516f58f8261b0018e4c808bcecd4ed5a03afb2da5083cdf3c3"
+  },
+  {
+    "name": "inflate-overrun",
+    "accepted": false,
+    "reason": "inflated scanline size bound",
+    "sha256": "a517816afbd5d5645aa1218e03c27b2959ca8f0f4c83acb53ed1bd84995d7a4c"
+  },
+  {
+    "name": "inflate-short",
+    "accepted": false,
+    "reason": "short scanline",
+    "sha256": "2d9ec269211b78540236a93ecf3661c1e4bc4afb3ea51d876317daf0898e9e64"
+  },
+  {
+    "name": "filter5",
+    "accepted": false,
+    "reason": "invalid filter",
+    "sha256": "3e47c836abc4706737edc928756120c3cd065e467f33693b7931c10e0999c207"
+  },
+  {
+    "name": "noncontiguous-idat",
+    "accepted": false,
+    "reason": "IDAT order",
+    "sha256": "c708c505557a4650fc7a8baab388c43d0897fe3694b912f2456a6edc24b093fe"
+  },
+  {
+    "name": "late-trns",
+    "accepted": false,
+    "reason": "tRNS order",
+    "sha256": "dcd95a446d916028c25d62b0d97683abdf1e1b1af4acd330f9832e7af7fef411"
+  },
+  {
+    "name": "palette-index-outside",
+    "accepted": false,
+    "reason": "index beyond palette",
+    "sha256": "fd5a33d18c5f98bb74c1856e6132014adbfaab5169c11e4904456837771f6e63"
+  },
+  {
+    "name": "palette-length",
+    "accepted": false,
+    "reason": "PLTE invalid length",
+    "sha256": "7f73a09ec754ae69d96c1462676f446941c18edbb70f2fbc4fb4b2af2a966c2c"
+  },
+  {
+    "name": "palette-trns-overflow",
+    "accepted": false,
+    "reason": "tRNS beyond palette",
+    "sha256": "e09a4a333b865edc6700d8820cf72fb58ba157587138e4e635e5fdf5fb0fd82b"
+  },
+  {
+    "name": "palette-missing",
+    "accepted": false,
+    "reason": "missing palette",
+    "sha256": "718022df52ff0885420bb5fcb7d5c62a05d2d5b011d80ad135d3e3b230ef7b80"
+  },
+  {
+    "name": "split-idat-bytewise",
+    "accepted": true,
+    "reason": "",
+    "sha256": "4dd18c66048ec2f0aeb8bd9836ed01f0fbc30bc58c705768c3c137988cafd98d"
+  },
+  {
+    "name": "concat-zlib",
+    "accepted": false,
+    "reason": "concatenated zlib stream",
+    "sha256": "4dea6cf600162a59c50e988a320c952408d4799fde00fc0531583859fa64007a"
+  },
+  {
+    "name": "inflate-extra-row",
+    "accepted": false,
+    "reason": "extra inflated row",
+    "sha256": "37381f8e3eaa5c664c6001b2419f928d9eda49d47391155e6993b3966b43e239"
+  },
+  {
+    "name": "after-iend",
+    "accepted": false,
+    "reason": "bytes after IEND",
+    "sha256": "96adbf4b95f85c4cb74c81f3c781109dc4c1a0978ea7eee264575f79b9837b3b"
+  },
+  {
+    "name": "ancillary-crc",
+    "accepted": false,
+    "reason": "unknown ancillary CRC",
+    "sha256": "2d25e6886c5f4f547c0d840d1ef61be76a5eb0ac9f1256bb987ac60350914445"
+  },
+  {
+    "name": "exif1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "d34dac5d5f6a9a278786c02bf8430e4e8cb1ed46797cdda0d0f075adbbb15558"
+  },
+  {
+    "name": "exif6",
+    "accepted": false,
+    "reason": "EXIF orientation unsupported",
+    "sha256": "99bd0ba377bbbe72f851e2f15b6cd4b68440c3430e15f98587a436e2c02f03b9"
+  },
+  {
+    "name": "indexed-short-trns",
+    "accepted": true,
+    "reason": "",
+    "sha256": "1973f9763a621c7014fc8bb55944ecd0de8a44791dc0a9c6481546bcf8d03c6d"
+  },
+  {
+    "name": "gray-trns-high-byte",
+    "accepted": false,
+    "reason": "out-of-range 8-bit tRNS key",
+    "sha256": "3f6d1234f0ffd2b6a4ca034955d8fb1c56d03babb891d40bc347859857b5144b"
+  },
+  {
+    "name": "rgb-trns-high-byte",
+    "accepted": false,
+    "reason": "out-of-range 8-bit tRNS key",
+    "sha256": "8e5d266ed2172ae6472a95b11f62d4934ac073ce2ed29503c68d40afdf8daed4"
+  },
+  {
+    "name": "gray-varied0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "4f9a4c23d7da6e8bd7218dbae889beb8bcc54532592e8bb027288ae4b3de1e4c"
+  },
+  {
+    "name": "gray-varied1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "e0da84dc88bfcef40c315d03674ac73161bff6e5b219bf68adadf19192c3e1ad"
+  },
+  {
+    "name": "gray-varied2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "5b426bd8f37a73f7ee610f8dbd504c18730432c3b10ba4c15a282d08a8dd7791"
+  },
+  {
+    "name": "gray-varied3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "8a79c79959007db61a8741b94991eca788d9b61806c036dbc17f50da4ce712fa"
+  },
+  {
+    "name": "gray-varied4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "c1ad9529789364a41bef2e85788ff1ec4f37b5850d6554f9e34f5b01f2818a29"
+  },
+  {
+    "name": "rgb-varied0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "c7f3f2ba66c63ae93e6812fbe9ff65803875a4a7785c1d8477317b5fe14f536b"
+  },
+  {
+    "name": "rgb-varied1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "954c6bb0a164c0f62085e5a8221bf7c4ea46196ef1e4ae74c4cda5b252d7eeb2"
+  },
+  {
+    "name": "rgb-varied2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "f49a9dbfb47d5d8460badbc372b7d363329b60d505d1382262a28c1ce7ada6d8"
+  },
+  {
+    "name": "rgb-varied3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "d1fdc22ad86feb2d7683d05d1c074c91631d3ac2d2894c913164a664c6aecdaf"
+  },
+  {
+    "name": "rgb-varied4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "029287ca672a6a0f84e759ef04e1429cad2a28a36da81706db0728ed3ed437f9"
+  },
+  {
+    "name": "grayalpha-varied0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "dbb970bd9d67b1500c847b105206d7a16d5e6c0cf5938b361b856dbbf0de3970"
+  },
+  {
+    "name": "grayalpha-varied1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "87d7899a83f3ba6f65c9773808178a9f5573b7c732199c360bc7907aec5e237a"
+  },
+  {
+    "name": "grayalpha-varied2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "cc0f7dd9d87383718715dd3f3003488e00a0b0954f76c23e873eaaa3b562988a"
+  },
+  {
+    "name": "grayalpha-varied3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "9407543e06e22474a927ae0e2f4f028ee2d85b1adff0b0f7cb3298999339e918"
+  },
+  {
+    "name": "grayalpha-varied4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "fd0c39b7149d7f91db18381bf49ca4498f357028466c0f4f12a8c105154c1902"
+  },
+  {
+    "name": "rgba-varied0",
+    "accepted": true,
+    "reason": "",
+    "sha256": "76f9a58c71e50488455e98924c608cf5953d98e84cd6679285b88af1bf85ba5c"
+  },
+  {
+    "name": "rgba-varied1",
+    "accepted": true,
+    "reason": "",
+    "sha256": "5e33fa23e843b42bddc0f317e4131c260b7b1194acee9ae5b558645b7d623708"
+  },
+  {
+    "name": "rgba-varied2",
+    "accepted": true,
+    "reason": "",
+    "sha256": "e977662e3e88dd939b1543314b9c6d16dcc5d81f4e1477910ca974def0a3caaa"
+  },
+  {
+    "name": "rgba-varied3",
+    "accepted": true,
+    "reason": "",
+    "sha256": "6d807147cbf7144f6930b901b101a7cb8850315d58c7e66baa359be002bb5333"
+  },
+  {
+    "name": "rgba-varied4",
+    "accepted": true,
+    "reason": "",
+    "sha256": "c4120de9da685471afc83a3bb8d3ae5823f62c275640b5eba6764daae4d6a2c2"
+  }
+]

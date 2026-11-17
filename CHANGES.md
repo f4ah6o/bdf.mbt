@@ -4,10 +4,14 @@
 
 ### Added
 
+- PDF export decodes bounded noninterlaced 8-bit RGB, Gray, RGBA, GrayAlpha
+  and indexed PNG parts, preserving straight alpha with PDF soft masks.
+  Unsupported image variants and color metadata emit explicit warnings.
+
 - PDF export draws supported RGB/Gray 8-bit JPEG image parts without
   recompression, with shared XObjects, crop/transform/alpha placement and
   save/restore isolation. Unsupported or malformed images remain explicit
-  warnings; PNG, SVG and alpha masks are not added.
+  warnings; unsupported formats do not use a general decoder fallback.
 
 - Shared barcode encoding supports the basic Code 93 alphabet with C/K
   checksums, vector paths/objects and BARCODE mark round trips. PDFMe reuses

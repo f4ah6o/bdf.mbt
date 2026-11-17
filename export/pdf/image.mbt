@@ -27,6 +27,19 @@ fn PdfResources::image_of(
       return None
     }
   }
+  if jpeg_prefix(data, 0, data.length(), b"\x89PNG\r\n\x1a\n") {
+    let name = "Im" + self.images.length().to_string()
+    let image = match self.png_image(data, name, smooth) {
+      Ok(image) => image
+      Err(reason) => {
+        warnings.push("image " + hash + " is omitted: " + reason)
+        return None
+      }
+    }
+    self.images.push(image)
+    self.image_cache[hash] = Some(image)
+    return Some(image)
+  }
   let info = match jpeg_info(data) {
     Ok(info) => info
     Err(reason) => {
