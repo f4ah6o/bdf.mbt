@@ -294,6 +294,10 @@ fn PsWriter::text(
       g.baseline,
       g.direction,
       g.spacing,
+      precise=(g.matrix.0.abs() + g.matrix.2.abs()).max(
+          g.matrix.1.abs() + g.matrix.3.abs(),
+        ) >
+        1,
     ) catch {
       UnsupportedText(reason) => {
         self.unsupported("text omitted: " + reason)

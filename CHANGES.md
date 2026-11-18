@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Magnified PostScript Type3 text retains full placement precision instead of
+  collapsing small advances. Type3 resource exhaustion uses the public output
+  byte `Limit` error, consistent with page-body exhaustion.
+
 - PostScript opaque solid text fills use bounded Type3 fonts to match upstream
   glyph-cache rendering, including multi-page reuse and explicit fallback.
   Stroke and non-solid text keep outline paths; unsupported compositing and

@@ -99,3 +99,15 @@ upstream numeric-rounding limitation, not an exact-oracle pass. Grayscale uses
 the fixed PostScript luma coefficients .299/.587/.114 for paints and PNG pixels.
 See [the independent probe](../../compat/postscript/README.md) and the original
 [open issue](../../issues/open/20261109-vector-psbdf.md) for scope and residuals.
+
+### Magnified Type3 placement and output budgets
+
+When the current transform magnifies coordinates, Type3 font matrices, starting
+positions and `xshow` displacements retain their full representable precision.
+The pinned Go formatter rounds them to six/four decimals, which can collapse
+visible spacing after large scaling. Native-scale fixed fixtures retain their
+existing formatting; magnified cases intentionally avoid that upstream limit.
+The regression `Scale(1000000,1)` / `advance=0.00008` places the second synthetic
+A at x=40 and matches the direct-outline control in Ghostscript at 72 dpi.
+Type3 definitions exceeding `max_output_bytes` raise the same public
+`PostScriptError.Limit("PostScript output bytes")` as page-body overflow.

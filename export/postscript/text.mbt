@@ -297,10 +297,23 @@ fn PsTextCache::fill_text(
   baseline : Int32,
   direction : Int32,
   spacing : Double,
+  precise~ : Bool = false,
 ) -> String raise {
   self.text_run(
-    document, font, fallback, text, x, y, advance, size, align, baseline, direction,
-    spacing, true,
+    document,
+    font,
+    fallback,
+    text,
+    x,
+    y,
+    advance,
+    size,
+    align,
+    baseline,
+    direction,
+    spacing,
+    true,
+    precise~,
   )
 }
 
@@ -320,6 +333,7 @@ fn PsTextCache::text_run(
   direction : Int32,
   spacing : Double,
   type3 : Bool,
+  precise~ : Bool = false,
 ) -> String raise {
   for value in [x, y, advance, size, spacing] {
     ignore(ps_num(value))
@@ -438,7 +452,7 @@ fn PsTextCache::text_run(
     used[key] = true
   }
   let result = if type3 {
-    self.type3_run(placed, x, by, dx, hs, size)
+    self.type3_run(placed, x, by, dx, hs, size, precise~)
   } else {
     out.to_string()
   }
@@ -644,6 +658,7 @@ fn PsTextCache::type3_run(
   dx : Double,
   hs : Double,
   size : Double,
+  precise~ : Bool = false,
 ) -> String raise {
   // Cache-hit runs never mutate resources and must not copy the full document
   // cache for each short repeated label. Only novel glyphs need a transaction.
@@ -712,13 +727,23 @@ fn PsTextCache::type3_run(
     }
     assigned.push(code)
   }
+  // Upstream decimal quantization is safe only at its native page scale.
+  // Under a magnifying CTM, retain all representable placement digits rather
+  // than collapsing tiny but visibly amplified xshow offsets or font matrices.
+  fn placement(value : Double, precision : Double) -> String raise {
+    if precise {
+      ps_num(value)
+    } else {
+      ps_type3_num(value, precision)
+    }
+  }
   let out = StringBuilder()
-  let matrix = ps_type3_num(size * hs, 1000000) +
+  let matrix = placement(size * hs, 1000000) +
     " 0 0 " +
-    ps_type3_num(-size, 1000000) +
+    placement(-size, 1000000) +
     " 0 0"
   // A rounded zero matrix cannot represent a nonzero requested text size.
-  if (size * hs).abs() < 0.0000005 || size < 0.0000005 {
+  if !precise && ((size * hs).abs() < 0.0000005 || size < 0.0000005) {
     raise UnsupportedText("postscript: Type3 matrix below precision")
   }
   let hex = [
@@ -742,7 +767,7 @@ fn PsTextCache::type3_run(
       } else {
         placed[i].1.font.advance(placed[i].2) * size * hs
       }
-      offsets.write_string(ps_type3_num(advance, 10000))
+      offsets.write_string(placement(advance, 10000))
       i += 1
     }
     out.write_string(
@@ -751,9 +776,9 @@ fn PsTextCache::type3_run(
       " findfont [" +
       matrix +
       "] makefont setfont " +
-      ps_type3_num(x + (dx + placed[start].3) * hs, 10000) +
+      placement(x + (dx + placed[start].3) * hs, 10000) +
       " " +
-      ps_type3_num(y, 10000) +
+      placement(y, 10000) +
       " m <" +
       bytes.to_string() +
       ">\n[" +
@@ -777,7 +802,7 @@ fn PsTextCache::definitions(
   fn add(s : String) -> Unit raise {
     // All emitted characters are ASCII, so code units equal serialized bytes.
     if max_bytes < 0 || s.length() > max_bytes - length {
-      raise UnsupportedText("postscript: Type3 resource output limit")
+      raise Limit("PostScript output bytes")
     }
     length += s.length()
     out.write_string(s)

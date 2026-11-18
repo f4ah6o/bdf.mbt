@@ -61,7 +61,8 @@ test "PS Type3 definitions count against total byte budget" {
       )
       false
     } catch {
-      _ => true
+      Limit(message) => message == "PostScript output bytes"
+      _ => false
     },
   )
   let exact = write_bytes(data, options={
@@ -83,4 +84,18 @@ test "PS failed omitted fill run does not register partial Type3 fonts" {
   assert_eq(r.fonts, 0)
   assert_eq(r.warnings.length(), 1)
   assert_true(!@utf8.decode(r.bytes).contains("/FontType 3"))
+}
+
+///|
+test "PS magnified Type3 text keeps subdecimal glyph displacements" {
+  let b = @core.ObjectBuilder::new()
+  b.scale(1000000, 1)
+  b.fill_text("AA", 0, 20, 0.00008)
+  let result = write_bytes(ps_test_doc(b), options={
+    ..PostScriptOptions::new(),
+    fallback_font: Some(ps_text_test_font()),
+  })
+  let ps = @utf8.decode(result.bytes)
+  assert_false(ps.contains("[0 0] xshow"))
+  assert_true(ps.contains("xshow"))
 }
