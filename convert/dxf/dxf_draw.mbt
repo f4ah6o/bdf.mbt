@@ -296,6 +296,14 @@ fn DxfCtx::lwpolyline(self : DxfCtx, drawing : DxfDrawing, entity : DxfEntity) -
 
 ///|
 fn DxfCtx::polyline(self : DxfCtx, drawing : DxfDrawing, entity : DxfEntity) -> Unit {
+  if (entity.int(70, 0) & 64) != 0 {
+    // Polyface vertices are WCS coordinates, not an ordinary OCS polyline.
+    self.drawing.stroke(
+      dxf_polyface_path(entity).transform(self.matrix),
+      self.pen(drawing, entity, self.matrix),
+    )
+    return
+  }
   let path = @cad.CadPath::new()
   let mut first = true
   for child in entity.kids {

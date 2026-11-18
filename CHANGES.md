@@ -40,6 +40,7 @@
 
 
 
+
 - Markdown source-only line breaks between East Asian characters no longer add
   unwanted spaces, including across emphasis and links. Explicit whitespace,
   and hard-break nodes retain their existing handling. Inline code with trailing
@@ -56,6 +57,13 @@
   lines, complex character clusters and scroll-view justification retain their
   existing behavior. PDF export now honors tracking for ordinary text, with
   reset/save-restore isolation; fixed-cell form layout is unchanged.
+
+
+- DXF polyface meshes now draw edges from signed face indices instead of
+  connecting face-record coordinates to the origin. Triangles, quads and hidden
+  edges preserve their topology; invalid indices and nonfinite vertices are skipped.
+  Ordinary polylines and separate DXF appearance gaps are unchanged.
+  ([issue](issues/done/20261118-dxf-polyface-indexed-geometry.md))
 
 
 - ASCII DXF string tags now remove the CRLF line terminator without trimming
