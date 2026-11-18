@@ -38,7 +38,7 @@ const converter = bdf_create_native_converter("./native_converter_worker.js");
 const { bdf, summary } = await converter.convert(bytes, { name: "basic.docx" });
 ```
 
-そのほか、`mount_bdf`・`mount_bdf_async`・`mount_bdf_interactive_async`（文書をそのまま描く）、`render_bdf_sheet_region_async`（シートの一部だけを描く）、`bdf_selection_text`（選択中のテキスト）があります。
+そのほか、`mount_bdf`・`mount_bdf_async`・`mount_bdf_interactive_async`（文書をそのまま描く）、`render_bdf_sheet_region_async`（シートの一部だけを描く）、`bdf_selection_text`（選択中のテキスト）、`bdf_selection_cells`（選択中のセルのクリップボードデータ）があります。
 
 npm に出ている `bdf.mbt` パッケージは、この `browser` のビルド（`bdf.mbt`・`bdf.mbt/workers/native`・`bdf.mbt/workers/render`）に加えて、`bdf.mbt/forms`（`bdf_form_describe`・`bdf_form_fill`・`bdf_form_compile`）、`bdf.mbt/pdf`（BDF を PDF に書き出す `exportPdf`）、`bdf.mbt/xdw`（DocuWorks の検出と変換の生のバインディング）を用意しています。
 

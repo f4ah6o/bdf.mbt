@@ -1,0 +1,24 @@
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/font/sfnt",
+  "f4ah6o/bdf/encoding/parquet",
+  "f4ah6o/bdf/convert/raster",
+  "f4ah6o/bdf/render",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+
+options(
+  "pre-build": [
+    {
+      "input": "testdata/fonts/DejaVuSans-sub.ttf",
+      "output": "regular_embed.mbt",
+      "command": ":embed -i $input -o $output --name regular_data --binary",
+    },
+    {
+      "input": "testdata/fonts/DejaVuSans-Bold-sub.ttf",
+      "output": "bold_embed.mbt",
+      "command": ":embed -i $input -o $output --name bold_data --binary",
+    },
+  ],
+)
