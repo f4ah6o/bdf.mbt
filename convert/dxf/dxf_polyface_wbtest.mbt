@@ -52,3 +52,19 @@ test "polyface retains multiple faces and ignores forward coordinate references"
   let before = { ..first, kids: [first.kids[4], first.kids[0], first.kids[1], first.kids[2], first.kids[3]] }
   assert_true(dxf_polyface_path(before).is_empty())
 }
+
+///|
+test "polyface rejects nonfinite data without shifting coordinate indices" {
+  let infinity = 1.0 / 0.0
+  let nan = 0.0 / 0.0
+  for value in [infinity, -infinity, nan] {
+    assert_eq(dxf_polyface_index(value, 4), 0)
+  }
+  let original = polyface_test_entity([1.0, 2.0, 3.0, 4.0])
+  let kids = original.kids.copy()
+  kids[1] = polyface_test_vertex(192, infinity, 10.0, [])
+  let path = dxf_polyface_path({ ..original, kids })
+  assert_eq(path.points.length(), 4)
+  assert_eq(path.points[0], @cad.Point::new(30.0, 30.0))
+  assert_true(path.points.all(p => p.x.is_finite() && p.y.is_finite()))
+}
