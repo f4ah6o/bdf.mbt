@@ -21,7 +21,7 @@
 | `font/woff2/` | TrueType/OpenType ↔ WOFF2（glyf 変換と Brotli） |
 | `image/svg/` | SVG を読む公開パッケージ。スタイルシートを適用した要素の木と、属性の値（色・長さ・変換）。描くのは `raster/imagebdf` |
 | `image/imgconv/` | 画像の格納方針（そのまま／WebP に変換）。純 Go の libwebp を同梱 |
-| `image/barcode/` | QR コードとバーコード（JAN/EAN、UPC-A、Code 39、Code 128、GS1-128、ITF、NW-7）を、矩形のパスとして作る公開パッケージ。帳票のテンプレートの `{{%値 \| qr}}`・`barcode:種類` が使う |
+| `image/barcode/` | QR コードとバーコード（JAN/EAN、UPC-A、Code 39、Code 93、Code 128、GS1-128、ITF、ITF-14、NW-7）を、矩形のパスとして作る公開パッケージ。帳票のテンプレートの `{{%値 \| qr}}`・`barcode:種類` が使う |
 | `fixture/` | テストと `bdf demo` が使うサンプル文書の生成（埋め込みフォント付き） |
 
 ## 変換器（入力形式ごとに 1 パッケージ）
