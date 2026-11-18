@@ -311,6 +311,10 @@
 
 ### Fixed
 
+- Newly converted CSV and XLSX sheets retain full display values in cell copy
+  and Markdown export, preserving line breaks, tabs and text beyond visual
+  truncation. Existing BDF files keep the drawing-derived fallback.
+  ([issue](issues/done/20261115-sheet-cell-copy-value-fidelity.md))
 - Re-pin the XLSX compatibility oracle to a Linux ARM64 binary independently
   reproduced on Linux and macOS; historical fixture expectations remain fixed.
 

@@ -191,7 +191,8 @@ async fn mount_live_sheet(
             () => {
               clear_sheet_cell_metadata(container)
               for part in cell_data.cells.values() {
-                for cell in part {
+                for value in part {
+                  let cell = value.cell
                   if cell.rows > 1 || cell.cols > 1 {
                     add_sheet_cell_metadata(
                       container,
