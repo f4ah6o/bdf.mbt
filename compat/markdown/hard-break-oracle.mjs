@@ -71,6 +71,11 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['flattened-task-lf', '- - A\n\n    [x]  \n    B'],
+        ['flattened-task-crlf', '- - A\r\n\r\n    [x]  \r\n    B'],
+        ['flattened-task-gif-lf', '- - A\n\n    [x]  \n    B ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)'],
+        ['flattened-task-gif-crlf', '- - A\r\n\r\n    [x]  \r\n    B ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)'],
+
         ['nested-first-list-paragraph', '- - A\n\n    B\n\n  [x] C'],
         ['alternate-link-owner', '*[* *[L](u  \r\n*z)*'],
         ['alternate-image-owner', '*[* *![x](x.png "t  \r\n*z")*'],
@@ -128,6 +133,20 @@ try {
       ['orphan-destination-crlf', '*[x*](u  \r\nZ)', {text:'[x](u Z)', lines:['[x](u Z)'], warnings:[], imageCount:0}],
       ['multiline-link-label', '[A  \nB](https://example.com)', {text:'AB', lines:['A','B'], warnings:[], imageCount:0}],
     ]) rows.push({name, regression:true, moon:await inspect(moon,source), expected});
+    // Bounded performance regression: the former destination suffix scans took
+    // 38 seconds for this 120k input. Ten seconds leaves generous CI headroom.
+    const nestedDestination = '[A](' + 'x]('.repeat(30000) + ')'.repeat(30001);
+    for (const [suffix, expected] of [
+      ['', {text:'A', lines:['A'], warnings:[], imageCount:0}],
+      [' B  \nC', {text:'A BC', lines:['A B','C'], warnings:[], imageCount:0}],
+    ]) {
+      const start = performance.now();
+      const actual = await inspect(moon, nestedDestination + suffix);
+      const elapsedMs = performance.now() - start;
+      rows.push({name:'large-nested-destination' + (suffix ? '-hardbreak' : '-single'), regression:true, moon:actual, expected, elapsedMs});
+      if (elapsedMs > 10000) throw new Error('nested destination performance budget exceeded');
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('nested destination output changed');
+    }
     upstream.terminate(); moon.terminate();
     return rows;
   }, baselineWorker);
@@ -136,6 +155,7 @@ try {
     assert.deepEqual(row[side].lines, row.lines, `${row.name}: ${side} lines`);
   }
   for (const row of rows.filter(r => r.regression)) assert.deepEqual(row.moon, row.expected, `${row.name}: regression`);
+  for (const row of rows.filter(r => r.elapsedMs !== undefined)) console.log(`${row.name}: ${row.elapsedMs.toFixed(1)} ms (budget 10000 ms)`);
   console.log(`Additional boundary/effect regressions: ${rows.filter(r => r.regression).length}`);
   const scoped = rows.filter(r => !r.baselineOnly && !r.baselineTransition && !r.regression), legacy = rows.filter(r => r.baselineOnly);
   for (const row of legacy) assert.deepEqual(row.moon, row.baseline, `${row.name}: legacy text/line grouping`);

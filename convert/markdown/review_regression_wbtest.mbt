@@ -725,3 +725,21 @@ test "ambiguous truncated metadata is explicitly outside promotion scope" {
     )
   }
 }
+
+///|
+test "flattened paragraphs retain legacy source and image finalization" {
+  let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  for newline in ["\n", "\r\n"] {
+    for suffix in ["", " ![L](" + gif + ")"] {
+      let source = ["- - A", "", "    [x]  ", "    B" + suffix].join(newline)
+      match md_parse(source).blocks[0] {
+        MdListItem(_, marker, runs) => {
+          assert_eq(marker, "")
+          assert_eq(md_runs_text(runs).trim().to_owned(), "B")
+          assert_false(runs.any(r => r.image is Some(_)))
+        }
+        _ => fail("expected outer list")
+      }
+    }
+  }
+}

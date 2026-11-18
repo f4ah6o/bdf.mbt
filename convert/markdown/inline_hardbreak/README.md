@@ -40,3 +40,10 @@ side effects are staged and only the selected ordinary-paragraph parse commits.
 Remove this package when a pinned upstream release includes these corrections
 and the local original tests, delimiter regressions, full Markdown suite, and
 legacy/protected-path comparisons all pass. Do not edit `.mooncakes` in place.
+
+Nested lists generate paragraphs that may be flattened into a receiving list's
+first paragraph using the legacy join from the outset. They do not promote and
+then attempt to recover lost task or image provenance. This conservatively
+forgoes new two-space breaks in those nested-list continuation paragraphs.
+Eligibility is computed once per paragraph; ambiguity scanning is skipped with
+no eligible break and uses a single forward pass for nested destinations.

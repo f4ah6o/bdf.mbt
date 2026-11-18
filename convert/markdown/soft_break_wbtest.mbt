@@ -138,3 +138,18 @@ test "conservative inline scope has an explicit source boundary" {
     )
   }
 }
+
+///|
+test "nested destination guard stays linear for bounded large sources" {
+  let out = StringBuilder()
+  out.write_string("[A](")
+  for _ in 0..<30000 { out.write_string("x](") }
+  for _ in 0..<30001 { out.write_string(")") }
+  let source = out.to_string()
+  assert_false(md_promotes_paragraph([source], false))
+  assert_false(md_ambiguous_inline_paragraph([source]))
+  let lines = [source + " B  ", "C"]
+  assert_true(md_promotes_paragraph(lines, false))
+  assert_true(md_join_paragraph_lines(lines).has_suffix("B  \nC"))
+  assert_true(md_ambiguous_inline_paragraph([source + " [L](unterminated"]))
+}

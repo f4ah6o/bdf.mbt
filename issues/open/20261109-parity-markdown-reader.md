@@ -92,3 +92,5 @@ Markdown の 6 ケースが pass する。
 - `*[x*](u  \nZ)`、`~~[x](u  \nY~~)` などの literal destination-shaped text の hard break は未対応。曖昧な段落内の別の hard break も旧挙動となる。
 - 独立レビューで不安定だった speculative metadata ownership 実装は除去する。task 判定は、通常・HTML・入れ子 list 由来を問わず list が実際に選ぶ最初の paragraph と同一にする。
 - 今後は未対応 inline 構文の仕様を整理し、段落の一部だけを変更して他部分を壊さない parser 設計・上流比較を別途行う。
+
+- 入れ子 list から親 list に平坦化され得る継続 paragraph も、生成時から旧 join・旧 parser を使用する。この範囲の新しい two-space break は未対応として残す。

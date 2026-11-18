@@ -231,3 +231,8 @@ choice. Baseline Worker comparisons cover those same inputs, warnings and image
 counts included. Truncated strikethrough destination syntax remains unsupported.
 Speculative metadata ownership code was removed, not claimed fixed. The issue
 remains open. All block emission origins now share first-paragraph task selection.
+
+Nested-list continuation paragraphs that can be flattened into a receiving list
+retain legacy join and effects before emission. LF/CRLF, task markers, and inline
+GIF omission are baseline-tested. The oracle also checks 120k-character nested
+destinations with and without an eligible break under a 10-second per-case budget.

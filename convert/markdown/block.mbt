@@ -365,6 +365,7 @@ fn MdParser::parse_blocks(
   guards : Array[Bool],
   level : Int32,
   task_context~ : (String, Array[Bool])? = None,
+  legacy_rest~ : Bool = false,
 ) -> Array[MdBlock] {
   let out : Array[MdBlock] = []
   let mut i = 0
@@ -448,7 +449,14 @@ fn MdParser::parse_blocks(
     }
     match md_list_marker(line) {
       Some(marker) => {
-        let (items, next) = self.parse_list(lines, guards, i, level, marker)
+        let (items, next) = self.parse_list(
+          lines,
+          guards,
+          i,
+          level,
+          marker,
+          flatten_rest=task_context is Some(_),
+        )
         for item in items {
           self.emit_block(out, Ready(item), task_context)
         }
@@ -670,7 +678,17 @@ fn MdParser::parse_blocks(
     } else {
       self.emit_block(
         out,
-        OrdinaryParagraph(paragraph_lines, paragraph_protected),
+        OrdinaryParagraph(
+          paragraph_lines,
+          paragraph_protected ||
+          (
+            legacy_rest &&
+            (match task_context {
+              Some((_, flags)) => !flags.is_empty()
+              None => false
+            })
+          ),
+        ),
         task_context,
       )
     }
@@ -686,6 +704,7 @@ fn MdParser::parse_list(
   start : Int32,
   level : Int32,
   first : MdListMarker,
+  flatten_rest~ : Bool = false,
 ) -> (Array[MdBlock], Int32) {
   let out : Array[MdBlock] = []
   let base_indent = first.indent
@@ -749,6 +768,7 @@ fn MdParser::parse_list(
       item_protected,
       level + 1,
       task_context=Some((marker.content, task_flags)),
+      legacy_rest=flatten_rest,
     )
     let mut runs : Array[MdRun] = []
     let rest : Array[MdBlock] = []
@@ -1071,14 +1091,11 @@ fn MdParser::task_paragraph(
   source_protected : Bool,
   allow_padded : Bool,
 ) -> (MdBlock, Bool) {
-  let promoted = !source_protected &&
-    !source.any(md_source_line_protected) &&
-    !md_ambiguous_inline_paragraph(source) &&
-    md_has_two_space_boundary(source)
+  let promoted = md_promotes_paragraph(source, source_protected)
   let emitted_breaks : Array[Int32] = []
   let candidate = self.stage()
   let runs = md_inline_runs(
-    md_join_paragraph_lines(source, source_protected~),
+    md_join_paragraph_lines(source, source_protected~, promotion=Some(promoted)),
     md_style(),
     self.formulas,
     candidate.images,
@@ -1192,13 +1209,14 @@ fn MdParser::emit_block(
         }
         out.push(block)
       } else {
-        let promote_two_spaces = !protected &&
-          !source.any(md_source_line_protected) &&
-          !md_ambiguous_inline_paragraph(source) &&
-          md_has_two_space_boundary(source)
+        let promote_two_spaces = md_promotes_paragraph(source, protected)
         out.push(
           self.paragraph(
-            md_join_paragraph_lines(source, source_protected=protected),
+            md_join_paragraph_lines(
+              source,
+              source_protected=protected,
+              promotion=Some(promote_two_spaces),
+            ),
             promote_two_spaces~,
           ),
         )

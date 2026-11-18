@@ -56,12 +56,13 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 fn md_join_paragraph_lines(
   lines : Array[String],
   source_protected~ : Bool = false,
+  promotion~ : Bool? = None,
 ) -> String {
   let out = StringBuilder()
   // The source flag survives footnote replacement and recursive block slicing.
-  let conservative_join = source_protected ||
-    lines.any(md_source_line_protected) ||
-    md_ambiguous_inline_paragraph(lines)
+  let conservative_join = !promotion.unwrap_or_else(fn() {
+    md_promotes_paragraph(lines, source_protected)
+  })
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]
@@ -155,28 +156,33 @@ fn md_ambiguous_inline_paragraph(lines : Array[String]) -> Bool {
   if text.contains("*") || text.contains("_") || text.contains("~") {
     return true
   }
+  let mut depth = 0
   let mut i = 0
-  while i + 1 < text.length() {
-    if text[i] == ']' && text[i + 1] == '(' {
-      let mut depth = 1
-      let mut j = i + 2
-      while j < text.length() && depth > 0 {
-        if text[j] == '\n' || text[j] == '\r' {
-          return true
-        }
-        if text[j] == '(' {
-          depth += 1
-        }
-        if text[j] == ')' {
-          depth -= 1
-        }
-        j += 1
-      }
-      if depth != 0 {
+  while i < text.length() {
+    if depth > 0 {
+      if text[i] == '\n' || text[i] == '\r' {
         return true
       }
+      if text[i] == '(' {
+        depth += 1
+      }
+      if text[i] == ')' {
+        depth -= 1
+      }
+    } else if i + 1 < text.length() && text[i] == ']' && text[i + 1] == '(' {
+      depth = 1
+      i += 1
     }
     i += 1
   }
-  false
+  depth != 0
+}
+
+///|
+/// One eligibility decision per paragraph, reused by both join and parser.
+fn md_promotes_paragraph(lines : Array[String], protected : Bool) -> Bool {
+  !protected &&
+  md_has_two_space_boundary(lines) &&
+  !lines.any(md_source_line_protected) &&
+  !md_ambiguous_inline_paragraph(lines)
 }
