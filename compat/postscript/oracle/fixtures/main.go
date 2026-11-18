@@ -17,7 +17,7 @@ func must(e error) {
 }
 func main() {
 	out := os.Args[1]
-	must(os.MkdirAll(out, 0755))
+	must(os.Mkdir(out, 0755))
 	save := func(name string, draw func(*bdf.Document, *bdf.Object)) {
 		d := bdf.NewDocument()
 		o := bdf.NewObject()
@@ -25,7 +25,7 @@ func main() {
 		o.SetBBox(0, 0, 300, 200)
 		h, _ := d.AddObject(o)
 		d.NewView("pages", bdf.ViewFixed, "").AddPage(300, 200, bdf.Layer{Role: bdf.RoleBody, Obj: h})
-		f, e := os.Create(filepath.Join(out, name+".bdf"))
+		f, e := os.OpenFile(filepath.Join(out, name+".bdf"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		must(e)
 		must(d.WriteSingle(f))
 		must(f.Close())

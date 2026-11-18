@@ -9,9 +9,14 @@ Do not substitute a different upstream checkout or silently update expectations.
 
 Use a disposable extraction of the pinned upstream archive, Go 1.27 and its
 locked, already available dependencies. Keep its original `go.mod`/`go.sum`.
-Run `python3 compat/postscript/prepare.py EXTRACTED_SOURCE` to verify the
-pinned source/font hashes and copy the three wrappers into new
-`cmd/ps-audit-*` directories. Existing wrapper directories are rejected. Build with `GOPROXY=off go build` from the extraction root. Run the
+Run `python3 compat/postscript/prepare.py PINNED_ARCHIVE FRESH_EXTRACTED_SOURCE` to verify the
+archive SHA256, every original regular file byte, and absence of extra files
+(including added Go code), then copy the three wrappers into new
+`cmd/ps-audit-*` directories. Use a complete fresh extraction, not a previously instrumented checkout.
+Symlinks, missing/changed files and extra files are rejected before copying.
+The check covers readers, fontchain, flattening and every other archived file,
+not just the PostScript package. It assumes no concurrent filesystem mutation.
+Existing wrapper directories and generator output directories are rejected. Build with `GOPROXY=off go build` from the extraction root. Run the
 fixture generator from that same root with a new output directory argument;
 font paths intentionally refer to the pinned source, not system fonts.
 
