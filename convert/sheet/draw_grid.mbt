@@ -343,7 +343,7 @@ fn draw_grid(
       )
       for tile in context.in_bounds(layout.x0, layout.y0, layout.x1, layout.y1) {
         tile.emit_cell(
-          layout, cell_ref, family, bold, color, advance, font, hash, fontset, hashes,
+          layout, cell_ref, cell.text, family, bold, color, advance, font, hash, fontset, hashes,
         )
       }
     }

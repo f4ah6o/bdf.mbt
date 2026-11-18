@@ -27,8 +27,8 @@ pub struct Symbol {
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
   [
-    "ean13", "ean8", "upca", "code39", "code93", "code128", "gs1-128", "itf", "itf14",
-    "nw7",
+    "ean13", "ean8", "upca", "code39", "code93", "code93-full-ascii", "code128",
+    "gs1-128", "itf", "itf14", "nw7",
   ]
 }
 
@@ -47,7 +47,7 @@ pub fn kind(name : String) -> String {
     } else {
       ch
     }
-    if normalized.length() >= 7 {
+    if normalized.length() >= 15 {
       return ""
     }
     normalized.push(lowered)
@@ -58,6 +58,7 @@ pub fn kind(name : String) -> String {
     "upca" | "upc" => "upca"
     "code39" => "code39"
     "code93" => "code93"
+    "code93fullascii" => "code93-full-ascii"
     "code128" => "code128"
     "gs1128" | "ean128" => "gs1-128"
     "itf" => "itf"
@@ -140,7 +141,9 @@ fn code39_pattern(c : Char) -> String? {
 /// Set `no_text` to omit the readable digits of EAN and UPC-A drawings.
 ///
 /// Code 93 accepts the basic uppercase alphabet, adds C/K checksums (20/15),
-/// and rejects full-ASCII shift input. Its default quiet margin is ten modules.
+/// and rejects full-ASCII shift input. `code93-full-ascii` explicitly opts in
+/// to all 128 ASCII characters; its BARCODE marks retain that mode.
+/// Both modes use a ten-module default quiet margin.
 ///
 /// For Code 39:
 /// An optional leading and trailing `*` are treated as start/stop markers.
@@ -179,8 +182,8 @@ pub fn encode(
       raise BarcodeError("barcode: text exceeds 8192 bytes")
     }
   }
-  if format == "code93" {
-    return encode_code93(text, quiet).with_no_text(no_text)
+  if format == "code93" || format == "code93-full-ascii" {
+    return encode_code93(text, quiet, format).with_no_text(no_text)
   }
   if format == "code128" || format == "gs1-128" {
     return encode_code128(text, format == "gs1-128", quiet).with_no_text(

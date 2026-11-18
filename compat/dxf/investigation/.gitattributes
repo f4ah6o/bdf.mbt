@@ -1,0 +1,2 @@
+# Byte-exact CP932/CRLF encoding probes; review their UTF-8 generator instead.
+*.dxf -text -diff

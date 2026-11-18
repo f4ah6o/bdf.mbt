@@ -90,7 +90,7 @@ main #51 統合後の固定 `9c88646` でも retained の js 3505、wasm-gc 3420
 
 ## 関連課題
 
-[encoding/htmlro tokenizer / tree parser](../open/20261109-encoding-htmlro.md) は別責務として未完のまま維持する。main の参照一回復号修正も保持する。
+[encoding/htmlro tokenizer / tree parser](20261109-encoding-htmlro.md) は別責務として実装・検証済み。main の参照一回復号修正も保持する。
 
 ## 注記
 - 2026-11-16: PR #53 を main にマージ済み。3 ターゲット検証と独立レビューを通過。tokenizer/parser は別の open 課題として維持。

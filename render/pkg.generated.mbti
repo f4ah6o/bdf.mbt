@@ -71,6 +71,8 @@ pub fn sheet_tiles_in(Array[@core.Tile], Array[TileRange]) -> Array[@core.Tile]
 
 pub fn sounding_ends(Array[@core.MidiEvent], end? : Double) -> Array[Double]
 
+pub fn table_cell_values(TextContent, table? : Int32) -> Array[CellValue]
+
 pub fn table_cells(TextContent, table? : Int32) -> Array[CellText]
 
 pub fn text_has_extent(TextRun) -> Bool
@@ -116,6 +118,11 @@ pub(all) struct CellText {
   cols : Int32
   text : String
   scope : String?
+} derive(Eq, @debug.Debug)
+
+pub(all) struct CellValue {
+  cell : CellText
+  complete : Bool
 } derive(Eq, @debug.Debug)
 
 pub(all) struct ChannelState {
@@ -260,6 +267,7 @@ pub(all) struct TextContent {
 
 pub struct TextExtractionBudget {
   seen : Map[String, Bool]
+  mut cell_bytes : Int32
   mut reused : Int32
   mut failure : String?
 }

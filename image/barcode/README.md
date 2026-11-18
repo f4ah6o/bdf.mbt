@@ -61,25 +61,38 @@ Code 39 framing and pattern tables are adapted from
 [`shibukawa/bdf` at `a5e4d7a6`](https://github.com/shibukawa/bdf/tree/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/image/barcode),
 under the MIT license reproduced in `licenses/Shibukawa-bdf.txt`.
 
-## Basic Code 93
+## Code 93
 
 `code93` accepts digits, uppercase A–Z and `- . space $ / + %`, without case
 conversion or trimming. Empty input, lowercase, `*`, control and non-ASCII
-characters are rejected. Extended/full-ASCII shift encoding is not supported.
+characters are rejected. Full ASCII is available only through the explicit
+`code93-full-ascii` format.
 It adds the C checksum with weights 1–20 and the K checksum (including C) with
 weights 1–15, then the stop pattern and termination bar. The common 8192-byte
 input bound applies. Quiet zones follow Code 39's ten-module default, negative
 suppression and positive cap at 64. Paths, objects and BARCODE marks use the
 existing shared machinery; no readable label is generated.
 
+`encode("code93-full-ascii", text)` accepts all ASCII bytes 0–127, including
+control characters and lowercase. Non-ASCII and empty inputs are rejected. The
+8192-byte input limit applies before expansion; a character can expand to two
+symbols. C and K are computed over the expanded symbols. The original text is
+retained, and BARCODE marks use the distinct `code93-full-ascii` kind so
+`parse_mark(...).symbol()` reconstructs the same modules, subject to the
+existing mark payload size limit (JSON escaping can exceed it). Consumers that
+only understand basic `code93` cannot recreate this extension. This mode does
+not change PDFMe's behavior.
+
 The pattern table was reused from this repository's existing PDFMe encoder.
 Its values and C/K rules were independently checked against ZXing
 [`Code93Reader`](https://github.com/zxing/zxing/blob/cbc6f347928ffc3daf1990c8670e09b7d3ab8a63/core/src/main/java/com/google/zxing/oned/Code93Reader.java)
 and [`Code93Writer`](https://github.com/zxing/zxing/blob/cbc6f347928ffc3daf1990c8670e09b7d3ab8a63/core/src/main/java/com/google/zxing/oned/Code93Writer.java).
-The fixed test rows were calculated from that integer-pattern representation
-and weighted sums, rather than calling this encoder. This is not a claim of
-full ZXing or upstream BDF parity; ZXing also implements extended ASCII and
-has a different input-length policy.
+The basic-mode fixed rows were calculated from the integer patterns and weighted
+sums. The full-ASCII fixed rows come from this implementation and were
+independently decoded (including checksum verification) by `@zxing/library`
+0.21.3; `scripts/verify-code93-oracle.cjs` reproduces that check. This is not a
+claim of full ZXing or upstream BDF parity; ZXing has a different input-length
+policy.
 
 PDFMe retains its historical uppercase conversion, per-module rectangle output,
 and K checksum behavior (weights through 20). It selects the shared symbol only

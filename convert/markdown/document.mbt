@@ -26,6 +26,7 @@ priv struct MdRun {
   style : @drawingml.TextStyle
   link : String
   image : MdImage?
+  soft_break : Bool
 }
 
 ///|
@@ -84,18 +85,18 @@ fn md_push_run(runs : Array[MdRun], text : String, style : @drawingml.TextStyle,
   }
   if !runs.is_empty() {
     let last = runs[runs.length() - 1]
-    if last.style.family == style.family &&
+    if !last.soft_break && last.style.family == style.family &&
       last.style.size == style.size &&
       last.style.bold == style.bold &&
       last.style.italic == style.italic &&
       last.style.color == style.color &&
       last.link == link &&
       last.image is None {
-      runs[runs.length() - 1] = { text: last.text + text, style, link, image: None }
+      runs[runs.length() - 1] = { text: last.text + text, style, link, image: None, soft_break: false }
       return
     }
   }
-  runs.push({ text, style, link, image: None })
+  runs.push({ text, style, link, image: None, soft_break: false })
 }
 
 ///|
@@ -105,7 +106,7 @@ fn md_push_image(
   style : @drawingml.TextStyle,
   link : String,
 ) -> Unit {
-  runs.push({ text: "", style, link, image: Some(image) })
+  runs.push({ text: "", style, link, image: Some(image), soft_break: false })
 }
 
 ///|
@@ -266,7 +267,7 @@ fn md_collect_inlines(
         md_collect_inlines(
           alt, style, link, alt_runs, formulas, images, svgs, sprite, warnings,
         )
-        let alt_text = md_runs_text(alt_runs)
+        let alt_text = md_runs_text(md_resolve_soft_breaks(alt_runs))
         images.push((alt_text, url, title.unwrap_or("")))
         match md_resolve_image(url) {
           Some(image) => md_push_image(runs, image, style, link)
@@ -279,7 +280,8 @@ fn md_collect_inlines(
         }
       }
       @mmtypes.Inline::HardBreak => md_push_run(runs, "\n", style, link)
-      @mmtypes.Inline::SoftBreak => md_push_run(runs, " ", style, link)
+      @mmtypes.Inline::SoftBreak =>
+        runs.push({ text: " ", style, link, image: None, soft_break: true })
       @mmtypes.Inline::RawHTML(html) =>
         md_push_text(md_strip_html(html), style, link, runs, formulas, svgs, sprite)
       @mmtypes.Inline::HtmlEntity(entity) =>

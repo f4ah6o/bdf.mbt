@@ -62,6 +62,7 @@ fn docx_scroll_draw(
   )
   let fonts : Map[String, Int32] = Map([])
   let ctx : DocxEmitContext = {
+    text_parity: false,
     object,
     writer,
     docx_package,

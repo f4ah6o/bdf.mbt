@@ -138,6 +138,7 @@ try {
     "--test",
     resolve(root, "plugin/test/library-installed.test.mjs"),
     resolve(root, "plugin/test/pdf-installed.test.mjs"),
+    resolve(root, "plugin/test/pdf-smoke-contract.test.mjs"),
   ], {
     cwd: root,
     encoding: "utf8",
