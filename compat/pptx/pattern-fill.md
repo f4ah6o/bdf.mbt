@@ -70,3 +70,9 @@ Explicit `pct5`, swapped colors and theme colors agree in both target interiors.
 `generate-controls.py` creates the white-background/effect-removal controls and `rotWithShape` variants without committing generated decks. Execute the resulting `final-inputs.json` with the public comparison harness under a timeout. Raw Pattern matrices need not match: upstream local coordinates plus a translation and candidate global coordinates are equivalent; rendering comparisons test their composed meaning.
 
 The original issue is an investigation with a scoped follow-through correction, not a commitment to every pattern/preset/image mode. Future comprehensive support belongs to the existing remaining-PPTX parity work. This change does not claim to fix existing shadows, gradients, text-index differences, unsupported inherited fills, or PDF tiling.
+
+## Integration verification
+
+The candidate was merged normally with main `1c0cd32a655fd6798b572de544c14bc7eea9341a` at `38a74b93541d1f7982f8f52985f8f4552fa820b1`. Every file under `convert/pptx` remains byte-identical to the independently reviewed `94819e95`; only CHANGES/roadmap needed manual conflict/duplicate reconciliation. The merged candidate again passes 216 scoped tests per target, phase-15 Worker regression, and the public sample's image and interior-pixel checks. This does not equate unrelated bundled code with the old bundle: integrated browser/worker SHA values changed, and actual integrated execution was repeated.
+
+The integrated 15-input public probe replay exits 0; `verify-variants.mjs` passes the exact no-shadow controls and explicit omission guards. Original alpha/offset cases with effects remain diagnostic differences, not parity passes.

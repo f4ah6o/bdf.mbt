@@ -83,3 +83,10 @@ Branch: fix/20261118-pptx-pattern-fill
 - public sample用compare/verify、XML変種・背景/effect対照生成scriptを公開可能な再現手順として追加。原本派生画像や利用者のスクリーンショットは追加していない。
 
 原5条件は調査・回帰・修正範囲の確定として完了した。当初の起票だけの範囲から、別途継続指示により限定修正まで実施したため、同じ修正内容の重複issueは作らない。未対象の一般PPTX互換性は [remaining parity](../open/20261109-parity-remaining.md) に残る。PDF tiling、全preset、shadow/gradient、全PPTX parity、配信更新・npm公開の完了を意味しない。
+
+
+### 最新main追従
+
+`1c0cd32a` を通常mergeした `38a74b93` でも `convert/pptx` 全fileは独立検証版 `94819e95` と同一。統合後にPPTX3target各216/216、phase15、公開sample tile/clip/画素検証を再実行し成功した。CHANGESの両追記を保持し、roadmapの重複open行をdoneへ統一した。その他のmain変更を本issueの成果と混同しない。
+
+統合版でも公開probeの15入力を再実行してexit0。`verify-variants.mjs` の影なし対照の画素一致と警告付き省略検証が成功した。元のeffect付きalpha/offset例は診断差分として残し、parity PASSへ数えない。
