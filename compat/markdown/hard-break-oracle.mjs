@@ -72,6 +72,9 @@ try {
     if (baseline) {
       const legacyCases = [
         ['softbreak-only-delimiter', '*A\n*B'],
+        ['metadata-task-image-lf', '- [x] A ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7  \n  "title") B'],
+        ['metadata-task-image-crlf', '- [x] A ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 "ti  \r\n  tle") B'],
+        ['metadata-emphasis-crlf', '*A [L](https://example.com "title  \r\n*more") Z*'],
         ['link-title-boundary-lf', '*A\n*B [L](https://example.com  \n"title")'],
         ['link-title-boundary-crlf', '*A\r\n*B [L](https://example.com  \r\n"title")'],
         ['image-title-boundary-lf', '*A\n*B ![L](x.png  \n"title")'],
@@ -106,6 +109,7 @@ try {
       baseline.terminate();
     }
     for (const [name, source, expected] of [
+      ['metadata-emphasis-plus-real-break', '*A [L](https://example.com "title  \r\n*more") Z*\r\nC  \r\nD', {text:'A [L](https://example.com "title more") Z* CD', lines:['A [L](https://example.com "title more") Z* C','D'], warnings:[], imageCount:0}],
       ['mixed-soft-hard-emphasis', '*A\n*B\nC  \nD', {text:'A B CD', lines:['A B C','D'], warnings:[], imageCount:0}],
       ['ordinary-image-syntax-effects', '- [x] *A ![alt\n  *](x.png)\n  C  \n  D', {text:'A ![alt ](x.png) CD', lines:['A ![alt ](x.png) C','D'], warnings:[], imageCount:0}],
       ['multiline-link-label', '[A  \nB](https://example.com)', {text:'AB', lines:['A','B'], warnings:[], imageCount:0}],

@@ -158,7 +158,7 @@ change does not claim to fix those Unicode paths or close the parent issue.
 
 For a separate old-join preservation check, build the immutable `287ae8b5`
 `native_converter_worker` under a localhost-served path and set
-`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional 25
+`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional 28
 angle/HTML/math/SVG/link-title cases compare candidate text, line grouping, warnings
 and image drawing counts to this baseline;
 upstream observations are reported separately, not counted as parity passes.
@@ -212,3 +212,10 @@ task finalization keeps its existing empty-image-run omission. Mixed soft/hard
 emphasis, LF/CRLF link/image titles, positive multiline labels and discarded
 image effects have focused and Worker regression coverage. Full Markdown parity
 and supplementary Unicode remain outside this change.
+
+Metadata boundaries are now classified before emphasis scanning using the same
+link destination-range routine as inline parsing, then eligible newline end
+offsets are stored in parser context. Task finalization requires an actual
+promoted break in paragraph text runs, not merely a raw source boundary inside
+link/image metadata or nonrendered alternative text. Tests include metadata-only
+image tasks and title delimiters with a real hardbreak elsewhere.

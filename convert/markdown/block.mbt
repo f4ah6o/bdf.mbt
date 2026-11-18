@@ -275,6 +275,7 @@ fn md_inline_runs(
   sprite : StringBuilder,
   warnings : Array[String],
   promote_two_spaces~ : Bool = false,
+  promoted_breaks~ : Array[Int32] = [],
 ) -> Array[MdRun] {
   let runs : Array[MdRun] = []
   let inlines = if promote_two_spaces {
@@ -296,6 +297,7 @@ fn md_inline_runs(
     sprite,
     warnings,
     promote_two_spaces~,
+    promoted_breaks~,
   )
   md_resolve_soft_breaks(runs)
 }
@@ -1065,6 +1067,7 @@ fn MdParser::task_paragraph(
   let promoted = !source_protected &&
     !source.any(md_source_line_protected) &&
     md_has_two_space_boundary(source)
+  let emitted_breaks : Array[Int32] = []
   let candidate = self.stage()
   let runs = md_inline_runs(
     md_join_paragraph_lines(source, source_protected~),
@@ -1075,6 +1078,7 @@ fn MdParser::task_paragraph(
     self.sprite,
     candidate.warnings,
     promote_two_spaces=promoted,
+    promoted_breaks=emitted_breaks,
   )
   let legacy = self.stage()
   let old_runs = if promoted {
@@ -1091,8 +1095,8 @@ fn MdParser::task_paragraph(
     runs
   }
   let old_task = md_task_old_prefix(md_runs_text(old_runs))
-  if !promoted {
-    self.accept_effects(candidate)
+  if !promoted || emitted_breaks.is_empty() {
+    self.accept_effects(if promoted { legacy } else { candidate })
     return (
       MdParagraph(
         if old_task {

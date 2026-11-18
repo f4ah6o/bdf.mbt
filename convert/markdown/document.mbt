@@ -244,6 +244,7 @@ fn md_collect_inlines(
   sprite : StringBuilder,
   warnings : Array[String],
   promote_two_spaces~ : Bool = false,
+  promoted_breaks~ : Array[Int32] = [],
 ) -> Unit {
   for index, node in nodes {
     match node {
@@ -265,6 +266,7 @@ fn md_collect_inlines(
           sprite,
           warnings,
           promote_two_spaces~,
+          promoted_breaks~,
         )
       @mmtypes.Inline::Strong(children) =>
         md_collect_inlines(
@@ -278,6 +280,7 @@ fn md_collect_inlines(
           sprite,
           warnings,
           promote_two_spaces~,
+          promoted_breaks~,
         )
       @mmtypes.Inline::Strikethrough(children) =>
         md_collect_inlines(
@@ -291,6 +294,7 @@ fn md_collect_inlines(
           sprite,
           warnings,
           promote_two_spaces~,
+          promoted_breaks~,
         )
       @mmtypes.Inline::Link(children, url, _) =>
         md_collect_inlines(
@@ -304,9 +308,11 @@ fn md_collect_inlines(
           sprite,
           warnings,
           promote_two_spaces~,
+          promoted_breaks~,
         )
       @mmtypes.Inline::Image(alt, url, title) => {
         let alt_runs : Array[MdRun] = []
+        let alt_breaks : Array[Int32] = []
         md_collect_inlines(
           alt,
           style,
@@ -318,6 +324,7 @@ fn md_collect_inlines(
           sprite,
           warnings,
           promote_two_spaces~,
+          promoted_breaks=alt_breaks,
         )
         let alt_text = md_runs_text(md_resolve_soft_breaks(alt_runs))
         images.push((alt_text, url, title.unwrap_or("")))
@@ -325,6 +332,9 @@ fn md_collect_inlines(
           Some(image) => md_push_image(runs, image, style, link)
           None => {
             if alt_text != "" {
+              for boundary in alt_breaks {
+                promoted_breaks.push(boundary)
+              }
               md_push_run(runs, alt_text, style, link)
             }
             md_warn_image(warnings, url)
@@ -342,6 +352,7 @@ fn md_collect_inlines(
           false
         }
         if hard && !runs.is_empty() {
+          promoted_breaks.push(1)
           let last_index = runs.length() - 1
           let last = runs[last_index]
           let mut end = last.text.length()

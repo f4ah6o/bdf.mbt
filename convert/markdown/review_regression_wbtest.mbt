@@ -596,3 +596,54 @@ test "protected task keeps original image run finalization" {
     _ => fail("expected task")
   }
 }
+
+///|
+test "metadata-only task boundaries retain legacy image omission" {
+  let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  for
+    source in [
+      "- [x] A ![L](" + gif + "  \n  \"title\") B",
+      "- [x] A ![L](" + gif + " \"ti  \r\n  tle\") B",
+    ] {
+    match md_parse(source).blocks[0] {
+      MdListItem(_, _, runs) => assert_false(runs.any(r => r.image is Some(_)))
+      _ => fail("expected task")
+    }
+  }
+}
+
+///|
+test "metadata boundary is restored before enclosing emphasis matching" {
+  for suffix in ["", "\r\nC  \r\nD"] {
+    let source = "*A [L](https://example.com \"title  \r\n*more\") Z*" + suffix
+    match md_parse(source).blocks[0] {
+      MdParagraph(runs) =>
+        assert_eq(
+          md_runs_text(runs),
+          "A [L](https://example.com \"title more\") Z*" +
+          (if suffix == "" { "" } else { " C\nD" }),
+        )
+      _ => fail("expected paragraph")
+    }
+  }
+}
+
+///|
+test "task promotion counts only boundaries reaching selected text runs" {
+  let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  // A decoded image does not render its alternative text.
+  let hidden_alt = md_parse("- [x] A ![alt  \n  next](" + gif + ") B")
+  match hidden_alt.blocks[0] {
+    MdListItem(_, _, runs) => assert_false(runs.any(r => r.image is Some(_)))
+    _ => fail("expected task")
+  }
+  // A genuine text break elsewhere selects the promoted path.
+  let real = md_parse("- [x] A ![L](" + gif + "  \n  \"title\") B  \n  C")
+  match real.blocks[0] {
+    MdListItem(_, _, runs) => {
+      assert_true(runs.any(r => r.image is Some(_)))
+      assert_true(md_runs_text(runs).contains("B\nC"))
+    }
+    _ => fail("expected task")
+  }
+}

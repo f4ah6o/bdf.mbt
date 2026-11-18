@@ -33,6 +33,7 @@ priv struct InlineParser {
   mut pos : Int32
   options : @types.MarkdownOptions
   refs : Array[(String, String, String?)]
+  promoted_ends : Map[Int32, Bool]
 }
 
 ///|
@@ -41,7 +42,24 @@ fn InlineParser::new(
   options : @types.MarkdownOptions,
   refs : Array[(String, String, String?)],
 ) -> InlineParser {
-  { text, len: text.length(), pos: 0, options, refs, }
+  let text = restore_metadata_boundaries(text, options, refs)
+  let promoted_ends : Map[Int32, Bool] = Map([])
+  for i in 2..<text.length() {
+    if text[i - 1] == ' ' && text[i - 2] == ' ' {
+      if text[i] == '\n' {
+        promoted_ends[i + 1] = true
+      }
+      if text[i] == '\r' {
+        let end = if i + 1 < text.length() && text[i + 1] == '\n' {
+          i + 2
+        } else {
+          i + 1
+        }
+        promoted_ends[end] = true
+      }
+    }
+  }
+  { text, len: text.length(), pos: 0, options, refs, promoted_ends, }
 }
 
 ///|
@@ -320,24 +338,14 @@ fn InlineParser::finish_inline_link(
   text_end : Int32,
 ) -> Array[@types.Inline]? {
   let url_start = text_end + 2
-  let mut url_end = url_start
-  let mut paren_depth = 1
-  while url_end < self.len && paren_depth > 0 {
-    if self.text[url_end] == '(' {
-      paren_depth = paren_depth + 1
-    } else if self.text[url_end] == ')' {
-      paren_depth = paren_depth - 1
+  let url_end = match inline_destination_end(self.text, url_start) {
+    Some(end) => end
+    None => {
+      self.pos = start
+      return None
     }
-    url_end = url_end + 1
   }
-  if paren_depth != 0 {
-    self.pos = start
-    return None
-  }
-  url_end = url_end - 1
-  let url_part = restore_joined_destination(
-    self.text[url_start:url_end].to_owned(),
-  )
+  let url_part = self.text[url_start:url_end].to_owned()
   let (final_url, title) = parse_url_and_title(url_part)
   let children = parse_inlines_with_refs(link_text, self.options, self.refs)
   self.pos = url_end + 1
@@ -709,18 +717,7 @@ fn InlineParser::after_promoted_boundary(
   self : InlineParser,
   pos : Int32,
 ) -> Bool {
-  let mut before = pos
-  if before > 0 && self.text[before - 1] == '\n' {
-    before -= 1
-    if before > 0 && self.text[before - 1] == '\r' {
-      before -= 1
-    }
-  } else if before > 0 && self.text[before - 1] == '\r' {
-    before -= 1
-  } else {
-    return false
-  }
-  before >= 2 && self.text[before - 1] == ' ' && self.text[before - 2] == ' '
+  self.promoted_ends.get(pos).unwrap_or(false)
 }
 
 ///|
@@ -728,4 +725,85 @@ fn InlineParser::after_promoted_boundary(
 /// Restore the previous one-space paragraph join only at promoted boundaries.
 fn restore_joined_destination(text : String) -> String {
   text.split("  \r\n").join("\n").split("  \n").join(" ")
+}
+
+///|
+/// Shared with actual inline-link parsing, not a separate HTML/URL grammar.
+/// Return the closing parenthesis for a destination starting after `](`.
+fn inline_destination_end(text : String, start : Int32) -> Int32? {
+  let mut end = start
+  let mut depth = 1
+  while end < text.length() && depth > 0 {
+    if text[end] == '(' {
+      depth += 1
+    } else if text[end] == ')' {
+      depth -= 1
+    }
+    end += 1
+  }
+  if depth == 0 {
+    Some(end - 1)
+  } else {
+    None
+  }
+}
+
+///|
+/// Classify destination/title spans before speculative emphasis matching.
+/// The same first-`]` and balanced-parenthesis rules are used by try_link.
+/// Escaped brackets and code spans do not start links. Label text is retained
+/// so eligible breaks within labels remain visible to recursive inline parsing.
+fn restore_metadata_boundaries(
+  text : String,
+  options : @types.MarkdownOptions,
+  refs : Array[(String, String, String?)],
+) -> String {
+  let probe : InlineParser = {
+    text,
+    len: text.length(),
+    pos: 0,
+    options,
+    refs,
+    promoted_ends: Map([]),
+  }
+  let out = StringBuilder()
+  let mut copied = 0
+  while probe.pos < probe.len {
+    let c = text[probe.pos]
+    if c == '\\' &&
+      probe.pos + 1 < probe.len &&
+      is_escapable(text[probe.pos + 1]) {
+      probe.pos += 2
+      continue
+    }
+    if c == '`' {
+      match probe.try_code_span() {
+        Some(_) => continue
+        None => ()
+      }
+    }
+    if c == '[' {
+      let mut label_end = probe.pos + 1
+      while label_end < probe.len && text[label_end] != ']' {
+        label_end += 1
+      }
+      if label_end + 1 < probe.len && text[label_end + 1] == '(' {
+        match inline_destination_end(text, label_end + 2) {
+          Some(end) => {
+            out.write_string(text[copied:label_end + 2].to_owned())
+            out.write_string(
+              restore_joined_destination(text[label_end + 2:end].to_owned()),
+            )
+            copied = end
+            probe.pos = end + 1
+            continue
+          }
+          None => ()
+        }
+      }
+    }
+    probe.pos += 1
+  }
+  out.write_string(text[copied:].to_owned())
+  out.to_string()
 }
