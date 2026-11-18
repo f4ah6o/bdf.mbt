@@ -1,0 +1,136 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/encoding/htmlro"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_bytes(Bytes, max_depth? : Int32, max_token_bytes? : Int32, no_scripting? : Bool) -> Result[Node, ParseError]
+
+pub fn parse_fragment(Bytes, context? : Node?, max_depth? : Int32, max_token_bytes? : Int32, no_scripting? : Bool) -> Result[Array[Node], ParseError]
+
+pub fn unescape_string(String, attribute? : Bool) -> String
+
+// Errors
+
+// Types and methods
+type AttrSpan
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Attribute {
+  namespace : String
+  key : String
+  value : String
+}
+
+pub enum Context {
+  Literal
+  Text
+  Attribute
+  RawText
+  Rcdata
+  Comment
+  Doctype
+}
+
+#derive(Eq, @debug.Debug)
+pub enum Kind {
+  NoToken
+  StartTag
+  EndTag
+  SelfClosingTag
+  Text
+  Comment
+  Doctype
+  Eof
+}
+
+type Node
+pub fn Node::attributes(Self) -> Array[Attribute]
+pub fn Node::children(Self) -> Array[Self]
+pub fn Node::data(Self) -> String
+pub fn Node::element(String, namespace? : String, attributes? : Array[Attribute]) -> Self
+pub fn Node::kind(Self) -> NodeKind
+pub fn Node::namespace(Self) -> String
+pub fn Node::parent(Self) -> Self?
+pub impl Eq for Node
+
+#derive(Eq, @debug.Debug)
+pub enum NodeKind {
+  Document
+  Element
+  TextNode
+  CommentNode
+  DoctypeNode
+  ScopeMarker
+}
+
+#derive(Eq, @debug.Debug)
+pub enum ParseError {
+  TokenTooLarge
+  TooDeep
+  InvalidContext
+  InvalidUtf8
+  InternalError
+}
+
+type Parser
+
+pub struct Reader {
+  mut source : Bytes
+  max_token_bytes : Int32
+  fragment : String
+  mut pos : Int32
+  mut start : Int32
+  mut data_start : Int32
+  mut data_end : Int32
+  mut error : ReaderError?
+  mut current : Kind
+  attrs : Array[AttrSpan]
+  mut attr_index : Int32
+  mut raw_tag : String
+  mut text_is_raw : Bool
+  mut convert_nul : Bool
+  mut cdata : Bool
+}
+pub fn Reader::allow_cdata(Self, Bool) -> Unit
+pub fn Reader::attr(Self, String) -> Value?
+pub fn Reader::kind(Self) -> Kind
+pub fn Reader::name(Self) -> Bytes
+pub fn Reader::name_is(Self, String) -> Bool
+pub fn Reader::new(Bytes, max_token_bytes? : Int32, fragment? : String) -> Self
+pub fn Reader::next(Self) -> Result[Kind, ReaderError]
+pub fn Reader::next_attr(Self) -> (Bytes, Value)?
+pub fn Reader::next_is_not_raw_text(Self) -> Unit
+pub fn Reader::offset(Self) -> Int32
+pub fn Reader::raw(Self) -> Bytes
+pub fn Reader::reset(Self, Bytes) -> Unit
+pub fn Reader::text(Self) -> Value
+
+#derive(Eq, @debug.Debug)
+pub enum ReaderError {
+  EndOfInput
+  TokenTooLarge
+}
+
+type Token
+
+pub struct Value {
+  source : Bytes
+  references : Bool
+  attribute : Bool
+  replace_nul : Bool
+  normalize_lines : Bool
+}
+pub fn Value::append_to(Self, Array[Byte]) -> Unit
+pub fn Value::decode(Self) -> Bytes
+pub fn Value::equal(Self, String) -> Bool
+pub fn Value::needs_decoding(Self) -> Bool
+pub fn Value::new(Bytes, Context) -> Self
+pub fn Value::raw(Self) -> Bytes
+pub fn Value::to_string(Self) -> String
+
+// Type aliases
+
+// Traits

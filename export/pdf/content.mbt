@@ -12,6 +12,7 @@ struct PdfGState {
   mut miter : Double
   mut dash : String
   mut alpha : Double
+  mut smooth : Bool
   mut font_index : Int32
   mut font_size : Double
   mut align : Int32
@@ -31,6 +32,7 @@ fn PdfGState::new() -> PdfGState {
     miter: 10.0,
     dash: "[] 0 d",
     alpha: 1.0,
+    smooth: true,
     font_index: -1,
     font_size: 12.0,
     align: 0,
@@ -818,6 +820,13 @@ fn write_object(
       @render.Save => state.save()
       @render.Restore => state.restore()
       @render.Transform(a, b, c, d, e, f) => {
+        let next = pdf_mul(state.gs.matrix, (a, b, c, d, e, f))
+        if !pdf_finite([a, b, c, d, e, f]) || !pdf_matrix_finite(next) {
+          state.warnings.push(
+            "a non-finite or overflowing transform is ignored",
+          )
+          continue
+        }
         state.op(
           num(a) +
           " " +
@@ -832,15 +841,27 @@ fn write_object(
           num(f) +
           " cm",
         )
-        state.gs.matrix = pdf_mul(state.gs.matrix, (a, b, c, d, e, f))
+        state.gs.matrix = next
       }
       @render.Translate(x, y) => {
+        let next = pdf_mul(state.gs.matrix, (1.0, 0.0, 0.0, 1.0, x, y))
+        if !pdf_finite([x, y]) || !pdf_matrix_finite(next) {
+          state.warnings.push(
+            "a non-finite or overflowing translation is ignored",
+          )
+          continue
+        }
         state.op("1 0 0 1 " + num(x) + " " + num(y) + " cm")
-        state.gs.matrix = pdf_mul(state.gs.matrix, (1.0, 0.0, 0.0, 1.0, x, y))
+        state.gs.matrix = next
       }
       @render.Scale(x, y) => {
+        let next = pdf_mul(state.gs.matrix, (x, 0.0, 0.0, y, 0.0, 0.0))
+        if !pdf_finite([x, y]) || !pdf_matrix_finite(next) {
+          state.warnings.push("a non-finite or overflowing scale is ignored")
+          continue
+        }
         state.op(num(x) + " 0 0 " + num(y) + " 0 0 cm")
-        state.gs.matrix = pdf_mul(state.gs.matrix, (x, 0.0, 0.0, y, 0.0, 0.0))
+        state.gs.matrix = next
       }
       @render.ClipPath(index, rule) =>
         match path_of(state, resources, index) {
@@ -923,10 +944,11 @@ fn write_object(
         draw_text_command(state, resources, text, x, y, advance, false)
       @render.StrokeText(text, x, y, advance) =>
         draw_text_command(state, resources, text, x, y, advance, true)
-      @render.Image(_, _, _, _, _) => state.warnings.push("an image is omitted")
-      @render.ImageSub(_, _, _, _, _, _, _, _, _) =>
-        state.warnings.push("a cropped image is omitted")
-      @render.Smoothing(_, _) => ()
+      @render.Image(hash, x, y, w, h) =>
+        draw_image(state, hash, None, x, y, w, h)
+      @render.ImageSub(hash, sx, sy, sw, sh, x, y, w, h) =>
+        draw_image(state, hash, Some((sx, sy, sw, sh)), x, y, w, h)
+      @render.Smoothing(enabled, _) => state.gs.smooth = enabled
       @render.Use(child) => {
         let child_resources = @core.decode_object_resources(
           state.document.part(child),
@@ -941,6 +963,11 @@ fn write_object(
         state.restore()
       }
       @render.UseAt(child, x, y) => {
+        let next = pdf_mul(state.gs.matrix, (1.0, 0.0, 0.0, 1.0, x, y))
+        if !pdf_finite([x, y]) || !pdf_matrix_finite(next) {
+          state.warnings.push("a child object with non-finite placement is omitted")
+          continue
+        }
         let child_resources = @core.decode_object_resources(
           state.document.part(child),
         ) catch {
@@ -951,7 +978,7 @@ fn write_object(
         }
         state.save()
         state.op("1 0 0 1 " + num(x) + " " + num(y) + " cm")
-        state.gs.matrix = pdf_mul(state.gs.matrix, (1.0, 0.0, 0.0, 1.0, x, y))
+        state.gs.matrix = next
         write_object(state, child_resources, depth + 1, false)
         state.restore()
       }

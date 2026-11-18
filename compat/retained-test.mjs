@@ -13,6 +13,11 @@
 //   node compat/retained-test.mjs --mode build --release js
 //   node compat/retained-test.mjs --list js           # print the selection
 //
+// The linear-wasm cmd/bdf CLI is maintained but builds only for `wasm`, which
+// this selector never drives; tests/cli/ verifies it instead. EXTERNALLY_COVERED
+// lists such packages so the completeness check treats them as intentional
+// rather than as retained packages that fell out of every target.
+//
 // `moon test` selects packages by name (`-p`), while `moon check` and
 // `moon build` take package directory paths. Both forms are built here.
 //
@@ -42,7 +47,15 @@ export const DORMANT = [
   "compat/size/pdf_epub",
 ];
 
-/** Every target this module builds for. */
+/**
+ * Maintained packages that no `TARGETS` entry can build, verified by their own
+ * harnesses instead of this selector. Unlike DORMANT they are in scope, so the
+ * completeness check only requires that each entry still exists and is never
+ * selected. Remove an entry when it gains a covered target.
+ */
+export const EXTERNALLY_COVERED = ["cmd/bdf"];
+
+/** Every target this selector builds for. */
 export const TARGETS = ["js", "wasm-gc", "native"];
 
 /** The commands this selector can run. */
@@ -152,18 +165,21 @@ export function dormantDependents() {
 
 /**
  * Check that the selection is complete before anything runs: every package in
- * the module is either dormant or retained for at least one target, no dormant
- * package is selected, and every name in `DORMANT` still exists. Throws rather
- * than silently testing less than intended.
+ * the module is either dormant, externally covered or retained for at least
+ * one target; no dormant or externally covered package is selected; and every
+ * name in `DORMANT` and `EXTERNALLY_COVERED` still exists. Throws rather than
+ * silently testing less than intended.
  */
 export function verify(targets = TARGETS) {
   const all = packages().sort();
   const dormant = new Set(DORMANT);
-  const retained = all.filter((path) => !dormant.has(path));
+  const external = new Set(EXTERNALLY_COVERED);
+  const retained = all.filter((path) => !dormant.has(path) && !external.has(path));
   const covered = new Set();
   for (const target of targets) {
     for (const path of retainedPaths(target)) {
       if (dormant.has(path)) throw new Error(`dormant package selected for ${target}: ${path}`);
+      if (external.has(path)) throw new Error(`externally covered package selected for ${target}: ${path}`);
       covered.add(path);
     }
   }
@@ -175,7 +191,16 @@ export function verify(targets = TARGETS) {
   if (unknown.length > 0) {
     throw new Error(`dormant packages that no longer exist: ${unknown.join(", ")}`);
   }
-  return { total: all.length, dormant: DORMANT.length, retained: retained.length };
+  const missing = EXTERNALLY_COVERED.filter((path) => !all.includes(path));
+  if (missing.length > 0) {
+    throw new Error(`externally covered packages that no longer exist: ${missing.join(", ")}`);
+  }
+  return {
+    total: all.length,
+    dormant: DORMANT.length,
+    external: EXTERNALLY_COVERED.length,
+    retained: retained.length,
+  };
 }
 
 /** Parse the CLI arguments. Unknown flags are an error, not a silent default. */
@@ -212,7 +237,10 @@ function main() {
     }
     return;
   }
-  console.log(`${counts.total} packages: ${counts.retained} retained, ${counts.dormant} dormant`);
+  console.log(
+    `${counts.total} packages: ${counts.retained} retained, ${counts.dormant} dormant, ` +
+      `${counts.external} externally covered`,
+  );
   const dependents = dormantDependents();
   if (dependents.length > 0) {
     console.log(

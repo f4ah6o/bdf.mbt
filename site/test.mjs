@@ -218,7 +218,7 @@ try {
     assert.match(await page.locator("#hits").textContent(), /^\d+ \/ \d+/);
   });
 
-  await step("top page writes the document back out (wasm-gc)", async () => {
+  await step("top page writes the document back out (export.js)", async () => {
     await page.click('[role="tab"]:has-text("検索用テキスト")');
     await page.click('[data-export-run="text"]');
     await page.waitForFunction(() => (document.querySelector("[data-export-text]")?.value ?? "").length > 100, null, { timeout: 120000 });

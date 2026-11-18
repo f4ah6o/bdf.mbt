@@ -1,0 +1,10 @@
+{
+  "upstream_commit": "a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22",
+  "image.go": "672bbd3fd1cc35500d7dc737b866341b0ce803be2e6c58e49320de385cf1e544",
+  "go_version": "go version go1.25.5 linux/amd64",
+  "go_png_sources": {
+    "src/image/png/paeth.go": "d123c1f3f08963a359d0e5adaed2526120dab1bbfc8d5e08ac59802c6748cbef",
+    "src/image/png/reader.go": "f6e97084ce561f92ae7658b34f16d797aa46c65325b2ae9cd931d0f2434993c1",
+    "src/image/png/writer.go": "88f6b695cea6fb90f8b96fd837a4f777fe7d2d7c97d88741e3a6fa39c3544784"
+  }
+}

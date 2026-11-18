@@ -50,8 +50,49 @@ MARK は出力の広い範囲に影響する。ケース単位で退行を確認
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes (PPTX list structure)
 
 ## 注記
 
 `docs/parity.md` の Next gates 2 番目に対応する。
+
+## 部分実装: PPTX list structure (2026-11-17)
+
+- PPTX-local の段落レイアウトで level と ordered/bullet 情報を保持し、LIST/LI/END MARK を出力する。
+- 固定上流の list stack に合わせ、同levelのbullet style変更では再openせず、深いlevelから戻るとcloseする。空段落ではlistを閉じず、通常段落またはtextbox末尾で閉じる。
+- glyph、座標、font、画像bulletの描画経路は変更しない。PPTXのその他MARK、OMML、DOCX/PDFの残課題は未完了のまま。
+
+## 部分実装: PPTX table structure (2026-11-17)
+
+- PPTX tableのtext passにTABLE/CELL/ENDを追加し、非空cellの論理座標・結合範囲・header roleを記録する。firstRowがfirstColに優先する。
+- 論理cell位置は既存の描画位置から分離し、merge継続cellや空cellでも座標を維持する。全空表はsemantic tableを作らない。
+- 既存の文字配置・font・fill/border描画は変更しない。他MARK、結合cellの視覚配置、PPTX全パリティは未完了のまま。
+
+## 2026-11-17: PPTX title paragraphs
+
+複数段落の title / ctrTitle で、先頭だけでなく各段落に HEADING を出力する。
+上流 drawingml/layout.go の段落開始処理と同じく、箇条書きより見出しを優先する。
+通常テキストボックスと空段落を回帰対象に含める。明示 a:br の扱い変更と他形式の残差は対象外で、この issue は open を維持する。
+
+## 2026-11-17: PPTX explicit breaks
+
+a:br を自動折返しの LINE と区別し、通常段落と list item 継続には PARAGRAPH、title / ctrTitle には HEADING を出力する。
+先頭・連続・末尾 break の境界も保持する。末尾 break 後の空行を既存レイアウトが省略する点は変更せず、描画不変のまま意味境界のみ補う。
+上流の空行高さ・垂直配置とのレイアウト差や他形式は別課題で、issue は open を維持する。
+
+## 2026-11-17: PPTX trailing empty-line layout
+
+末尾 a:br 後の空行を計画し、endParaRPr と既存フォント選択による終端 metrics を用いて高さ・中央/下配置・後続段落位置へ反映する。
+従来の末尾 MARK 補完は実空行の境界出力に置換し、二重出力を避ける。break を含まない空段落・空白段落は変更しない。
+先頭空行の bullet metrics 最大化や無関係なフォント/段落間隔の既存差は対象外。全体 parity 完了ではないため open 維持。
+
+## 2026-11-17: PPTX outer paragraph spacing
+
+text body 高さから最初の段落の before と最後の after を除外し、中央/下揃えの位置ずれを修正する。
+段落間の after + before は保持する。list/title/明示改行の意味構造と無関係な描画は変更しない。
+百分率間隔の natural height 選択・font・table 配置の差は別 scope。全体 issue は open 維持。
+
+## 2026-11-17: PPTX percentage paragraph spacing
+
+before の百分率基準を先頭行、after を末尾行の natural height に揃え、段落最大行高による過大な間隔を修正する。
+固定pt間隔・外側間隔除外・font metrics・line-height・table配置は変更しない。全体parity完了ではなくopen維持。

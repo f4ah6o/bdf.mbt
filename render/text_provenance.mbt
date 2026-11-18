@@ -1,0 +1,29 @@
+///|
+/// A processed figure mark's origin within one object extraction.
+/// `path` contains Use/UseAt command indices followed by the Mark10 index.
+/// It is local to this extraction, not a resource hash or persistent document ID.
+pub(all) struct FigureOrigin {
+  node : Int32
+  path : Array[Int32]
+}
+
+///|
+/// Extract legacy text content plus optional figure-command provenance.
+/// Masked marks and children skipped by ActualText produce no origin entries.
+/// Existing text fields, traversal, and extraction limits are unchanged.
+pub fn extract_text_with_figure_origins(
+  object : @core.ObjectResources,
+  resolve : (String) -> @core.ObjectResources? raise,
+  matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+) -> (TextContent, Array[FigureOrigin]) raise {
+  let origins : Array[FigureOrigin] = []
+  let (content, _) = extract_text_internal(
+    object,
+    resolve,
+    TextExtractionBudget::new(),
+    false,
+    matrix~,
+    figure_origins=Some(origins),
+  )
+  (content, origins)
+}

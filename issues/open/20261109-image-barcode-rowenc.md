@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-15
+Updated: 2026-11-17
 Branch: feat/20261109-image-barcode-rowenc
 
 ## 概要
@@ -127,3 +127,13 @@ QR（`moon-qrcode` で既に実装済み）。
 - PDFMe が従来使用する Code Set B の FNC1・検査文字を含む全モジュールと共有 encoder の結果が完全一致する場合、共有 encoder で描画する。コードセット自動切替や AI の解釈が異なる場合、従来経路に戻して既存の表示と入力規則を維持する。
 - 変更前の BDF 全体の SHA-256 を固定し、短い AI、複数 AI、数値圧縮、括弧なし、空入力を比較する。共有経路が実際に選ばれる例と、出力が異なるため従来経路へ戻る例も検証する。ITF、NW-7、PDFMe 固有形式などは未完了のため Issue は open を維持する。
 - `moon test form/pdfme` は js / wasm-gc / native 各 44/44 成功。同じ幅でも内容が異なるバー列は一致と誤認しない。
+
+## 2026-11-17 Code 93 の共有 API
+
+- `image/barcode` に基本 Code 93（数字、大文字英字、`- . space $ / + %`）を追加。C は重み 1–20、K は C を含め重み 1–15 とし、固定 ZXing パターン表・計算と照合する。拡張 ASCII は対象外。既存の 8192 bytes 上限、quiet zone、Path/Object、BARCODE MARK の往復を適用する。
+- PDFMe は既存の大文字化と 1 モジュール単位の矩形を維持する。既存の K は重み 1–20 のため長い入力で標準と異なる。全モジュールが同じ場合だけ共有 symbol を使い、それ以外は従来出力を保持する。既存入力・エラー・BDF ハッシュの回帰を固定する。
+- ITF は比率 1:3 と 2:5、NW-7 は guard 等のパターンに差があり、常時 fallback の共通化は追加しない。Code 93 も full ASCII は未対応で、他の PDFMe 固有形式の共通化などが残るため本 issue は open を維持する。
+- `moon test image/barcode form/pdfme` は js / wasm-gc / native 各 75/75 成功。7 ケースの変更前 BDF ハッシュ、短入力の共有経路、長入力の fallback、同幅・異内容の拒否、8192 bytes 境界、MARK/描画の往復を検証した。コード固定 HEAD `8d662a67` で全 repository の MoonBit check/test/build を3targetすべて実行し成功。テスト件数は js 3723、wasm-gc 3638、native 3636（全件成功）。ブラウザー/配布/actrun の全ゲートは今回未実行。
+- 固定 BDF upstream `a5e4d7a6` の `Kinds` に Code 93 はなく、今回の追加は既存 PDFMe 形式を共通 API に拡張したもの。上流 Code 93 実装の移植完了とは主張しない。
+- 既存 PDFMe の長入力 K=20 は標準 K=15 に対する未修正の互換性不具合として残る。本変更は既存利用者の出力を維持するため修正しない。標準への切替は別途互換性方針を決めて対応する。
+- BDF 全体 SHA-256 は変更前 `b43db35e` で7入力（短文・小文字・14/15文字・26文字・記号・空）から採取し、`form/pdfme/code93_compat_wbtest.mbt` に固定。変更後の値から期待値を作り直していない。

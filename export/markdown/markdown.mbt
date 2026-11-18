@@ -607,7 +607,9 @@ fn view_blocks(
           continue
         }
       }
-      let extracted = @render.extract_text(resources, resolve) catch {
+      let (extracted, origins) = @render.extract_text_with_figure_origins(
+        resources, resolve,
+      ) catch {
         _ => {
           warnings.push("text layer could not be extracted")
           continue
@@ -615,15 +617,6 @@ fn view_blocks(
       }
       let content = markdown_without_running(extracted, layer_index, drop)
       layer_index += 1
-      for block in content_blocks(content, options) {
-        blocks.push(block)
-      }
-      let alts : Array[String] = []
-      for node in content.nodes {
-        if node.kind == "figure" {
-          alts.push(node.alt.unwrap_or(""))
-        }
-      }
       let images : Array[ImagePlacement] = []
       for
         warning in collect_images(
@@ -635,24 +628,30 @@ fn view_blocks(
         ) {
         warnings.push(warning)
       }
-      for index, image in images {
-        let alt = if index < alts.length() { alts[index] } else { "" }
+      let image_blocks : Array[String] = []
+      for image in images {
         let already = emitted.contains(image.hash)
         let markdown = image_markdown(
           document,
           image,
-          alt,
+          image.alt,
           options.images,
           files,
           warnings,
           emitted,
         )
+        image_blocks.push(markdown)
         if markdown != "" {
-          blocks.push(markdown)
           if !already {
             image_count += 1
           }
         }
+      }
+      for
+        block in ordered_figure_blocks(
+          content, origins, images, image_blocks, options,
+        ) {
+        blocks.push(block)
       }
     }
   }

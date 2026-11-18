@@ -35,6 +35,8 @@ pub fn extract_text_with_baselines(@core.ObjectResources, (String) -> @core.Obje
 
 pub fn extract_text_with_budget(@core.ObjectResources, (String) -> @core.ObjectResources? raise, TextExtractionBudget, matrix? : (Double, Double, Double, Double, Double, Double)) -> TextContent raise
 
+pub fn extract_text_with_figure_origins(@core.ObjectResources, (String) -> @core.ObjectResources? raise, matrix? : (Double, Double, Double, Double, Double, Double)) -> (TextContent, Array[FigureOrigin]) raise
+
 pub fn initial_channel() -> ChannelState
 
 pub fn join_text(Array[TextRun]) -> String
@@ -180,6 +182,11 @@ pub(all) struct ContinuousLayout {
   width : Double
   height : Double
 } derive(@debug.Debug)
+
+pub(all) struct FigureOrigin {
+  node : Int32
+  path : Array[Int32]
+}
 
 pub(all) struct HitRect {
   a : Int32

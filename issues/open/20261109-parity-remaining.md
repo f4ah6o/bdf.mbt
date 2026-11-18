@@ -53,3 +53,27 @@ Branch: fix/20261109-parity-remaining
 ## 注記
 
 この Issue はパリティの最終ゲート。前段の 6 Issue に依存する。
+
+## 2026-11-17 DOCX overflow whitespace slice
+
+- The fixed `styles.docx` source has `at the same right edge.`, but previous
+  pages/scroll output joined it into `atthe same right edge.` after dropping an
+  overflowing space and backtracking across an older word boundary.
+- DOCX-local layout now retains the invisible boundary, starts the next word
+  on a fresh line and keeps a semantic separator even at CJK boundaries.
+  It does not draw an over-width space or add blank trailing lines.
+- Focused regressions cover repeated spaces, run boundaries, trailing space,
+  explicit breaks, first-line indentation, NBSP and pages/scroll text indexes.
+  The story-mark property model now preserves the same source-space contract.
+- This slice does not implement font metrics or claim full DOCX parity.
+
+## 2026-11-17 DOCX ASCII justification slice
+
+- ASCII `both` lines now exclude trailing whitespace from the available-gap
+  calculation and preserve natural word widths. Only spaces after the last
+  tab are expanded. Non-ASCII/distributed and non-justified paths are unchanged.
+- Fixed `styles.docx` first justified line now matches upstream word x positions
+  and natural widths exactly; baseline y/font-metric differences remain.
+- Expanded gap records retain link/decoration metadata without drawing a space
+  glyph or merging it back into a stretched word run.
+- This is a partial layout improvement, not full DOCX or 52-case parity.

@@ -795,7 +795,9 @@ fn GridDrawContext::paint_picture(
     writer.add_part("obj", encoded)
   }
   let tiles : Array[DrawTile] = []
-  if x0 < x1 && y0 < y1 {
+  if self.sink is Some(_) {
+    tiles.append(self.in_bounds(x0, y0, x1, y1))
+  } else if x0 < x1 && y0 < y1 {
     for ty in (y0 / 2048.0).to_int()..<(y1 / 2048.0).ceil().to_int() {
       for tx in (x0 / 2048.0).to_int()..<(x1 / 2048.0).ceil().to_int() {
         tiles.push(self.tile(tx, ty))
@@ -824,12 +826,12 @@ fn GridDrawContext::paint_picture(
     let index = tile.object.add_object(hash, bbox)
     tile.object.use_object_at(
       index,
-      Float::from_double(x - tile.x.to_double() * 2048.0),
-      Float::from_double(y - tile.y.to_double() * 2048.0),
+      Float::from_double(x - tile.origin_x),
+      Float::from_double(y - tile.origin_y),
     )
     if !shape_text.is_empty() {
-      let ox = tile.x.to_double() * 2048.0
-      let oy = tile.y.to_double() * 2048.0
+      let ox = tile.origin_x
+      let oy = tile.origin_y
       let mut total = 0.0
       for line in shape_text {
         let mut size = 11.0

@@ -15,7 +15,7 @@ pub suberror XdwError {
 } derive(Show)
 
 ///|
-fn XdwError::to_string(self : XdwError) -> String {
+pub fn XdwError::to_string(self : XdwError) -> String {
   match self {
     XdwNotFile(s) => "not a DocuWorks file: " + s
     XdwCorrupt(s) => "damaged file: " + s

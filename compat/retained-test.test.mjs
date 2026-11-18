@@ -14,6 +14,7 @@ import test from "node:test";
 
 import {
   DORMANT,
+  EXTERNALLY_COVERED,
   MODES,
   TARGETS,
   dormantDependents,
@@ -44,15 +45,26 @@ test("dormant packages are never selected for any target", () => {
 
 test("every retained package is selected for at least one target", () => {
   const counts = verify();
-  assert.equal(counts.total, counts.retained + counts.dormant);
+  assert.equal(counts.total, counts.retained + counts.dormant + counts.external);
   const covered = new Set(TARGETS.flatMap((target) => retainedPaths(target)));
   for (const dormant of DORMANT) assert.ok(!covered.has(dormant));
+  for (const external of EXTERNALLY_COVERED) assert.ok(!covered.has(external));
   assert.equal(covered.size, counts.retained);
 });
 
 test("every dormant entry still exists in the tree", () => {
   const all = packages();
   for (const dormant of DORMANT) assert.ok(all.includes(dormant), `${dormant} is missing`);
+});
+
+test("externally covered entries exist and are never selected", () => {
+  const all = packages();
+  for (const external of EXTERNALLY_COVERED) {
+    assert.ok(all.includes(external), `${external} is missing`);
+    for (const target of TARGETS) {
+      assert.ok(!retainedPaths(target).includes(external), `${external} selected for ${target}`);
+    }
+  }
 });
 
 test("test mode selects packages by name, check and build by path", () => {

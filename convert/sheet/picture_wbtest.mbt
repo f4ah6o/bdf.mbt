@@ -1,6 +1,8 @@
 ///|
 test "invalid picture geometry reports an error instead of indexing outside the sheet" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 10.0,
@@ -116,6 +118,8 @@ test "deferred picture children must refer to a grid tile" {
 ///|
 test "picture tiles reject coordinates outside the integer range" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 5000000000000.0,
@@ -178,6 +182,8 @@ test "picture tiles reject coordinates outside the integer range" {
 ///|
 test "pictures respect their cumulative tile budget" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 10.0,

@@ -1,6 +1,8 @@
 ///|
 test "solid rectangle bytes match the upstream drawing" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 21.0,
@@ -62,6 +64,8 @@ test "solid rectangle bytes match the upstream drawing" {
 ///|
 test "rotated rectangle bytes match the upstream drawing" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 96.0,
@@ -123,6 +127,8 @@ test "rotated rectangle bytes match the upstream drawing" {
 ///|
 test "stroked rectangle bytes match the upstream drawing" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 96.0,
@@ -185,6 +191,8 @@ test "stroked rectangle bytes match the upstream drawing" {
 ///|
 test "transparent rectangle bytes match the upstream drawing" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 96.0,
@@ -246,6 +254,8 @@ test "transparent rectangle bytes match the upstream drawing" {
 ///|
 test "outline-only rectangle bytes match the upstream drawing" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 96.0,
@@ -308,6 +318,8 @@ test "outline-only rectangle bytes match the upstream drawing" {
 ///|
 test "dashed rectangle bytes match the upstream drawing" {
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: 96.0,

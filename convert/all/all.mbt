@@ -107,6 +107,9 @@ fn run_xlsx(
   params : Map[String, String],
   database : @fontdb.Database?,
 ) -> Outcome raise AllError {
+  let file_name = params.get("name").unwrap_or("")
+  let views = params.get("views").unwrap_or("")
+  let paper = params.get("paper").unwrap_or("")
   let pages = params.get("pages").unwrap_or("")
   let hidden = params.get("hidden").unwrap_or("")
   let include_hidden = match hidden {
@@ -120,8 +123,8 @@ fn run_xlsx(
   }
   let result = try {
     match font_data {
-      Some(font) => @xlsx.convert_plain_with_font(data, font, pages~, include_hidden~)
-      None => @xlsx.convert_plain_no_fonts(data, pages~, include_hidden~)
+      Some(font) => @xlsx.convert_plain_with_font(data, font, file_name~, views~, paper~, pages~, include_hidden~)
+      None => @xlsx.convert_plain_no_fonts(data, file_name~, views~, paper~, pages~, include_hidden~)
     }
   } catch {
     @xlsx.InvalidXlsxInput(message) => raise AllFailure(message)

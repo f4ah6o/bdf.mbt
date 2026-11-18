@@ -69,8 +69,8 @@ fn DrawTile::database_text_run(
   self.fill_color(color)
   self.object.fill_text(
     text,
-    Float::from_double(x - self.x.to_double() * 2048.0),
-    Float::from_double(y - self.y.to_double() * 2048.0),
+    Float::from_double(x - self.origin_x),
+    Float::from_double(y - self.origin_y),
     Float::from_double(width),
   )
   self.drawn = true
