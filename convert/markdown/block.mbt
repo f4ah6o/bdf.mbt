@@ -278,10 +278,11 @@ fn md_inline_runs(
   promote_two_spaces? : Bool = false,
 ) -> Array[MdRun] {
   let runs : Array[MdRun] = []
-  let inlines = @mdinline.parse_inlines_with_options(
-    text,
-    @mmtypes.MarkdownOptions::gfm(),
-  )
+  let inlines = if promote_two_spaces {
+    @mdhardinline.parse_inlines_with_options(text, @mmtypes.MarkdownOptions::gfm())
+  } else {
+    @mdinline.parse_inlines_with_options(text, @mmtypes.MarkdownOptions::gfm())
+  }
   md_collect_inlines(inlines, style, "", runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~)
   md_resolve_soft_breaks(runs)
 }
@@ -678,20 +679,18 @@ fn MdParser::parse_list(
     // selected paragraph source, not from the list heading or another paragraph.
     let mut legacy_task = false
     let mut legacy_runs = runs
-    if joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") || joined.has_prefix("[X] ") ||
-      joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n") {
-      match paragraph_sources.get(selected_paragraph) {
-        Some(source) => {
-          // Decision-only parse must not duplicate images or warnings.
-          let old_runs = md_inline_runs(md_join_paragraph_lines(source, source_protected=true),
-            md_style(), self.formulas, [], self.svgs, self.sprite, [])
-          let old_text = md_runs_text(old_runs)
-          legacy_task = old_text.has_prefix("[ ] ") || old_text.has_prefix("[x] ") || old_text.has_prefix("[X] ")
-          legacy_runs = old_runs
-        }
-        None => ()
+    match paragraph_sources.get(selected_paragraph) {
+      Some(source) => {
+        // Decision-only parse must not duplicate images or warnings.
+        let old_runs = md_inline_runs(md_join_paragraph_lines(source, source_protected=true),
+          md_style(), self.formulas, [], self.svgs, self.sprite, [])
+        let old_text = md_runs_text(old_runs)
+        legacy_task = old_text.has_prefix("[ ] ") || old_text.has_prefix("[x] ") || old_text.has_prefix("[X] ")
+        legacy_runs = old_runs
       }
+      None => ()
     }
+
     let mut task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") || padded_task
     if task {

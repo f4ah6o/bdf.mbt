@@ -185,3 +185,17 @@ CR conservatively retains legacy behavior; the terminal CR of a CRLF source
 line is not such a guard. This does not disable promotion in another paragraph.
 If task mapping fails, the fallback restores the legacy task classification and
 list marker as well as the legacy runs, rather than trimming a newly inferred task.
+
+The authorized new hard-break path uses the local `inline_hardbreak` package,
+which preserves the pinned MoonMarkdown inline source except for two emphasis
+flanking-whitespace conditions (LF/CR cannot open/close emphasis). Legacy and
+protected paths still use the original dependency. See the local package README
+for license, exact upstream source hash, patch scope, and removal criteria.
+
+Known pre-existing emphasis grouping difference: for `*A  \n*B*`, the base
+MoonMarkdown parser emits `A *B` on one line; the scoped patch preserves that
+literal/format grouping while emitting `A` / `*B` on two lines. The fixed
+upstream emits `*A` / `B`. The browser oracle records this three-way result
+separately and does not count it as upstream parity. Replacing the parser's
+greedy delimiter matching with a full delimiter-stack implementation is outside
+this bounded patch; the two whitespace corrections do not claim to resolve it.

@@ -324,12 +324,12 @@ test "task offset independent old and new partition property" {
 }
 
 ///|
-test "atomic task fallback restores legacy classification and marker" {
+test "changed emphasis grouping does not create a new task classification" {
   for (source, marker) in [("- **[x] A  \n  **B", "• "), ("1. **[x] A  \n   **B", "1. ")] {
     match md_parse(source).blocks[0] {
       MdListItem(_, actual_marker, runs) => {
         assert_eq(actual_marker, marker)
-        assert_eq(md_runs_text(runs), "*[x] A *B")
+        assert_eq(md_runs_text(runs), "*[x] A\n*B")
       }
       _ => fail("expected list item")
     }
@@ -354,4 +354,35 @@ test "bare CR is legacy scoped while LF and CRLF paragraph promotion remains iso
   // Even a later LF in the same mixed-newline paragraph keeps legacy behavior.
   let texts = review_paragraph_texts(md_parse("A  \rB  \nC").blocks)
   assert_eq(texts[0], "A   B C")
+}
+
+///|
+test "split unchecked marker reaches legacy classification before new prefix check" {
+  for (source, marker) in [("- [  \n  ] item", ""), ("1. [  \n   ] item", ""), ("- [  \r\n  ] item", "")] {
+    match md_parse(source).blocks[0] {
+      MdListItem(_, actual_marker, runs) => {
+        assert_eq(actual_marker, marker)
+        assert_eq(md_runs_text(runs), "item")
+      }
+      _ => fail("expected list item")
+    }
+  }
+}
+
+///|
+test "authorized hardbreak respects emphasis delimiter whitespace" {
+  for newline in ["\n", "\r\n"] {
+    let plain = md_parse("*A  " + newline + "*B")
+    assert_eq(review_paragraph_texts(plain.blocks)[0], "*A\n*B")
+    match plain.blocks[0] {
+      MdParagraph(runs) => for run in runs { assert_false(run.style.italic) }
+      _ => fail("expected paragraph")
+    }
+    let emphasized = md_parse("*A  " + newline + "*B*")
+    assert_eq(review_paragraph_texts(emphasized.blocks)[0], "A\n*B")
+    match emphasized.blocks[0] {
+      MdParagraph(runs) => for run in runs { assert_true(run.style.italic) }
+      _ => fail("expected paragraph")
+    }
+  }
 }
