@@ -38,6 +38,11 @@
 
 ### Fixed
 
+- DXF polyface meshes now draw edges from signed face indices instead of
+  connecting face-record coordinates to the origin. Triangles, quads and hidden
+  edges preserve their topology; invalid indices and nonfinite vertices are skipped.
+  Ordinary polylines and separate DXF appearance gaps are unchanged.
+
 - ASCII DXF string tags now remove the CRLF line terminator without trimming
   meaningful spaces, and decode single-pass `\U+XXXX` / `\u+XXXX` Unicode escapes.
   Malformed escapes remain literal; isolated surrogate escapes become U+FFFD.
