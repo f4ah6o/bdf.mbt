@@ -88,6 +88,13 @@ fn pptx_emit_special_shape_fill(
       )
       return
     }
+    for key in ["fgClr", "bgClr"] {
+      let node = pptx_child(Some(fill), key)
+      if node is Some(_) && pptx_solid_color(node, ctx.theme) is None {
+        ctx.warn_once("shape-pattern-color", "PPTX pattern fill omitted: unsupported explicit color")
+        return
+      }
+    }
     let fg = pptx_pattern_color(
       pptx_child(Some(fill), "fgClr"),
       ctx.theme,
@@ -113,7 +120,7 @@ fn pptx_emit_special_shape_fill(
       match n {
         Some(value) =>
           for key in ["l", "t", "r", "b"] {
-            if pptx_attribute(value.element, key, "0") != "0" {
+            if (@string.parse_double(pptx_attribute(value.element, key, "0")) catch { _ => 1.0 }) != 0.0 {
               clipped = true
             }
           }

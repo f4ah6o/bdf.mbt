@@ -18,7 +18,7 @@ The checker is not a second DrawingML pattern preset. The default dot tile is 8Ã
 
 Supported shapes are rect, roundRect and ellipse. Supported patterns are explicit `pct5` and omitted `prst`. Supported image fills are internally related PNG/JPEG resources with unmodified stretch. Shape rotation uses a saved local transform. Image clipping and pattern paint are scoped by Save/Restore.
 
-Other direct presets/geometries, flipped shapes, image tiles, nonzero source/destination crop, image effects, `rotWithShape="0"/"false"`, missing/external relationships and unsupported image formats are omitted with a warning. There is no silent solid-color substitute. Inherited/theme-defined pattern or image fills are not added by this correction. This is not all-pattern, all-PPTX or PDF-pattern parity.
+Other direct presets/geometries, flipped shapes, image tiles, nonzero source/destination crop, image effects, `rotWithShape="0"/"false"`, missing/external relationships and unsupported image formats are omitted with a warning. Explicit pattern colors must resolve through the supported sRGB/scheme resolver; unsupported explicit color forms (including preset colors) warn and omit the pattern rather than defaulting to black/white. Defaults apply only to absent color elements. Equivalent numeric zero crop spellings are accepted; malformed or nonzero crops remain omitted. Original unknown/custom geometry is excluded before the ordinary rectangle fallback. There is no silent solid-color substitute. Inherited/theme-defined pattern or image fills are not added by this correction. This is not all-pattern, all-PPTX or PDF-pattern parity.
 
 ## Reproduction
 

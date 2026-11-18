@@ -181,3 +181,28 @@ test "PPTX non-rotating stretch fill warns rather than rotating the image" {
     )
   }
 }
+
+///|
+test "PPTX equivalent zero crop spellings retain stretch fills" {
+  for zero in ["0", "+0", "-0", "000"] {
+    let result = pptx_fill_test_image(
+      "<a:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"img\"/><a:srcRect l=\"" + zero + "\"/><a:stretch><a:fillRect r=\"" + zero + "\"/></a:stretch></a:blipFill>",
+      "../media/pattern.png", @raster.encode_png(1, 1, b"\x28\x50\xa0\xff"),
+    )
+    assert_true(pptx_figure_body_commands(result).any(fn(c) { c is @render.Image(_, _, _, _, _) }))
+  }
+}
+
+///|
+test "PPTX explicit unsupported pattern colors and original geometry are omitted" {
+  for (color, geometry) in [("<a:fgClr><a:prstClr val=\"red\"/></a:fgClr>", "rect"), ("<a:bgClr><a:prstClr val=\"red\"/></a:bgClr>", "rect"), ("", "unknownPreset")] {
+    let result = convert(pptx_test_deck(pptx_test_slide_prefix + pptx_fill_test_shape("<a:pattFill>" + color + "</a:pattFill>", geometry~) + pptx_test_slide_suffix, []))
+    let commands = pptx_figure_body_commands(result)
+    assert_true(!commands.any(fn(c) { c is @render.FillPaint(_) }))
+    assert_true(result.warnings.any(fn(s) { s.contains("unsupported explicit color") || s.contains("unsupported shape geometry") }))
+  }
+  let shape = pptx_fill_test_shape("<a:pattFill/>", geometry="rect").replace(old="<a:prstGeom prst=\"rect\"/>", new="<a:custGeom/>")
+  let result = convert(pptx_test_deck(pptx_test_slide_prefix + shape + pptx_test_slide_suffix, []))
+  assert_true(!pptx_figure_body_commands(result).any(fn(c) { c is @render.FillPaint(_) }))
+  assert_true(result.warnings.any(fn(s) { s.contains("unsupported shape geometry") }))
+}

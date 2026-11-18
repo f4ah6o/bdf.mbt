@@ -338,6 +338,7 @@ fn pptx_emit_shapes(
       }
       None => ()
     }
+    let special_fill_geometry = geometry_name
     let geometry = match custom_geom {
       Some(node) =>
         match pptx_custom_geometry(node, draw_width, draw_height) {
@@ -400,7 +401,7 @@ fn pptx_emit_shapes(
           ctx.warn_once("shape-fill-flip", "PPTX pattern/image fills are omitted on flipped shapes")
         } else {
           pptx_emit_special_shape_fill(
-            ctx, part, object, fill, geometry_name, preset_geom,
+            ctx, part, object, fill, special_fill_geometry, preset_geom,
             shape_x, shape_y, draw_width, draw_height,
             path_rotation, path_center_x, path_center_y,
           )
