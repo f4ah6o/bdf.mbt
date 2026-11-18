@@ -369,7 +369,14 @@ fn read_tags(data : Bytes) -> Array[DxfTag] raise {
   let mut index = 0
   while index + 1 < lines.length() {
     let code_text = dxf_trim(lines[index])
-    let value = lines[index + 1]
+    let raw_value = lines[index + 1]
+    // LF split retains the CR half of CRLF. Remove exactly that suffix,
+    // never trim meaningful leading/trailing spaces or embedded CR.
+    let value = if raw_value.has_suffix("\r") {
+      raw_value[:raw_value.length() - 1]
+    } else {
+      raw_value
+    }
     index += 2
     if code_text == "" {
       continue
@@ -385,7 +392,9 @@ fn read_tags(data : Bytes) -> Array[DxfTag] raise {
       }
     }
     let kind = dxf_type(code)
-    let tag = if kind == 0 || kind == 6 {
+    let tag = if kind == 0 {
+      { code, s: dxf_unescape_unicode(value.to_owned()), f: 0.0 }
+    } else if kind == 6 {
       { code, s: value.to_owned(), f: 0.0 }
     } else {
       let number = dxf_number(value)
