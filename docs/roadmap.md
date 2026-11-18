@@ -352,6 +352,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261113-shared-text-baseline` | — | open |
 | Follow-up | `20261113-upstream-performance-comparison` | — | open |
 | Follow-up | `20261116-html-reader-extraction` | — | done |
+| Follow-up | `20261118-site-benchmark-bdfmbt` | — | open |
 
 ## Risks
 

@@ -3,8 +3,8 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-17
-Branch: feat/20261109-image-barcode-rowenc
+Updated: 2026-11-18
+Branch: feat/20261118-barcode-upce-msi
 
 ## 概要
 
@@ -35,7 +35,7 @@ QR（`moon-qrcode` で既に実装済み）。
 - [ ] `image/barcode` が各形式の BDF Path / Object を返す
 - [x] `image/rowenc` が行をエンコードする
 - [ ] `form/pdfme` が新しい `image/barcode` を使う
-- [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
+- [x] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
 ## テスト計画
 
@@ -137,3 +137,13 @@ QR（`moon-qrcode` で既に実装済み）。
 - 固定 BDF upstream `a5e4d7a6` の `Kinds` に Code 93 はなく、今回の追加は既存 PDFMe 形式を共通 API に拡張したもの。上流 Code 93 実装の移植完了とは主張しない。
 - 既存 PDFMe の長入力 K=20 は標準 K=15 に対する未修正の互換性不具合として残る。本変更は既存利用者の出力を維持するため修正しない。標準への切替は別途互換性方針を決めて対応する。
 - BDF 全体 SHA-256 は変更前 `b43db35e` で7入力（短文・小文字・14/15文字・26文字・記号・空）から採取し、`form/pdfme/code93_compat_wbtest.mbt` に固定。変更後の値から期待値を作り直していない。
+
+
+## 2026-11-18 UPC-E / MSI 共有 API スライス
+
+- UPC-E のNS0/1、6桁body・7桁NS+body・検証済み8桁、全展開分岐、check計算/検証を追加。text/MARKは8桁へ正規化する。quiet既定は左9/右7、`no_text=false` は既存EAN/UPCのM PLUS数字アウトライン描画を再利用する。独立した上流UPC-E可読数字レイアウトを移植したとの主張ではない。
+- MSIは非空ASCII数字の **checksum無し** 方式のみ追加。Mod10/11等は未対応で、非空levelを指定したMARKの再生成は拒否する。MAX_TEXT8192、quiet、Path/Object/MARK往復と不正描画時の無変更を検証。
+- 固定bwip-js4.7.0/BWIPPの独立418module rows（UPC-E400/MSI18）に一致。入力の6桁adapter、末尾空白・空MSIの拒否というoracleとの差を [再現手順](../../compat/barcode/upce-msi/README.md) に明記。固定BDF上流にUPC-E/MSIは無いため、移植完了ではなく既存PDFMe形式への共有API拡張。
+- PDFMeは全modulesが同じ場合のみ共通化。NS1の正規check入力、MSI0–7には実共有例がある。NS0、指定check不正、MSI8/9は旧経路を維持。変更前base `287ae8b5` で15 BDF SHA256を採取して固定し、変更後期待値の再作成はしていない。
+- 未解決の既存PDFMe互換性バグ：UPC-EはNS0のparity逆転・指定check未検証、MSI8/9は誤pattern。旧出力を保持しただけで正しいと扱わない。既存Code93 K20同様、修正には別途互換性方針が必要。ITF/NW7の比率・guard差などを含む全共通化は未完了のため、本issueはopenを維持する。
+- 固定実装 `29eef1c5` のscoped3targetは各502/502 PASS（既存Code93/basic/full-ASCIIを含む）。固定29eef1c5で全repositoryのcheck/test/buildを3target一度ずつ実行し、9コマンド成功。test件数はJS7686、wasm-gc7598、native7596（すべて成功）。配布・ブラウザー・npmリリースの全ゲートは今回未実施。独立受入でも3target各502、418oracle rowsと旧15hashを照合した。
