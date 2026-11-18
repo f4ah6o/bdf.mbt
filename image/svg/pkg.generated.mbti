@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub const MAX_SVG_INPUT_BYTES : Int32 = 8_388_608
+
 pub fn identity() -> Matrix
 
 pub fn parse_color(String, current~ : Color) -> Color?
@@ -20,7 +22,12 @@ pub fn parse_numbers(String) -> Array[Double]
 
 pub fn parse_transform(String) -> Matrix
 
+pub fn parse_tree(Bytes, max_depth? : Int32, max_nodes? : Int32) -> SvgTree raise SvgTreeError
+
 // Errors
+pub suberror SvgTreeError {
+  SvgTreeInvalid(String)
+}
 
 // Types and methods
 #derive(Eq, @debug.Debug)
@@ -41,6 +48,20 @@ pub(all) struct Matrix {
   f : Double
 }
 pub fn Matrix::mul(Self, Self) -> Self
+
+pub(all) struct SvgNode {
+  name : String
+  attributes : Map[String, String]
+  children : Array[Int32]
+  parent : Int32?
+  text : String
+}
+
+pub(all) struct SvgTree {
+  nodes : Array[SvgNode]
+  ids : Map[String, Int32]
+  warnings : Array[String]
+}
 
 // Type aliases
 

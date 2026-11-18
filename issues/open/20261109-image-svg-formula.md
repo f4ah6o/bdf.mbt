@@ -67,3 +67,12 @@ SVG のラスタライズは `convert/image` の既存デコーダと責務が�
 encoding、壊れた文書の回復、および `image/formula` は未実装。既存の受け入れ
 条件は未達であり、この Issue は open のままとする。構文詳細と比較方法は
 `image/svg/README.md` を参照。
+
+## 2026-11-18 SVG tree reader の限定移植
+
+UTF-8・整形式 XML を基本とする bounded tree、namespace local name と属性、
+最初の ID、対象要素の text / CDATA、入力・深さ・ノード上限と警告を追加。
+DOCTYPE を parser に渡す前に拒否し、外部 entity と network fetch は行わない。
+不正 XML・text 上限・encoding・HTML 回復は上流と異なる限定仕様として
+`image/svg/README.md` に記録する。stylesheet selector/cascade、描画、formula、
+DTD・HTML entity と非 UTF-8 対応は未完了。受け入れ条件は未達、open を維持。
