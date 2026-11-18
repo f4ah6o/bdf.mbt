@@ -96,7 +96,7 @@ Determine expected pages from genuine DocuWorks, not from the candidate being
 measured. A manifest's source URL and license notes are audit records, **not** a
 permission grant or proof of origin. Review them before downloading or using data.
 No corpus document has been added with this increment. The existing issue
-`issues/open/20261109-xdw-corpus-parity.md` identifies upstream corpus candidates
+`issues/done/20261109-xdw-corpus-parity.md` identifies upstream corpus candidates
 and a public sample; the upstream manifest's license does not automatically
 license the documents.
 Pin input hashes and the upstream corpus revision; report unavailable sources.

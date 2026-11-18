@@ -1,0 +1,68 @@
+///|
+/// Fixed upstream fontdb.IsCJK ranges, used only for source soft breaks.
+/// Do not classify all non-ASCII characters as East Asian.
+fn md_soft_break_cjk(ch : Char) -> Bool {
+  let c = ch.to_int()
+  (c >= 0x1100 && c <= 0x11FF) ||
+  (c >= 0x2E80 && c <= 0x2FDF) ||
+  (c >= 0x2FF0 && c <= 0x303F) ||
+  (c >= 0x3040 && c <= 0x33FF) ||
+  (c >= 0x3400 && c <= 0x4DBF) ||
+  (c >= 0x4E00 && c <= 0x9FFF) ||
+  (c >= 0xA960 && c <= 0xA97F) ||
+  (c >= 0xAC00 && c <= 0xD7FF) ||
+  (c >= 0xF900 && c <= 0xFAFF) ||
+  (c >= 0xFE30 && c <= 0xFE4F) ||
+  (c >= 0xFF00 && c <= 0xFFEF) ||
+  (c >= 0x20000 && c <= 0x3FFFF)
+}
+
+///|
+/// Resolve after inline traversal so emphasis/link boundaries cannot hide the
+/// neighbouring characters. Only marked source breaks are candidates: literal
+/// spaces, hard breaks, and code-span text are not reinterpreted.
+fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
+  let out : Array[MdRun] = []
+  for index, run in runs {
+    let mut omit = false
+    if run.soft_break && index > 0 && index + 1 < runs.length() {
+      let previous = runs[index - 1]
+      let next = runs[index + 1]
+      if previous.image is None && next.image is None {
+        let before = previous.text.to_array()
+        let after = next.text.to_array()
+        omit = !before.is_empty() && !after.is_empty() &&
+          md_soft_break_cjk(before[before.length() - 1]) &&
+          md_soft_break_cjk(after[0])
+      }
+    }
+    if !omit {
+      match run.image {
+        Some(image) => md_push_image(out, image, run.style, run.link)
+        None => md_push_run(out, run.text, run.style, run.link)
+      }
+    }
+  }
+  out
+}
+
+///|
+/// The existing block reader trims paragraph lines. Preserve its one-space
+/// boundary when the source explicitly ends a line with spaces/tabs, rather
+/// than turning that explicit whitespace into an elidable source-only break.
+/// This does not implement the parser's separate two-space hard-break gap.
+fn md_join_paragraph_lines(lines : Array[String]) -> String {
+  let out = StringBuilder()
+  for index, line in lines {
+    if index > 0 {
+      let previous = lines[index - 1]
+      out.write_string(if previous.has_suffix(" ") || previous.has_suffix("\t") {
+        " "
+      } else {
+        "\n"
+      })
+    }
+    out.write_string(line.trim().to_string())
+  }
+  out.to_string()
+}

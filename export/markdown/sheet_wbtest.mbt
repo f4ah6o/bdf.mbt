@@ -1,5 +1,8 @@
 ///|
-fn markdown_sheet_fixture(reference~ : Bool = false) -> Bytes raise {
+fn markdown_sheet_fixture(
+  reference~ : Bool = false,
+  complete_label~ : String? = None,
+) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let first = @core.ObjectBuilder::new()
   let font = first.add_font({
@@ -29,6 +32,9 @@ fn markdown_sheet_fixture(reference~ : Bool = false) -> Bytes raise {
   second.mark(@core.MARK_CELL, "B1 col")
   second.fill_text("Site", 10.0F, 20.0F, 30.0F)
   second.mark(@core.MARK_CELL, "B2")
+  if complete_label is Some(value) {
+    second.cell_value(value)
+  }
   second.fill_text("docs", 10.0F, 50.0F, 30.0F)
   second.link(10.0F, 40.0F, 30.0F, 20.0F, "https://example.com/")
   second.mark(@core.MARK_CELL, "B3")
@@ -175,4 +181,30 @@ test "markdown sheet without tile structure retains its text index" {
   let result = write_bytes(writer.write_single(), MarkdownOptions::new())
   assert_eq(result.markdown, "plain index\n")
   assert_eq(result.warnings, [])
+}
+
+///|
+test "markdown sheet complete matching label retains hyperlink" {
+  let legacy = write_bytes(markdown_sheet_fixture(), MarkdownOptions::new())
+  let complete = write_bytes(
+    markdown_sheet_fixture(complete_label=Some("docs")),
+    MarkdownOptions::new(),
+  )
+  assert_eq(complete.markdown, legacy.markdown)
+  assert_true(complete.markdown.contains("[docs](https://example.com/)"))
+}
+
+///|
+test "markdown sheet differing complete label cannot be replaced by hyperlink" {
+  let complete = write_bytes(
+    markdown_sheet_fixture(complete_label=Some("docs\ncomplete <value>")),
+    MarkdownOptions::new(),
+  )
+  assert_false(complete.markdown.contains("[docs](https://example.com/)"))
+  assert_true(complete.markdown.contains("docs<br>complete \\<value\\>"))
+  let empty = write_bytes(
+    markdown_sheet_fixture(complete_label=Some("")),
+    MarkdownOptions::new(),
+  )
+  assert_false(empty.markdown.contains("docs"))
 }

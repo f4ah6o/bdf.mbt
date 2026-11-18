@@ -1,0 +1,19 @@
+name: xdw-upstream-corpus-local
+# Explicit local job, never a hosted workflow or genuine DocuWorks fidelity gate.
+on:
+  push:
+    branches-ignore: ['**']
+jobs:
+  default-six:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ../..
+    steps:
+      - name: verify synthetic corpus comparison contracts
+        run: node --test compat/xdw-corpus/compare.test.mjs
+      - name: compare six pinned documents with approved upstream CLI
+        run: node compat/xdw/verify.mjs
+        # Requires prepared _scratch/xdw-corpus/documents and XDW_UPSTREAM_CLI.
+        # Missing sources/build prerequisites are errors, not skipped passes.
