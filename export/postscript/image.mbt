@@ -108,12 +108,6 @@ fn PsImage::draw(
   if sw == 0 || sh == 0 || w == 0 || h == 0 {
     return ""
   }
-  // Canvas drawImage negative extents grow backwards without mirroring pixels.
-  // Normalize source and destination independently before mapping the crop.
-  let (sx, sw) = if sw < 0 { (sx + sw, -sw) } else { (sx, sw) }
-  let (sy, sh) = if sh < 0 { (sy + sh, -sh) } else { (sy, sh) }
-  let (x, w) = if w < 0 { (x + w, -w) } else { (x, w) }
-  let (y, h) = if h < 0 { (y + h, -h) } else { (y, h) }
   let iw = self.width.to_double()
   let ih = self.height.to_double()
   let mx = iw * w / sw

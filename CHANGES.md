@@ -4,10 +4,9 @@
 
 ### Fixed
 
-- PostScript clips opaque groups to their transformed bounds, preserves image
-  pixel order for negative source/destination sizes, and excludes omitted-only
-  text from written-font counts. Group and negative-image behavior deliberately
-  follows BDF/Canvas rather than the pinned Go exporter's signed/unclipped path.
+- PostScript excludes omitted-only text from written-font counts. Opaque group
+  bounds and negative image extents retain pinned Go behavior, with known Canvas
+  differences documented and protected by compatibility regressions.
 
 
 ### Added

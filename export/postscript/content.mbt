@@ -555,7 +555,6 @@ fn PsWriter::object(
         let parent = self.gs
         groups.push((0, { ..parent, }, stack.length()))
         self.emit("q [] 0 d 0 J 0 j 10 M\n")
-        self.emit(ps_group_clip(parent.matrix, x, y, w, h))
         self.gs = {
           ..PsState::new(),
           matrix: parent.matrix,
@@ -622,38 +621,3 @@ fn PsWriter::object(
   self.active.remove(hash)
 }
 
-///|
-// The temporary group surface is an axis-aligned rectangle in transformed
-// page space, not the rotated local rectangle. Restore the CTM without
-// grestore, which would discard the newly established clipping path.
-fn ps_group_clip(
-  m : @render.Matrix,
-  x : Double,
-  y : Double,
-  w : Double,
-  h : Double,
-) -> String raise {
-  let xs : Array[Double] = []
-  let ys : Array[Double] = []
-  for (px, py) in [(x, y), (x + w, y), (x, y + h), (x + w, y + h)] {
-    xs.push(m.0 * px + m.2 * py + m.4)
-    ys.push(m.1 * px + m.3 * py + m.5)
-  }
-  let mut x0 = xs[0]
-  let mut x1 = xs[0]
-  let mut y0 = ys[0]
-  let mut y1 = ys[0]
-  for v in xs {
-    x0 = x0.min(v)
-    x1 = x1.max(v)
-  }
-  for v in ys {
-    y0 = y0.min(v)
-    y1 = y1.max(v)
-  }
-  "matrix currentmatrix [" +
-  ps_numbers([m.0, m.1, m.2, m.3, m.4, m.5]) +
-  "] matrix invertmatrix concat n " +
-  ps_numbers([x0, y0, x1 - x0, y1 - y0]) +
-  " re W n setmatrix\n"
-}
