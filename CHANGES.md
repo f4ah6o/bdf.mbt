@@ -2,8 +2,19 @@
 
 ## Unreleased
 
+### Fixed
+
+- PostScript excludes omitted-only text from written-font counts. Opaque group
+  bounds and negative image extents retain pinned Go behavior, with known Canvas
+  differences documented and protected by compatibility regressions.
+
+
 ### Added
 
+- Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
+  images and embedded-font outlines. Unsupported compositing is rejected by
+  default; explicitly requested diagnostic omission returns warnings.
+  This is not full PostScript parity or raster-flattening support.
 - `conformance` exposes a pinned 248-case reference suite, typed observations,
   explicit callback I/O and a safe new-directory Node adapter with readback.
   Current-reader differences remain separate from reference expectations.

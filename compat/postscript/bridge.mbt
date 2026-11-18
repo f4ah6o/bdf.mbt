@@ -1,0 +1,35 @@
+///|
+#export_name("write_ps")
+pub fn write_ps(bytes : Bytes, omit : Bool, gray : Bool) -> Bytes {
+  let options = {
+    ..@postscript.PostScriptOptions::new(),
+    unsupported: if omit {
+      @postscript.OmitWithWarnings
+    } else {
+      @postscript.Reject
+    },
+    gray,
+  }
+  (try! @postscript.write_bytes(bytes, options~)).bytes
+}
+
+///|
+#export_name("report_ps")
+pub fn report_ps(bytes : Bytes, omit : Bool, gray : Bool) -> String {
+  let options = {
+    ..@postscript.PostScriptOptions::new(),
+    unsupported: if omit {
+      @postscript.OmitWithWarnings
+    } else {
+      @postscript.Reject
+    },
+    gray,
+  }
+  let r = try! @postscript.write_bytes(bytes, options~)
+  Json::object({
+    "pages": Json::number(r.pages.to_double()),
+    "fonts": Json::number(r.fonts.to_double()),
+    "pictures": Json::number(r.pictures.to_double()),
+    "warnings": Json::array(r.warnings.map(Json::string)),
+  }).stringify()
+}
