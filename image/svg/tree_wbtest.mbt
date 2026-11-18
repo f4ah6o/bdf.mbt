@@ -151,11 +151,47 @@ test "SVG tree bounds entity reference events before XML parsing" {
 test "SVG tree bounds shared namespace expansion before namespace reader" {
   let uri = String::from_array(Array::make(4097, 'u'))
   let input = "<svg xmlns:p=\"" + uri + "\" p:a=\"1\" p:b=\"2\"/>"
-  assert_true(try { ignore(parse_tree(@utf8.encode(input))); false } catch {
-    SvgTreeInvalid(message) => message == "svg: namespace URI exceeds length limit"
-  })
+  assert_true(
+    try {
+      ignore(parse_tree(@utf8.encode(input)))
+      false
+    } catch {
+      SvgTreeInvalid(message) =>
+        message == "svg: namespace URI exceeds length limit"
+    },
+  )
   let allowed = String::from_array(Array::make(4096, 'u'))
-  let doc = parse_tree(@utf8.encode("<svg xmlns:p=\"" + allowed + "\" p:a=\"1\" p:b=\"2\"/>"))
+  let doc = parse_tree(
+    @utf8.encode("<svg xmlns:p=\"" + allowed + "\" p:a=\"1\" p:b=\"2\"/>"),
+  )
   assert_eq(doc.nodes[0].attributes.get("a"), Some("1"))
   assert_eq(doc.nodes[0].attributes.get("b"), Some("2"))
+}
+
+///|
+test "SVG namespace preflight stops at reachable depth and element limits" {
+  let uri = String::from_array(Array::make(4097, 'u'))
+  let unreachable = "<g xmlns:p=\"" + uri + "\"/>"
+  // Main reads the boundary g event, then stops before the oversized namespace.
+  let depth = parse_tree(
+    @utf8.encode("<svg><g>" + unreachable + "</g></svg>"),
+    max_depth=1,
+  )
+  assert_eq(depth.nodes.length(), 1)
+  assert_eq(depth.warnings.length(), 1)
+  let nodes = parse_tree(
+    @utf8.encode("<svg><g>" + unreachable + "</g></svg>"),
+    max_nodes=1,
+  )
+  assert_eq(nodes.nodes.length(), 1)
+  assert_eq(nodes.warnings.length(), 1)
+  let many = StringBuilder()
+  many.write_string("<svg>")
+  for _ in 0..<4096 {
+    many.write_string("<g>")
+  }
+  many.write_string(unreachable)
+  let bounded = parse_tree(@utf8.encode(many.to_string()))
+  assert_eq(bounded.nodes.length(), 256)
+  assert_eq(bounded.warnings.length(), 1)
 }
