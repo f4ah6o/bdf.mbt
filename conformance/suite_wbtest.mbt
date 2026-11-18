@@ -167,3 +167,21 @@ test "caller expected cases cannot overwrite reference or mask mismatches" {
     },
   )
 }
+
+///|
+test "manifest requires explicit cases array before reading inputs" {
+  for suffix in ["", ",\"cases\":null", ",\"cases\":{}", ",\"cases\":0"] {
+    let mut calls = 0
+    let rejected = try {
+      ignore(read_from(fn(_) {
+        calls += 1
+        @utf8.encode("{\"format\":\"bdf-conformance/1\",\"bdf\":1,\"opset\":1,\"generator\":\"test\"" + suffix + "}")
+      }))
+      false
+    } catch { _ => true }
+    assert_true(rejected)
+    assert_eq(calls, 1)
+  }
+  let empty = read_from(fn(_) { test_manifest("[]") })
+  assert_eq(empty.cases().length(), 0)
+}
