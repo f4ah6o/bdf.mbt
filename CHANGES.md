@@ -4,6 +4,9 @@
 
 ### Added
 
+- Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
+  basic Code 93 and PDFMe compatibility behavior are unchanged.
+
 - PDF export decodes bounded noninterlaced 8-bit RGB, Gray, RGBA, GrayAlpha
   and indexed PNG parts, preserving straight alpha with PDF soft masks.
   Unsupported image variants and color metadata emit explicit warnings.
