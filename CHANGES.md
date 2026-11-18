@@ -8,6 +8,11 @@
   pie charts. Supported worksheet charts use BDF child objects instead of SVG;
   unsupported features retain their previous format-specific paths.
 
+- `conformance` exposes a pinned 248-case reference suite, typed observations,
+  explicit callback I/O and a safe new-directory Node adapter with readback.
+  Current-reader differences remain separate from reference expectations.
+  `fixture.demo()` builds a licensed-font slide/flow/sheet demonstration document.
+
 - Shared barcode APIs add validated UPC-E and no-checksum MSI symbols, paths, objects and BARCODE marks. PDFMe reuses only exact legacy module matches; existing incompatible legacy outputs remain unchanged. ([issue](issues/open/20261109-image-barcode-rowenc.md))
 
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
