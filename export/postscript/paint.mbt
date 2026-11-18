@@ -4,7 +4,7 @@ fn ps_color_values(color : Int32, gray : Bool) -> String raise {
   let g = ((color >> 16) & 255).to_double() / 255
   let b = ((color >> 8) & 255).to_double() / 255
   if gray {
-    ps_num(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    ps_num(0.299 * r + 0.587 * g + 0.114 * b)
   } else {
     ps_numbers([r, g, b])
   }

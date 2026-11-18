@@ -69,7 +69,7 @@ fn ps_num(value : Double) -> String raise {
   if value.is_nan() || value.is_inf() || value.abs() > 1.0e12 {
     raise Invalid("nonfinite or oversized numeric operand")
   }
-  if value.abs() < 0.000000001 {
+  if value == 0 {
     "0"
   } else {
     value.to_string()

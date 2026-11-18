@@ -362,3 +362,18 @@ test "PS image y-down pixel matrix and crop closure" {
   assert_true(text.has_suffix(">\nQ\n"))
   assert_eq(image.draw(0, 0, 0, 2, 10, 20, 30, 40, false), "")
 }
+
+///|
+test "PS tiny nonzero matrix coefficients survive serialization" {
+  assert_true(ps_num(1.0e-10) != "0")
+  let matrix = ps_mul((1, 0, 0, 1, 0, 0), (1.0e-10, 0, 0, 1, 0, 0))
+  assert_true(!ps_matrix(matrix).has_prefix("0 "))
+  assert_eq(ps_num(-0.0), "0")
+}
+
+///|
+test "PS grayscale follows fixed PostScript luma rather than RGB luminance" {
+  assert_eq(ps_color_values(0xff0000ffU.reinterpret_as_int(), true), "0.299")
+  assert_eq(ps_color_values(0x00ff00ff, true), "0.587")
+  assert_eq(ps_color_values(0x0000ffff, true), "0.114")
+}

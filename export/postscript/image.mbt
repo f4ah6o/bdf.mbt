@@ -33,7 +33,7 @@ fn ps_image(
         let g = p.samples[i * 3 + 1].to_double()
         let b = p.samples[i * 3 + 2].to_double()
         out.write_byte(
-          (0.2126 * r + 0.7152 * g + 0.0722 * b).round().to_int().to_byte(),
+          (0.299 * r + 0.587 * g + 0.114 * b).round().to_int().to_byte(),
         )
       }
       return {
