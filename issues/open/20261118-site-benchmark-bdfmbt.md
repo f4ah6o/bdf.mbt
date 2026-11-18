@@ -45,7 +45,7 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 ### 計測対象と比較条件
 
 - **同条件グループ（この環境・変換のみ・同一入力・新規プロセス）**: `soffice --headless --convert-to pdf`、`bdf generate`（`-thumbnail` なし）、`bdfbench convert`（native）。入力は basic 3 件（`upstream.json` の `inputs[].sha256` と一致を確認して記録）と、こちらで生成する合成 2 件（全系統で同じバイト列）。
-- **上流グループ**: upstream.json の公開値をそのまま出す参照カード（変換＋サムネイル、Apple M3）。bdf.mbt 系の行は入れない。
+- **上流グループ**: upstream.json の公開値を改変せず出す参照カード（変換＋サムネイル、Apple M3）。bdf.mbt 系の行は入れない。上流内の系列間にも入力同一性の条件を適用する。大容量2入力は Go 再測定時に再生成された記録があり LibreOffice 入力とのハッシュ一致が未確認なので、別々の非比較参照値として表示し、共通尺度の棒・倍率・ハイライトから除外する。入力ハッシュ・処理範囲・環境が確認できた場合のみ比較対象へ入れる。
 - **ブラウザグループ**: `benchmark.mjs` 既存ハーネス（Chromium タブ）で JS・wasm-gc の変換時間。環境が違うため同条件グループの棒とは別カード。
 - **エネルギー**: `bdfmbt-power.json` があるときだけ、同じ Mac・同じサンプラーで測った workflow の行を出す（J/文書は絶対量だが、環境は method 注記で開示）。
 
@@ -55,8 +55,9 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
   - JS（変換 Worker）: `converter.convert` は `reply.result` で resolve する（`browser/converter_client.mbt`）。resolve して `result.bdf`（BDF bytes）を得れば成功、reject は失敗。外側の `ok` は戻り値に現れない。
   - wasm-gc: `bdf_wasm_convert` 系が `{ok:true, bdf}` を返し、base64 decode で BDF bytes を得る。`ok===false`・parse 失敗は失敗。
   - `bdfbench`・`bdf`: 終了コード 0 かつ出力 BDF が 1 バイト以上。
-  - `soffice`: 終了コード 0 かつ PDF が 1 バイト以上書き出される（上流 `benchmark-memory.py` と同じ）。
+  - `soffice`: round ごとに一意の専用 UserInstallation profile と新規出力ディレクトリを使い、既存 LibreOffice プロセスへの委譲・既存 PDF 再利用を防ぐ。終了コード 0 と非空 PDF は一次条件のみ。計測区間外で PDF リーダにより読み戻し、fixture 別の期待ページ数とページ別代表内容を確認し、欠落・壊れた PDF・途中までの PDF は failures に記録して中央値から除外する。profile/output の準備は計測外、当該 subprocess と出力 bytes 取得までを計測対象とする。
 - 非空・構造正当だけでは入力全体の処理完了を保証しない。`convert/pptx/convert.mbt` はスライド出力が空でも 1 ページの BDF を生成するため、計測区間の外で BDF の読み戻し検証を行う。リポジトリの BDF リーダ（viewer が使う decode 経路）で `views[].pages` の総ページ数を数え、fixture ごとの代表コンテンツ（シート名・スライド本文の期待文字列など、`bdf_wasm_search_text` 相当の全文検索で確認）を検証する。不一致・parse 失敗・検証エラーはその測定値を捨て、failures に記録して棒の数値行を出さない。
+- XLSX は総ページ数でシート完全性を代用しない。grid view と print view を区別し、fixture に定義した各 worksheet の ID/名前を grid view の対応関係で一意に確認する。各シートごとに生成最終行の固有値などの期待内容を検証し、同じシートの print view が不足シートを埋め合わせないようにする。欠落・重複・途中で切れたシートは集計対象外とする。
 - 期待値は fixture 定義で明示する。生成 2 件は構成から既知（many-slides → 100 ページ、many-sheets → 4 シート／該当ページ数）。basic 3 件は検証済みの値を fixture 定義に固定し、上流 `bdf` バイナリがある環境では同入力の出力ページ数と突き合わせる。
 - median は読み戻し検証に合格した測定だけで取り、合格数が 3 未満なら行を出さず失敗リストに残す。
 - 入力ごとの sha256 を記録し、basic 3 件は upstream.json の記載値と一致することを検証する。合成 2 件は全系統で変換できることを試験で確かめる。
@@ -98,11 +99,14 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 - [ ] `npm run bench:site -- --check` が従来どおり JSON を変更せず終了する。
 - [ ] `site/check-links.mjs`・`site/test.mjs`・`.github/local/validate-roadmap.mjs` が通る。
 
+- [ ] LibreOffice の専用 profile・新規出力、計測外 PDF 読み戻し検証と途中 PDF の除外が実装される。上流再生成入力の未確認系列は比較・ハイライトに使わない。XLSX はシート ID とシート別末尾内容を確認する。
+
 ## テスト計画
 
 - `moon build --target native cmd/bdfbench` の後、`bdfbench convert` を手動実行して BDF が書き出されることを確認。
 - `node site/benchmark-fixtures.mjs` で生成した 2 ファイルを全経路で変換できることを確認。
 - BDF 読み戻しの試験: 期待ページ数に満たない出力（`convert/pptx` の空ページフォールバックで出る 1 ページの BDF を模した結果）を与え、数値行が出ず failures に残ることを確認。
+- 負例: PDF の欠落/途中出力/既存出力、XLSX の欠落シート/末尾切断/同シート print view 重複、上流ハッシュ未確認値を与え、集計・比較・ハイライトから除外されることを確認。専用 profile/output が round 間で重複しないことも検証する。
 - GNU/BSD `time` のサンプル出力で RSS・CPU・経過時間のパース試験（単位と失敗時の明示エラー）。
 - `npm run bench:site`（ブラウザ部）と process 計測を実行し、`bdfmbt.json` の内容を確認。
 - `npm run build:site` → `node site/check-links.mjs` → `node site/test.mjs` でベンチ節の 4 状態を含めて確認。
