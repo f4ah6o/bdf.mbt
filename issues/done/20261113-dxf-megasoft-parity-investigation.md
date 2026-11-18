@@ -1,6 +1,6 @@
 # MEGASOFT DXF サンプルの upstream 表示差と日本語文字化けを調査する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-13
 Updated: 2026-11-18
@@ -53,11 +53,11 @@ MEGASOFT の 2D / 3D DXF サンプルについて、固定した shibukawa/bdf �
 
 ## 受け入れ条件
 
-- [ ] 両サンプルの固定 upstream / bdf.mbt 比較結果を、使用 commit と表示条件付きで記録する。
-- [ ] 2D のデコード後文字列と描画グリフを分離し、文字化け原因と最小再現ケースを確定する。
-- [ ] AutoCAD.DXF の差を独立に分類し、2D の原因を推測で流用しない。
-- [ ] 未再現・対象外・差なしの項目も記録し、根拠に基づく修正 issue を作成する。
-- [ ] 原本や許諾不明の派生画像を公開リポジトリに含めない。
+- [x] 両サンプルの固定 upstream / bdf.mbt 比較結果を、使用 commit と表示条件付きで記録する。
+- [x] 2D のデコード後文字列と描画グリフを分離し、文字化け原因と最小再現ケースを確定する。
+- [x] AutoCAD.DXF の差を独立に分類し、2D の原因を推測で流用しない。
+- [x] 未再現・対象外・差なしの項目も記録し、根拠に基づく修正 issue を作成する。
+- [x] 原本や許諾不明の派生画像を公開リポジトリに含めない。
 
 ## テスト計画
 
@@ -77,6 +77,7 @@ MEGASOFT の 2D / 3D DXF サンプルについて、固定した shibukawa/bdf �
 ## 注記
 
 本 issue は調査登録であり、表示改善完了を意味しない。実装 issue 作成時に利用者向け変更履歴を改めて判断する。
+- 2026-11-18: 原調査5条件を独立受入で確認。配布provenanceの限界と未検証を明記し、修正は3後続open issueへ分離。
 
 ## 実装進捗（2026-11-13）
 
@@ -106,8 +107,9 @@ Validation: DXF JS tests pass (9/9), including existing binary-DXF regression. I
 
 対象はmain `9be8469b6a30eb50d5054f41d159a9031834a61f`。両原本のbytes/SHA256は冒頭表と完全一致。
 比較上流は既存の `@bdfkit/convert-all` 0.2.1 WASM、SHA256 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`。
-固定source `a5e4d7a` の新規buildではなく、配布WASMとsource commitの対応は未検証。
-候補commitと上流binary version/hashは固定したが、原受け入れ条件の上流使用commitをまだ確定できないため、本issueはopenを維持する。
+公式npm registryのexact0.2.1 metadataはgitHead `4f9af52dca60be1eb0daade39f7dc41d6a1fe431` を示す。
+lockfile integrity、既存cache tarballの公式SHA512/SHA1、tarball内WASMと実行binaryのbyte一致を照合した。
+これは配布者provenanceによるsource revisionの紐付けであり、`a5e4d7a`との同一性やsourceからの再現buildを証明するものではない。
 比較方法と自作7fixtureは [再現手順](../../compat/dxf/investigation/README.md) に保存した。
 
 ### 表示条件と文字層の分離
@@ -138,11 +140,15 @@ font原本、サンプル、派生PNG/BDF/JSONはGitに含めない。
 
 ### 残件と検証範囲
 
-- [文字tag CRLF/Unicode解釈](20261118-dxf-string-tag-decoding.md)。
-- [polyface索引/bounds/辺](20261118-dxf-polyface-indexed-geometry.md)。
-- [DXF appearance/style/size/ACI/POINT](20261118-dxf-appearance-parity.md)。共有fontsetの変更は既存fontset issueと調整する。
+- [文字tag CRLF/Unicode解釈](../open/20261118-dxf-string-tag-decoding.md)。
+- [polyface索引/bounds/辺](../open/20261118-dxf-polyface-indexed-geometry.md)。
+- [DXF appearance/style/size/ACI/POINT](../open/20261118-dxf-appearance-parity.md)。共有fontsetの変更は既存fontset issueと調整する。
 
 JS DXF scoped12/12 PASS、browser/native_converter_worker JS build成功。実原本2件と自作7件の比較は完走。
 今回の調査ではruntime変更、全体テスト、native/wasm再実行、実AutoCADアプリ比較、全font/全viewport再現は行っていない。
 原本/画像再配布許諾は未確認であり非公開のまま保持する。
-差の分類と後続issue分割まで進めたが、上流binary/source commit対応が未検証なので調査完了とはしない。後続修正やDXF全面parityも未完了。
+差の分類と後続issue分割まで進め、上流binary/source commitは配布者provenanceの範囲で確認した。後続修正やDXF全面parityは未完了。
+
+独立受入は原5条件、実画像、固定fontと配布provenanceの鎖を確認した。
+原調査は完了とし、修正自体は上記3後続issueに残す。
+比較runnerは既知の認可済み2原本と自作fixture専用であり、外部timeoutが必須。任意入力へのmemory/output安全性を保証しない。

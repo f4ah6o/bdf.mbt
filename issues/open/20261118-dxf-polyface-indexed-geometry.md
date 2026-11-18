@@ -12,7 +12,7 @@ polyface face-index recordを通常頂点として描画する誤線を、一般
 
 ## 背景
 
-[MEGASOFT調査](20261113-dxf-megasoft-parity-investigation.md) のmain `9be8469b` と固定npm0.2.1 WASM比較で分離した。
+[MEGASOFT調査](../done/20261113-dxf-megasoft-parity-investigation.md) のmain `9be8469b` と固定npm0.2.1 WASM比較で分離した。
 原本の派生物でない [自作fixture](../../compat/dxf/investigation/README.md) を利用する。
 
 ## 問題

@@ -342,7 +342,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-selection-clipboard-api` | — | done |
 | Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
-| Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | open |
+| Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | done |
 | Follow-up | `20261113-bdf-cli-moonx` | — | open |
 | Follow-up | `20261113-p0-conversion-contract-v1-1` | — | open |
 | Follow-up | `20261113-shared-text-baseline` | — | open |

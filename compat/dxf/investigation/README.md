@@ -22,7 +22,10 @@ outputs. The harness never downloads source documents.
 
 The upstream is lockfile-pinned `@bdfkit/convert-all` 0.2.1, converter.wasm SHA256
 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`.
-This is a fixed released binary, not a newly built proof of source commit parity.
+Official npm metadata declares gitHead `4f9af52dca60be1eb0daade39f7dc41d6a1fe431`.
+The lockfile integrity, cached distribution tarball SHA512/SHA1 and its enclosed
+WASM bytes were checked against that metadata and the executed binary. This is
+publisher provenance, not a newly reproduced source build; do not label it a5e4d7a.
 Both conversions use default DXF options and the same `@bdfkit/render` 0.2.1
 PageRenderer, scale 1, deviceScaleFactor 1, a 1400×1200 browser viewport, and a
 white initial canvas. The converter's own full-page fill can cover that white.
@@ -58,3 +61,12 @@ uncertainties. These files intentionally do not change DXF runtime behavior.
 Fixture files are byte-exact CP932/CRLF probes and use local `.gitattributes`
 `-text -diff`; review the UTF-8 generator for their content. Regeneration must
 preserve every fixture SHA256, especially the deliberate CRLF terminators.
+
+## Execution boundary
+
+This diagnostic runner is only for the two known authorized local samples and
+the small generated fixtures, not arbitrary untrusted DXF. An external timeout
+is mandatory. The 16-input, 16 MiB-input and 4096-pixel-page checks are not a
+memory/output safety guarantee: the file is read before its size check, complete
+objects and JSON/BDF copies are retained, and page.evaluate has no internal
+deadline. Do not expose the loopback server or use this as a production service.
