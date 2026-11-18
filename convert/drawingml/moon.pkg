@@ -1,4 +1,6 @@
 import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/encoding/parquet",
   "moonbitlang/core/string",
   "moonbitlang/core/math",
 }

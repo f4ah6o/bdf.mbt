@@ -1,10 +1,33 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "f4ah6o/bdf/convert/drawingml"
 
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/encoding/parquet",
+}
+
 // Values
+pub fn chart_attr(ChartNode?, String, String) -> String
+
+pub fn chart_child(ChartNode?, String) -> ChartNode?
+
+pub fn chart_content(ChartNode?) -> String
+
+pub fn chart_numbers(ChartNode?) -> (Array[Double], String) raise
+
+pub fn chart_path(ChartNode?, Array[String]) -> ChartNode?
+
+pub fn chart_strings(ChartNode?) -> Array[String] raise
+
 pub fn flow(TextBody, Array[TextRect]) -> (Array[Array[TextLine]], Bool)
 
 pub fn layout(TextBody, TextRect) -> (Array[TextLine], Bool)
+
+pub fn parse_chart(ChartNode) -> ChartModel? raise
+
+pub fn render_chart(ChartModel, @core.ObjectBuilder, Double, Double, Double, Double, ChartRenderOptions) -> Unit raise
+
+pub fn store_chart_table(@core.DocumentWriter, @parquet.Table, String, String, String, Int32) -> Unit raise
 
 pub fn text_width(String, Double) -> Double
 
@@ -16,6 +39,86 @@ pub suberror DrawingmlError {
 }
 
 // Types and methods
+pub(all) struct ChartModel {
+  root : ChartNode
+  chart : ChartNode
+  plot_area : ChartNode
+  plots : Array[ChartPlot]
+  base : ChartNode?
+  warnings : Array[String]
+}
+pub fn ChartModel::describe(Self, Bool) -> String raise
+pub fn ChartModel::table(Self) -> @parquet.Table?
+pub fn ChartModel::title(Self) -> String raise
+
+pub(all) struct ChartNode {
+  name : String
+  attrs : Map[String, String]
+  text : String
+  children : Array[ChartNode]
+}
+pub fn ChartNode::attr(Self, String, default? : String) -> String
+pub fn ChartNode::child(Self, String) -> Self?
+pub fn ChartNode::children_named(Self, String) -> Array[Self]
+pub fn ChartNode::content(Self) -> String
+
+pub(all) struct ChartPlot {
+  kind : String
+  horizontal : Bool
+  grouping : String
+  vary : Bool
+  series : Array[ChartSeries]
+  gap : Double
+  overlap : Double
+  hole : Double
+  first_ang : Double
+  d_lbls : ChartNode?
+  markers : Bool
+  node : ChartNode
+}
+
+pub(all) struct ChartRenderOptions {
+  theme : Map[String, UInt32]
+  default_family : String
+  measure : (ChartTextStyle, String) -> Double
+  ascent : (ChartTextStyle) -> Double
+  descent : (ChartTextStyle) -> Double
+  label : (@core.ObjectBuilder, ChartTextStyle, String, Double, Double, String, String) -> Unit raise
+  figure : Bool
+  table_id : String
+}
+
+type ChartRenderer
+
+pub(all) struct ChartSeries {
+  idx : Int32
+  name : String
+  cats : Array[String]
+  vals : Array[Double]
+  sp_pr : ChartNode?
+  d_pts : Map[Int32, ChartNode]
+  marker : ChartNode?
+  d_lbls : ChartNode?
+  format : String
+}
+
+pub(all) struct ChartTextStyle {
+  family : String
+  size : Double
+  weight : Int32
+  italic : Bool
+  color : UInt32
+  spacing : Double
+}
+
+type CrAxis
+
+type CrLegend
+
+type CrLine
+
+type CrPath
+
 pub(all) struct TextBody {
   paragraphs : Array[TextParagraph]
 }

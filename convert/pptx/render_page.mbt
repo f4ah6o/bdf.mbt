@@ -152,18 +152,21 @@ fn pptx_emit_shapes(
         draw_width,
         draw_height,
       ) {
-        pptx_emit_chart(
-          shape,
-          ctx.pptx_package,
-          part,
-          object,
-          shape_x,
-          shape_y,
-          draw_width,
-          draw_height,
-          ctx.theme,
-          ctx.theme_fonts,
-        )
+        if !pptx_emit_shared_chart(ctx, shape, part, object, shape_x, shape_y,
+          draw_width, draw_height, figure) {
+          pptx_emit_chart(
+            shape,
+            ctx.pptx_package,
+            part,
+            object,
+            shape_x,
+            shape_y,
+            draw_width,
+            draw_height,
+            ctx.theme,
+            ctx.theme_fonts,
+          )
+        }
       }
       pptx_end_figure(object, figure)
       continue

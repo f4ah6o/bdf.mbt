@@ -1,0 +1,310 @@
+///|
+fn cr_test_node(
+  name : String,
+  value : String,
+  children : Array[ChartNode],
+) -> ChartNode {
+  {
+    name,
+    attrs: if value == "" {
+      Map([])
+    } else {
+      Map([("val", value)])
+    },
+    text: "",
+    children,
+  }
+}
+
+///|
+fn cr_test_model(
+  kind : String,
+  horizontal : Bool,
+  grouping : String,
+) -> ChartModel {
+  let empty = cr_test_node("", "", [])
+  let series : ChartSeries = {
+    idx: 0,
+    name: "Sales",
+    cats: ["A", "B"],
+    vals: [-2, 4],
+    sp_pr: None,
+    d_pts: Map([]),
+    marker: None,
+    d_lbls: None,
+    format: "",
+  }
+  let plot : ChartPlot = {
+    kind,
+    horizontal,
+    grouping,
+    vary: false,
+    series: [series],
+    gap: 150,
+    overlap: if grouping == "stacked" {
+      100
+    } else {
+      0
+    },
+    hole: 0,
+    first_ang: 0,
+    d_lbls: None,
+    markers: kind == "line",
+    node: empty,
+  }
+  let val_axis = cr_test_node("valAx", "", [
+    cr_test_node("majorGridlines", "", []),
+  ])
+  let pa = cr_test_node("plotArea", "", [
+    val_axis,
+    cr_test_node("catAx", "", []),
+  ])
+  let chart = cr_test_node("chart", "", [
+    cr_test_node("autoTitleDeleted", "1", []),
+    pa,
+  ])
+  {
+    root: cr_test_node("chartSpace", "", [chart]),
+    chart,
+    plot_area: pa,
+    plots: [plot],
+    base: None,
+    warnings: [],
+  }
+}
+
+///|
+fn cr_test_options(
+  labels : Array[(String, Double, Double, String, String)],
+) -> ChartRenderOptions {
+  {
+    theme: Map([]),
+    default_family: "Arial",
+    measure: (style, text) => text_width(text, style.size),
+    ascent: _ => 0.8,
+    descent: _ => 0.2,
+    label: (_obj, _style, text, x, y, ha, va) => {
+      labels.push((text, x, y, ha, va))
+    },
+    figure: false,
+    table_id: "chart-1",
+  }
+}
+
+///|
+test "shared chart bar line pie emit native BDF paths and labels" {
+  for kind in ["bar", "line", "pie"] {
+    let model = cr_test_model(kind, false, "clustered")
+    let labels = []
+    let obj = @core.ObjectBuilder::new()
+    render_chart(model, obj, 10, 20, 300, 200, cr_test_options(labels))
+    let decoded = @core.decode_object_with_paths(obj.encode())
+    assert_true(decoded.paths.length() > 0)
+    if kind != "pie" {
+      assert_true(labels.any(label => label.0 == "A"))
+      assert_true(labels.any(label => label.0 == "B"))
+      assert_true(labels.any(label => label.0 == "0"))
+    }
+    for entry in decoded.paths {
+      if entry is @core.Inline(path) {
+        for number in path.coordinates {
+          assert_false(number.is_nan() || number.is_inf())
+        }
+      }
+    }
+  }
+}
+
+///|
+test "shared chart nice axis finite and malformed custom units bounded" {
+  let axis = cr_axis(-2, 4, None, 10)
+  assert_eq(axis.lo, -3)
+  assert_eq(axis.hi, 5)
+  assert_eq(axis.step, 1)
+  assert_eq(axis.ticks().length(), 9)
+  let node = cr_test_node("valAx", "", [
+    cr_test_node("majorUnit", "0.00000001", []),
+  ])
+  let bounded = cr_axis(0, 100, Some(node), 6)
+  assert_true(bounded.ticks().length() <= 11)
+  let reverse = cr_test_node("valAx", "", [
+    cr_test_node("scaling", "", [
+      cr_test_node("min", "0", []),
+      cr_test_node("max", "10", []),
+      cr_test_node("orientation", "maxMin", []),
+    ]),
+  ])
+  assert_eq(cr_axis(1, 9, Some(reverse), 5).pos(0), 1)
+}
+
+///|
+test "shared chart negative bars and horizontal categories retain positive rectangles" {
+  for horizontal in [false, true] {
+    let obj = @core.ObjectBuilder::new()
+    let labels = []
+    render_chart(
+      cr_test_model("bar", horizontal, "stacked"),
+      obj,
+      0,
+      0,
+      300,
+      200,
+      cr_test_options(labels),
+    )
+    let decoded = @core.decode_object_with_paths(obj.encode())
+    let mut bars = 0
+    for entry in decoded.paths {
+      if entry is @core.Inline(path) && path.verbs == b"\x05" {
+        assert_true(path.coordinates[2] > 0)
+        assert_true(path.coordinates[3] > 0)
+        bars += 1
+      }
+    }
+    assert_eq(bars, 2)
+    let a = labels.filter(label => label.0 == "A")[0]
+    let b = labels.filter(label => label.0 == "B")[0]
+    if horizontal {
+      assert_true(a.2 > b.2)
+    } else {
+      assert_true(a.1 < b.1)
+    }
+  }
+}
+
+///|
+test "shared chart labels use bounded numeric formats and explicit style" {
+  assert_eq(chart_render_number(0.25, "0%"), "25%")
+  assert_eq(chart_render_number(-1234.5, "$#,##0.00"), "$-1,234.50")
+  assert_eq(chart_render_number(2, "0.00"), "2.00")
+  assert_eq(chart_render_number(0, "General"), "0")
+  let model = cr_test_model("line", false, "standard")
+  let renderer = {
+    model,
+    obj: @core.ObjectBuilder::new(),
+    opt: cr_test_options([]),
+    w: 300,
+    h: 200,
+  }
+  assert_eq(renderer.auto_color(0), 0x4472c4ffU)
+  assert_eq(renderer.auto_color(6), cr_lum(0x4472c4ffU, 0.6, 0))
+  let none = cr_test_node("spPr", "", [cr_test_node("noFill", "", [])])
+  assert_eq(renderer.fill(Some(none), Some(0xff0000ffU)), None)
+}
+
+///|
+test "shared chart rejects invalid ranges and nonfinite output before BDF serialization" {
+  let base = cr_test_model("bar", false, "clustered")
+  for pair in [("10", "5"), ("10", "10"), ("0", "1e-320")] {
+    let axis = cr_test_node("valAx", "", [
+      cr_test_node("scaling", "", [
+        cr_test_node("min", pair.0, []),
+        cr_test_node("max", pair.1, []),
+      ]),
+    ])
+    let pa = cr_test_node("plotArea", "", [axis])
+    let model : ChartModel = { ..base, plot_area: pa, }
+    let rejected = try {
+      render_chart(
+        model,
+        @core.ObjectBuilder::new(),
+        0,
+        0,
+        300,
+        200,
+        cr_test_options([]),
+      )
+      false
+    } catch {
+      DrawingmlInvalid(_) => true
+      _ => false
+    }
+    assert_true(rejected)
+  }
+  let path = CrPath::new()
+  path.move(0.0 / 0.0, 0)
+  let rejected = try {
+    ignore(path.add(@core.ObjectBuilder::new()))
+    false
+  } catch {
+    DrawingmlInvalid(_) => true
+    _ => false
+  }
+  assert_true(rejected)
+}
+
+///|
+test "shared chart simple rich title preserves upstream insets and rejects wrapping" {
+  let base = cr_test_model("bar", false, "clustered")
+  let text : ChartNode = {
+    name: "t",
+    attrs: Map([]),
+    text: "Units",
+    children: [],
+  }
+  let rich = cr_test_node("rich", "", [
+    cr_test_node("bodyPr", "", []),
+    cr_test_node("p", "", [
+      cr_test_node("pPr", "", [cr_test_node("defRPr", "", [])]),
+      cr_test_node("r", "", [text]),
+    ]),
+  ])
+  let title = cr_test_node("title", "", [cr_test_node("tx", "", [rich])])
+  let chart = cr_test_node("chart", "", [title, base.plot_area])
+  let model : ChartModel = {
+    ..base,
+    chart,
+    root: cr_test_node("chartSpace", "", [chart]),
+  }
+  let labels = []
+  render_chart(
+    model,
+    @core.ObjectBuilder::new(),
+    0,
+    0,
+    300,
+    200,
+    cr_test_options(labels),
+  )
+  let emitted = labels.filter(label => label.0 == "Units")[0]
+  assert_eq(emitted.1, 150)
+  assert_eq(emitted.2, 10.6)
+  assert_eq(emitted.3, "c")
+  assert_eq(emitted.4, "t")
+  let rejected = try {
+    render_chart(
+      model,
+      @core.ObjectBuilder::new(),
+      0,
+      0,
+      20,
+      200,
+      cr_test_options([]),
+    )
+    false
+  } catch {
+    DrawingmlInvalid(_) => true
+    _ => false
+  }
+  assert_true(rejected)
+}
+
+///|
+test "shared chart sparse line properties do not invent black bar borders" {
+  let model = cr_test_model("bar", false, "clustered")
+  let renderer = {
+    model,
+    obj: @core.ObjectBuilder::new(),
+    opt: cr_test_options([]),
+    w: 300,
+    h: 200,
+  }
+  let sparse = cr_test_node("ln", "", [cr_test_node("prstDash", "dash", [])])
+  let sp = cr_test_node("spPr", "", [sparse])
+  let series : ChartSeries = { ..model.plots[0].series[0], sp_pr: Some(sp), }
+  assert_true(renderer.series_line(model.plots[0], series, -1) is None)
+  let line_plot : ChartPlot = { ..model.plots[0], kind: "line", }
+  let line = renderer.series_line(line_plot, series, -1).unwrap()
+  assert_eq(line.width, 2.25)
+  assert_eq(line.color, renderer.auto_color(0))
+  assert_eq(line.dash.length(), 0)
+}

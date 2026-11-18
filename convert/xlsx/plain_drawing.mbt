@@ -143,6 +143,7 @@ struct XlsxPlainDrawing {
   adjustments : Array[Int64?]
   extra_adjustments : Array[Map[String, Int64]]
   texts : Array[Array[@sheet.GridShapeTextLine]]
+  chart_parts : Map[Int32, String]
 }
 
 ///|
@@ -173,6 +174,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     adjustments: [],
     extra_adjustments: [],
     texts: [],
+    chart_parts: Map([]),
   }
   for child in root.children {
     if child.name == "oneCellAnchor" || child.name == "twoCellAnchor" ||
@@ -672,17 +674,46 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   }
   let width = if width <= 0.0 { 340.0 } else { width }
   let height = if height <= 0.0 { 198.0 } else { height }
-  let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
+  let shared = self.xlsx_shared_chart_model(target) catch { _ => None }
+  let image = if shared is Some(_) {
+    drawing.chart_parts[drawing.pictures.length()] = target
+    b""
+  } else {
+    let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
+    @utf8.encode(svg)
+  }
   drawing.pictures.push({
-    kind, from_row, from_column, to_row, to_column,
-    from_x_offset, from_y_offset, to_x_offset, to_y_offset,
-    x, y, width, height, description: "Chart",
-    image: @utf8.encode(svg), alpha: None,
-    fill_left: 0.0, fill_top: 0.0, fill_right: 0.0, fill_bottom: 0.0,
-    crop_left: 0.0, crop_top: 0.0, crop_right: 0.0, crop_bottom: 0.0,
-    image_width: width, image_height: height,
-    flip_horizontal: false, flip_vertical: false, rotation: 0,
-    frame_width: 0.0, frame_height: 0.0,
+    kind,
+    from_row,
+    from_column,
+    to_row,
+    to_column,
+    from_x_offset,
+    from_y_offset,
+    to_x_offset,
+    to_y_offset,
+    x,
+    y,
+    width,
+    height,
+    description: if shared is Some(_) { "" } else { "Chart" },
+    image,
+    alpha: None,
+    fill_left: 0.0,
+    fill_top: 0.0,
+    fill_right: 0.0,
+    fill_bottom: 0.0,
+    crop_left: 0.0,
+    crop_top: 0.0,
+    crop_right: 0.0,
+    crop_bottom: 0.0,
+    image_width: width,
+    image_height: height,
+    flip_horizontal: false,
+    flip_vertical: false,
+    rotation: 0,
+    frame_width: 0.0,
+    frame_height: 0.0,
   })
   drawing.hidden.push(false)
   drawing.fills.push(None)
@@ -692,7 +723,13 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   drawing.geometries.push("rect")
   drawing.adjustments.push(None)
   drawing.extra_adjustments.push(Map([]))
-  drawing.texts.push(self.xlsx_chart_labels(target))
+  drawing.texts.push(
+    if shared is Some(_) {
+      []
+    } else {
+      self.xlsx_chart_labels(target)
+    },
+  )
 }
 
 ///|

@@ -1,0 +1,6 @@
+import {
+  "f4ah6o/bdf/convert/pptx",
+  "f4ah6o/bdf/convert/xlsx",
+}
+supported_targets = "js"
+pkgtype(kind: "foreign_library")

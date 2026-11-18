@@ -1,4 +1,5 @@
 import {
+  "f4ah6o/bdf/convert/drawingml" @drawingml,
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/render",
   "f4ah6o/bdf/convert",

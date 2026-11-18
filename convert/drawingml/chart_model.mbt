@@ -1,0 +1,636 @@
+// Adapted from bdf-go a5e4d7a6 DrawingML chart.go (MIT).
+// Copyright and permission notice: ../../compat/shared_chart/UPSTREAM-LICENSE.
+// Fixed shibukawa/bdf a5e4d7a6 drawingml/chart.go (MIT).
+
+///|
+pub(all) struct ChartNode {
+  name : String
+  attrs : Map[String, String]
+  text : String
+  children : Array[ChartNode]
+}
+
+///|
+pub fn ChartNode::child(self : ChartNode, name : String) -> ChartNode? {
+  for child in self.children {
+    if child.name == name {
+      return Some(child)
+    }
+  }
+  None
+}
+
+///|
+pub fn ChartNode::attr(
+  self : ChartNode,
+  name : String,
+  default~ : String = "",
+) -> String {
+  self.attrs.get(name).unwrap_or(default)
+}
+
+///|
+pub fn ChartNode::content(self : ChartNode) -> String {
+  let out = StringBuilder()
+  out.write_string(self.text)
+  for child in self.children {
+    out.write_string(child.content())
+  }
+  out.to_string()
+}
+
+///|
+pub fn ChartNode::children_named(
+  self : ChartNode,
+  name : String,
+) -> Array[ChartNode] {
+  self.children.filter(child => child.name == name)
+}
+
+///|
+pub fn chart_child(node : ChartNode?, name : String) -> ChartNode? {
+  match node {
+    Some(n) => n.child(name)
+    None => None
+  }
+}
+
+///|
+pub fn chart_attr(node : ChartNode?, name : String, default : String) -> String {
+  match node {
+    Some(n) => n.attr(name, default~)
+    None => default
+  }
+}
+
+///|
+pub fn chart_path(node : ChartNode?, path : Array[String]) -> ChartNode? {
+  let mut out = node
+  for name in path {
+    out = chart_child(out, name)
+  }
+  out
+}
+
+///|
+pub fn chart_content(node : ChartNode?) -> String {
+  match node {
+    Some(n) => n.content()
+    None => ""
+  }
+}
+
+///|
+pub(all) struct ChartSeries {
+  idx : Int32
+  name : String
+  cats : Array[String]
+  vals : Array[Double]
+  sp_pr : ChartNode?
+  d_pts : Map[Int32, ChartNode]
+  marker : ChartNode?
+  d_lbls : ChartNode?
+  format : String
+}
+
+///|
+pub(all) struct ChartPlot {
+  kind : String
+  horizontal : Bool
+  grouping : String
+  vary : Bool
+  series : Array[ChartSeries]
+  gap : Double
+  overlap : Double
+  hole : Double
+  first_ang : Double
+  d_lbls : ChartNode?
+  markers : Bool
+  node : ChartNode
+}
+
+///|
+pub(all) struct ChartModel {
+  root : ChartNode
+  chart : ChartNode
+  plot_area : ChartNode
+  plots : Array[ChartPlot]
+  base : ChartNode?
+  warnings : Array[String]
+}
+
+///|
+pub(all) struct ChartTextStyle {
+  family : String
+  size : Double
+  weight : Int32
+  italic : Bool
+  color : UInt32
+  spacing : Double
+}
+
+///|
+pub(all) struct ChartRenderOptions {
+  theme : Map[String, UInt32]
+  default_family : String
+  measure : (ChartTextStyle, String) -> Double
+  ascent : (ChartTextStyle) -> Double
+  descent : (ChartTextStyle) -> Double
+  label : (
+    @core.ObjectBuilder,
+    ChartTextStyle,
+    String,
+    Double,
+    Double,
+    String,
+    String,
+  ) -> Unit raise
+  figure : Bool
+  table_id : String
+}
+
+///|
+fn chart_int(node : ChartNode?, key : String, default : Int32) -> Int32 {
+  @string.parse_int(chart_attr(node, key, "")) catch {
+    _ => default
+  }
+}
+
+///|
+fn chart_double(node : ChartNode?, key : String, default : Double) -> Double {
+  let value = @string.parse_double(chart_attr(node, key, "")) catch {
+    _ => default
+  }
+  if value.is_nan() || value.is_inf() {
+    default
+  } else {
+    value
+  }
+}
+
+///|
+fn chart_count(cache : ChartNode) -> Int32 raise {
+  let mut count = chart_int(cache.child("ptCount"), "val", 0)
+  for pt in cache.children_named("pt") {
+    let index = chart_int(Some(pt), "idx", 0)
+    if index >= 1048576 {
+      count = 1048576
+    } else if index >= 0 {
+      count = count.max(index + 1)
+    }
+  }
+  count.max(0).min(1048576)
+}
+
+///|
+pub fn chart_strings(node : ChartNode?) -> Array[String] raise {
+  guard node is Some(node) else { return [] }
+  if node.child("v") is Some(v) {
+    return [v.content()]
+  }
+  let mut cache : ChartNode? = None
+  for name in ["strRef", "numRef", "multiLvlStrRef", "strLit", "numLit"] {
+    if node.child(name) is Some(ref) {
+      cache = Some(ref)
+      if ref.child("strCache") is Some(c) {
+        cache = Some(c)
+      } else if ref.child("numCache") is Some(c) {
+        cache = Some(c)
+      } else if ref.child("multiLvlStrCache") is Some(c) {
+        cache = c.child("lvl")
+      }
+      break
+    }
+  }
+  guard cache is Some(cache) else { return [] }
+  let out = Array::make(chart_count(cache), "")
+  for pt in cache.children_named("pt") {
+    let i = chart_int(Some(pt), "idx", -1)
+    if i >= 0 && i < out.length() {
+      out[i] = chart_content(pt.child("v"))
+    }
+  }
+  out
+}
+
+///|
+pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
+  let cache = match chart_child(node, "numRef") {
+    Some(ref) => ref.child("numCache")
+    None => chart_child(node, "numLit")
+  }
+  guard cache is Some(cache) else { return ([], "") }
+  let out = Array::make(chart_count(cache), 0.0 / 0.0)
+  for pt in cache.children_named("pt") {
+    let i = chart_int(Some(pt), "idx", -1)
+    if i >= 0 && i < out.length() {
+      out[i] = @string.parse_double(
+        chart_content(pt.child("v")).trim().to_owned(),
+      ) catch {
+        _ => 0.0 / 0.0
+      }
+      if !out[i].is_nan() && (out[i].is_inf() || out[i].abs() > 1000000000000.0) {
+        raise DrawingmlInvalid("chart numeric value bound")
+      }
+    }
+  }
+  (out, chart_content(cache.child("formatCode")))
+}
+
+///|
+pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
+  let pending : Array[(ChartNode, Int32)] = [(root, 0)]
+  let mut nodes = 0
+  let mut text_bytes = 0
+  while !pending.is_empty() {
+    let (node, depth) = pending.pop().unwrap()
+    nodes += 1
+    text_bytes += node.text.length()
+    if nodes > 100000 || depth > 128 || text_bytes > 4194304 {
+      raise DrawingmlInvalid("chart XML tree budget")
+    }
+    if ["gradFill", "blipFill", "pattFill", "effectDag"].contains(node.name) ||
+      (node.name == "effectLst" && !node.children.is_empty()) {
+      return None // Unsupported semantics retain the caller's existing route.
+    }
+    if node.name == "rich" && !chart_simple_rich(node) {
+      return None
+    }
+    for child in node.children {
+      pending.push((child, depth + 1))
+    }
+  }
+  guard root.child("chart") is Some(chart) else { return None }
+  guard chart.child("plotArea") is Some(plot_area) else { return None }
+  let plots : Array[ChartPlot] = []
+  let mut nseries = 0
+  let mut total_points = 0
+  for node in plot_area.children {
+    if !node.name.has_suffix("Chart") {
+      continue
+    }
+    let kind = match node.name {
+      "barChart" => "bar"
+      "lineChart" => "line"
+      "pieChart" => "pie"
+      _ => return None // Whole chart stays on existing caller legacy route.
+    }
+    if plots.length() >= 16 {
+      raise DrawingmlInvalid("chart plot limit")
+    }
+    let grouping = chart_attr(
+      node.child("grouping"),
+      "val",
+      if kind == "line" {
+        "standard"
+      } else {
+        "clustered"
+      },
+    )
+    let series : Array[ChartSeries] = []
+    for sn in node.children_named("ser") {
+      if nseries >= 256 {
+        raise DrawingmlInvalid("chart series limit")
+      }
+      let idx = chart_int(sn.child("idx"), "val", nseries)
+      nseries += 1
+      let cats = chart_strings(sn.child("cat"))
+      let (vals, format) = chart_numbers(sn.child("val"))
+      if cats.length() + vals.length() > 1048576 - total_points {
+        raise DrawingmlInvalid("chart aggregate points limit")
+      }
+      total_points += cats.length() + vals.length()
+      let d_pts : Map[Int32, ChartNode] = Map([])
+      for pt in sn.children_named("dPt") {
+        if pt.child("spPr") is Some(sp) {
+          d_pts[chart_int(pt.child("idx"), "val", -1)] = sp
+        }
+      }
+      series.push({
+        idx,
+        name: chart_strings(sn.child("tx")).join(" "),
+        cats,
+        vals,
+        format,
+        sp_pr: sn.child("spPr"),
+        d_pts,
+        marker: sn.child("marker"),
+        d_lbls: sn.child("dLbls"),
+      })
+    }
+    plots.push({
+      kind,
+      horizontal: kind == "bar" &&
+      chart_attr(node.child("barDir"), "val", "col") == "bar",
+      grouping,
+      vary: chart_attr(node.child("varyColors"), "val", "0") != "0",
+      series,
+      gap: chart_double(node.child("gapWidth"), "val", 150),
+      overlap: chart_double(
+        node.child("overlap"),
+        "val",
+        if grouping == "stacked" || grouping == "percentStacked" {
+          100
+        } else {
+          0
+        },
+      ),
+      hole: 0,
+      first_ang: chart_double(node.child("firstSliceAng"), "val", 0),
+      d_lbls: node.child("dLbls"),
+      markers: kind == "line" &&
+      chart_attr(node.child("marker"), "val", "1") != "0",
+      node,
+    })
+  }
+  if plots.is_empty() {
+    return None
+  }
+  Some({
+    root,
+    chart,
+    plot_area,
+    plots,
+    base: chart_path(Some(root), ["txPr", "p", "pPr", "defRPr"]),
+    warnings: [],
+  })
+}
+
+///|
+pub fn ChartModel::title(self : ChartModel) -> String raise {
+  if chart_attr(self.chart.child("autoTitleDeleted"), "val", "0") == "1" {
+    return ""
+  }
+  let title = self.chart.child("title")
+  if chart_path(title, ["tx", "rich"]) is Some(rich) {
+    let lines : Array[String] = []
+    for p in rich.children_named("p") {
+      let text = StringBuilder()
+      for r in p.children_named("r") {
+        text.write_string(chart_content(r.child("t")))
+      }
+      let line = text.to_string().trim().to_owned()
+      if line != "" {
+        lines.push(line)
+      }
+    }
+    return lines.join(" ")
+  }
+  if chart_path(title, ["tx", "strRef"]) is Some(_) {
+    return chart_strings(chart_child(title, "tx")).join(" ").trim().to_owned()
+  }
+  if self.plots.length() == 1 && self.plots[0].series.length() == 1 {
+    return self.plots[0].series[0].name.trim().to_owned()
+  }
+  ""
+}
+
+///|
+fn chart_series_name(series : ChartSeries, index : Int32) -> String {
+  let name = series.name.trim().to_owned()
+  if name == "" {
+    "Series " + (index + 1).to_string()
+  } else {
+    name
+  }
+}
+
+///|
+fn chart_value(number : Double) -> @parquet.Value {
+  if number.is_nan() || number.is_inf() {
+    @parquet.Null
+  } else {
+    @parquet.NumberValue(number)
+  }
+}
+
+///|
+pub fn ChartModel::table(self : ChartModel) -> @parquet.Table? {
+  let series : Array[ChartSeries] = []
+  for plot in self.plots {
+    for se in plot.series {
+      if !se.vals.is_empty() {
+        series.push(se)
+      }
+    }
+  }
+  if series.is_empty() {
+    return None
+  }
+  let first = series[0]
+  let mut wide = first.cats.length() >= first.vals.length()
+  for se in series {
+    if se.vals.length() != first.vals.length() ||
+      se.cats.length() < se.vals.length() {
+      wide = false
+    }
+    if wide {
+      for i in 0..<se.vals.length() {
+        if se.cats[i] != first.cats[i] {
+          wide = false
+          break
+        }
+      }
+    }
+  }
+  let columns : Array[@parquet.Column] = []
+  let rows : Array[Array[@parquet.Value]] = []
+  if wide {
+    columns.push({ name: "Category", kind: @parquet.StringColumn, })
+    let names : Map[String, Bool] = { "Category": true }
+    for i, se in series {
+      let base = chart_series_name(se, i)
+      let mut name = base
+      let mut suffix = 2
+      while names.contains(name) {
+        name = base + " (" + suffix.to_string() + ")"
+        suffix += 1
+      }
+      names[name] = true
+      columns.push({ name, kind: @parquet.NumberColumn, })
+    }
+    for i in 0..<first.vals.length() {
+      let row : Array[@parquet.Value] = [@parquet.StringValue(first.cats[i])]
+      for se in series {
+        row.push(chart_value(se.vals[i]))
+      }
+      rows.push(row)
+    }
+  } else {
+    columns.push({ name: "Series", kind: @parquet.StringColumn, })
+    columns.push({ name: "Category", kind: @parquet.StringColumn, })
+    columns.push({ name: "Value", kind: @parquet.NumberColumn, })
+    for i, se in series {
+      for j, value in se.vals {
+        rows.push([
+          @parquet.StringValue(chart_series_name(se, i)),
+          @parquet.StringValue(se.cats.get(j).unwrap_or((j + 1).to_string())),
+          chart_value(value),
+        ])
+      }
+    }
+  }
+  Some({ columns, rows, })
+}
+
+///|
+pub fn ChartModel::describe(
+  self : ChartModel,
+  include_data : Bool,
+) -> String raise {
+  let first = self.plots[0]
+  let kind = match first.kind {
+    "bar" => if first.horizontal { "Bar chart" } else { "Column chart" }
+    "line" => "Line chart"
+    "pie" => "Pie chart"
+    _ => "Chart"
+  }
+  let out = StringBuilder()
+  out.write_string(kind)
+  let title = self.title()
+  if title != "" {
+    out.write_string(": " + title)
+  }
+  if !include_data {
+    return out.to_string()
+  }
+  let mut count = 0
+  for plot in self.plots {
+    for se in plot.series {
+      if count >= 8 || out.to_string().length() > 1200 {
+        out.write_string("; …")
+        return out.to_string()
+      }
+      out.write_string("; " + chart_series_name(se, count) + ": ")
+      count += 1
+      for i, value in se.vals {
+        if i >= 24 {
+          out.write_string(", …")
+          break
+        }
+        if i > 0 {
+          out.write_string(", ")
+        }
+        let cat = se.cats.get(i).unwrap_or("").trim().to_owned()
+        if cat != "" {
+          out.write_string(cat + " ")
+        }
+        out.write_string(
+          if value.is_nan() {
+            "–"
+          } else {
+            chart_render_number(value, se.format)
+          },
+        )
+      }
+    }
+  }
+  out.to_string()
+}
+
+///|
+pub fn store_chart_table(
+  writer : @core.DocumentWriter,
+  table : @parquet.Table,
+  id : String,
+  title : String,
+  view : String,
+  page : Int32,
+) -> Unit raise {
+  let part = writer.add_part("table", @parquet.encode(table))
+  let metadata : Map[String, Json] = {
+    "id": Json::string(id),
+    "part": Json::string(part),
+    "rows": Json::number(table.rows.length().to_double()),
+    "columns": Json::array(
+      table.columns.map(column => {
+        Json::object({
+          "name": Json::string(column.name),
+          "type": Json::string(
+            if column.kind == @parquet.StringColumn {
+              "string"
+            } else {
+              "number"
+            },
+          ),
+        })
+      }),
+    ),
+  }
+  if title != "" {
+    metadata["title"] = Json::string(title)
+  }
+  if view != "" {
+    metadata["view"] = Json::string(view)
+  }
+  if page > 0 {
+    metadata["page"] = Json::number(page.to_double())
+  }
+  writer.add_table(Json::object(metadata))
+}
+
+///|
+// Deliberately narrow, lossless rich-title subset; richer layout remains legacy.
+fn chart_simple_rich(node : ChartNode) -> Bool {
+  if node.children_named("p").length() != 1 {
+    return false
+  }
+  let p = node.child("p").unwrap()
+  if p.children_named("r").length() != 1 {
+    return false
+  }
+  let r = p.child("r").unwrap()
+  if r.children_named("t").length() != 1 {
+    return false
+  }
+  let pending = [node]
+  while !pending.is_empty() {
+    let n = pending.pop().unwrap()
+    if !n.attrs.is_empty() {
+      return false
+    }
+    match n.name {
+      "rich" =>
+        for c in n.children {
+          if !["bodyPr", "lstStyle", "p"].contains(c.name) {
+            return false
+          }
+        }
+      "p" =>
+        for c in n.children {
+          if !["pPr", "r", "endParaRPr"].contains(c.name) {
+            return false
+          }
+        }
+      "pPr" =>
+        for c in n.children {
+          if c.name != "defRPr" {
+            return false
+          }
+        }
+      "r" =>
+        for c in n.children {
+          if !["rPr", "t"].contains(c.name) {
+            return false
+          }
+        }
+      "t" =>
+        if n.text != n.text.trim().to_owned() ||
+          !n.children.is_empty() ||
+          n.text.contains("\n") ||
+          n.text.contains("\r") ||
+          n.text.contains("\t") {
+          return false
+        }
+      "bodyPr" | "lstStyle" | "defRPr" | "rPr" | "endParaRPr" =>
+        if !n.children.is_empty() {
+          return false
+        }
+      _ => return false
+    }
+    for child in n.children {
+      pending.push(child)
+    }
+  }
+  true
+}
