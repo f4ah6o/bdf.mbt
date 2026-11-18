@@ -133,7 +133,9 @@ and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. To
 preserve the prior join behavior, paragraphs containing a backtick or any `<`
 retain the exact old join (raw previous line ending in space/tab joins with one
 space; otherwise with a newline, including CRLF). Only ordinary paragraphs
-without either character receive the new two-space hard-break handling.
+without either character or preprocessed math/SVG receive the new two-space
+hard-break handling. Math/SVG placeholders also keep the old join because
+preprocessing can hide those source characters.
 No HTML-tag scanner or new HTML joining behavior is introduced. Angle-containing
 paragraphs are baseline-preservation cases, not new upstream-parity successes.
 Blockquote lines also retain their existing gap: `> A  \n> B` loses the
@@ -156,6 +158,6 @@ change does not claim to fix those Unicode paths or close the parent issue.
 
 For a separate old-join preservation check, build the immutable `287ae8b5`
 `native_converter_worker` under a localhost-served path and set
-`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional eight
-angle/HTML cases compare candidate text and line grouping to this baseline;
+`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional eleven
+angle/HTML/math/SVG cases compare candidate text and line grouping to this baseline;
 upstream observations are reported separately, not counted as parity passes.

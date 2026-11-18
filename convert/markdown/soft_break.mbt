@@ -51,12 +51,14 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 /// boundary when the source explicitly ends a line with spaces/tabs, rather
 /// than turning that explicit whitespace into an elidable source-only break.
 /// Two spaces are preserved for the inline collector only when the paragraph
-/// has no backticks or `<`; otherwise keep the exact old join.
+/// has no backticks, `<`, or preprocessed math/SVG; otherwise keep the old join.
 fn md_join_paragraph_lines(lines : Array[String]) -> String {
   let out = StringBuilder()
   // Do not invent a second Markdown/HTML scanner: ambiguous angle brackets
-  // and code spans retain the exact pre-feature paragraph join.
-  let conservative_join = lines.any(line => line.contains("`") || line.contains("<"))
+  // and code spans retain the exact pre-feature paragraph join. Math/SVG
+  // placeholders can hide those source characters, so keep them conservative too.
+  let conservative_join = lines.any(line => line.contains("`") || line.contains("<") ||
+    line.contains("\uE000") || line.contains("\uE002"))
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]

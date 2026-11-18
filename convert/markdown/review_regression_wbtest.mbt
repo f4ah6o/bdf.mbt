@@ -34,3 +34,15 @@ test "task marker explicit backslash remains distinct from padding" {
   let doc = @core.open_single(convert(b"- [x]\\\n  B").bdf)
   assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "• [x]B")
 }
+
+///|
+test "preprocessed math and SVG paragraphs retain legacy source boundaries" {
+  for marker in ["\uE0000\uE001", "\uE0020\uE003"] {
+    assert_eq(md_join_paragraph_lines(["A  ", "B " + marker]), "A B " + marker)
+    assert_eq(md_join_paragraph_lines(["A  \r", "B " + marker]), "A\nB " + marker)
+  }
+  for (source, expected) in [("A  \nB $x<y$", "A B x<y"), ("A  \nB $`x`$", "A B x")] {
+    let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
+    assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), expected)
+  }
+}

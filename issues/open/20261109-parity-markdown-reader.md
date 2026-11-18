@@ -81,3 +81,5 @@ Markdown の 6 ケースが pass する。
 
 - 新規の2space hard breakはbacktickも`<`も含まない通常段落に限定。独自HTML scannerは採用しない。いずれかを含む段落はraw前行のspace/tab末尾なら1space、それ以外はnewlineという旧joinを厳密維持（CRLFも旧挙動）。HTML互換性向上・補助Unicode解決は主張しない。
 - task marker直後のpadding境界修正は維持。angle/HTMLの既存差は固定base `287ae8b5` との比較に分離し、upstream parity成功には加算しない。親issueはopenのまま。
+
+- math/SVG前処理で`<`やbacktickがplaceholderへ置換される場合も旧joinを保護するため、それらplaceholderを含む段落も保守経路に限定。通常8ケースのupstream比較とは別に、math/SVGを含む11ケースで旧Workerのtext/line grouping維持を検証する。

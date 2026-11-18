@@ -69,6 +69,9 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['math-angle', 'A  \nB $x<y$'],
+        ['math-backtick', 'A  \nB $`x`$'],
+        ['inline-svg', 'A  \nB <svg width="10" height="10"><rect width="10" height="10"/></svg> C'],
         ['html-lf', 'A <wbr  \nclass="x">B'],
         ['html-crlf', 'A <wbr  \r\nclass="x">B'],
         ['html-complete', 'A <wbr>  \nB'],
