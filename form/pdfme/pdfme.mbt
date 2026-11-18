@@ -1495,10 +1495,14 @@ fn FieldPainter::draw_upce(
     return
   }
   let bits = upce_bits(value)
+  let shared = upce_msi_shared_symbol("upce", value, bits)
   let module_width = width / Float::from_double(bits.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<bits.length() {
-    if bits[i] == '1' {
+    if (match shared {
+        Some(symbol) => symbol.at(i, 0)
+        None => bits[i] == '1'
+      }) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
         y_top - height,
@@ -1547,10 +1551,14 @@ fn FieldPainter::draw_msi(
   }
   bits.write_string("1001")
   let text = bits.to_string()
+  let shared = upce_msi_shared_symbol("msi", value, text)
   let module_width = width / Float::from_double(text.length().to_double())
   self.builder.fill_color(0x000000ff)
   for i in 0..<text.length() {
-    if text[i] == '1' {
+    if (match shared {
+        Some(symbol) => symbol.at(i, 0)
+        None => text[i] == '1'
+      }) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
         y_top - height,

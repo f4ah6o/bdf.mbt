@@ -1,0 +1,640 @@
+[
+  {
+    "id": "layer-empty",
+    "kind": "single",
+    "input": "layer-empty.bin",
+    "sha256": "4f0e615f8d286854c9e6e7f4515a3a245fc2cb17af35361d9ec4a9f55fadd5d4",
+    "size": 127,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "page",
+          "kind": "fixed",
+          "pages": 1
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "layer-null",
+    "kind": "single",
+    "input": "layer-null.bin",
+    "sha256": "6a0d4c2b8f8f9d0c1a9cb0de3260f4e7e15b08148cad06fd89efa61b22b773e1",
+    "size": 131,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "page",
+          "kind": "fixed",
+          "pages": 1
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "null-part",
+    "kind": "single",
+    "input": "null-part.bin",
+    "sha256": "77f2cea35694ee1394c1a95a8346838802d52c53fefe3fa9adce2008f9d6637c",
+    "size": 56,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "00000000000000000000000000000000",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "object-exact",
+    "kind": "object",
+    "input": "object-exact.bin",
+    "sha256": "11ee9ebed1bb50a3c8dcfbb45cb4070a6aec305aa399c4f1d6cdd34fe4450bea",
+    "size": 31,
+    "expected": {
+      "decode": "ok",
+      "walk": "ok",
+      "instructions": 0
+    }
+  },
+  {
+    "id": "object-trailing",
+    "kind": "object",
+    "input": "object-trailing.bin",
+    "sha256": "28d9e09c5f5224263c9bf6eca3f96ce2c0b370b186b6a634a63876ad3305bbd3",
+    "size": 32,
+    "expected": {
+      "decode": "ok",
+      "walk": "ok",
+      "instructions": 0
+    }
+  },
+  {
+    "id": "object-truncated",
+    "kind": "object",
+    "input": "object-truncated.bin",
+    "sha256": "61d2aabcd305160411b53fb68c6e89f1438ce50952dfb62169fe726548c2d43f",
+    "size": 30,
+    "expected": {
+      "decode": "error",
+      "message": "bdf: bad varuint"
+    }
+  },
+  {
+    "id": "opset-one-complete",
+    "kind": "single",
+    "input": "opset-one-complete.bin",
+    "sha256": "b0adf09e3f19358e5c9d3c57326b3f4e58e06b676cd07dc0fab40313b9650449",
+    "size": 62,
+    "expected": {
+      "open": "ok",
+      "parts": 0
+    }
+  },
+  {
+    "id": "part-complete",
+    "kind": "single",
+    "input": "part-complete.bin",
+    "sha256": "77b0a7e23f9481949b8c5d03ebd51b35e1f5795995a4d63ef05384285507d305",
+    "size": 144,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-deflate-negative-size",
+    "kind": "single",
+    "input": "part-deflate-negative-size.bin",
+    "sha256": "b69565d01c6cebc0235debc8998768ad2205c4d76abef665b08700ba329e3d5c",
+    "size": 150,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-deflate-zero-size",
+    "kind": "single",
+    "input": "part-deflate-zero-size.bin",
+    "sha256": "853076fc7297e9b16671d82fedae52bd71c2fb8a3790e04173d093d3fe01d420",
+    "size": 149,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-missing-len",
+    "kind": "single",
+    "input": "part-missing-len.bin",
+    "sha256": "dcc753a8366116949e9e0dc910cf368d71e2b2fab141b6ffd265619711f1e190",
+    "size": 136,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-missing-size",
+    "kind": "single",
+    "input": "part-missing-size.bin",
+    "sha256": "77673b2144dd71234a9882b930f157cde03dff0ce8ba462afa872b0c80d02672",
+    "size": 135,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-missing-t",
+    "kind": "single",
+    "input": "part-missing-t.bin",
+    "sha256": "ca1fe09b5d6cb0e8636c6666064be2693b87d24b16217e80b94832fd441fc553",
+    "size": 134,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-negative-length",
+    "kind": "single",
+    "input": "part-negative-length.bin",
+    "sha256": "09e92135553bd621254657a3251f3c4246cfbcfe951ce13fbd5a1551d3a56731",
+    "size": 145,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-negative-offset",
+    "kind": "single",
+    "input": "part-negative-offset.bin",
+    "sha256": "028d60f2023a2c98e8f7b199237c54e1624502d8fbeae08d4dfbe959192400a4",
+    "size": 145,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-negative-size",
+    "kind": "single",
+    "input": "part-negative-size.bin",
+    "sha256": "7b20d53fb61433ffda348a261981adab19b1d6ce464407661916b12261fd2b86",
+    "size": 145,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-offset-int32-plus-one",
+    "kind": "single",
+    "input": "part-offset-int32-plus-one.bin",
+    "sha256": "6b206fed5aa19abcea0c549250c8d08027b8403b40d4bf6ed62c30d98b290f49",
+    "size": 153,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-offset-int64-max",
+    "kind": "single",
+    "input": "part-offset-int64-max.bin",
+    "sha256": "42b42da803326608c1f4fae7f908f73d09f150003d6752e15e1e1aedf9ed00cb",
+    "size": 162,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-past-end",
+    "kind": "single",
+    "input": "part-past-end.bin",
+    "sha256": "59c32cddad75e118c9dda45c4d01edbfdbcf50e419a1a0f4f824863d4a9ab2e6",
+    "size": 144,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-unknown-encoding",
+    "kind": "single",
+    "input": "part-unknown-encoding.bin",
+    "sha256": "dedad83966980ca6882f85c7a602a8de89bde22b26f5c946e8061c4a2c58ebbc",
+    "size": 142,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-unknown-kind",
+    "kind": "single",
+    "input": "part-unknown-kind.bin",
+    "sha256": "a4ec7ccc2f8ee92e6490d1826ef64ecb87777b30ebcfd249517a87b6c780ef9e",
+    "size": 157,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-unknown-kind-encoding",
+    "kind": "single",
+    "input": "part-unknown-kind-encoding.bin",
+    "sha256": "1a1b31797b8a1a6d5737cee20326e926efddb91660c3849df73a71c35c1f40e0",
+    "size": 155,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "error"
+        }
+      ]
+    }
+  },
+  {
+    "id": "part-uppercase",
+    "kind": "single",
+    "input": "part-uppercase.bin",
+    "sha256": "4cd3240246e32b83bb0c20d052823a6844b77c6e1f99fdb1c76a8db218581616",
+    "size": 144,
+    "expected": {
+      "open": "ok",
+      "parts": 1,
+      "reads": [
+        {
+          "h": "e3b0c44298fc1c149afbf4c8996fb924",
+          "read": "ok",
+          "size": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "parts-empty",
+    "kind": "single",
+    "input": "parts-empty.bin",
+    "sha256": "3c3155cdad99b2db3058624d116814ccd59a05d7ab15e8d3244c761821812467",
+    "size": 52,
+    "expected": {
+      "open": "ok",
+      "parts": 0
+    }
+  },
+  {
+    "id": "parts-null",
+    "kind": "single",
+    "input": "parts-null.bin",
+    "sha256": "9cc5d641988c0ede9027f0afdb77b3ca23ea670f0c9b960275c39b2d27d71149",
+    "size": 54,
+    "expected": {
+      "open": "ok",
+      "parts": 0
+    }
+  },
+  {
+    "id": "parts-omitted",
+    "kind": "single",
+    "input": "parts-omitted.bin",
+    "sha256": "a0ab12a7b2c1d9cb9a8eca18b6a4ed857c54eb8c6d726ee6b6a28264b8c21137",
+    "size": 41,
+    "expected": {
+      "open": "ok",
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-empty-col",
+    "kind": "single",
+    "input": "sheet-empty-col.bin",
+    "sha256": "7a2edc8c1cee819f1802b183cf0de6f379f3d76dd0fad5725ef883a2344b3cb3",
+    "size": 130,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "sheet",
+          "kind": "sheet",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-extra-row",
+    "kind": "single",
+    "input": "sheet-extra-row.bin",
+    "sha256": "16060b0d2577cc8b2fa79bd8cce8ed882a54b6f992d1c9066feae55c653dd514",
+    "size": 136,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "sheet",
+          "kind": "sheet",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-fractional-count",
+    "kind": "single",
+    "input": "sheet-fractional-count.bin",
+    "sha256": "64176f28bffed62da412b634ceda930cd74b28a69a1e2bd266b71e3d3859dde6",
+    "size": 135,
+    "expected": {
+      "open": "error",
+      "message": "bdf: view sheet: 1.5 rows or columns"
+    }
+  },
+  {
+    "id": "sheet-missing-id",
+    "kind": "single",
+    "input": "sheet-missing-id.bin",
+    "sha256": "d330f0d4793926d68140fe8ca612c3f2a910cd4e26a340a605075b558b61af80",
+    "size": 121,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "",
+          "kind": "sheet",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-missing-kind",
+    "kind": "single",
+    "input": "sheet-missing-kind.bin",
+    "sha256": "69ec528b6b4a824365f831f67e55163d9e2f3ab4ad4ddaacf79b540c1765dcaa",
+    "size": 119,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "sheet",
+          "kind": "",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-negative-count",
+    "kind": "single",
+    "input": "sheet-negative-count.bin",
+    "sha256": "e51d95b702e2eddb6d3527a0cccb83bbb6ba1d0911cc12d179db02ca56a05b35",
+    "size": 134,
+    "expected": {
+      "open": "error",
+      "message": "bdf: view sheet: -1 rows or columns"
+    }
+  },
+  {
+    "id": "sheet-null-col",
+    "kind": "single",
+    "input": "sheet-null-col.bin",
+    "sha256": "f1dcfc4f6e3a41208a4b3bfdeee47979423e60803c07f5a907938b5ae46d0a12",
+    "size": 132,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "sheet",
+          "kind": "sheet",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-short-col",
+    "kind": "single",
+    "input": "sheet-short-col.bin",
+    "sha256": "814ea499402705d78649329f8837121623f78cc0ebc2ac8eb917d2dd12d7c96e",
+    "size": 132,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "sheet",
+          "kind": "sheet",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "sheet-valid",
+    "kind": "single",
+    "input": "sheet-valid.bin",
+    "sha256": "8d48ff957a0d3638da5c882abd5dc3c63aaa2ca02b412f5fbbf4c8410a4fa3ba",
+    "size": 134,
+    "expected": {
+      "open": "ok",
+      "views": [
+        {
+          "id": "sheet",
+          "kind": "sheet",
+          "pages": 0
+        }
+      ],
+      "parts": 0
+    }
+  },
+  {
+    "id": "version-0",
+    "kind": "single",
+    "input": "version-0.bin",
+    "sha256": "e2374b19e30215f9ad271970a37e0517d75f603a8ffc9c43b32dccc981204a02",
+    "size": 52,
+    "expected": {
+      "open": "error",
+      "message": "bdf: unsupported manifest format version 0"
+    }
+  },
+  {
+    "id": "version-1",
+    "kind": "single",
+    "input": "version-1.bin",
+    "sha256": "3c3155cdad99b2db3058624d116814ccd59a05d7ab15e8d3244c761821812467",
+    "size": 52,
+    "expected": {
+      "open": "ok",
+      "parts": 0
+    }
+  },
+  {
+    "id": "version-1dot0",
+    "kind": "single",
+    "input": "version-1dot0.bin",
+    "sha256": "9f0e45a720f1e7bc238e299ec19c873ca4f80ea403835ab5f54d2337ee30bd00",
+    "size": 54,
+    "expected": {
+      "open": "error",
+      "message": "json: cannot unmarshal number 1.0 into Go struct field Manifest.bdf of type int"
+    }
+  },
+  {
+    "id": "version-1dot5",
+    "kind": "single",
+    "input": "version-1dot5.bin",
+    "sha256": "2433a29055365e49a039e43cfd8b717848d5b6d4b7386aca0c645e615a17358d",
+    "size": 54,
+    "expected": {
+      "open": "error",
+      "message": "json: cannot unmarshal number 1.5 into Go struct field Manifest.bdf of type int"
+    }
+  },
+  {
+    "id": "version-1e0",
+    "kind": "single",
+    "input": "version-1e0.bin",
+    "sha256": "69154cf8f5c8eaae84c199b7c255bf9a5496acb63d8f7d52b78bbef574e8ee6a",
+    "size": 54,
+    "expected": {
+      "open": "error",
+      "message": "json: cannot unmarshal number 1e0 into Go struct field Manifest.bdf of type int"
+    }
+  },
+  {
+    "id": "version-2",
+    "kind": "single",
+    "input": "version-2.bin",
+    "sha256": "813d19f38b64ae1e5442189bc178538528e4d649f9703ba0ce6679a70bdc7893",
+    "size": 52,
+    "expected": {
+      "open": "error",
+      "message": "bdf: unsupported manifest format version 2"
+    }
+  },
+  {
+    "id": "whitespace-complete",
+    "kind": "single",
+    "input": "whitespace-complete.bin",
+    "sha256": "89cded5586baf8d44e60b643fc46f7c605727f767d0f98a9e87aa8d2ace624ff",
+    "size": 57,
+    "expected": {
+      "open": "ok",
+      "parts": 0
+    }
+  }
+]

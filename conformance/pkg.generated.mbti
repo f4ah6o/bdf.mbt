@@ -1,0 +1,82 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/conformance"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const FORMAT : String = "bdf-conformance/1"
+
+pub fn build_reference() -> Suite raise
+
+pub fn observe(String, Bytes) -> Expect raise
+
+pub fn read_from((String) -> Bytes raise) -> Suite raise
+
+// Errors
+
+// Types and methods
+pub(all) struct Artifact {
+  path : String
+  data : Bytes
+}
+
+pub(all) struct Case {
+  id : String
+  kind : String
+  input : String
+  note : String
+  expect : Expect
+}
+
+pub(all) struct Comparison {
+  id : String
+  matches : Bool
+  expected : Expect
+  actual : Expect
+}
+pub fn Comparison::to_json(Self) -> @json.Json
+
+pub(all) struct Expect {
+  open : String
+  locked : Bool
+  views : Array[ViewExpect]
+  parts : Int32?
+  reads : Array[ReadExpect]
+  all_parts : Bool
+  decode : String
+  walk : String
+  instructions : Int32?
+  paths : Int32?
+  message : String
+}
+pub fn Expect::to_json(Self) -> @json.Json
+pub fn Expect::verdict(Self) -> String
+
+pub(all) struct ReadExpect {
+  hash : String
+  read : String
+  size : Int32?
+}
+
+pub struct Suite {
+  // private fields
+}
+pub fn Suite::artifacts(Self) -> Array[Artifact]
+pub fn Suite::cases(Self) -> Array[Case] raise
+pub fn Suite::compare(Self) -> Array[Comparison] raise
+pub fn Suite::input(Self, String) -> Bytes raise
+pub fn Suite::json_bytes(Self) -> Bytes
+pub fn Suite::with_case(Self, Case, Bytes) -> Self raise
+pub fn Suite::write_to(Self, (String, Bytes) -> Unit raise) -> Unit raise
+
+pub(all) struct ViewExpect {
+  id : String
+  kind : String
+  pages : Int32
+}
+
+// Type aliases
+
+// Traits

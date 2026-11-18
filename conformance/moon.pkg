@@ -1,0 +1,16 @@
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/render",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+}
+
+options(
+  "pre-build": [
+    {
+      "input": "reference.bin",
+      "output": "reference_embed.mbt",
+      "command": ":embed -i $input -o $output --name reference_blob --binary",
+    },
+  ],
+)

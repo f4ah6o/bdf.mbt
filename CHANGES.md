@@ -2,7 +2,33 @@
 
 ## Unreleased
 
+### Fixed
+
+- Magnified PostScript Type3 text retains full placement precision instead of
+  collapsing small advances. Type3 resource exhaustion uses the public output
+  byte `Limit` error, consistent with page-body exhaustion.
+
+- PostScript opaque solid text fills use bounded Type3 fonts to match upstream
+  glyph-cache rendering, including multi-page reuse and explicit fallback.
+  Stroke and non-solid text keep outline paths; unsupported compositing and
+  raster flattening remain outside the supported subset.
+
+- PostScript excludes omitted-only text from written-font counts. Opaque group
+  bounds and negative image extents retain pinned Go behavior, with known Canvas
+  differences documented and protected by compatibility regressions.
+
+
 ### Added
+
+- Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
+  images and embedded-font outlines. Unsupported compositing is rejected by
+  default; explicitly requested diagnostic omission returns warnings.
+  This is not full PostScript parity or raster-flattening support.
+- `conformance` exposes a pinned 248-case reference suite, typed observations,
+  explicit callback I/O and a safe new-directory Node adapter with readback.
+  Current-reader differences remain separate from reference expectations.
+  `fixture.demo()` builds a licensed-font slide/flow/sheet demonstration document.
+- Shared barcode APIs add validated UPC-E and no-checksum MSI symbols, paths, objects and BARCODE marks. PDFMe reuses only exact legacy module matches; existing incompatible legacy outputs remain unchanged. ([issue](issues/open/20261109-image-barcode-rowenc.md))
 
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
   basic Code 93 and PDFMe compatibility behavior are unchanged.
@@ -40,6 +66,8 @@
   matching experimental core bundle is required. No CLI package is published.
 
 ### Fixed
+
+- PPTX direct shape fills retain the `pct5` dot pattern (including the missing-preset default) and embedded PNG/JPEG stretch fills clipped to rectangles, rounded rectangles or ellipses. Unsupported direct modes emit omission warnings rather than a solid approximation. ([issue](issues/done/20261118-pptx-pattern-fill.md))
 
 - Markdown source-only line breaks between East Asian characters no longer add
   unwanted spaces, including across emphasis and links. Explicit whitespace,
