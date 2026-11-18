@@ -46,12 +46,63 @@ fn code93_checksum(values : Array[Int32], max_weight : Int32) -> Int32 {
 }
 
 ///|
-fn encode_code93(text : String, quiet : Int32) -> Symbol raise BarcodeError {
+// Shift values 43..46 correspond to ($), (%), (/), and (+).
+fn code93_append_ascii(
+  values : Array[Int32],
+  ch : Char,
+) -> Unit raise BarcodeError {
+  let c = ch.to_int()
+  match code93_index(ch) {
+    Some(index) => {
+      values.push(index)
+      return
+    }
+    None => ()
+  }
+  let (shift, index) = if c == 0 {
+    (44, 30) // (%)U
+  } else if c <= 26 {
+    (43, c + 9)
+  } else if c <= 31 {
+    (44, c - 17)
+  } else if c >= 33 && c <= 44 {
+    (45, c - 23)
+  } else if c == 58 {
+    (45, 35)
+  } else if c >= 59 && c <= 63 {
+    (44, c - 44)
+  } else if c == 64 {
+    (44, 31)
+  } else if c >= 91 && c <= 95 {
+    (44, c - 71)
+  } else if c == 96 {
+    (44, 32)
+  } else if c >= 97 && c <= 122 {
+    (46, c - 87)
+  } else if c >= 123 && c <= 127 {
+    (44, c - 98)
+  } else {
+    raise BarcodeError("barcode: Code 93 full ASCII requires ASCII input")
+  }
+  values.push(shift)
+  values.push(index)
+}
+
+///|
+fn encode_code93(
+  text : String,
+  quiet : Int32,
+  format : String,
+) -> Symbol raise BarcodeError {
   if text == "" {
     raise BarcodeError("barcode: empty Code 93 payload")
   }
   let values : Array[Int32] = []
   for ch in text {
+    if format == "code93-full-ascii" {
+      code93_append_ascii(values, ch)
+      continue
+    }
     match code93_index(ch) {
       Some(value) => values.push(value)
       None =>
@@ -92,7 +143,7 @@ fn encode_code93(text : String, quiet : Int32) -> Symbol raise BarcodeError {
   {
     text,
     modules: Bytes::from_array(modules),
-    format: "code93",
+    format,
     quiet,
     no_text: false,
     level: "",
