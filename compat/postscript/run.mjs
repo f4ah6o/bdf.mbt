@@ -1,0 +1,10 @@
+import { readFileSync,writeFileSync,statSync } from 'node:fs';
+import { write_ps,report_ps } from '../../_build/js/debug/build/compat/postscript/postscript.js';
+const [input,output,policy] = process.argv.slice(2);
+if(!input||!output|| (policy!==undefined&&policy!=='omit'))throw Error('usage: run.mjs INPUT.bdf NEW_OUTPUT.ps [omit]');
+const stat=statSync(input);
+if(!stat.isFile()||stat.size>64*1024*1024)throw Error('input must be a regular BDF file at most 64 MiB');
+const bytes=readFileSync(input),omit=policy==='omit';
+const result=write_ps(bytes,omit,false);
+writeFileSync(output,result,{flag:'wx'});
+console.log(report_ps(bytes,omit,false));
