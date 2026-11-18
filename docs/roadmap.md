@@ -332,7 +332,6 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261118-dxf-string-tag-decoding` | — | done |
 | Follow-up | `20261118-dxf-polyface-indexed-geometry` | — | done |
 | Follow-up | `20261118-dxf-appearance-parity` | — | done |
-| Follow-up | `20261118-pptx-pattern-fill` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
@@ -340,6 +339,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-docx-mark-rpr` | — | done |
 | Follow-up | `20261117-bdf-cli-readonly-wasm` | — | done |
 | Follow-up | `20261112-pdf-export-public-api` | — | done |
+| Follow-up | `20261118-pptx-pattern-fill` | — | done: investigation and scoped direct-fill correction |
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
 | Follow-up | `20261112-pptx-internal-shape-links` | — | done |

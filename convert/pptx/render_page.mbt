@@ -338,6 +338,7 @@ fn pptx_emit_shapes(
       }
       None => ()
     }
+    let special_fill_geometry = geometry_name
     let geometry = match custom_geom {
       Some(node) =>
         match pptx_custom_geometry(node, draw_width, draw_height) {
@@ -372,12 +373,13 @@ fn pptx_emit_shapes(
           }
         }
     }
+    let special_fill = pptx_direct_special_fill(shape)
     let paint = pptx_shape_paint(ctx, shape, inherited)
     let line = pptx_shape_line(ctx, shape, inherited)
     // The alternative text describes the drawing; the text stays text, as
     // upstream drawSp closes the FIGURE before drawing the shape's text.
     let mut figure = false
-    if !(paint is PptxPaintNone) || line is Some(_) {
+    if special_fill is Some(_) || !(paint is PptxPaintNone) || line is Some(_) {
       figure = pptx_begin_figure(object, shape)
     }
     let center_x = shape_x + draw_width / 2.0
@@ -392,6 +394,19 @@ fn pptx_emit_shapes(
       placement.cy
     } else {
       center_y
+    }
+    match special_fill {
+      Some(fill) =>
+        if transform.flip_h || transform.flip_v {
+          ctx.warn_once("shape-fill-flip", "PPTX pattern/image fills are omitted on flipped shapes")
+        } else {
+          pptx_emit_special_shape_fill(
+            ctx, part, object, fill, special_fill_geometry, preset_geom,
+            shape_x, shape_y, draw_width, draw_height,
+            path_rotation, path_center_x, path_center_y,
+          )
+        }
+      None => ()
     }
     let gradient = match paint {
       PptxPaintGradient(node, theme) =>
