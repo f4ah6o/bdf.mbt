@@ -129,7 +129,9 @@ remains `image`, unlike upstream's empty alt text.
 `@bdfkit/convert-all` 0.2.1 WASM (SHA-256
 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`).
 It checks both extracted text and per-line text for CJK soft breaks, two-space
-and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. Build
+and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. To
+preserve the prior code-span behavior, paragraphs containing a backtick retain
+the previous two-space join and do not receive the new hard-break handling. Build
 `browser` and `native_converter_worker` for JS first. Set `BDF_CHROME_PATH`
 when using an installed browser in place of Playwright's bundled Chromium.
 The comparison asserts line grouping, not exact glyph coordinates or full

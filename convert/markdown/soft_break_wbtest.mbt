@@ -92,6 +92,9 @@ test "two-space and backslash hard breaks preserve line layout" {
 test "hard break syntax stays literal inside code spans and honors escapes" {
   for (source, expected) in [
     ("`A  \nB`", "A B"),
+    ("`  \nB`", "B"),
+    ("`A  \n`", "A"),
+    ("A  \n`B`", "A B"),
     ("A\\\\\nB", "A\\ B"),
     ("A\\  \nB", "A\\\nB"),
   ] {

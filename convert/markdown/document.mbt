@@ -234,8 +234,7 @@ fn md_collect_inlines(
         md_push_text(text, style, link, runs, formulas, svgs, sprite)
       @mmtypes.Inline::CodeSpan(text) => {
         let code_style = { ..style, family: "monospace", }
-        // Preserve the previous paragraph join within code spans.
-        md_push_run(runs, text.replace(old="  \n", new=" "), code_style, link)
+        md_push_run(runs, text, code_style, link)
       }
       @mmtypes.Inline::Emphasis(children) =>
         md_collect_inlines(
