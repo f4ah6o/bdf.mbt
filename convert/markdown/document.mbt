@@ -228,13 +228,14 @@ fn md_collect_inlines(
   sprite : StringBuilder,
   warnings : Array[String],
 ) -> Unit {
-  for node in nodes {
+  for index, node in nodes {
     match node {
       @mmtypes.Inline::Text(text) =>
         md_push_text(text, style, link, runs, formulas, svgs, sprite)
       @mmtypes.Inline::CodeSpan(text) => {
         let code_style = { ..style, family: "monospace", }
-        md_push_run(runs, text, code_style, link)
+        // Preserve the previous paragraph join within code spans.
+        md_push_run(runs, text.replace(old="  \n", new=" "), code_style, link)
       }
       @mmtypes.Inline::Emphasis(children) =>
         md_collect_inlines(
@@ -280,8 +281,28 @@ fn md_collect_inlines(
         }
       }
       @mmtypes.Inline::HardBreak => md_push_run(runs, "\n", style, link)
-      @mmtypes.Inline::SoftBreak =>
-        runs.push({ text: " ", style, link, image: None, soft_break: true })
+      @mmtypes.Inline::SoftBreak => {
+        let hard = if index > 0 {
+          match nodes[index - 1] {
+            @mmtypes.Inline::Text(text) => text.has_suffix("  ")
+            _ => false
+          }
+        } else {
+          false
+        }
+        if hard && !runs.is_empty() {
+          let last_index = runs.length() - 1
+          let last = runs[last_index]
+          let mut end = last.text.length()
+          while end > 0 && last.text[end - 1] == ' ' {
+            end -= 1
+          }
+          runs[last_index] = { ..last, text: last.text[:end].to_owned() }
+          md_push_run(runs, "\n", style, link)
+        } else {
+          runs.push({ text: " ", style, link, image: None, soft_break: true })
+        }
+      }
       @mmtypes.Inline::RawHTML(html) =>
         md_push_text(md_strip_html(html), style, link, runs, formulas, svgs, sprite)
       @mmtypes.Inline::HtmlEntity(entity) =>

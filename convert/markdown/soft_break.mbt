@@ -50,13 +50,21 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 /// The existing block reader trims paragraph lines. Preserve its one-space
 /// boundary when the source explicitly ends a line with spaces/tabs, rather
 /// than turning that explicit whitespace into an elidable source-only break.
-/// This does not implement the parser's separate two-space hard-break gap.
+/// Preserve two trailing spaces until inline traversal can distinguish a hard
+/// break from the same characters inside a code span.
 fn md_join_paragraph_lines(lines : Array[String]) -> String {
   let out = StringBuilder()
   for index, line in lines {
     if index > 0 {
-      let previous = lines[index - 1]
-      out.write_string(if previous.has_suffix(" ") || previous.has_suffix("\t") {
+      let raw_previous = lines[index - 1]
+      let previous = if raw_previous.has_suffix("\r") {
+        raw_previous[:raw_previous.length() - 1].to_owned()
+      } else {
+        raw_previous
+      }
+      out.write_string(if previous.has_suffix("  ") {
+        "  \n"
+      } else if previous.has_suffix(" ") || previous.has_suffix("\t") {
         " "
       } else {
         "\n"

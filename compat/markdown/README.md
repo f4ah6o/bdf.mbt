@@ -122,3 +122,26 @@ image once per document with an `images/<hash-prefix>.<extension>` path;
 embed mode also counts unique images. A full hash is used on a filename
 prefix collision. The current default alt label for an unmarked image
 remains `image`, unlike upstream's empty alt text.
+
+## Inline hard-break comparison and remaining Unicode boundary
+
+`hard-break-oracle.mjs` compares the actual JS Worker with the pinned
+`@bdfkit/convert-all` 0.2.1 WASM (SHA-256
+`6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`).
+It checks both extracted text and per-line text for CJK soft breaks, two-space
+and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. Build
+`browser` and `native_converter_worker` for JS first. Set `BDF_CHROME_PATH`
+when using an installed browser in place of Playwright's bundled Chromium.
+The comparison asserts line grouping, not exact glyph coordinates or full
+Markdown parity.
+
+Supplementary Unicode remains unresolved. On base `287ae8b5`, the inline
+parser drops `𠀀😀` from `X𠀀😀X`, while preserving the same characters inside a
+code span; `A  \nB` becomes a Text / SoftBreak / Text sequence and the old
+paragraph join removes the two spaces. The parser does return HardBreak for a
+backslash followed by a newline. Independently, block marker checks can panic
+when a line begins with a surrogate pair, and some preprocessing uses string
+search offsets as character-array indexes. A safe replacement must preserve
+literal private-use characters and restore text, code, URLs and other inline
+fields without interfering with existing math/SVG placeholders. This hard-break
+change does not claim to fix those Unicode paths or close the parent issue.

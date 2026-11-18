@@ -25,7 +25,7 @@ test "CJK source soft breaks cross inline styles without adding spaces" {
 ///|
 test "soft break resolution preserves hard breaks explicit spaces and code" {
   for (source, expected) in [
-    ("日本  \n語", "日本   語"),
+    ("日本  \n語", "日本\n語"),
     ("日本\\\n語", "日本\n語"),
     ("日本 \n語", "日本  語"),
     ("`日本\n語`", "日本\n語"),
@@ -57,7 +57,7 @@ test "soft-break scalar boundaries and explicit hard-break node" {
 
 ///|
 test "paragraph reader retains existing explicit trailing space boundary" {
-  for source in ["日本 \n語", "日本  \n語", "日本\t\n語"] {
+  for source in ["日本 \n語", "日本\t\n語"] {
     let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
     assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "日本 語")
   }
@@ -73,4 +73,30 @@ test "inline code source newline after explicit space keeps CJK separator" {
 test "inline code source newline after explicit space keeps Latin separator" {
   let doc = @core.open_single(convert(b"`abc \ndef`").bdf)
   assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "abc def")
+}
+
+///|
+test "two-space and backslash hard breaks preserve line layout" {
+  for source in ["A  \nB", "A   \nB", "A  \r\nB", "A\\\nB", "A\\\r\nB", "**A  \nB**", "[A](https://example.com)  \nB"] {
+    let joined = md_join_paragraph_lines(source.split("\n").map(x => x.to_owned()).to_array())
+    let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [])
+    assert_eq(md_runs_text(runs), "A\nB")
+    let lines = md_wrap_chars(md_runs_to_chars(runs), 1000.0)
+    assert_eq(lines.length(), 2)
+    let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
+    assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "AB")
+  }
+}
+
+///|
+test "hard break syntax stays literal inside code spans and honors escapes" {
+  for (source, expected) in [
+    ("`A  \nB`", "A B"),
+    ("A\\\\\nB", "A\\ B"),
+    ("A\\  \nB", "A\\\nB"),
+  ] {
+    let joined = md_join_paragraph_lines(source.split("\n").map(x => x.to_owned()).to_array())
+    let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [])
+    assert_eq(md_runs_text(runs), expected)
+  }
 }
