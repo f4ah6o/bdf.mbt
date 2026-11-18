@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/image/svg"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn identity() -> Matrix
+
+pub fn parse_color(String, current~ : Color) -> Color?
+
+pub fn parse_declarations(String) -> Array[(String, String)]
+
+pub fn parse_length(String, ref~ : Double, em~ : Double) -> Double?
+
+pub fn parse_number(String) -> (Double, String, Bool)
+
+pub fn parse_numbers(String) -> Array[Double]
+
+pub fn parse_transform(String) -> Matrix
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Color {
+  r : Double
+  g : Double
+  b : Double
+  a : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Matrix {
+  a : Double
+  b : Double
+  c : Double
+  d : Double
+  e : Double
+  f : Double
+}
+pub fn Matrix::mul(Self, Self) -> Self
+
+// Type aliases
+
+// Traits

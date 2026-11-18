@@ -1,0 +1,24 @@
+# SVG value reader (partial)
+
+This package reads a limited subset of SVG/CSS values. It does not render,
+rasterize, open files or URLs, fetch network resources, or expand XML entities.
+It is not a complete port of `shibukawa/bdf/image/svg`.
+
+Implemented: number prefixes and lists, CSS-pixel lengths, affine transform
+lists, CSS named/hex/rgb/hsl colors and simple declaration pairs. Behavior is
+based on upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`, under the
+MIT license in `licenses/Shibukawa-bdf.txt`. APIs preserve the upstream
+subset, including its permissive parsing of functional color arguments and
+its early termination of transform lists. This is not full CSS syntax:
+declarations split on semicolons and the first colon, including within quotes.
+
+Not implemented: SVG/XML parsing, the element tree, IDs, node and depth
+limits, text nodes, namespaces, stylesheet rules/selectors, cascade, encoding
+handling, warnings and lenient malformed-document handling. No assumption is
+made that existing XML readers safely resolve DTDs or external entities. A
+future tree reader must explicitly prevent external entity and network access.
+
+`compat/svg/compare_upstream.py` compares the implemented subset with the
+actual fixed upstream Go functions using temporary copies of their source and
+no network. The checkout is validated at the exact commit; a different or
+modified upstream source is rejected. See that script for invocation.
