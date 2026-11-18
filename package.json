@@ -22,6 +22,8 @@
     }
   },
   "scripts": {
+    "test:xdw-corpus": "node compat/xdw/verify.mjs",
+    "test:xdw-corpus-contract": "node --test compat/xdw-corpus/compare.test.mjs",
     "test:xdw-fidelity": "node --test compat/xdw/verify.test.mjs compat/xdw/capture.test.mjs compat/xdw/measure.test.mjs",
     "test:xdw-capture": "node --test compat/xdw/capture.test.mjs",
     "test:xdw-capture:browser": "node --test compat/xdw/capture.browser.test.mjs",

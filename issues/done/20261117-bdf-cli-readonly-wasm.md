@@ -85,7 +85,7 @@ moduleのwasm対応宣言だけでは全package対応にならない。
 - [PR #64](https://github.com/f4ah6o/bdf.mbt/pull/64) は `99ef6ecf9af4aa992a13362530b8dc74fd719171` で main に統合済み。実装 head は `cddf69831b2c0f158b9b87f87af72881dd96fead`。
 - main `b43db35e06989355267bac8b6941580f10705077` で、実装者とは別の受け入れ担当が `cmd/bdf` の引数、入出力、opened-handle 種別検査、16 MiB+1 上限、open/read timeout、失敗時終了、版付き JSON とテストハーネスを照合した。本件の読み取り専用契約に阻害事項を確認しなかった。
 - 固定 Moon 0.1.20261104 と対応する既存の隔離 core 0.10.20+65efd5b93 bundle を使用し、`python3 tests/cli/build.py`、`moon test cmd/bdf --target wasm` 2/2、`python3 tests/cli/readonly.py` 24/24 が成功。日本語・空白パス、標準出力/エラー、終了コード、ファイル不変、上限境界、permission/policy、通常・symlink FIFO の timeout を再確認した。
-- グローバル core は変更していない。既定の bundle 不足は docs/cli.md の既知制約のままであり、一般配布環境や registry coordinate の検証成功とはしない。公開・配布確認は [moonx 配布課題](../open/20261113-bdf-cli-moonx.md) に残す。
+- グローバル core は変更していない。既定の bundle 不足は docs/cli.md の既知制約のままであり、一般配布環境や registry coordinate の検証成功とはしない。[moonx調査](20261113-bdf-cli-moonx.md) は調査として完了。公開・配布の成功は主張せず、公開後の検証項目は [研究報告](../../docs/research/bdf-cli-moonx-20261117.md) の「配布契約と未実施事項」で追跡する。
 - CHANGES.md の experimental source-only linear-wasm CLI 項目を確認。本変更は完了証跡と状態整理のみ。入力上限は parser 展開のメモリ/CPU制限ではなく、sync parsing は timeout 範囲外という既存の制限も維持する。
 
 - 追加の全体回帰: 同じ固定 main の `moon check` / `moon test` / `moon build` は js、wasm-gc、native すべて成功。テストは js 3717/3717、wasm-gc 3632/3632、native 3630/3630。既知警告は残る。対応する core source の隔離コピーで各 target を bundle し、グローバル toolchain は変更していない。ブラウザー・全 actrun gate・配布/公開はこの再確認に含めない。
