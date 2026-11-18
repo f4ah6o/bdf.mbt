@@ -28,6 +28,7 @@ moon test convert/pptx --target wasm-gc
 moon test convert/pptx --target native
 moon build browser native_converter_worker --target js
 node compat/converter/phase15-pptx-test.mjs
+node --test compat/pptx/pattern/oracle.test.mjs
 timeout 120 node compat/pptx/pattern/compare.mjs
 node compat/pptx/pattern/verify.mjs
 python3 compat/pptx/pattern/generate.py
@@ -76,3 +77,5 @@ The original issue is an investigation with a scoped follow-through correction, 
 The candidate was merged normally with main `1c0cd32a655fd6798b572de544c14bc7eea9341a` at `38a74b93541d1f7982f8f52985f8f4552fa820b1`. Every file under `convert/pptx` remains byte-identical to the independently reviewed `94819e95`; only CHANGES/roadmap needed manual conflict/duplicate reconciliation. The merged candidate again passes 216 scoped tests per target, phase-15 Worker regression, and the public sample's image and interior-pixel checks. This does not equate unrelated bundled code with the old bundle: integrated browser/worker SHA values changed, and actual integrated execution was repeated.
 
 The integrated 15-input public probe replay exits 0; `verify-variants.mjs` passes the exact no-shadow controls and explicit omission guards. Original alpha/offset cases with effects remain diagnostic differences, not parity passes.
+
+Before starting its server/browser, `compare.mjs` requires the fixed oracle WASM SHA-256 above. Missing or mismatched files abort; the successful hash is recorded in `run.json`. The negative test uses temporary synthetic files, not mutations of the installed oracle.

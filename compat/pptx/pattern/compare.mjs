@@ -5,7 +5,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
+import { verifyOracle } from './oracle.mjs';
 const root = process.cwd(), out = resolve(root, process.env.PPTX_PATTERN_OUTPUT ?? '_scratch/pptx-pattern-public');
+const oracleSha256 = await verifyOracle(resolve(root, 'node_modules/@bdfkit/convert-all/dist/converter.wasm'));
 await mkdir(out, { recursive: true });
 const inputs = process.env.PPTX_PATTERN_INPUTS ? JSON.parse(process.env.PPTX_PATTERN_INPUTS) : [['features', resolve(root, 'site/samples/features.pptx')]];
 if (!Array.isArray(inputs) || inputs.length > 16)
@@ -87,7 +89,7 @@ try {
         reports.push({ name, input: r.input, upstream: { text: r.upstream.text.length, glyphs: r.upstream.glyphCalls.length }, moon: { text: r.moon.text.length, glyphs: r.moon.glyphCalls.length } });
         console.log(JSON.stringify(reports.at(-1)));
     }
-    await writeFile(out + '/run.json', JSON.stringify({ browser: browser.version(), reports }, null, 2));
+    await writeFile(out + '/run.json', JSON.stringify({ browser: browser.version(), oracleSha256, reports }, null, 2));
 }
 finally {
     await browser.close();
