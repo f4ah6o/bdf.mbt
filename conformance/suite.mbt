@@ -159,7 +159,10 @@ fn parse_cases(data : Bytes) -> Array[Case] raise {
   if string_field(fields, "generator") == "" {
     fail("conformance: missing generator")
   }
-  let raw = array_field(fields, "cases")
+  let raw = match fields.get("cases") {
+    Some(Json::Array(values)) => values
+    _ => fail("conformance: required cases array")
+  }
   if raw.length() > 4096 {
     fail("conformance: too many cases")
   }
