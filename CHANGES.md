@@ -42,6 +42,7 @@
   meaningful spaces, and decode single-pass `\U+XXXX` / `\u+XXXX` Unicode escapes.
   Malformed escapes remain literal; isolated surrogate escapes become U+FFFD.
   Legacy multibyte interchange escapes and binary DXF decoding are unchanged.
+  ([issue](issues/done/20261118-dxf-string-tag-decoding.md))
 
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
