@@ -672,11 +672,12 @@ fn MdParser::parse_list(
       item_blocks[0] is MdParagraph(_) && md_task_source_boundary(marker.content) &&
       (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n"))
     // New hard breaks must not change the legacy marker decision for formatted
-    // task-like literals. Reconstruct only this ambiguous prefix from the exact
+    // task-like literals. Recover every legacy run-trim decision from the exact
     // selected paragraph source, not from the list heading or another paragraph.
     let mut legacy_task = false
-    let mut legacy_trim_runs : Array[Bool] = []
-    if !padded_task && (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n")) {
+    let mut legacy_trim_runs = runs.map(run => run.text.has_prefix("[ ] ") || run.text.has_prefix("[x] ") || run.text.has_prefix("[X] "))
+    if joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") || joined.has_prefix("[X] ") ||
+      joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n") {
       match paragraph_sources.get(selected_paragraph) {
         Some(source) => {
           // Decision-only parse must not duplicate images or warnings.
@@ -692,7 +693,7 @@ fn MdParser::parse_list(
     let task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") || padded_task
     if task {
-      runs = if padded_task { md_trim_padded_task_marker(runs) } else { md_trim_task_marker(runs, newline_trim=legacy_trim_runs) }
+      runs = md_trim_task_marker(runs, legacy_trim_runs, padded_task)
     }
     let marker_text = if task {
       ""

@@ -195,3 +195,11 @@ test "legacy same-run task trimming survives new newline including paragraph aft
     }
   }
 }
+
+///|
+test "all legacy task runs retain trimming decisions with new hardbreaks" {
+  for source in ["- [x] first **[x]  \n  second**", "- [x]  \n  first **[x] second**"] {
+    let texts = review_paragraph_texts(md_parse(source).blocks)
+    assert_eq(texts[0], "first second")
+  }
+}

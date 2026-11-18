@@ -312,21 +312,6 @@ fn md_collect_inlines(
 }
 
 ///|
-fn md_trim_padded_task_marker(runs : Array[MdRun]) -> Array[MdRun] {
-  let out : Array[MdRun] = []
-  let mut remaining = 4
-  for run in runs {
-    let skip = Int::min(remaining, run.text.length())
-    remaining -= skip
-    let text = run.text[skip:].to_owned()
-    if text != "" || run.image is Some(_) {
-      out.push({ ..run, text, })
-    }
-  }
-  out
-}
-
-///|
 fn md_front_term(key : String) -> String {
   match key {
     "title" => "title"
@@ -609,15 +594,17 @@ fn md_parse(text : String) -> MdDocument {
 }
 
 ///|
-fn md_trim_task_marker(runs : Array[MdRun], newline_trim? : Array[Bool] = []) -> Array[MdRun] {
+fn md_trim_task_marker(runs : Array[MdRun], legacy_trim : Array[Bool], padded : Bool) -> Array[MdRun] {
   let out : Array[MdRun] = []
+  let mut leading = if padded { 4 } else { 0 }
   for index, run in runs {
-    let text = if index < newline_trim.length() && newline_trim[index] &&
-      (run.text.has_prefix("[ ]\n") || run.text.has_prefix("[x]\n") || run.text.has_prefix("[X]\n")) {
-      run.text[4:].to_owned()
-    } else if run.text.has_prefix("[ ] ") {
-      run.text[4:].to_owned()
-    } else if run.text.has_prefix("[x] ") || run.text.has_prefix("[X] ") {
+    let text = if leading > 0 {
+      let skip = Int::min(leading, run.text.length())
+      leading -= skip
+      run.text[skip:].to_owned()
+    } else if index < legacy_trim.length() && legacy_trim[index] &&
+      (run.text.has_prefix("[ ] ") || run.text.has_prefix("[x] ") || run.text.has_prefix("[X] ") ||
+       run.text.has_prefix("[ ]\n") || run.text.has_prefix("[x]\n") || run.text.has_prefix("[X]\n")) {
       run.text[4:].to_owned()
     } else {
       run.text
