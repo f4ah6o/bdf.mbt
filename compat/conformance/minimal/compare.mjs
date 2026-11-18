@@ -7,7 +7,7 @@ if (!Array.isArray(candidate) || candidate.length !== oracle.length) throw Error
 const seen = new Set(), results = [];
 function normalized(value) {
   if (Array.isArray(value)) return value.map(normalized);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).filter(k => k !== 'message').sort().map(k => [k, normalized(value[k])]));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).filter(k => k !== 'message' && !(['views', 'reads'].includes(k) && Array.isArray(value[k]) && value[k].length === 0)).sort().map(k => [k, normalized(value[k])]));
   return value;
 }
 function observation(value, kind) {
@@ -22,13 +22,13 @@ function observation(value, kind) {
   if (kind === 'single') {
     if (!count(value.parts)) throw Error('missing or invalid part count');
     for (const key of ['locked', 'allParts']) if (key in value && typeof value[key] !== 'boolean') throw Error('invalid observation flag');
-    if ('views' in value && (!Array.isArray(value.views) || value.views.some(v => !object(v) || typeof v.id !== 'string' || typeof v.kind !== 'string' || !count(v.pages)))) throw Error('invalid view observation');
+    if (!Array.isArray(value.views) || value.views.some(v => !object(v) || typeof v.id !== 'string' || typeof v.kind !== 'string' || !count(v.pages))) throw Error('invalid view observation');
     if ('reads' in value && (!Array.isArray(value.reads) || value.reads.some(r => !object(r) || typeof r.h !== 'string' || !verdict(r.read) || (r.read === 'ok' && !count(r.size))))) throw Error('invalid read observation');
     // observe(single) lists every read outcome for <=8 parts, including
     // failures; a missing list must not become an interoperability difference.
     const reads = value.reads ?? [];
     if (value.parts <= 8) {
-      if (reads.length !== value.parts || value.allParts === true) throw Error('incomplete part-read coverage');
+      if (!Array.isArray(value.reads) || reads.length !== value.parts || value.allParts === true) throw Error('incomplete part-read coverage');
     } else if (value.allParts === true) {
       if (reads.length !== 0) throw Error('inconsistent all-parts observation');
     } else if (reads.length === 0 || reads.some(r => r.read !== 'error') || reads.length > value.parts) {

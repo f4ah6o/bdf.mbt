@@ -38,6 +38,13 @@ test('reproducible minimal comparison keeps differences and refuses drift', () =
     writeFileSync(path, JSON.stringify(incomplete));
     assert.throws(()=>run('compare',path,join(root,`read-coverage-${mutation}-out.json`)));
   }
+  const sheet = rows.find(r => r.id === 'sheet-valid');
+  assert.equal(sheet.actual.open, 'ok');
+  assert.ok(sheet.actual.views.length > 0);
+  const missingViews = structuredClone(rows);
+  delete missingViews.find(r => r.id === 'sheet-valid').actual.views;
+  writeFileSync(join(root,'missing-views.json'),JSON.stringify(missingViews));
+  assert.throws(()=>run('compare',join(root,'missing-views.json'),join(root,'missing-views-out.json')));
   rows[0].sha256='0'.repeat(64);writeFileSync(join(root,'drift.json'),JSON.stringify(rows));
   assert.throws(()=>run('compare',join(root,'drift.json'),join(root,'drift-out.json')));
   rows.pop();writeFileSync(join(root,'missing.json'),JSON.stringify(rows));

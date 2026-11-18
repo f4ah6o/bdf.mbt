@@ -14,7 +14,14 @@ for(const row of manifest){
  if(!stat.isFile()||stat.size!==row.size)throw Error('synthetic input size/type drift');
  const bytes=readFileSync(path);
  if(bytes.length!==row.size || createHash('sha256').update(bytes).digest('hex')!==row.sha256)throw Error('input drift');
- results.push({...row,actual:JSON.parse(observe_json(row.kind,bytes))});
+ const actual=JSON.parse(observe_json(row.kind,bytes));
+ // The public observer omits empty collections. Evidence reports materialize
+ // them, so deletion of a nonempty collection cannot masquerade as emptiness.
+ if(row.kind==='single' && actual.open==='ok') {
+  actual.views ??= [];
+  if(actual.parts<=8) actual.reads ??= [];
+ }
+ results.push({...row,actual});
 }
 writeFileSync(out,JSON.stringify(results,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({cases:results.length}));

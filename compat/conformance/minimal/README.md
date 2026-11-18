@@ -104,3 +104,10 @@ messages, preserves all expected/actual fields, and rejects input hash/size/kind
 or case-coverage drift. CLI negative tests reject traversal, missing coverage,
 changed hashes and output overwrite. No tests convert a Go mismatch into a pass;
 policy regression success is explicitly distinct from conformance agreement.
+
+Evidence rows require a complete typed observation. Successful single-document
+observations explicitly include `views` and, for up to eight parts, `reads`.
+The runner materializes empty arrays omitted by the public observer. Comparison
+normalizes only those explicit empty arrays to the pinned oracle's omission
+convention; absent required arrays in candidate evidence are rejected before
+scoring. Read outcomes cover every part for the bounded small-part case.
