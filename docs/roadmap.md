@@ -302,7 +302,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 B | `20261109-text-markdownbdf` | 1,542 | open |
 | M2 C | `20261109-thumbnail-segment` | 537 | open |
 | M2 C | `20261109-sign` | 736 | open |
-| M2 C | `20261109-encoding-htmlro` | 5,278 | open |
+| M2 C | `20261109-encoding-htmlro` | 5,278 | done |
 | M2 C | `20261109-conformance-fixture` | 1,073 | open |
 | M3 | `20261109-parity-fontset-metrics` | — | open |
 | M3 | `20261109-parity-mark-emission` | — | open |
