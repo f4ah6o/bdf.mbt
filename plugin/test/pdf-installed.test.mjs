@@ -407,3 +407,47 @@ if (!installed) {
     );
   });
 }
+
+// Both embedded outline formats must name the descendant subtype as a PDF Name,
+// not a bare token. Use existing OFL fonts and synthetic text only.
+if (installed) {
+  const { exportPdf } = await import(`${installed}/dist/pdf/index.js`);
+  const { encodeDiagram } = await import(`${installed}/dist/plugin/diagram-bdf.js`);
+  for (const [file, subtype] of [["stix.otf", "CIDFontType0"], ["stix.ttf", "CIDFontType2"]]) {
+    test(`embedded ${subtype} is a PDF Name and renders without font warnings`, async () => {
+      const text = "ABC 123";
+      const input = await encodeDiagram({ width: 300, height: 100, source: "synthetic",
+        primitives: [{ kind: "text", x: 20, y: 40, text, fontSize: 16 }] });
+      const font = new Uint8Array(await readFile(resolve(root, "compat/font/fixtures", file)));
+      const result = await exportPdf(input, { fallbackFont: font });
+      assert.equal(result.pages, 1);
+      assert.deepEqual(result.warnings, []);
+      const pdfText = Buffer.from(result.bytes).toString("latin1");
+      assert.match(pdfText, new RegExp(`/Subtype\\s+/${subtype}\\b`));
+      assert.doesNotMatch(pdfText, /\/Subtype\s+CIDFontType[02]\b/);
+      const hasPoppler = spawnSync("pdftoppm", ["-v"]).status === 0 &&
+        spawnSync("pdftotext", ["-v"]).status === 0;
+      if (!hasPoppler) {
+        assert.notEqual(process.env.BDF_PDF_VISUAL_REQUIRED, "1", "Poppler tools required");
+        return;
+      }
+      const temp = await mkdtemp(join(tmpdir(), "bdf-cidfont-"));
+      try {
+        const pdf = join(temp, "font.pdf");
+        await writeFile(pdf, result.bytes);
+        const extracted = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" });
+        assert.equal(extracted.status, 0, extracted.stderr);
+        assert.equal(extracted.stderr.trim(), "");
+        assert.equal(extracted.stdout.trim(), text);
+        const rendered = spawnSync("pdftoppm", ["-singlefile", "-r", "72", "-png", pdf, join(temp, "page")], { encoding: "utf8" });
+        assert.equal(rendered.status, 0, rendered.stderr);
+        assert.equal(rendered.stderr.trim(), "");
+        const png = PNG.sync.read(await readFile(join(temp, "page.png")));
+        assert.equal(png.width, 300); assert.equal(png.height, 100);
+        let ink = 0;
+        for (let i = 0; i < png.data.length; i += 4) if (Math.min(...png.data.subarray(i, i + 3)) < 200) ink++;
+        assert.ok(ink > 50, "font must produce visible glyphs");
+      } finally { await rm(temp, { recursive: true, force: true }); }
+    });
+  }
+}

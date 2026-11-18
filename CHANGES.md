@@ -2,6 +2,118 @@
 
 ## Unreleased
 
+### Added
+
+- PDF export decodes bounded noninterlaced 8-bit RGB, Gray, RGBA, GrayAlpha
+  and indexed PNG parts, preserving straight alpha with PDF soft masks.
+  Unsupported image variants and color metadata emit explicit warnings.
+
+- PDF export draws supported RGB/Gray 8-bit JPEG image parts without
+  recompression, with shared XObjects, crop/transform/alpha placement and
+  save/restore isolation. Unsupported or malformed images remain explicit
+  warnings; unsupported formats do not use a general decoder fallback.
+
+- Shared barcode encoding supports the basic Code 93 alphabet with C/K
+  checksums, vector paths/objects and BARCODE mark round trips. PDFMe reuses
+  identical module rows while preserving its existing output and long-input
+  checksum behavior.
+
+- `encoding/htmlro` adds a UTF-8 Bytes-input document/fragment tree parser
+  with opaque read-only nodes, adoption/table/foreign/template handling and
+  depth/token limits. Invalid UTF-8 is explicitly rejected; six pinned-upstream
+  fixture exclusions remain. The existing HTML converter is unchanged.
+
+- `encoding/htmlro` adds an immutable Bytes-input pull tokenizer with raw,
+  script/RCDATA, attribute, declaration and bounded-token handling. Stream I/O and
+  converter integration remain out of scope for the tokenizer API.
+
+- `encoding/htmlro` exposes standalone context-sensitive byte values with
+  single-pass reference, CRLF and NUL decoding. The HTML converter shares its
+  reference-only decoder without changing existing output. The standalone Value API
+  remains independent of tree construction.
+
+- Experimental source-only linear-wasm CLI inspects a single BDF with `manifest`
+  and versioned `ls` JSON. Input reads are bounded and read-only; an isolated
+  matching experimental core bundle is required. No CLI package is published.
+
+### Fixed
+
+- PPTX percentage paragraph spacing uses the first line for spacing before and
+  the last line for spacing after, avoiding oversized gaps with mixed text sizes.
+
+- DOCX text honors horizontal run scaling when wrapping, aligning tabs and
+  drawing pages/scroll, without merging runs that have different scales.
+
+- PPTX centered and bottom-aligned text ignores paragraph spacing outside the
+  text body, while preserving spacing between paragraphs.
+
+- DOCX scroll text shares a line baseline across mixed sizes and retains distinct
+  run positions, so superscript, subscript and explicit shifts are rendered.
+
+- PPTX trailing explicit breaks reserve empty-line height, correcting vertical
+  alignment and following-paragraph placement while preserving break structure.
+
+- DOCX page-view superscript and subscript baseline offsets match upstream,
+  retaining reduced text size and explicit position adjustments.
+
+- PPTX explicit line breaks preserve paragraph or title-heading boundaries
+  instead of being reported as automatic wrapping; slide drawing is unchanged.
+
+- DOCX right, center and decimal tabs account for run letter spacing; decimal
+  tabs stop at the decimal character in character-based text runs.
+
+- PPTX title and centered-title placeholders mark every paragraph as a heading,
+  including bulleted title paragraphs, without changing their drawing.
+
+- DOCX fallback layout treats nonbreaking spaces like ordinary spaces and gives
+  zero-width space and zero-width no-break space zero advance without removing text.
+
+- PPTX tables expose table and cell structure, including header roles and
+  merged-cell ranges, without changing the table drawing.
+
+- Markdown places supported standalone root figures between their surrounding
+  text blocks using exact command provenance. Mixed/nested figures and layers
+  containing ActualText retain the previous image-at-end fallback.
+
+- DOCX ASCII justified paragraphs expand inter-word gaps instead of stretching
+  whole text runs, excluding trailing spaces and respecting the last tab stop.
+
+- DOCX conversion preserves word separation when a space falls just beyond a
+  line boundary, instead of joining the surrounding words on the next line.
+
+- PPTX text emits list and list-item structure for bullets and numbering,
+  including nested levels, without changing their visual layout.
+
+- PDF conversion respects font embedding permissions: restricted and bitmap-only
+  fonts use system fallback, while permitted no-subsetting fonts retain every
+  glyph. Repeated uses do not repeat the permission warnings.
+
+- Markdown image alternative text stays with its containing figure, including
+  nested figures and reused objects, instead of shifting onto unrelated images.
+  Empty alternatives retain the existing `image` fallback.
+
+- PDF text extraction honors inline and named ActualText replacements across
+  horizontal and vertical text runs, including nested and empty replacements,
+  without changing the displayed glyphs. Nested optional-content markers no
+  longer reveal hidden content prematurely.
+
+- XLSX sheet selection honors page ranges and hidden-sheet options, preserving
+  requested order across worksheets and chart sheets.
+
+- PDF JPEG 2000 decoding uses the upstream 9/7 wavelet scaling and float32
+  rounding boundaries, correcting one-level RGB pixel differences in lossy images.
+
+- HTML conversion recognizes the full named character-reference table with
+  text/attribute-specific semicolon omission. Image alternative text preserves
+  case and reference context. Named nonbreaking spaces now retain U+00A0 instead
+  of being replaced with ASCII spaces.
+
+- HTML conversion decodes decimal and hexadecimal numeric character references,
+  including optional semicolons and HTML Unicode replacement rules, without
+  recursively decoding escaped references.
+
+- PDF export writes embedded CFF and TrueType descendant font subtypes as PDF names, preventing strict readers from misidentifying the embedded font.
+
 - HTML conversion decodes supported character references exactly once in text,
   titles and image alternative text, preserving escaped references as literal text.
 - DOCX footnotes and endnotes now render numbered paragraphs with their list-level
@@ -13,6 +125,10 @@
   during rendering, preserving the requested label and body colors.
 
 ### Added
+
+- XLSX conversion supports `views=print` and `views=both`, with print areas,
+  repeated titles, page breaks, paper settings, scale/fit, headers, footers and
+  row/column headings. The default sheet view remains unchanged.
 
 - HTML conversion selects article content in `extract="auto"` mode, with
   `article` to request extraction and `none` to retain the complete document.
@@ -199,6 +315,8 @@
   and Markdown export, preserving line breaks, tabs and text beyond visual
   truncation. Existing BDF files keep the drawing-derived fallback.
   ([issue](issues/open/20261115-sheet-cell-copy-value-fidelity.md))
+- Re-pin the XLSX compatibility oracle to a Linux ARM64 binary independently
+  reproduced on Linux and macOS; historical fixture expectations remain fixed.
 
 - DOCX footnote and endnote list-label omission warnings now include nested
   paragraphs such as table cells. Note text extraction and rendering are unchanged.
@@ -332,6 +450,10 @@
 ### Security
 
 ### Migration
+
+- Rebuild the cached XLSX oracle with the documented pinned Go toolchain before
+  running compatibility or visual checks. Old build caches fail the new exact
+  identity check; see `compat/xlsx/oracle/README.md`.
 
 ## 2026.11.1 - 2026-11-12
 

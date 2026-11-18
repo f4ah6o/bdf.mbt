@@ -146,3 +146,50 @@ run the container's cumulative cgroup `memory.peak` reached at least
 and cache; it is not directly comparable to the historical single-process
 maximum RSS in [the original storage measurements](../../../docs/xlsx-fixture-storage.md).
 These timings were not controlled benchmarks.
+
+## 2026-11-16 reproducible oracle replacement
+
+The previously recorded `6425c89b…` executable is no longer available. An
+attempt to provision it from the documented fixed inputs instead produced
+`ff8cdade0ecc6413c48bd226d1057352b02eb658f3805d6a18abacae82a02686`.
+The cause of the earlier binary difference remains unknown; the prior results
+above and `evidence-20261113.json` have not been rewritten.
+
+The replacement was independently reproduced with Go 1.27.0 on Linux AMD64
+and macOS ARM64, both targeting Linux ARM64/v8.0 with CGO disabled. The Linux
+run also used a new empty compiler cache and distinct temporary/output paths;
+the macOS run downloaded the official Go toolchain and dependencies into a
+fresh setup. All three builds produced the same 23,176,796-byte executable and
+Go build ID. The pinned upstream, 726 adapter source hashes, 16 runtime seed
+hashes and every other build identity field matched the existing lock.
+The adapter sources and build script are identical between the DOCX candidate
+`5b69f08` used for these builds and the `d97016c` base of this update.
+[rebuild-20261116.json](rebuild-20261116.json) records the exact identifiers and
+provenance limits. The executable contains 724 pinned generation tests; the
+source-file and test counts are not interchangeable.
+
+This replacement changes only the exact executable pin, not the historical
+fixture contract. The fixed Git baseline, strict typed value hashes, bundled
+inputs and retained notes, sideproducts, verifier/render inventories and
+approved QEMU executable hash remain unchanged. Historical proposal and
+asset-creation tools still refer to their original binary; they are not the
+current provisioning path. Use `tools/build-oracle.py` as documented in the
+README and never bypass an identity rejection by editing a generated receipt.
+
+The replacement then passed a fresh historical audit against Git baseline
+`ab0b102ced2ef6e43bdb00590daff83d0f316986`: 804/804 fixtures equal,
+316,370 comparison units, 264 retained notes and six sideproducts, zero
+failures. Negative identity/bundle/inventory/corruption checks passed, as did
+50/50 local-runner tests with the actual binary and approved QEMU configured.
+
+The complete selected `visual` gate passed in 34m34s (exit 0), including
+144,298 render cases over eight runtime shards and the separate historical
+four-shard ownership assertion. This was `d97016c` plus the exact pin/guard
+update, not the DOCX candidate or latest main. The runner correctly reports
+`PARTIAL-PASS` because only `visual` was selected; this is not an all-gates or
+release result. Each suite generated a fresh run rather than reusing the audit
+output. Raw note differences were 81/264 for the audit and 90/264, 81/264 and
+87/264 for the picture, table-visual and compatibility runs respectively.
+They remain unclassified, with the original retained notes selected unchanged.
+[evidence-20261116.json](evidence-20261116.json) records the independent audit,
+run IDs and receipt digests. No historical fixture expectation was updated.

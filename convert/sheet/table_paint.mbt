@@ -7,8 +7,8 @@ fn DrawTile::rectangle(
   h : Double,
 ) -> Unit {
   self.object.fill_rect(
-    Float::from_double(x - self.x.to_double() * 2048.0),
-    Float::from_double(y - self.y.to_double() * 2048.0),
+    Float::from_double(x - self.origin_x),
+    Float::from_double(y - self.origin_y),
     Float::from_double(w),
     Float::from_double(h),
   )
@@ -88,8 +88,8 @@ fn GridDrawContext::paint_filter_button(
     tile.rectangle(x, y, size, size)
     tile.object.line(0.75F, 0, 0, 10.0F)
     tile.object.stroke_color(0xa6a6a6ffU)
-    let ox = tile.x.to_double() * 2048.0
-    let oy = tile.y.to_double() * 2048.0
+    let ox = tile.origin_x
+    let oy = tile.origin_y
     tile.object.stroke_rect(
       Float::from_double(x - ox + 0.375),
       Float::from_double(y - oy + 0.375),

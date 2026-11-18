@@ -1532,6 +1532,19 @@ fn native_convert_xlsx(
   database : @fontdb.Database?,
   selected : Bool,
 ) -> Unit {
+  let file_name = native_converter_option(request, "name")
+  let views = native_converter_param(request, "views")
+  let paper = native_converter_param(request, "paper")
+  let pages = native_converter_option(request, "pages")
+  let hidden = native_converter_param(request, "hidden")
+  let include_hidden = match hidden {
+    "1" | "t" | "T" | "true" | "TRUE" | "True" => true
+    "" | "0" | "f" | "F" | "false" | "FALSE" | "False" => false
+    _ => {
+      native_converter_error(request, "xlsx: invalid hidden boolean: " + hidden, "")
+      return
+    }
+  }
   let font_data = match database {
     Some(db) if db.faces().length() > 0 => {
       let font = db.face(0).unwrap().font
@@ -1557,8 +1570,8 @@ fn native_convert_xlsx(
   }
   let result = try {
     match font_data {
-      Some(font) => @xlsx.convert_plain_with_font(data, font)
-      None => @xlsx.convert_plain_no_fonts(data)
+      Some(font) => @xlsx.convert_plain_with_font(data, font, file_name~, views~, paper~, pages~, include_hidden~)
+      None => @xlsx.convert_plain_no_fonts(data, file_name~, views~, paper~, pages~, include_hidden~)
     }
   } catch {
     @xlsx.InvalidXlsxInput(message) => {

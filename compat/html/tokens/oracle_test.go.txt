@@ -1,0 +1,81 @@
+// Inputs adapted from fixed reader_test.go and tokentests_test.go.
+// Copyright 2010 The Go Authors. All rights reserved. BSD license: LICENSE.
+package htmlro
+
+import (
+ "encoding/hex"
+ "encoding/json"
+ "fmt"
+ "os"
+ "strings"
+ "testing"
+)
+
+type oracleAttr struct { Name string `json:"name"`; Raw string `json:"raw"`; Decoded string `json:"decoded"`; Needs bool `json:"needs"` }
+type oracleValue struct { Raw string `json:"raw"`; Decoded string `json:"decoded"`; Needs bool `json:"needs"` }
+type oracleSnapshot struct {
+ Kind string `json:"kind"`; Error string `json:"error"`; Offset int64 `json:"offset"`
+ Raw string `json:"raw"`; Name string `json:"name"`; Text oracleValue `json:"text"`
+ Attrs []oracleAttr `json:"attrs"`; NameIs []bool `json:"name_is"`; Query []*oracleValue `json:"query"`
+}
+type oraclePhase struct {
+ Input string `json:"input"`; SetCDATA bool `json:"set_cdata"`; CDATA bool `json:"cdata"`; NotRawAfter []int `json:"not_raw_after"`
+ Initial oracleSnapshot `json:"initial"`; Steps []oracleSnapshot `json:"steps"`
+}
+type oracleCase struct { ID string `json:"id"`; Fragment string `json:"fragment"`; Max int `json:"max"`; Phases []oraclePhase `json:"phases"` }
+var nameQueries = []string{"div", "DIV", "script", "p", "p\x00q", "missing"}
+var attrQueries = []string{"id", "class", "href", "a", "b", "data-x", "src", "missing"}
+func val(v Value) oracleValue { return oracleValue{hex.EncodeToString(v.Raw()),hex.EncodeToString(v.AppendTo(nil)),v.NeedsDecoding()} }
+func snapshot(r *Reader, err error) oracleSnapshot {
+ s:=oracleSnapshot{Kind:r.Kind().String(),Offset:r.Offset(),Raw:hex.EncodeToString(r.buf[r.raw.start:r.raw.end]),Name:hex.EncodeToString(r.Name()),Text:val(r.Text()),Attrs:[]oracleAttr{},NameIs:[]bool{},Query:[]*oracleValue{}}
+ if err!=nil { s.Error=err.Error() }
+ for _, q:=range nameQueries {s.NameIs=append(s.NameIs,r.NameIs(q))}
+ for _,q:=range attrQueries {v,ok:=r.Attr(q); if !ok{s.Query=append(s.Query,nil)}else{x:=val(v);s.Query=append(s.Query,&x)}}
+ for {n,v,ok:=r.NextAttr();if !ok{break};x:=val(v);s.Attrs=append(s.Attrs,oracleAttr{hex.EncodeToString(n),x.Raw,x.Decoded,x.Needs})}
+ if _,_,ok:=r.NextAttr();ok{panic("attributes not exhausted")}
+ return s
+}
+func collect(r *Reader, input string, set, cdata bool, notRaw []int) oraclePhase {
+ if set{r.AllowCDATA(cdata)}
+ p:=oraclePhase{Input:hex.EncodeToString([]byte(input)),SetCDATA:set,CDATA:cdata,NotRawAfter:notRaw,Initial:snapshot(r,nil),Steps:[]oracleSnapshot{}}
+ terminal:=0
+ for i:=0;i<len(input)+10;i++ {
+  k,err:=r.Next();p.Steps=append(p.Steps,snapshot(r,err))
+  for _,n:=range notRaw{if n==i{r.NextIsNotRawText()}}
+  if err!=nil||k==EOF{terminal++;if terminal==3{return p}}
+ }
+ panic("token iteration did not terminate")
+}
+func TestOracle(t *testing.T) {
+ out:=[]oracleCase{}
+ add:=func(id,input,fragment string,max int,cdata bool,notRaw []int,reset bool){
+  r:=NewBytesReader([]byte(input),Options{Fragment:fragment,MaxBufferBytes:max})
+  c:=oracleCase{ID:id,Fragment:fragment,Max:max,Phases:[]oraclePhase{collect(r,input,true,cdata,notRaw)}}
+  if reset{for _,s:=range []string{"<![CDATA[x&copy;]]><p a=1>A</p>",input,""}{r.ResetBytes([]byte(s));c.Phases=append(c.Phases,collect(r,s,false,false,[]int{}))}}
+  out=append(out,c)
+ }
+ for i,tt:=range tokenTests {for _,cd:=range []bool{false,true}{add(fmt.Sprintf("upstream-%03d-%v-%s",i,cd,tt.desc),tt.html,"",0,cd,[]int{},false)}}
+ inputs:=[]string{"<!-- inside </script> -->","a<b>c</textarea>d</TEXTAREA>e","&amp;<i>x</title>&lt;","<p>x</style>y","plain </plaintext> text"}
+ for i,s:=range inputs {for _,ctx:=range []string{"script","style","title","textarea","plaintext","xmp","iframe","noembed","noframes","noscript","div","SCRIPT","abcdefghijklmnopq","\ufeffscript"}{add(fmt.Sprintf("fragment-%d-%s",i,ctx),s,ctx,0,false,[]int{},true)}}
+ extras:=[]string{
+  "<p a=x a=/>", "<script/>&amp;<b>z</b>", "<p a\x00b=1 a�b=2>",
+  "<DIV Class=\"a\" ID=b class=c dAtA-x=\"1\" ><P\x00Q a\x00B=1></Div>",
+  "ab<p>c<!--d--></p>","<a x='&notit;&amp=1' a=\"x\r\ny\x00\" A=last>",
+  "\xff<p a='\xfe&copy;'>\xef\xbb\xbf\xff&amp;\x00\r\n</p>",
+  "<script><!--<script>one</script>two--></script>end",
+  "<script><!--<SCRIPT >x</sCrIpT >y--></SCRIPT >z",
+  "<script><!--<script/x>alpha</script/x>beta--></script>tail",
+  "<script><!--<scriptx>alpha</scriptx>beta--></script>",
+  "<script><!--<script>one</script>two", "<script><!--</script>after",
+  "<style>&amp;\x00\r\n</STYLE / >end", "<textarea>&amp;\x00\r\n</TEXTAREA >end",
+  "<!DOCTYPE html PUBLIC 'x'><?pi?><!x><!--a--!>z", "<![CDATA[a]]>b<![CDATA[c]]>",
+ }
+ for i,s:=range extras {for _,cd:=range []bool{false,true}{add(fmt.Sprintf("extra-%d-%v",i,cd),s,"",0,cd,[]int{},true)}}
+ for _,tag:=range []string{"title","textarea","script","style","noscript","plaintext"}{add("not-raw-"+tag,"<"+tag+"><b>&amp;</b></"+tag+">","",0,false,[]int{0},true)}
+ bounds:=[]string{"", "x", "abc", "<a>","x<a>y", "<a b='x'>", "<!--x-->","<!DOCTYPE html>","<![CDATA[x]]>","<script>x</script>","<script><!--<script>x</script>y--></script>","&amp;\r\n日本"}
+ for i,s:=range bounds {for limit:=-1;limit<=len(s)+2;limit++{add(fmt.Sprintf("limit-%d-%d",i,limit),s,"",limit,true,[]int{},limit==3)}}
+ // Explicit large boundary probes remain small enough to keep fixture review practical.
+ for _,n:=range []int{63,64,65,255,256,257}{s:="<p>"+strings.Repeat("x",n)+"</p>";add(fmt.Sprintf("long-%d",n),s,"",65,false,[]int{},true)}
+ data,err:=json.MarshalIndent(out,"","  ");if err!=nil{t.Fatal(err)}
+ if err:=os.WriteFile(os.Getenv("FIXTURE_OUTPUT"),append(data,'\n'),0600);err!=nil{t.Fatal(err)}
+}

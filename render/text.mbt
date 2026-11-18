@@ -153,7 +153,16 @@ fn TextCollector::emit(
     node: self.leaf_node(),
   })
   if self.baselines is Some(values) {
-    values.push(if st.baseline_safe && st.font is Some(_) && !alt && self.figures.is_empty() { st.baseline } else { 0 })
+    values.push(
+      if st.baseline_safe &&
+        st.font is Some(_) &&
+        !alt &&
+        self.figures.is_empty() {
+        st.baseline
+      } else {
+        0
+      },
+    )
   }
   if self.figures.length() > 0 {
     let width = if advance > 0.0 {
@@ -252,15 +261,26 @@ fn collect_object(
   depth : Int32,
   repeated : Bool,
   clip : TextRect?,
+  figure_origins~ : Array[FigureOrigin]? = None,
+  path~ : Array[Int32]? = None,
 ) -> Unit raise {
   let commands = compile_object(object.object)
-  let mut baseline_safe = depth == 0 && collector.baselines is Some(_) && matrix == (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+  let mut baseline_safe = depth == 0 &&
+    collector.baselines is Some(_) &&
+    matrix == (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
   if baseline_safe {
     for command in commands {
       match command {
-        Use(_) | UseAt(_, _, _) | GroupBegin(_, _, _, _, _, _) | GroupEnd |
-        MaskBegin(_, _, _) | MaskEnd | Mark(10, _) | Transform(_, _, _, _, _, _) |
-        Translate(_, _) | Scale(_, _) => {
+        Use(_)
+        | UseAt(_, _, _)
+        | GroupBegin(_, _, _, _, _, _)
+        | GroupEnd
+        | MaskBegin(_, _, _)
+        | MaskEnd
+        | Mark(10, _)
+        | Transform(_, _, _, _, _, _)
+        | Translate(_, _)
+        | Scale(_, _) => {
           baseline_safe = false
           break
         }
@@ -268,13 +288,24 @@ fn collect_object(
       }
     }
   }
-  let mut st : TextState = { matrix, font: None, size: 10.0, align: 0, baseline: 0, baseline_safe, clip, }
+  let mut st : TextState = {
+    matrix,
+    font: None,
+    size: 10.0,
+    align: 0,
+    baseline: 0,
+    baseline_safe,
+    clip,
+  }
   let stack : Array[TextState] = []
   let mut masking = 0
   let mut after_cell = false
-  for command in commands {
+  for command_index, command in commands {
     let cell_extension = after_cell
-    after_cell = match command { Mark(2, _) if masking == 0 => true; _ => false }
+    after_cell = match command {
+      Mark(2, _) if masking == 0 => true
+      _ => false
+    }
     if repeated {
       if collector.budget.reused >= 134217728 {
         raise InvalidOperands("objects are drawn too many times")
@@ -300,7 +331,8 @@ fn collect_object(
           },
           size,
         }
-      TextStyle(align, baseline, _, _) => st = { ..st, align, baseline: if baseline == 1 { 1 } else { 0 }, }
+      TextStyle(align, baseline, _, _) =>
+        st = { ..st, align, baseline: if baseline == 1 { 1 } else { 0 }, }
       ClipRect(x, y, w, h) => {
         let clipped = intersect_box(text_box(st.matrix, x, y, w, h), st.clip)
         st = {
@@ -345,7 +377,7 @@ fn collect_object(
             st = saved
           }
         }
-      Ext(payload) if masking == 0 && cell_extension => {
+      Ext(payload) if masking == 0 && cell_extension =>
         if @core.decode_cell_value(payload) is Some(value) {
           if payload.length() > 67108864 - collector.budget.cell_bytes {
             raise InvalidOperands("cell display values exceed 64 MiB")
@@ -353,7 +385,6 @@ fn collect_object(
           collector.budget.cell_bytes += payload.length()
           collector.cell_value(value)
         }
-      }
       Mark(kind, payload) if masking == 0 =>
         match kind {
           1 => {
@@ -364,6 +395,16 @@ fn collect_object(
             collector.flush_alt(st)
             collector.mark(2)
             collector.structure(kind, payload, st)
+            if kind == 10 {
+              if figure_origins is Some(origins) && path is Some(parent_path) {
+                let origin = parent_path.copy()
+                origin.push(command_index)
+                origins.push({
+                  node: collector.nodes.length() - 1,
+                  path: origin,
+                })
+              }
+            }
           }
           4 => {
             collector.flush_alt(st)
@@ -431,6 +472,12 @@ fn collect_object(
             depth + 1,
             repeated || again,
             st.clip,
+            figure_origins~,
+            path=path.map(parent_path => {
+              let child_path = parent_path.copy()
+              child_path.push(command_index)
+              child_path
+            }),
           )
         }
       }
@@ -463,7 +510,13 @@ pub fn extract_text_with_budget(
   budget : TextExtractionBudget,
   matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
 ) -> TextContent raise {
-  let (content, _) = extract_text_internal(object, resolve, budget, false, matrix~)
+  let (content, _) = extract_text_internal(
+    object,
+    resolve,
+    budget,
+    false,
+    matrix~,
+  )
   content
 }
 
@@ -475,7 +528,13 @@ pub fn extract_text_with_baselines(
   resolve : (String) -> @core.ObjectResources? raise,
   matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
 ) -> (TextContent, Array[Int32]) raise {
-  extract_text_internal(object, resolve, TextExtractionBudget::new(), true, matrix~)
+  extract_text_internal(
+    object,
+    resolve,
+    TextExtractionBudget::new(),
+    true,
+    matrix~,
+  )
 }
 
 ///|
@@ -484,6 +543,7 @@ fn extract_text_internal(
   resolve : (String) -> @core.ObjectResources? raise,
   budget : TextExtractionBudget,
   collect_baselines : Bool,
+  figure_origins~ : Array[FigureOrigin]? = None,
   matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
 ) -> (TextContent, Array[Int32]) raise {
   if budget.failure is Some(message) {
@@ -491,7 +551,11 @@ fn extract_text_internal(
   }
   let collector : TextCollector = {
     runs: [],
-    baselines: if collect_baselines { Some([]) } else { None },
+    baselines: if collect_baselines {
+      Some([])
+    } else {
+      None
+    },
     links: [],
     nodes: [],
     open: [],
@@ -506,7 +570,17 @@ fn extract_text_internal(
     lang: "",
   }
   try {
-    collect_object(collector, object, resolve, matrix, 0, false, None)
+    collect_object(
+      collector,
+      object,
+      resolve,
+      matrix,
+      0,
+      false,
+      None,
+      figure_origins~,
+      path=figure_origins.map(_ => []),
+    )
     collector.flush_alt({
       matrix,
       font: None,
@@ -530,7 +604,10 @@ fn extract_text_internal(
   while collector.open.length() > 0 {
     collector.close_top()
   }
-  ({ runs: collector.runs, links: collector.links, nodes: collector.nodes, }, collector.baselines.unwrap_or([]))
+  (
+    { runs: collector.runs, links: collector.links, nodes: collector.nodes, },
+    collector.baselines.unwrap_or([]),
+  )
 }
 
 ///|

@@ -273,13 +273,13 @@ test "review scanner false attribute and empty duplicate" {
 
 ///|
 test "HTML references decode only once" {
-  assert_eq(html_entity("&amp;&lt;&gt;&quot;&#39;&apos;&nbsp;"), "&<>\"'' ")
+  assert_eq(html_entity("&amp;&lt;&gt;&quot;&#39;&apos;&nbsp;"), "&<>\"''\u{A0}")
   assert_eq(
     html_entity("&amp;lt; &amp;amp; &amp;#39; &unknown; &#65;"),
-    "&lt; &amp; &#39; &unknown; &#65;",
+    "&lt; &amp; &#39; &unknown; A",
   )
   assert_eq(html_entity("日本語😀&amp;lt;&&lt;"), "日本語😀&lt;&<")
-  assert_eq(html_entity("&amp;&amp; &lt;&lt; &amp"), "&& << &amp")
+  assert_eq(html_entity("&amp;&amp; &lt;&lt; &amp"), "&& << &")
   assert_eq(html_clean("&amp;lt;", false), "&lt;")
   assert_eq(html_run_clean("&amp;lt;", false), "&lt;")
   assert_eq(html_run_clean("&amp;lt;", true), "&lt;")

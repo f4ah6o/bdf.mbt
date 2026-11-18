@@ -12,17 +12,27 @@ fn pptx_figure_marks(
   commands : Array[@render.Command],
 ) -> Array[(String, String)] {
   let marks : Array[(String, String)] = []
+  let structures : Array[Int32] = []
   for command in commands {
     match command {
       @render.Mark(kind, payload) =>
         if kind == @core.MARK_FIGURE.to_int() {
+          structures.push(kind)
           marks.push(("figure", payload))
+        } else if kind == @core.MARK_TABLE.to_int() || kind == @core.MARK_LIST.to_int() {
+          structures.push(kind)
         } else if kind == @core.MARK_END.to_int() {
-          marks.push(("end", ""))
+          // TABLE/LIST ends do not close the surrounding FIGURE.
+          match structures.pop() {
+            Some(value) if value == @core.MARK_FIGURE.to_int() => marks.push(("end", ""))
+            Some(_) => ()
+            None => marks.push(("unmatched-end", ""))
+          }
         }
       _ => ()
     }
   }
+  if !structures.is_empty() { marks.push(("unclosed-structure", "")) }
   marks
 }
 
@@ -481,7 +491,7 @@ test "PPTX hidden and decorative groups keep their children unmarked" {
 ///|
 test "PPTX nested group FIGURE holds a table and a marked shape" {
   // A group's FIGURE wraps an inner table, which keeps its own structure
-  // without any mark, and an inner marked shape whose FIGURE is nested.
+  // in TABLE/CELL marks, and an inner shape whose FIGURE is nested.
   let table = pptx_figure_frame(
     "<p:cNvPr id=\"3\" name=\"Inner table\" descr=\"The inner table\"/>",
     pptx_figure_table_data("Only cell"),
@@ -503,10 +513,11 @@ test "PPTX nested group FIGURE holds a table and a marked shape" {
     ("end", ""),
     ("end", ""),
   ])
-  // The table cell text stays inside the group FIGURE without a mark,
+  // The table cell text and TABLE END stay inside the group FIGURE,
   // before the nested shape's FIGURE opens.
   let mut group_figure = -1
   let mut table_text = -1
+  let mut table_end = -1
   let mut box_figure = -1
   let mut box_end = -1
   let mut group_end = -1
@@ -520,7 +531,9 @@ test "PPTX nested group FIGURE holds a table and a marked shape" {
             box_figure = index
           }
         } else if kind == @core.MARK_END.to_int() {
-          if box_end < 0 {
+          if box_figure < 0 {
+            table_end = index
+          } else if box_end < 0 {
             box_end = index
           } else {
             group_end = index
@@ -535,9 +548,10 @@ test "PPTX nested group FIGURE holds a table and a marked shape" {
   }
   assert_true(
     group_figure < table_text &&
-      table_text < box_figure &&
+      table_text < table_end &&
+      table_end < box_figure &&
       box_figure < box_end &&
       box_end < group_end,
-    msg="the nested marks and the unmarked table keep their order",
+    msg="the nested figure and table structures keep their order",
   )
 }

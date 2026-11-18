@@ -112,12 +112,12 @@ fn DrawTile::text_run(
   self.fill_color(color)
   self.object.fill_text(
     text,
-    Float::from_double(x - self.x.to_double() * 2048.0),
-    Float::from_double(y - self.y.to_double() * 2048.0),
+    Float::from_double(x - self.origin_x),
+    Float::from_double(y - self.origin_y),
     Float::from_double(width),
   )
-  let lx = x - self.x.to_double() * 2048.0
-  let ly = y - self.y.to_double() * 2048.0
+  let lx = x - self.origin_x
+  let ly = y - self.origin_y
   let thickness = Double::max(0.05 * size, 0.75)
   if underline != "" {
     self.object.fill_rect(
@@ -294,8 +294,8 @@ fn DrawTile::emit_cell(
   if layout.clip {
     self.object.save()
     self.object.clip_rect(
-      Float::from_double(layout.x0 - self.x.to_double() * 2048.0),
-      Float::from_double(layout.y0 - self.y.to_double() * 2048.0),
+      Float::from_double(layout.x0 - self.origin_x),
+      Float::from_double(layout.y0 - self.origin_y),
       Float::from_double(layout.x1 - layout.x0),
       Float::from_double(layout.y1 - layout.y0),
     )

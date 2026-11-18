@@ -1,0 +1,90 @@
+[
+  {
+    "case": "help",
+    "expected": 0,
+    "actual": 0,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "version",
+    "expected": 0,
+    "actual": 0,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "usage",
+    "expected": 2,
+    "actual": 2,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "csv",
+    "expected": 0,
+    "actual": 0,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "manifest",
+    "expected": 0,
+    "actual": 0,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "existing",
+    "expected": 3,
+    "actual": 3,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "missing",
+    "expected": 1,
+    "actual": 1,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "invalid",
+    "expected": 1,
+    "actual": 1,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "empty",
+    "expected": 1,
+    "actual": 1,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "write-error",
+    "expected": 1,
+    "actual": 1,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  },
+  {
+    "case": "denied-read",
+    "expected": 1,
+    "actual": 1,
+    "stdout_exact": true,
+    "stderr_exact": true,
+    "passed": true
+  }
+]

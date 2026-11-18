@@ -72,6 +72,9 @@ priv struct PptxTextLine {
 
 ///|
 priv struct PptxParagraphLayout {
+  level : Int32
+  has_text : Bool
+  list_kind : String
   lines : Array[PptxTextLine]
   align : Int32
   bullet : PptxBullet
@@ -110,8 +113,12 @@ fn pptx_run_style(
   chain : Array[PptxXmlNode],
   run : PptxXmlNode,
   scale : Double,
+  terminal? : PptxXmlNode? = None,
 ) -> (String, String, Int32, Int32, Double, UInt32) {
-  let rpr = pptx_child(Some(run), "rPr")
+  let rpr = match terminal {
+    Some(value) => Some(value)
+    None => pptx_child(Some(run), "rPr")
+  }
   let family = pptx_font_reference(
     match pptx_chain_run_child(chain, rpr, "latin") {
       Some(value) => pptx_attribute(value.element, "typeface", "")
@@ -400,6 +407,8 @@ fn pptx_layout_paragraph(
   bullet_blip : String,
   available : Double,
   fonts : PptxFontContext,
+  terminal_asc? : Double = 14.0,
+  terminal_desc? : Double = 0.0,
 ) -> PptxParagraphLayout {
   let bullet_width = if bullet_text == "" {
     0.0
@@ -421,6 +430,7 @@ fn pptx_layout_paragraph(
   let lines : Array[PptxTextLine] = []
   let mut segment_start = 0
   let mut first = true
+  let mut after_hard = false
   let mut done = chars.is_empty()
   while !done {
     let start = if first { first_start } else { props.mar_l }
@@ -450,7 +460,7 @@ fn pptx_layout_paragraph(
       end += 1
     }
     let mut line_end = end
-    let mut wrap : Byte = 1
+    let mut wrap : Byte = if hard { 0 } else { 1 }
     if !hard && end < chars.length() && last_break > segment_start {
       line_end = last_break
       wrap = last_break_wrap
@@ -468,6 +478,11 @@ fn pptx_layout_paragraph(
       max_size = Double::max(max_size, item.size)
       asc = Double::max(asc, item.asc)
       desc = Double::max(desc, item.desc)
+    }
+    // Break-created empty lines use the paragraph end run, not a fixed height.
+    if items.is_empty() && (hard || after_hard) {
+      asc = terminal_asc
+      desc = terminal_desc
     }
     let natural = asc + desc
     let height = if props.ln_pts > 0.0 {
@@ -498,7 +513,8 @@ fn pptx_layout_paragraph(
       }
     }
     first = false
-    if segment_start >= chars.length() {
+    after_hard = hard
+    if segment_start >= chars.length() && !hard {
       done = true
     }
   }
@@ -514,16 +530,18 @@ fn pptx_layout_paragraph(
       wrap: 1,
     })
   }
-  let mut natural = 0.0
-  for line in lines {
-    natural = Double::max(natural, line.asc + line.desc)
-  }
-  if natural <= 0.0 {
-    natural = 14.0
-  }
-  let space_before = props.bef_pts + props.bef_pct * natural
-  let space_after = props.aft_pts + props.aft_pct * natural
+  let first_line = lines[0]
+  let last_line = lines[lines.length() - 1]
+  let before_natural = first_line.asc + first_line.desc
+  let after_natural = last_line.asc + last_line.desc
+  let space_before = props.bef_pts + props.bef_pct *
+    (if before_natural > 0.0 { before_natural } else { 14.0 })
+  let space_after = props.aft_pts + props.aft_pct *
+    (if after_natural > 0.0 { after_natural } else { 14.0 })
   {
+    level: props.level,
+    has_text: pptx_chars_have_text(chars),
+    list_kind: if pptx_chars_have_text(chars) && (bullet_text != "" || bullet_blip != "") { "bullet" } else { "" },
     lines,
     align: props.align,
     bullet: {
@@ -724,6 +742,15 @@ fn pptx_draw_shape_text(
         pptx_solid_color(Some(node), ctx.theme).unwrap_or(bullet_color)
       None => bullet_color
     }
+    let (end_asc, end_desc) = if chars.any(c => c.hard_break) {
+      let (family, ea, weight, style, size, _) = pptx_run_style(
+        ctx, chain, paragraph, scale, terminal=pptx_child(Some(paragraph), "endParaRPr"),
+      )
+      let metrics = pptx_font_metrics(ctx.font_ctx, family, ea, weight, style, size, 120)
+      (metrics.asc, metrics.desc)
+    } else {
+      (14.0, 0.0)
+    }
     let layout = pptx_layout_paragraph(
       chars,
       props,
@@ -736,7 +763,12 @@ fn pptx_draw_shape_text(
       bullet.blip,
       available,
       ctx.font_ctx,
+      terminal_asc=end_asc,
+      terminal_desc=end_desc,
     )
+    let layout = if bullet.kind == "auto" && layout.list_kind != "" {
+      { ..layout, list_kind: "ordered" }
+    } else { layout }
     total += layout.space_before + layout.space_after
     for line in layout.lines {
       total += line.height
@@ -746,6 +778,8 @@ fn pptx_draw_shape_text(
   if paragraphs.is_empty() {
     return
   }
+  // Only spacing between paragraphs contributes to text-body height.
+  total -= paragraphs[0].space_before + paragraphs[paragraphs.length() - 1].space_after
   let mut anchor_offset = 0.0
   let content_height = Double::max(0.0, height - top_inset - bottom_inset)
   match anchor {
@@ -790,15 +824,17 @@ fn pptx_draw_shape_text(
   if !paragraphs.is_empty() {
     object.mark(3, "")
   }
+  let lists : Array[Int32] = []
   let mut paragraph_index = 0
   for paragraph in paragraphs {
     if paragraph_index > 0 {
       line_y += paragraph.space_before
     }
-    if paragraph_index == 0 && heading {
+    if heading {
       object.mark(6, "1")
-    } else if paragraph_index > 0 {
-      object.mark(0, "")
+    } else {
+      let listed = pptx_list_paragraph(object, lists, paragraph.level, paragraph.list_kind, paragraph.has_text)
+      if !listed && paragraph_index > 0 { object.mark(0, "") }
     }
     paragraph_index += 1
     let mut bullet_drawn = false
@@ -853,7 +889,11 @@ fn pptx_draw_shape_text(
     let mut previous_wrap : Byte = 1
     for line in paragraph.lines {
       if !first_line {
-        object.mark(previous_wrap, "")
+        if previous_wrap == 0 && heading {
+          object.mark(6, "1")
+        } else {
+          object.mark(previous_wrap, "")
+        }
       }
       previous_wrap = line.wrap
       first_line = false
@@ -897,6 +937,7 @@ fn pptx_draw_shape_text(
     }
     line_y += paragraph.space_after
   }
+  pptx_close_lists(object, lists, -1)
   if rotated {
     object.restore()
   }
@@ -911,5 +952,31 @@ fn PptxShapeContext::warn_once(
   if !self.warned.contains(key) {
     self.warned[key] = true
     self.warnings.push(message)
+  }
+}
+
+///|
+// Lists at deeper levels nest in the current item. A style change at the
+// same level does not reopen the list, matching the pinned DrawingML emitter.
+fn pptx_close_lists(object : @core.ObjectBuilder, levels : Array[Int32], level : Int32) -> Unit {
+  while !levels.is_empty() && levels[levels.length() - 1] > level {
+    object.mark(11, "")
+    ignore(levels.pop())
+  }
+}
+
+///|
+fn pptx_list_paragraph(object : @core.ObjectBuilder, levels : Array[Int32], level : Int32, kind : String, has_text : Bool) -> Bool {
+  if kind != "" {
+    pptx_close_lists(object, levels, level)
+    if levels.is_empty() || levels[levels.length() - 1] < level {
+      object.mark(7, kind)
+      levels.push(level)
+    }
+    object.mark(8, "")
+    true
+  } else {
+    if has_text { pptx_close_lists(object, levels, -1) }
+    false
   }
 }

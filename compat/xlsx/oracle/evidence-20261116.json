@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "base": "d97016c189afb0763301b2188e69de8b37bfe34e",
+  "scope": "base plus exact oracle pin/guard update; not current main or DOCX candidate",
+  "audit": {
+    "version": 1,
+    "baseline": "ab0b102ced2ef6e43bdb00590daff83d0f316986",
+    "runId": "9b055d5d-0a68-441a-bbef-b78f1acd09b1",
+    "compared": 804,
+    "equal": 804,
+    "units": 316370,
+    "failures": [],
+    "notes": 264,
+    "extras": 6
+  },
+  "negativeChecks": "PASS",
+  "localRunnerTests": {
+    "passed": 50,
+    "failed": 0,
+    "skipped": 0
+  },
+  "visual": {
+    "gate": "PASS",
+    "runnerResult": "PARTIAL-PASS",
+    "selected": [
+      "visual"
+    ],
+    "exitCode": 0,
+    "durationSeconds": 2074,
+    "renderCases": 144298,
+    "runtimeShards": 8,
+    "historicalFourShardOwnership": "PASS"
+  },
+  "receipts": {
+    "audit": {
+      "sha256": "20af7dfc86c7e84424e172463b54c13ef6268a8ed2c475d37479e53395c9e9c5",
+      "runId": "9b055d5d-0a68-441a-bbef-b78f1acd09b1",
+      "rawNoteDifferences": 81,
+      "rawNotesCompared": 264
+    },
+    "picture": {
+      "sha256": "dd599da28fac8b9e71fd9ebbe823d62fe046b9ce6e087c528bc4125994b777d7",
+      "runId": "9a6f408d-f675-42b4-b498-5b6dc1dc52e2",
+      "rawNoteDifferences": 90,
+      "rawNotesCompared": 264
+    },
+    "table-visual": {
+      "sha256": "aa0a4cd2c7c74f8323f5f8337a75940c1803f29a077a3088f818de7362282ac7",
+      "runId": "142945cc-43b5-402c-88fb-f93026beeaf3",
+      "rawNoteDifferences": 81,
+      "rawNotesCompared": 264
+    },
+    "compat": {
+      "sha256": "755b26d099878466430ac68fe834ffe8f24482ea8e0b6b2c4864e048af419ffd",
+      "runId": "6e0255b3-c732-41f5-bf7a-f30cfb44023f",
+      "rawNoteDifferences": 87,
+      "rawNotesCompared": 264
+    }
+  },
+  "limitations": [
+    "Old executable unavailable; exact cause of old SHA mismatch remains unknown.",
+    "Raw notes differences remain unclassified; unchanged retained notes selected.",
+    "Only visual gate selected; no full all-gates or release claim."
+  ]
+}

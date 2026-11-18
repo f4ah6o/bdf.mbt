@@ -24,7 +24,8 @@ wrong run ID fails. There is no generated-to-static fallback.
 ## Offline preparation
 
 Provision the pinned upstream Git commit, Go 1.27.0 and all of its already
-required module dependencies locally. No command below needs network access
+required module dependencies locally. Use Python 3.12 or later for the safe
+archive extraction in the build script. No command below needs network access
 when those assets are available. To build an oracle in a new directory:
 
 ```sh
@@ -34,8 +35,10 @@ GOPROXY=off python3 compat/xlsx/tools/build-oracle.py \
 ```
 
 The build must reproduce the binary SHA256
-`6425c89b0af6753bfc03735695f655e7d4d11c7fcaab33b325049fe2b6fc7035` and
-all build identity, adapter and runtime-seed hashes in `lock.manifest`. A build
+`ff8cdade0ecc6413c48bd226d1057352b02eb658f3805d6a18abacae82a02686` and
+all build identity, adapter and runtime-seed hashes in `lock.manifest`. The
+2026-11-16 replacement pin and independent rebuild evidence are documented in
+[measurements.md](measurements.md#2026-11-16-reproducible-oracle-replacement). A build
 with the right Go version but a different binary is rejected. Reuse a verified
 build directory as a cache; do **not** reuse generated fixture directories as a
 test cache. On Linux ARM64 the binary can run natively. On another architecture,
@@ -74,7 +77,8 @@ the unrelated self-test gate fail.
 
 `npm run test:xlsx-visual` uses the same fresh generation and source selection.
 Each suite invocation creates an empty isolated output, checks pinned assets,
-generates all 724 adapters, validates all 804 selected fixture identities and
+executes all 724 pinned generation tests built from 726 adapter source files,
+validates all 804 selected fixture identities and
 the six sideproducts, and propagates a single run ID and receipt digest to all verifier and shard
 subprocesses. Render case IDs and four-shard ownership are checked against the
 fixed baseline before the complete suite; all 810 outputs and bundled inputs are

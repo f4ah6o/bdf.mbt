@@ -1,14 +1,14 @@
 # DOCX 段落記号の直接 run 属性（w:pPr/w:rPr）が無視される
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-12
-Updated: 2026-11-16
+Updated: 2026-11-17
 Branch: fix/docx-note-label-rendering
 
 ## 概要
 
-PR #4 で直接の段落記号 run 属性を統合済み。本文・ヘッダー・フッターに加え、脚注・文末脚注でも番号ラベルとlevel rPrを実際のpage/scroll描画へ接続した。以下の過去記録にある未対応事項は、末尾の最新実装・検証記録で更新する。統合と独立レビュー完了までcloseしない。
+PR #4 で直接の段落記号 run 属性を統合済み。本文・ヘッダー・フッターに加え、脚注・文末脚注でも番号ラベルとlevel rPrを実際のpage/scroll描画へ接続した。以下の過去記録にある未対応事項は、末尾の最新実装・検証記録で更新する。PR #52 の統合と独立レビュー、および 2026-11-17 の受け入れ再検証を完了した。
 
 ## 背景
 
@@ -121,6 +121,9 @@ Word 文書では 1 行空けに `sz` だけ指定した空段落が実務で頻
 ## 注記
 
 実装候補の統合と実文書での表示確認は別途記録する。未対応のストーリーがあるため issue は open とする。
+- 2026-11-17: 統合済み実装と明示された受け入れ条件を照合した。
+- 2026-11-17: 固定 main で受け入れ回帰を再実行し、統合証跡を確認した。
+- 2026-11-17: 本件の実装・受け入れ検証・独立確認・統合を完了。証跡と対象外の残件は末尾に記録した。
 
 ## 2026-11-16 の進捗
 
@@ -143,3 +146,13 @@ Word 文書では 1 行空けに `sz` だけ指定した空段落が実務で頻
 - 不明なnumbering定義や解析不能の書式は既存の平文fallbackと警告を保持する。警告追加だけをラベル描画完了とはみなさない。
 - 全DOCX/upstream完全互換とは主張しない。theme palette/tint/shade、eastAsianLayout combine、長大ノートの厳密なWord分割などは既存の制限であり、この段落記号/rPr課題の達成と区別する。
 - 最終固定HEADの3target結果・独立レビューは作業証拠に記録し、統合判断時に本issueのclose条件を照合する。
+
+## 2026-11-17 受け入れ確認
+
+- [PR #52](https://github.com/f4ah6o/bdf.mbt/pull/52) は `24bdb417c38575dc2576892bed5cacdff40dfd4e` で main に統合済み。候補 `5b69f08b47d7201757045cbf54ca061a2ea72022` の独立レビューは、本件のノート描画・段落記号範囲に阻害事項なしとし、当時の DOCX 3 target 各 863 件成功を記録していた。
+- 今回は main `b43db35e06989355267bac8b6941580f10705077` で改めて `moon test convert/docx --target js / wasm-gc / native` を実施し、各 899/899 成功。直接指定 60 half-points → 30 pt、空段落の mark サイズに基づく行高、スタイル継承・直接属性の優先順位、本文 run との独立性を既存回帰で確認した。
+- 脚注・文末脚注の実 BDF 命令、サイズ・書式・色、参照ページと重複防止の回帰も含む。上記の過去の「未描画」「統合待ち」は現状の残件ではない。
+- CHANGES.md の DOCX footnote/endnote と run RGBA 修正の既存項目を確認。本変更は完了証跡と状態の整理のみで、実装の追加や新しい利用者向け変更はない。
+- theme palette/tint/shade、combine、任意の長大ノートの Word 完全一致は本件の完了条件ではなく、[全体パリティ残件](../open/20261109-parity-remaining.md) と [fontset/metrics 残件](../open/20261109-parity-fontset-metrics.md) の範囲に残る。実 Word・ブラウザーの新たな目視比較は今回行っていない。
+
+- 追加の全体回帰: 同じ固定 main の `moon check` / `moon test` / `moon build` は js、wasm-gc、native すべて成功。テストは js 3717/3717、wasm-gc 3632/3632、native 3630/3630。既知警告は残る。対応する core source の隔離コピーで各 target を bundle し、グローバル toolchain は変更していない。ブラウザー・全 actrun gate・配布/公開はこの再確認に含めない。

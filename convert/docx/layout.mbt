@@ -46,6 +46,8 @@ priv struct DocxParaLine {
   justify : Bool
   distribute : Bool
   break_before : String
+  trailing_space : Bool
+  justify_from : Int
   mut shade : UInt32?
   mut borders : Array[DocxLineBorder?]
   mut border_top : Bool
@@ -221,6 +223,8 @@ fn docx_layout_paragraph(
   let align = props.alignment
   let mut pending_break = ""
   let mut line_started = false
+  let mut overflow_space = false
+  let mut last_tab = -1
 
   fn push_text(
     text : String,
@@ -241,6 +245,7 @@ fn docx_layout_paragraph(
       size,
       color: docx_run_color(item.props),
       rise,
+      scale: item.props.scale,
       underline: item.props.underline,
       strike: (item.props.toggles & 16) != 0 ||
         (item.props.toggles & 32) != 0,
@@ -261,6 +266,8 @@ fn docx_layout_paragraph(
   }
 
   fn flush() -> Unit {
+    let trailing_space = overflow_space
+    overflow_space = false
     if current.is_empty() && current_images.is_empty() && !line_started {
       return
     }
@@ -278,12 +285,15 @@ fn docx_layout_paragraph(
       justify: false,
       distribute: false,
       break_before: pending_break,
+      trailing_space,
+      justify_from: Int::min(last_tab, current.length()),
       shade: None,
       borders: [],
       border_top: false,
       border_bottom: false,
     })
     current.clear()
+    last_tab = -1
     current_images.clear()
     line_x = ind_left
     line_natural = 0.0
@@ -292,6 +302,9 @@ fn docx_layout_paragraph(
   }
 
   for item_index, item in items {
+    if overflow_space && item.kind != "text" && item.kind != "char" && item.kind != "bookmark" {
+      flush()
+    }
     match item.kind {
       "page" | "column" => {
         flush()
@@ -318,6 +331,7 @@ fn docx_layout_paragraph(
                 size: item.props.size,
                 color: 0x000000ffU,
                 rise: 0.0,
+                scale: 1.0,
                 underline: "",
                 strike: false,
                 shadow: false,
@@ -389,6 +403,7 @@ fn docx_layout_paragraph(
               size,
               color: docx_run_color(item.props),
               rise: 0.0,
+              scale: 1.0,
               underline: "",
               strike: false,
               shadow: false,
@@ -406,6 +421,7 @@ fn docx_layout_paragraph(
             }
           }
         }
+        last_tab = current.length()
         line_x = ind_left + next
         line_started = true
       }
@@ -519,6 +535,7 @@ fn docx_layout_paragraph(
             size,
             color: 0x000000ffU,
             rise: 0.0,
+            scale: 1.0,
             underline: "",
             strike: false,
             shadow: false,
@@ -548,6 +565,7 @@ fn docx_layout_paragraph(
             size,
             color: 0x000000ffU,
             rise: 0.0,
+            scale: 1.0,
             underline: "",
             strike: false,
             shadow: false,
@@ -575,6 +593,7 @@ fn docx_layout_paragraph(
           size: 10.0,
           color: 0x000000ffU,
           rise: 0.0,
+          scale: 1.0,
           underline: "",
           strike: false,
           shadow: false,
@@ -604,6 +623,7 @@ fn docx_layout_paragraph(
           size,
           color: docx_run_color(item.props),
           rise: 0.0,
+          scale: 1.0,
           underline: "",
           strike: false,
           shadow: false,
@@ -624,18 +644,24 @@ fn docx_layout_paragraph(
       _ => {
         let base_size = if item.props.size > 0.0 { item.props.size } else { 10.0 }
         let (size, rise) = match item.props.vertical_align {
-          "superscript" => (base_size * 0.65, base_size * 0.4)
-          "subscript" => (base_size * 0.65, -base_size * 0.15)
+          "superscript" => (base_size * 0.65, base_size * 0.33)
+          "subscript" => (base_size * 0.65, -base_size * 0.08)
           _ => (base_size, 0.0)
         }
         let rise = rise + item.props.position
         for c in item.text {
+          if overflow_space {
+            if c == ' ' { continue }
+            flush()
+          }
           let small = item.small_caps && c >= 'a' && c <= 'z'
           let char_size = if small { size * 0.8 } else { size }
-          let advance = docx_char_width(c, char_size) + item.props.spacing
+          let advance = docx_char_width(c, char_size) * item.props.scale + item.props.spacing
           if line_x + advance > right && line_started {
             if c == ' ' {
-              // A space at the end of a line is not drawn.
+              // Remember the invisible word boundary. Do not backtrack
+              // to an older space and concatenate the words on the next line.
+              overflow_space = true
               continue
             }
             let mut space_index = -1
@@ -692,6 +718,8 @@ fn docx_layout_paragraph(
       justify: false,
       distribute: false,
       break_before: "",
+      trailing_space: false,
+      justify_from: -1,
       shade: None,
       borders: [],
       border_top: false,
@@ -737,6 +765,7 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         last.color == item.color &&
         last.link == item.link &&
         last.rise == item.rise &&
+        last.scale == item.scale &&
         last.shade == item.shade &&
         last.border_width == item.border_width &&
         last.border_color == item.border_color &&
@@ -755,6 +784,16 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
     }
   }
   merged
+}
+
+///|
+fn docx_tab_run_width(text : String, props : DocxRunProps) -> Double {
+  let size = if props.size > 0.0 { props.size } else { 10.0 }
+  let mut width = 0.0
+  for c in text.iter() {
+    width += docx_char_width(c, size) * props.scale + props.spacing
+  }
+  width
 }
 
 ///|
@@ -780,19 +819,20 @@ fn docx_tab_width(
       ""
     }
     if text != "" {
-      if before_decimal && item.kind == "text" {
+      if before_decimal && (item.kind == "text" || item.kind == "char") {
         match text.find(".") {
           Some(position) => {
-            width += docx_text_width(text[:position].to_owned(), if item.props.size > 0.0 { item.props.size } else { 10.0 })
+            width += docx_tab_run_width(text[:position].to_owned(), item.props)
             break
           }
-          None => width += docx_text_width(text, if item.props.size > 0.0 { item.props.size } else { 10.0 })
+          None => width += docx_tab_run_width(text, item.props)
         }
       } else {
         width += if item.kind == "field" {
+          // Field layout has its own legacy advance; do not change it here.
           docx_text_width(text, if item.props.size > 0.0 { item.props.size } else { 10.0 })
         } else {
-          docx_text_width(text, if item.props.size > 0.0 { item.props.size } else { 10.0 })
+          docx_tab_run_width(text, item.props)
         }
       }
     }
@@ -1110,7 +1150,7 @@ fn docx_line_edges(line : DocxParaLine) -> (Char, Char) {
       last = c
     }
   }
-  (first, last)
+  (first, if line.trailing_space { ' ' } else { last })
 }
 
 ///|
@@ -1131,6 +1171,36 @@ fn docx_mark_line(
   } else {
     object.mark(@core.MARK_LINE, "")
   }
+}
+
+///|
+fn docx_justify_ascii(line : DocxParaLine, available : Double) -> Array[DocxLineItem]? {
+  if !line.justify || line.distribute || !line.images.is_empty() { return None }
+  let items = line.items
+  for item in items {
+    if item.kind == "bookmark" { continue }
+    if item.kind != "text" { return None }
+    for ch in item.text { if ch.to_int() > 127 { return None } }
+  }
+  let mut end = items.length()
+  while end > 0 && (items[end - 1].kind == "bookmark" || items[end - 1].text == " ") { end -= 1 }
+  if end == 0 { return Some(items) }
+  let extra = available - (items[end - 1].x + items[end - 1].advance - items[0].x)
+  let mut count = 0
+  for i in Int::max(0, line.justify_from)..<end { if items[i].kind == "text" && items[i].text == " " { count += 1 } }
+  if count == 0 || extra <= 0.0 { return Some(items) }
+  let add = extra / count.to_double()
+  let result : Array[DocxLineItem] = []
+  let mut shift = 0.0
+  for i, item in items {
+    if i >= end && item.kind != "bookmark" { continue }
+    if i >= line.justify_from && i < end && item.kind == "text" && item.text == " " {
+      // Expanded spaces position words; they must not stretch their glyph runs.
+      result.push({ ..item, kind: "justify-space", x: item.x + shift, advance: item.advance + add })
+      shift += add
+    } else { result.push({ ..item, x: item.x + shift }) }
+  }
+  Some(result)
 }
 
 ///|
@@ -1192,7 +1262,10 @@ fn docx_emit_para_line(
     }
   }
   let mut source_items = line.items
-  if line.justify && !line.items.is_empty() {
+  let ascii = docx_justify_ascii(line, available)
+  if ascii is Some(adjusted) {
+    source_items = adjusted
+  } else if line.justify && !line.items.is_empty() {
     let first = line.items[0]
     let last = line.items[line.items.length() - 1]
     let natural = last.x + last.advance - first.x
@@ -1330,7 +1403,7 @@ fn docx_emit_para_line(
       }
     }
     object.font(index, Float::from_double(item.size))
-    if item.shadow {
+    if item.shadow && item.kind != "justify-space" {
       object.fill_color(0x808080ffU)
       object.fill_text(
         text,
@@ -1339,13 +1412,15 @@ fn docx_emit_para_line(
         Float::from_double(advance),
       )
     }
-    object.fill_color(item.color)
-    object.fill_text(
-      text,
-      Float::from_double(x_origin + offset + item.x),
-      Float::from_double(top + baseline - item.rise),
-      Float::from_double(advance),
-    )
+    if item.kind != "justify-space" {
+      object.fill_color(item.color)
+      object.fill_text(
+        text,
+        Float::from_double(x_origin + offset + item.x),
+        Float::from_double(top + baseline - item.rise),
+        Float::from_double(advance),
+      )
+    }
     if item.link != "" {
       let url = if item.link.has_prefix("#anchor:") {
         let name = item.link[8:].to_owned()
@@ -3837,6 +3912,11 @@ fn docx_flow_emit_paragraph(
   docx_flow_place_anchors(flow, layout.anchors, flow.y)
   let right_limit = flow.width - ind_right
   let mut pending : Array[DocxLineItem] = []
+  let mut pending_trailing_space = false
+  let mut pending_justify_from = -1
+  let mut pending_shade : UInt32? = None
+  let mut pending_borders : Array[DocxLineBorder?] = []
+  let mut pending_border_bottom = false
   let mut index = 0
   let mut last_height = if layout.lines.is_empty() {
     12.0
@@ -3851,17 +3931,21 @@ fn docx_flow_emit_paragraph(
       break
     }
     let fresh = pending.is_empty()
+    // A consumed source space is a boundary even when a float splits its line.
+    let deferred_boundary = !fresh && pending_trailing_space
     let mut items : Array[DocxLineItem] = []
     let mut images : Array[DocxPlacedImage] = []
     let mut height = last_height
     let mut align = last_align
     let mut justify = false
     let mut distribute = false
-    let mut line_shade : UInt32? = None
-    let mut line_borders : Array[DocxLineBorder?] = []
+    let mut justify_from = pending_justify_from
+    let mut trailing_space = pending_trailing_space
+    let mut line_shade = pending_shade
+    let mut line_borders = pending_borders
     let mut line_border_top = false
-    let mut line_border_bottom = false
-    if index < layout.lines.length() {
+    let mut line_border_bottom = pending_border_bottom
+    if index < layout.lines.length() && !deferred_boundary {
       let base = layout.lines[index]
       if fresh && index > 0 {
         if base.break_before == "page" {
@@ -3875,6 +3959,10 @@ fn docx_flow_emit_paragraph(
       align = base.align
       justify = base.justify
       distribute = base.distribute
+      if base.justify_from >= 0 {
+        justify_from = base.justify_from + pending.length()
+      }
+      trailing_space = base.trailing_space
       line_shade = base.shade
       line_borders = base.borders
       line_border_top = base.border_top
@@ -3897,6 +3985,11 @@ fn docx_flow_emit_paragraph(
       items = pending
     }
     pending = []
+    pending_trailing_space = false
+    pending_justify_from = -1
+    pending_shade = None
+    pending_borders = []
+    pending_border_bottom = false
     // Place the line beside the floating objects, breaking it into more
     // lines while a left or right object leaves it too little room.
     let mut placed = false
@@ -3928,6 +4021,8 @@ fn docx_flow_emit_paragraph(
               justify,
               distribute,
               break_before: "",
+              trailing_space,
+              justify_from,
               shade: line_shade,
               borders: line_borders,
               border_top: line_border_top,
@@ -3938,7 +4033,7 @@ fn docx_flow_emit_paragraph(
           )
         }
         flow.y += height
-        index += 1
+        if !deferred_boundary { index += 1 }
         placed = true
         continue
       }
@@ -3962,12 +4057,12 @@ fn docx_flow_emit_paragraph(
           shifted.push({ ..image, x: image.x + shift, })
         }
         emit(
-          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           available,
         )
         flow.y += height
-        index += 1
+        if !deferred_boundary { index += 1 }
         placed = true
         continue
       }
@@ -3980,12 +4075,12 @@ fn docx_flow_emit_paragraph(
         }
         let rebased = docx_line_rebase(items, 0.0)
         emit(
-          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           Double::max(available, 1.0),
         )
         flow.y += height
-        index += 1
+        if !deferred_boundary { index += 1 }
         placed = true
         continue
       }
@@ -4019,17 +4114,26 @@ fn docx_flow_emit_paragraph(
           justify: false,
           distribute: false,
           break_before: "",
+          trailing_space: false,
+          justify_from: -1,
           shade: line_shade,
           borders: line_borders,
           border_top: line_border_top,
-          border_bottom: line_border_bottom,
+          border_bottom: if trailing_space { false } else { line_border_bottom },
         },
         flow.x0 + left_edge,
         available,
       )
       flow.y += height
       pending = docx_line_rebase(rest_items, ind_left)
-      index += 1
+      pending_trailing_space = trailing_space
+      pending_justify_from = Int::max(-1, justify_from - (items.length() - rest_items.length()))
+      if trailing_space {
+        pending_shade = line_shade
+        pending_borders = line_borders
+        pending_border_bottom = line_border_bottom
+      }
+      if !deferred_boundary { index += 1 }
       placed = true
     }
     if attempts > 1000 {

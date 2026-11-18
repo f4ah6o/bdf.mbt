@@ -279,6 +279,8 @@ fn draw_grid(
   let row_count = row_positions.length() - 1
   let family = grid_family(language)
   let context : GridDrawContext = {
+    sink: None,
+    phase: 0,
     tiles: [],
     indexes: Map([]),
     width: col_positions[16384],

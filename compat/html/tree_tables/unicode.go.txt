@@ -1,0 +1,10 @@
+package main
+import("fmt";"unicode")
+func main(){
+ fmt.Println("// Generated from Go unicode "+unicode.Version+" by unicode.go.txt; Go Authors BSD.")
+ fmt.Println("///|\nlet tree_unicode_lower : Map[Int, Int] = {")
+ for r:=rune(0);r<=unicode.MaxRune;r++ {if x:=unicode.ToLower(r);x!=r {fmt.Printf("  %d: %d,\n",r,x)}}
+ fmt.Println("}\n///|\nlet tree_unicode_fold : Map[Int, Int] = {")
+ for r:=rune(0);r<=unicode.MaxRune;r++ {m:=r;for x:=unicode.SimpleFold(r);x!=r;x=unicode.SimpleFold(x){if x<m {m=x}};if m!=r {fmt.Printf("  %d: %d,\n",r,m)}}
+ fmt.Println("}")
+}
