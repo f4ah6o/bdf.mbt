@@ -38,6 +38,11 @@
 
 ### Fixed
 
+- Markdown source-only line breaks between East Asian characters no longer add
+  unwanted spaces, including across emphasis and links. Explicit whitespace,
+  and hard-break nodes retain their existing handling. Inline code with trailing
+  whitespace before a source newline now keeps a separating space; other
+  code-span newline normalization gaps remain.
 - Metafile conversion corrects stock pen null/cosmetic flags and renders
   supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,
   without spurious outlines. Unsupported bitmap-less operations warn.
@@ -315,6 +320,10 @@
 
 ### Fixed
 
+- Newly converted CSV and XLSX sheets retain full display values in cell copy
+  and Markdown export, preserving line breaks, tabs and text beyond visual
+  truncation. Existing BDF files keep the drawing-derived fallback.
+  ([issue](issues/done/20261115-sheet-cell-copy-value-fidelity.md))
 - Re-pin the XLSX compatibility oracle to a Linux ARM64 binary independently
   reproduced on Linux and macOS; historical fixture expectations remain fixed.
 

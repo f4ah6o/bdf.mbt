@@ -304,7 +304,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 B | `20261109-text-markdownbdf` | 1,542 | open |
 | M2 C | `20261109-thumbnail-segment` | 537 | open |
 | M2 C | `20261109-sign` | 736 | open |
-| M2 C | `20261109-encoding-htmlro` | 5,278 | open |
+| M2 C | `20261109-encoding-htmlro` | 5,278 | done |
 | M2 C | `20261109-conformance-fixture` | 1,073 | open |
 | M3 | `20261109-parity-fontset-metrics` | — | open |
 | M3 | `20261109-parity-mark-emission` | — | open |
@@ -322,12 +322,12 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261110-docx-page-count-sample` | — | open |
 | Local | `20261110-downstream-render-feedback` | — | done |
 | Local | `20261110-jww-text-index-sample` | — | done |
-| Local | `20261110-pages-node24-actions` | — | open |
+| Local | `20261110-pages-node24-actions` | — | done |
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261115-moonbit-reserved-keywords` | — | done |
-| Local | `20261115-sheet-cell-copy-value-fidelity` | — | open |
+| Local | `20261115-sheet-cell-copy-value-fidelity` | — | done |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
@@ -342,7 +342,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
 | Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | open |
-| Follow-up | `20261113-bdf-cli-moonx` | — | open |
+| Follow-up | `20261113-bdf-cli-moonx` | — | done |
 | Follow-up | `20261113-p0-conversion-contract-v1-1` | — | open |
 | Follow-up | `20261113-shared-text-baseline` | — | open |
 | Follow-up | `20261113-upstream-performance-comparison` | — | open |
