@@ -2,6 +2,14 @@
 fn main raise {
   let cases = [
     (
+      "quoted-selector-comma", "<svg><style>rect[data=\",rect,\"]{fill:red}</style><rect id=\"r\"/></svg>",
+      4194304,
+    ),
+    (
+      "split-selector-cdata", "<svg><style>re<![CDATA[ct{fill:red}]]></style><rect id=\"r\"/></svg>",
+      4194304,
+    ),
+    (
       "cascade", "<svg><style>rect{fill:blue}.a{fill:green}#x{fill:yellow}g .b{stroke:red}rect[width]{fill:pink}rect:hover{fill:pink}@media print{rect{fill:none}}circle{FILL:Red !important;stroke:url(#g)}</style><g><rect id=\"x\" class=\"a b\" fill=\"black\"/><rect id=\"y\" class=\"a\" style=\"fill:#fff;fill:black;stroke-width:2 !important\" stroke-width=\" 9 \"/></g><circle id=\"c\"/><rect id=\"p\" stroke=\" navy \"/></svg>",
       4194304,
     ),

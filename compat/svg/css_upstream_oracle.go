@@ -4,6 +4,8 @@ import("encoding/json";"fmt";"os";"github.com/shibukawa/bdf/image/svg")
 type row struct { Name string `json:"name"`; Sheet map[string]string `json:"sheet"`; Declared map[string]string `json:"declared"` }
 type doc struct { Nodes []row `json:"nodes"`; Warnings int `json:"warning_count"` }
 func main(){cases:=[]struct{name,source string;budget int}{
+ {"quoted-selector-comma",`<svg><style>rect[data=",rect,"]{fill:red}</style><rect id="r"/></svg>`,4194304},
+{"split-selector-cdata",`<svg><style>re<![CDATA[ct{fill:red}]]></style><rect id="r"/></svg>`,4194304},
  {"cascade",`<svg><style>rect{fill:blue}.a{fill:green}#x{fill:yellow}g .b{stroke:red}rect[width]{fill:pink}rect:hover{fill:pink}@media print{rect{fill:none}}circle{FILL:Red !important;stroke:url(#g)}</style><g><rect id="x" class="a b" fill="black"/><rect id="y" class="a" style="fill:#fff;fill:black;stroke-width:2 !important" stroke-width=" 9 "/></g><circle id="c"/><rect id="p" stroke=" navy "/></svg>`,4194304},
  {"selector",`<svg><style>g &gt; rect{a:1} * {b:2} .k.l{c:3} rect.k, rect.k{d:4} #i.k{e:5}</style><g><g><rect id="i" class="k l k"/></g></g></svg>`,4194304},
  {"comments",`<svg><style>/*a*/rect{fill:blue}/*x*/g{stroke:red}/*unclosed</style><g><rect/></g></svg>`,4194304},

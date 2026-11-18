@@ -10,16 +10,20 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+from oracle_support import verify_pin, materialize_pinned, go_environment, require_same_keys
 
 root = Path(__file__).resolve().parents[2]
 upstream = Path(sys.argv[1]).resolve()
 target = sys.argv[2] if len(sys.argv) > 2 else 'js'
-sha = subprocess.check_output(['git', '-C', str(upstream), 'rev-parse', 'HEAD'], text=True).strip()
-assert sha == 'a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22', sha
-assert not subprocess.check_output(['git', '-C', str(upstream), 'status', '--porcelain'], text=True)
-env = {**os.environ, 'GOTOOLCHAIN': 'local', 'GOPROXY': 'off', 'GOSUMDB': 'off'}
-expected = json.loads(subprocess.check_output(['go', 'run', '-mod=readonly', str(root/'compat/svg/css_upstream_oracle.go')], cwd=upstream, env=env, text=True))
-actual = json.loads(subprocess.check_output(['moon', 'run', 'compat/svg/css_probe', '--target', target], cwd=root, text=True))
+verify_pin(upstream)
+with tempfile.TemporaryDirectory(prefix='svg-css-oracle-') as tmp:
+    materialize_pinned(upstream, tmp)
+    expected = json.loads(subprocess.check_output(
+        ['go', 'run', '-mod=readonly', str(root/'compat/svg/css_upstream_oracle.go')],
+        cwd=tmp, env=go_environment(), text=True))
+actual = json.loads(subprocess.check_output(['moon', 'run', 'compat/svg/css_probe', '--target', target, '--frozen'], cwd=root, text=True))
+require_same_keys(actual, expected)
 errors = [(k, expected.get(k), actual.get(k)) for k in sorted(expected.keys() | actual.keys()) if expected.get(k) != actual.get(k)]
 if errors:
     for k, e, a in errors: print(f'{k}: upstream={e!r} moon={a!r}', file=sys.stderr)

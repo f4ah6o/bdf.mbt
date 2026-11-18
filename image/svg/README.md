@@ -45,9 +45,16 @@ processing. `href` values are retained as inert strings; they are never fetched.
 
 The stylesheet subset supports type, ID, class, compound and descendant
 selectors. As upstream does, it treats `>` as descendant, skips at-rules,
-attribute selectors and pseudo-classes, and strips `!important` without giving
+unsupported selector branches and pseudo-classes, and strips `!important` without giving
 it priority. `declared` checks the first inline declaration, then stylesheet,
 then presentation attribute; it does not inherit. URL values are inert strings.
+Two fixed-upstream parser quirks are deliberately retained: selector lists are
+split on every comma before unsupported branches are rejected, so a quoted
+comma in an attribute selector can expose a supported branch (for example
+`rect[data=",rect,"]` also matches rectangles). Text/CDATA fragments inside a
+style element are joined with a newline, so splitting `rect` across a CDATA
+boundary does not match `rect`. These are documented compatibility limits,
+not CSS conformance; both are checked against the immutable Go oracle.
 The default and hard maximum of the style-match budget is 4,194,304 candidate
 checks; a positive option can lower it. Exhaustion preserves matches already
 processed and warns that remaining styles were not applied. Separately,
@@ -84,3 +91,6 @@ Its limited corpus does not claim lenient XML or full stylesheet parity.
 `compat/svg/compare_css_upstream.py` compares sheets, declared values, and
 warning counts for fixed selector, cascade, and budget cases against upstream.
 
+
+All three SVG comparison scripts use immutable Git object/archive sources,
+explicit non-assert guards, offline Go settings and MoonBit `--frozen`.

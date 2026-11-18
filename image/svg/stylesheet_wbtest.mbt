@@ -170,3 +170,16 @@ test "SVG inline declared scans large style and returns first occurrence" {
   assert_eq(doc.declared(index, "stroke"), Some("url(#x:y)"))
   assert_eq(doc.declared(index, "missing"), None)
 }
+
+///|
+test "SVG CSS preserves fixed upstream comma and CDATA limitations" {
+  // These quirks are deliberate fixed-upstream compatibility, not full CSS.
+  let commas = parse_styled_tree(
+    b"<svg><style>rect[data=\",rect,\"]{fill:red}</style><rect id=\"r\"/></svg>",
+  )
+  assert_eq(commas.declared(commas.tree.ids["r"], "fill"), Some("red"))
+  let cdata = parse_styled_tree(
+    b"<svg><style>re<![CDATA[ct{fill:red}]]></style><rect id=\"r\"/></svg>",
+  )
+  assert_eq(cdata.declared(cdata.tree.ids["r"], "fill"), None)
+}
