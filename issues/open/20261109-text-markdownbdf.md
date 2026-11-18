@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-17
+Updated: 2026-11-18
 Branch: fix/20261117-markdown-image-order
 
 ## 概要
@@ -108,3 +108,10 @@ Branch: fix/20261117-markdown-image-order
 - 同一 layer 内で識別子が一意に一致する、閉じた独立 root figure だけを root block 順へ配置する。空 figure、複数画像、同じ画像の再利用と Use/UseAt を扱い、alt・重複排除・モードは保持する。
 - 構造が一致しないもの、入れ子・混在・未閉鎖 figure、masked 画像は旧末尾 fallback を維持する。ActualText は child を越えて pending 状態を共有するため、Mark4 のある layer 全体（無関係な figure も含む）を保守的に fallback する。未構造画像の全体順序を直したとは主張しない。詳細は [制限と識別子契約](../../docs/markdown-image-order.md)。Issue は open を維持する。
 - `moon test render export/markdown` は js / wasm-gc / native 各 443/443 成功。legacy の全フィールド等価、repeated Use、mask/ActualText、depth と sticky budget、running filter、曖昧な識別子の fallback を含む。
+
+## 2026-11-18 受入比較とシート境界の欠落修正
+
+- 固定 upstream `a5e4d7a6` の公開 BDF 134 件と明示 options 6 条件を、Markdown 生文字列・添付名/bytes・警告・件数で比較する再現ハーネスを追加。804 ケースは完全一致 77、差分 703、両側エラー 24。エラーは暗号化 4 入力で、成功や互換として数えない。保守対象のみの 122 入力では 732 ケース中、一致 71、差分 637、エラー 24。画像 callback は明示設定し、API の既定値同士の一致とは呼ばない。
+- 前タイルの clipped な空 placeholder が後タイルの正しいセル値を隠す問題を局所修正。complete 値（空文字を含む）と先の非空値は維持する。修正前に回帰 2 件が失敗し、修正後は js / wasm-gc / native 各 44/44 成功。
+- 804 ケースの再比較では 4 入力×6 条件のみ変化し、36 空行の内容を復元。他の本文行・添付・警告・件数は不変。別の書式差などが残るため完全一致総数は増えていない。
+- 太字等のフォント書式、構造・画像順、関連 table resources/CSV、options・エラー契約などは未完。比較と限定バグ修正であり、この Issue は open を維持する。範囲と再現方法は [受入ハーネス](../../compat/markdown/export-audit.md)。

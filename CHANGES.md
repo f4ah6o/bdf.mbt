@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
+  when an earlier clipped tile contributed only an incomplete empty placeholder.
+  Complete values and the first nonempty value retain their precedence.
+
 - Magnified PostScript Type3 text retains full placement precision instead of
   collapsing small advances. Type3 resource exhaustion uses the public output
   byte `Limit` error, consistent with page-body exhaustion.
