@@ -245,3 +245,42 @@ test "DOCX floating image reflow does not activate final distributed tracking" {
   }
   assert_eq(widths, [30.0])
 }
+
+///|
+test "DOCX CJK bookmark names do not enable tracking on Latin paragraphs" {
+  for text in ["ab cd", "café au"] {
+    let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:bookmarkStart w:id=\"0\" w:name=\"漢\"/><w:r><w:t>" + text + "</w:t></w:r><w:bookmarkEnd w:id=\"0\"/></w:p>"
+    let result = convert(docx_test_docx(body, DOCX_TEST_SECTION, []))
+    for command in docx_test_page_commands(result, "pages", 0, "body") {
+      if command is @render.TextStyle(_, _, _, value) { assert_eq(value, 0.0) }
+    }
+    assert_eq(text_parity_index(result), text)
+  }
+}
+
+///|
+test "DOCX pending float continuation retains legacy tracking below short float" {
+  let text = docx_test_repeat("漢", 50)
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr>" + docx_test_float("distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" behindDoc=\"0\" relativeHeight=\"1\"", docx_test_float_in_column(), "<wp:wrapSquare wrapText=\"right\"/>", "cx=\"3810000\" cy=\"127000\"") + "<w:r><w:t>" + text + "</w:t></w:r></w:p>"
+  let commands = docx_test_page_commands(convert(docx_test_float_docx(body)), "pages", 0, "body")
+  let mut total_width = 0.0
+  let mut draws = 0
+  for command in commands {
+    if command is @render.TextStyle(_, _, _, value) { assert_eq(value, 0.0) }
+    if command is @render.FillText(_, _, _, width) { total_width += width; draws += 1 }
+  }
+  assert_true(draws >= 2)
+  assert_eq(total_width, 500.0)
+}
+
+///|
+test "DOCX trailing source whitespace keeps text but no decorations outside right indent" {
+  let text = "漢字文\u3000\u2009"
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/><w:ind w:right=\"480\"/></w:pPr><w:r><w:rPr><w:u w:val=\"single\"/><w:strike/></w:rPr><w:t>" + text + "</w:t></w:r></w:p>"
+  let section = "<w:sectPr><w:pgSz w:w=\"3440\" w:h=\"15840\"/><w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/></w:sectPr>"
+  let result = convert(docx_test_docx(body, section, []))
+  assert_eq(text_parity_index(result), text)
+  for command in docx_test_page_commands(result, "pages", 0, "body") {
+    if command is @render.FillRect(x, _, width, _) { assert_true(x + width <= 112.001) }
+  }
+}

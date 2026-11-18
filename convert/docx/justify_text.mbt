@@ -5,7 +5,7 @@ fn docx_justify_space(text : String) -> Bool {
 
 ///|
 fn docx_justifiable_text(line : DocxParaLine) -> Bool {
-  line.images.is_empty() && line.items.any(fn(item) { docx_text_is_east_asian(item.text) }) && line.items.all(fn(item) {
+  line.images.is_empty() && line.items.any(fn(item) { item.kind == "text" && docx_text_is_east_asian(item.text) }) && line.items.all(fn(item) {
     (item.kind == "text" || item.kind == "bookmark") && item.scale == 1.0 && item.source_spacing == 0.0 && !item.shadow
   })
 }
@@ -49,7 +49,7 @@ fn docx_justify_text(line : DocxParaLine, available : Double) -> Array[DocxLineI
     let moved = { ..item, x: item.x + shift, join_before }
     if i >= end && item.kind == "text" {
       // Retain trailing source whitespace in extraction, without tracking it.
-      result.push({ ..moved, kind: "tracking-space" })
+      result.push({ ..moved, kind: "tracking-trailing-space" })
     } else if adjustments[i] == 1 {
       result.push({ ..moved, kind: "tracking-space", advance: item.advance + add })
       shift += add

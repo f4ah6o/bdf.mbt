@@ -1348,8 +1348,9 @@ fn docx_emit_para_line(
   let runs = docx_merge_line_items(source_items)
   let mut width = 0.0
   if !runs.is_empty() {
-    let last = runs[runs.length() - 1]
-    width = last.x + last.advance - runs[0].x
+    for run in runs {
+      if run.kind != "tracking-trailing-space" { width = run.x + run.advance - runs[0].x }
+    }
   }
   let offset = match line.align {
     "right" => Double::max(0.0, available - width)
@@ -1489,7 +1490,7 @@ fn docx_emit_para_line(
       }
     }
     let draw_x = x_origin + offset + item.x
-    if item.underline != "" && item.underline != "none" {
+    if item.kind != "tracking-trailing-space" && item.underline != "" && item.underline != "none" {
       object.fill_color(item.color)
       let underline_y = top + baseline + 1.5 - item.rise
       if item.underline == "double" {
@@ -1535,7 +1536,7 @@ fn docx_emit_para_line(
         )
       }
     }
-    if item.strike {
+    if item.strike && item.kind != "tracking-trailing-space" {
       object.fill_color(item.color)
       object.fill_rect(
         Float::from_double(draw_x),
@@ -1544,7 +1545,7 @@ fn docx_emit_para_line(
         0.6F,
       )
     }
-    if item.emphasis != "" && item.kind != "tracking-space" {
+    if item.emphasis != "" && item.kind != "tracking-space" && item.kind != "tracking-trailing-space" {
       let mark_size = Double::max(1.0, item.size * 0.12)
       let mut chars = 0
       for _ in text { chars += 1 }
@@ -3893,7 +3894,7 @@ fn docx_flow_emit_paragraph(
   }
   let mut emitted = false
   let mut previous_last = '\u{0}'
-  fn emit(line : DocxParaLine, x : Double, available : Double) -> Unit raise {
+  fn emit(line : DocxParaLine, x : Double, available : Double, allow_tracking : Bool) -> Unit raise {
     // Bind notes to the final emitted fragment, not the whole paragraph:
     // explicit breaks, natural pagination and float wrapping can split it.
     let old_x0 = flow.x0
@@ -3945,7 +3946,7 @@ fn docx_flow_emit_paragraph(
       flow.warnings,
       ctx.doc_language,
       ctx.language,
-      text_parity=ctx.text_parity && (available - flow.width).abs() < 0.01 && (x - flow.x0).abs() < 0.01,
+      text_parity=allow_tracking && ctx.text_parity && (available - flow.width).abs() < 0.01 && (x - flow.x0).abs() < 0.01,
     )
   }
   // The floating objects of the paragraph stand beside its first line. A
@@ -4082,6 +4083,7 @@ fn docx_flow_emit_paragraph(
             },
             flow.x0,
             flow.width,
+            fresh,
           )
         }
         flow.y += height
@@ -4112,6 +4114,7 @@ fn docx_flow_emit_paragraph(
           { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, right_indent: ind_right, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           available,
+          false,
         )
         flow.y += height
         if !deferred_boundary { index += 1 }
@@ -4130,6 +4133,7 @@ fn docx_flow_emit_paragraph(
           { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, right_indent: ind_right, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           Double::max(available, 1.0),
+          false,
         )
         flow.y += height
         if !deferred_boundary { index += 1 }
@@ -4175,6 +4179,7 @@ fn docx_flow_emit_paragraph(
         },
         flow.x0 + left_edge,
         available,
+        false,
       )
       flow.y += height
       pending = docx_line_rebase(rest_items, ind_left)
