@@ -167,3 +167,13 @@ Removed definitions remove their metadata too; list/blockquote slicing carries t
 corresponding flags, and only the current paragraph combines them. No new inline
 control markers or document-wide disabling are used. Space and tab task-marker
 padding are distinguished from an explicit backslash hard break.
+
+Task-prefix compatibility is transferred by Unicode-scalar content offsets,
+not run indexes: only ASCII space/tab/CR/LF are ignored for alignment. Image
+bytes, dimensions, fill mode and their positions remain significant anchors.
+The complete old/new token sequences and every deletion interval must validate
+before any edit is applied. Otherwise the entire selected paragraph uses the
+legacy runs and legacy task trimming; no partial deletion is applied. NBSP is
+not normalized. This conservative fallback may forgo a new hard break when
+content or anchors differ, rather than deleting unrelated text. Original run
+styles, links and images survive successful mapping, including split markers.

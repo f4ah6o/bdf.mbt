@@ -594,22 +594,115 @@ fn md_parse(text : String) -> MdDocument {
 }
 
 ///|
-fn md_trim_task_marker(runs : Array[MdRun], legacy_trim : Array[Bool], padded : Bool) -> Array[MdRun] {
-  let out : Array[MdRun] = []
-  let mut leading = if padded { 4 } else { 0 }
-  for index, run in runs {
-    let text = if leading > 0 {
-      let skip = Int::min(leading, run.text.length())
-      leading -= skip
-      run.text[skip:].to_owned()
-    } else if index < legacy_trim.length() && legacy_trim[index] &&
-      (run.text.has_prefix("[ ] ") || run.text.has_prefix("[x] ") || run.text.has_prefix("[X] ") ||
-       run.text.has_prefix("[ ]\n") || run.text.has_prefix("[x]\n") || run.text.has_prefix("[X]\n")) {
-      run.text[4:].to_owned()
-    } else {
-      run.text
+priv enum MdTaskUnit {
+  TaskChar(Char)
+  TaskImage(Bytes, Double, Double, Bool)
+} derive(Eq)
+
+///|
+fn md_task_separator(ch : Char) -> Bool {
+  ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n'
+}
+
+///|
+fn md_task_projection(runs : Array[MdRun]) -> (Array[MdTaskUnit], Array[Int], Array[MdTaskUnit]) {
+  let significant : Array[MdTaskUnit] = []
+  let positions : Array[Int] = []
+  let units : Array[MdTaskUnit] = []
+  for run in runs {
+    match run.image {
+      Some(img) => {
+        let token = TaskImage(img.data, img.width, img.height, img.fill)
+        positions.push(units.length())
+        significant.push(token)
+        units.push(token)
+      }
+      None => ()
     }
-    if text != "" {
+    for ch in run.text {
+      if !md_task_separator(ch) {
+        positions.push(units.length())
+        significant.push(TaskChar(ch))
+      }
+      units.push(TaskChar(ch))
+    }
+  }
+  (significant, positions, units)
+}
+
+///|
+fn md_task_old_prefix(text : String) -> Bool {
+  text.has_prefix("[ ] ") || text.has_prefix("[x] ") || text.has_prefix("[X] ")
+}
+
+///|
+/// Conservative all-or-nothing fallback: preserve legacy text and styling when
+/// source transformations changed more than separator whitespace or image anchors.
+fn md_task_legacy_trim(runs : Array[MdRun]) -> Array[MdRun] {
+  let out : Array[MdRun] = []
+  for run in runs {
+    let text = if md_task_old_prefix(run.text) { run.text[4:].to_owned() } else { run.text }
+    if text != "" || run.image is Some(_) {
+      out.push({ ..run, text, })
+    }
+  }
+  out
+}
+
+///|
+/// Match legacy trim locations by Unicode-scalar content offsets, never run
+/// indexes. Images are significant tokens so no deletion can cross an image.
+fn md_trim_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool) -> Array[MdRun] {
+  let (old_tokens, _, _) = md_task_projection(legacy)
+  let (new_tokens, positions, units) = md_task_projection(runs)
+  if old_tokens != new_tokens {
+    return md_task_legacy_trim(legacy)
+  }
+  let targets : Array[(Int, String)] = []
+  let mut ordinal = 0
+  for run in legacy {
+    if run.image is Some(_) { ordinal += 1 }
+    if md_task_old_prefix(run.text) {
+      targets.push((ordinal, run.text[:3].to_owned()))
+    }
+    for ch in run.text {
+      if !md_task_separator(ch) { ordinal += 1 }
+    }
+  }
+  if padded {
+    let text = md_runs_text(runs)
+    targets.push((0, text[:3].to_owned()))
+  }
+  let removed : Array[Bool] = Array::make(units.length(), false)
+  for (start, marker) in targets {
+    if start >= positions.length() { return md_task_legacy_trim(legacy) }
+    let at = positions[start]
+    let chars = marker.to_array()
+    if chars.length() != 3 || at + 3 >= units.length() {
+      return md_task_legacy_trim(legacy)
+    }
+    for index in 0..<3 {
+      if units[at + index] != TaskChar(chars[index]) {
+        return md_task_legacy_trim(legacy)
+      }
+    }
+    match units[at + 3] {
+      TaskChar(ch) if md_task_separator(ch) => ()
+      _ => return md_task_legacy_trim(legacy)
+    }
+    for index in at..< (at + 4) { removed[index] = true }
+  }
+  let out : Array[MdRun] = []
+  let mut at = 0
+  for run in runs {
+    if run.image is Some(_) { at += 1 }
+    let text = StringBuilder()
+    for ch in run.text {
+      if !removed[at] { text.write_char(ch) }
+      at += 1
+    }
+    let text = text.to_string()
+    if text != "" || run.image is Some(_) {
       out.push({ ..run, text, })
     }
   }

@@ -675,7 +675,7 @@ fn MdParser::parse_list(
     // task-like literals. Recover every legacy run-trim decision from the exact
     // selected paragraph source, not from the list heading or another paragraph.
     let mut legacy_task = false
-    let mut legacy_trim_runs = runs.map(run => run.text.has_prefix("[ ] ") || run.text.has_prefix("[x] ") || run.text.has_prefix("[X] "))
+    let mut legacy_runs = runs
     if joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") || joined.has_prefix("[X] ") ||
       joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n") {
       match paragraph_sources.get(selected_paragraph) {
@@ -685,7 +685,7 @@ fn MdParser::parse_list(
             md_style(), self.formulas, [], self.svgs, self.sprite, [])
           let old_text = md_runs_text(old_runs)
           legacy_task = old_text.has_prefix("[ ] ") || old_text.has_prefix("[x] ") || old_text.has_prefix("[X] ")
-          legacy_trim_runs = old_runs.map(run => run.text.has_prefix("[ ] ") || run.text.has_prefix("[x] ") || run.text.has_prefix("[X] "))
+          legacy_runs = old_runs
         }
         None => ()
       }
@@ -693,7 +693,7 @@ fn MdParser::parse_list(
     let task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") || padded_task
     if task {
-      runs = md_trim_task_marker(runs, legacy_trim_runs, padded_task)
+      runs = md_trim_task_marker(runs, legacy_runs, padded_task)
     }
     let marker_text = if task {
       ""

@@ -203,3 +203,122 @@ test "all legacy task runs retain trimming decisions with new hardbreaks" {
     assert_eq(texts[0], "first second")
   }
 }
+
+///|
+fn review_task_run(text : String) -> MdRun {
+  { text, style: md_style(), link: "", image: None, soft_break: false }
+}
+
+///|
+test "task offsets survive CRLF CJK run merging" {
+  let doc = md_parse("- [x] **日本**  \r\n  **語** *[x] later*")
+  assert_eq(review_paragraph_texts(doc.blocks)[0], "日本\n語 later")
+}
+
+///|
+test "task scalar offsets survive arbitrary run splitting and separator changes" {
+  for marker in ["[x]", "[X]", "[ ]"] {
+    for sep in [" ", "\n", "\r", "\t"] {
+      for padded in [false, true] {
+        let old = [review_task_run(marker + " 日本語 "), review_task_run(marker + " 😀𠮷")]
+        let text = marker + sep + "日本\n語 " + marker + sep + "😀𠮷"
+        let current = text.to_array().map(ch => {
+          ..review_task_run(ch.to_string()), style: md_style(bold=true), link: "kept",
+        })
+        let result = md_trim_task_marker(current, old, padded)
+        assert_eq(md_runs_text(result), "日本\n語 😀𠮷")
+        for run in result {
+          assert_eq(run.link, "kept")
+          assert_true(run.style.bold)
+        }
+      }
+    }
+  }
+}
+
+///|
+test "task trim duplicate and adjacent intervals are atomic" {
+  let old = [review_task_run("[x] "), review_task_run("[ ] "), review_task_run("body")]
+  let current = [review_task_run("[x]\n[ ]\nbody")]
+  assert_eq(md_runs_text(md_trim_task_marker(current, old, true)), "body")
+  let old = [review_task_run("[x] [x] body")]
+  assert_eq(md_runs_text(md_trim_task_marker([review_task_run("[x]\n[x] body")], old, true)), "[x] body")
+}
+
+///|
+test "task mapping mismatch falls back entirely to legacy including NBSP" {
+  let old = [{ ..review_task_run("[x] old"), link: "old-style" }]
+  for text in ["[x]\nnew", "[x]\u00A0old", "[x]\nold changed", "[\n]\nold"] {
+    let result = md_trim_task_marker([review_task_run(text)], old, false)
+    assert_eq(md_runs_text(result), "old")
+    assert_eq(result[0].link, "old-style")
+  }
+  // First interval is valid, second marker has different internal whitespace.
+  let old = [review_task_run("[x] A "), review_task_run("[ ] B")]
+  let result = md_trim_task_marker([review_task_run("[x]\nA [\t]\nB")], old, false)
+  assert_eq(md_runs_text(result), "A B")
+}
+
+///|
+test "image anchors are matched by identity count and position" {
+  let img : MdImage = { data: b"image", width: 1.0, height: 2.0, fill: false }
+  let pic = { ..review_task_run(""), image: Some(img) }
+  let old = [review_task_run("[x] A"), pic, review_task_run("[x] B"), pic]
+  let current = [review_task_run("[x]\nA"), pic, review_task_run("[x]\nB"), pic]
+  let result = md_trim_task_marker(current, old, false)
+  assert_eq(md_runs_text(result), "AB")
+  assert_eq(result.length(), 4)
+  assert_true(result[1].image is Some(_))
+  assert_true(result[3].image is Some(_))
+  for bad in [
+    [pic, review_task_run("[x]\nA[x]\nB"), pic],
+    [review_task_run("[x]\nA"), pic, review_task_run("[x]\nB")],
+    [review_task_run("[x]\nA"), { ..pic, image: Some({ ..img, width: 3.0 }) }, review_task_run("[x]\nB"), pic],
+  ] {
+    let result = md_trim_task_marker(bad, old, false)
+    assert_eq(md_runs_text(result), "AB")
+    assert_eq(result.length(), 4)
+    assert_true(result[1].image is Some(_))
+    assert_true(result[3].image is Some(_))
+  }
+}
+
+///|
+test "task offset deterministic partition fuzz" {
+  for seed in 0..<64 {
+    let marker = ["[x]", "[X]", "[ ]"][seed % 3]
+    let sep = [" ", "\n", "\t", "\r"][seed % 4]
+    let old = [review_task_run(marker + " 😀日本語 "), review_task_run(marker + " fin")]
+    let chars = (marker + sep + "😀日本\n語 " + marker + sep + "fin").to_array()
+    let current : Array[MdRun] = []
+    let mut index = 0
+    while index < chars.length() {
+      let end = Int::min(chars.length(), index + 1 + ((index * 17 + seed) % 7))
+      current.push({ ..review_task_run(String::from_array(chars[index:end])), link: "partition" })
+      index = end
+    }
+    let result = md_trim_task_marker(current, old, seed % 2 == 0)
+    assert_eq(md_runs_text(result), "😀日本\n語 fin")
+    for run in result { assert_eq(run.link, "partition") }
+  }
+}
+
+///|
+test "task offset independent old and new partition property" {
+  let chars = "[x] 😀 A [ ] B [X] 終 [x] Z".to_array()
+  for old_width in 1..<10 {
+    for new_width in 1..<10 {
+      let old : Array[MdRun] = []
+      let current : Array[MdRun] = []
+      for (width, output) in [(old_width, old), (new_width, current)] {
+        let mut index = 0
+        while index < chars.length() {
+          let end = Int::min(chars.length(), index + width)
+          output.push(review_task_run(String::from_array(chars[index:end])))
+          index = end
+        }
+      }
+      assert_eq(md_runs_text(md_trim_task_marker(current, old, false)), md_runs_text(md_task_legacy_trim(old)))
+    }
+  }
+}
