@@ -10,6 +10,8 @@ pub const MAX_SVG_EQUALS : Int32 = 1024
 
 pub const MAX_SVG_INPUT_BYTES : Int32 = 8_388_608
 
+pub const MAX_SVG_NAMESPACE_URI_UNITS : Int32 = 4096
+
 pub const MAX_SVG_REFERENCES : Int32 = 4096
 
 pub fn identity() -> Matrix
