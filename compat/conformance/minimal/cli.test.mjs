@@ -23,6 +23,21 @@ test('reproducible minimal comparison keeps differences and refuses drift', () =
     writeFileSync(path, JSON.stringify(incomplete));
     assert.throws(()=>run('compare',path,join(root,`observation-${name}-out.json`)));
   }
+  const complete = rows.find(r => r.id === 'part-complete');
+  assert.equal(complete.actual.open, 'ok');
+  assert.equal(complete.actual.parts, 1);
+  assert.equal(complete.actual.reads.length, 1);
+  for (const mutation of ['missing', 'empty', 'extra', 'all-parts']) {
+    const incomplete = structuredClone(rows);
+    const observation = incomplete.find(r => r.id === 'part-complete').actual;
+    if (mutation === 'missing') delete observation.reads;
+    if (mutation === 'empty') observation.reads = [];
+    if (mutation === 'extra') observation.reads.push(structuredClone(observation.reads[0]));
+    if (mutation === 'all-parts') { delete observation.reads; observation.allParts = true; }
+    const path = join(root, `read-coverage-${mutation}.json`);
+    writeFileSync(path, JSON.stringify(incomplete));
+    assert.throws(()=>run('compare',path,join(root,`read-coverage-${mutation}-out.json`)));
+  }
   rows[0].sha256='0'.repeat(64);writeFileSync(join(root,'drift.json'),JSON.stringify(rows));
   assert.throws(()=>run('compare',join(root,'drift.json'),join(root,'drift-out.json')));
   rows.pop();writeFileSync(join(root,'missing.json'),JSON.stringify(rows));

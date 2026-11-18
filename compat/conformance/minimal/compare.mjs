@@ -24,6 +24,16 @@ function observation(value, kind) {
     for (const key of ['locked', 'allParts']) if (key in value && typeof value[key] !== 'boolean') throw Error('invalid observation flag');
     if ('views' in value && (!Array.isArray(value.views) || value.views.some(v => !object(v) || typeof v.id !== 'string' || typeof v.kind !== 'string' || !count(v.pages)))) throw Error('invalid view observation');
     if ('reads' in value && (!Array.isArray(value.reads) || value.reads.some(r => !object(r) || typeof r.h !== 'string' || !verdict(r.read) || (r.read === 'ok' && !count(r.size))))) throw Error('invalid read observation');
+    // observe(single) lists every read outcome for <=8 parts, including
+    // failures; a missing list must not become an interoperability difference.
+    const reads = value.reads ?? [];
+    if (value.parts <= 8) {
+      if (reads.length !== value.parts || value.allParts === true) throw Error('incomplete part-read coverage');
+    } else if (value.allParts === true) {
+      if (reads.length !== 0) throw Error('inconsistent all-parts observation');
+    } else if (reads.length === 0 || reads.some(r => r.read !== 'error') || reads.length > value.parts) {
+      throw Error('missing or invalid failed-part coverage');
+    }
   } else if (kind === 'object') {
     if (!verdict(value.walk) || !count(value.instructions)) throw Error('missing object walk observation');
   } else if (kind === 'paths') {
