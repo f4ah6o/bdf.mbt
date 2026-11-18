@@ -322,3 +322,36 @@ test "task offset independent old and new partition property" {
     }
   }
 }
+
+///|
+test "atomic task fallback restores legacy classification and marker" {
+  for (source, marker) in [("- **[x] A  \n  **B", "• "), ("1. **[x] A  \n   **B", "1. ")] {
+    match md_parse(source).blocks[0] {
+      MdListItem(_, actual_marker, runs) => {
+        assert_eq(actual_marker, marker)
+        assert_eq(md_runs_text(runs), "*[x] A *B")
+      }
+      _ => fail("expected list item")
+    }
+  }
+}
+
+///|
+test "protected paragraph and legacy parse cannot promote bare CR" {
+  let source = "A  \rB < C"
+  assert_eq(review_paragraph_texts(md_parse(source).blocks)[0], "A   B < C")
+  let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [])
+  assert_eq(md_runs_text(runs), "A   B < C")
+}
+
+///|
+test "bare CR is legacy scoped while LF and CRLF paragraph promotion remains isolated" {
+  for source in ["A  \rB\n\nC  \nD", "A  \rB\n\nC  \r\nD"] {
+    let texts = review_paragraph_texts(md_parse(source).blocks)
+    assert_eq(texts[0], "A   B")
+    assert_eq(texts[1], "C\nD")
+  }
+  // Even a later LF in the same mixed-newline paragraph keeps legacy behavior.
+  let texts = review_paragraph_texts(md_parse("A  \rB  \nC").blocks)
+  assert_eq(texts[0], "A   B C")
+}

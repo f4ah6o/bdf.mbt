@@ -177,3 +177,11 @@ legacy runs and legacy task trimming; no partial deletion is applied. NBSP is
 not normalized. This conservative fallback may forgo a new hard break when
 content or anchors differ, rather than deleting unrelated text. Original run
 styles, links and images survive successful mapping, including split markers.
+
+Two-space promotion is authorized only by the ordinary paragraph join and only
+for LF/CRLF source boundaries. The inline collector defaults to no promotion,
+including the legacy comparison parse. A paragraph containing an internal bare
+CR conservatively retains legacy behavior; the terminal CR of a CRLF source
+line is not such a guard. This does not disable promotion in another paragraph.
+If task mapping fails, the fallback restores the legacy task classification and
+list marker as well as the legacy runs, rather than trimming a newly inferred task.

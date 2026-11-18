@@ -82,6 +82,9 @@ fn md_join_paragraph_lines(lines : Array[String], source_protected? : Bool = fal
 /// Capture before footnote replacement. Existing math/SVG placeholders denote
 /// conservatively guards source, not new user-visible control characters.
 fn md_source_line_protected(line : String) -> Bool {
+  (if line.has_suffix("\r") {
+    line[:line.length() - 1].to_owned().contains("\r")
+  } else { line.contains("\r") }) ||
   line.contains("`") || line.contains("<") ||
     line.contains("\uE000") || line.contains("\uE002")
 }

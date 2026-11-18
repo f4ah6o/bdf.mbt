@@ -15,7 +15,7 @@ test "CJK source soft breaks cross inline styles without adding spaces" {
     ("日本 語", "日本 語"),
     ("`日本 語`", "日本 語"),
   ] {
-    let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [])
+    let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [], promote_two_spaces=true)
     assert_eq(md_runs_text(runs), expected)
     let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
     assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), expected)
@@ -30,7 +30,7 @@ test "soft break resolution preserves hard breaks explicit spaces and code" {
     ("日本 \n語", "日本  語"),
     ("`日本\n語`", "日本\n語"),
   ] {
-    let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [])
+    let runs = md_inline_runs(source, md_style(), [], [], [], StringBuilder(), [], promote_two_spaces=true)
     assert_eq(md_runs_text(runs), expected)
   }
 }
@@ -79,7 +79,7 @@ test "inline code source newline after explicit space keeps Latin separator" {
 test "two-space and backslash hard breaks preserve line layout" {
   for source in ["A  \nB", "A   \nB", "A  \r\nB", "A\\\nB", "A\\\r\nB", "**A  \nB**", "[A](https://example.com)  \nB"] {
     let joined = md_join_paragraph_lines(source.split("\n").map(x => x.to_owned()).to_array())
-    let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [])
+    let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [], promote_two_spaces=true)
     assert_eq(md_runs_text(runs), "A\nB")
     let lines = md_wrap_chars(md_runs_to_chars(runs), 1000.0)
     assert_eq(lines.length(), 2)
@@ -99,7 +99,7 @@ test "hard break syntax stays literal inside code spans and honors escapes" {
     ("A\\  \nB", "A\\\nB"),
   ] {
     let joined = md_join_paragraph_lines(source.split("\n").map(x => x.to_owned()).to_array())
-    let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [])
+    let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [], promote_two_spaces=true)
     assert_eq(md_runs_text(runs), expected)
   }
 }
@@ -108,6 +108,6 @@ test "hard break syntax stays literal inside code spans and honors escapes" {
 test "single trailing space on CRLF retains previous CJK behavior" {
   let lines = ["日本 \r", "語"]
   let joined = md_join_paragraph_lines(lines)
-  let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [])
+  let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [], promote_two_spaces=true)
   assert_eq(md_runs_text(runs), "日本語")
 }

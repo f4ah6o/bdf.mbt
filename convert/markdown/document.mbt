@@ -227,6 +227,7 @@ fn md_collect_inlines(
   svgs : Array[MdSvg],
   sprite : StringBuilder,
   warnings : Array[String],
+  promote_two_spaces? : Bool = false,
 ) -> Unit {
   for index, node in nodes {
     match node {
@@ -239,16 +240,16 @@ fn md_collect_inlines(
       @mmtypes.Inline::Emphasis(children) =>
         md_collect_inlines(
           children, md_inline_style(style, false, true), link, runs, formulas,
-          images, svgs, sprite, warnings,
+          images, svgs, sprite, warnings, promote_two_spaces~,
         )
       @mmtypes.Inline::Strong(children) =>
         md_collect_inlines(
           children, md_inline_style(style, true, false), link, runs, formulas,
-          images, svgs, sprite, warnings,
+          images, svgs, sprite, warnings, promote_two_spaces~,
         )
       @mmtypes.Inline::Strikethrough(children) =>
         md_collect_inlines(
-          children, style, link, runs, formulas, images, svgs, sprite, warnings,
+          children, style, link, runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~,
         )
       @mmtypes.Inline::Link(children, url, _) =>
         md_collect_inlines(
@@ -260,12 +261,12 @@ fn md_collect_inlines(
           images,
           svgs,
           sprite,
-          warnings,
+          warnings, promote_two_spaces~,
         )
       @mmtypes.Inline::Image(alt, url, title) => {
         let alt_runs : Array[MdRun] = []
         md_collect_inlines(
-          alt, style, link, alt_runs, formulas, images, svgs, sprite, warnings,
+          alt, style, link, alt_runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~,
         )
         let alt_text = md_runs_text(md_resolve_soft_breaks(alt_runs))
         images.push((alt_text, url, title.unwrap_or("")))
@@ -281,7 +282,7 @@ fn md_collect_inlines(
       }
       @mmtypes.Inline::HardBreak => md_push_run(runs, "\n", style, link)
       @mmtypes.Inline::SoftBreak => {
-        let hard = if index > 0 {
+        let hard = if promote_two_spaces && index > 0 {
           match nodes[index - 1] {
             @mmtypes.Inline::Text(text) => text.has_suffix("  ")
             _ => false
@@ -652,11 +653,11 @@ fn md_task_legacy_trim(runs : Array[MdRun]) -> Array[MdRun] {
 ///|
 /// Match legacy trim locations by Unicode-scalar content offsets, never run
 /// indexes. Images are significant tokens so no deletion can cross an image.
-fn md_trim_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool) -> Array[MdRun] {
+fn md_map_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool) -> Array[MdRun]? {
   let (old_tokens, _, _) = md_task_projection(legacy)
   let (new_tokens, positions, units) = md_task_projection(runs)
   if old_tokens != new_tokens {
-    return md_task_legacy_trim(legacy)
+    return None
   }
   let targets : Array[(Int, String)] = []
   let mut ordinal = 0
@@ -675,20 +676,20 @@ fn md_trim_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool
   }
   let removed : Array[Bool] = Array::make(units.length(), false)
   for (start, marker) in targets {
-    if start >= positions.length() { return md_task_legacy_trim(legacy) }
+    if start >= positions.length() { return None }
     let at = positions[start]
     let chars = marker.to_array()
     if chars.length() != 3 || at + 3 >= units.length() {
-      return md_task_legacy_trim(legacy)
+      return None
     }
     for index in 0..<3 {
       if units[at + index] != TaskChar(chars[index]) {
-        return md_task_legacy_trim(legacy)
+        return None
       }
     }
     match units[at + 3] {
       TaskChar(ch) if md_task_separator(ch) => ()
-      _ => return md_task_legacy_trim(legacy)
+      _ => return None
     }
     for index in at..< (at + 4) { removed[index] = true }
   }
@@ -706,5 +707,10 @@ fn md_trim_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool
       out.push({ ..run, text, })
     }
   }
-  out
+  Some(out)
+}
+
+///|
+fn md_trim_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool) -> Array[MdRun] {
+  md_map_task_marker(runs, legacy, padded).unwrap_or_else(() => md_task_legacy_trim(legacy))
 }

@@ -69,6 +69,8 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['protected-bare-cr', 'A  \rB < C'],
+        ['task-classification-fallback', '- **[x] A  \n  **B'],
         ['formatted-literal-task', '- **[x]** B'],
         ['hidden-svg-sprite', 'A  \nB <svg style="display:none"><defs></defs></svg>'],
         ['task-after-heading', '- [x]  \n  ===\n\n  [x]\\\n  B'],

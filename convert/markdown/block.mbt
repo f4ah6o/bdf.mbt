@@ -275,13 +275,14 @@ fn md_inline_runs(
   svgs : Array[MdSvg],
   sprite : StringBuilder,
   warnings : Array[String],
+  promote_two_spaces? : Bool = false,
 ) -> Array[MdRun] {
   let runs : Array[MdRun] = []
   let inlines = @mdinline.parse_inlines_with_options(
     text,
     @mmtypes.MarkdownOptions::gfm(),
   )
-  md_collect_inlines(inlines, style, "", runs, formulas, images, svgs, sprite, warnings)
+  md_collect_inlines(inlines, style, "", runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~)
   md_resolve_soft_breaks(runs)
 }
 
@@ -296,10 +297,10 @@ priv struct MdParser {
 }
 
 ///|
-fn MdParser::paragraph(self : MdParser, text : String) -> MdBlock {
+fn MdParser::paragraph(self : MdParser, text : String, promote_two_spaces? : Bool = false) -> MdBlock {
   let runs = md_inline_runs(
     text, md_style(), self.formulas, self.images, self.svgs, self.sprite,
-    self.warnings,
+    self.warnings, promote_two_spaces~,
   )
   MdParagraph(runs)
 }
@@ -580,7 +581,8 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
       i += 1
     } else {
       paragraph_sources[out.length()] = paragraph_lines
-      out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines, source_protected=paragraph_protected)))
+      let promote_two_spaces = !paragraph_protected && !paragraph_lines.any(md_source_line_protected)
+      out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines, source_protected=paragraph_protected), promote_two_spaces~))
     }
   }
   out
@@ -690,10 +692,16 @@ fn MdParser::parse_list(
         None => ()
       }
     }
-    let task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
+    let mut task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") || padded_task
     if task {
-      runs = md_trim_task_marker(runs, legacy_runs, padded_task)
+      match md_map_task_marker(runs, legacy_runs, padded_task) {
+        Some(mapped) => runs = mapped
+        None => {
+          task = legacy_task
+          runs = if legacy_task { md_task_legacy_trim(legacy_runs) } else { legacy_runs }
+        }
+      }
     }
     let marker_text = if task {
       ""
@@ -799,7 +807,7 @@ fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) ->
     let trimmed = line.trim()
     if fenced {
       kept.push(line)
-      guards.push(source_protected[i])
+      guards.push(source_protected[i] || md_source_line_protected(line))
       if trimmed.has_prefix(fence) {
         fenced = false
       }
@@ -810,13 +818,13 @@ fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) ->
       fenced = true
       fence = trimmed[:3].to_owned()
       kept.push(line)
-      guards.push(source_protected[i])
+      guards.push(source_protected[i] || md_source_line_protected(line))
       i += 1
       continue
     }
     if md_indent_of(line) >= 4 {
       kept.push(line)
-      guards.push(source_protected[i])
+      guards.push(source_protected[i] || md_source_line_protected(line))
       i += 1
       continue
     }
@@ -859,7 +867,7 @@ fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) ->
       None => ()
     }
     kept.push(line)
-      guards.push(source_protected[i])
+      guards.push(source_protected[i] || md_source_line_protected(line))
     i += 1
   }
   let numbers : Map[String, Int] = Map([])
