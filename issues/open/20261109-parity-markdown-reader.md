@@ -94,3 +94,5 @@ Markdown の 6 ケースが pass する。
 - 今後は未対応 inline 構文の仕様を整理し、段落の一部だけを変更して他部分を壊さない parser 設計・上流比較を別途行う。
 
 - 入れ子 list から親 list に平坦化され得る継続 paragraph も、生成時から旧 join・旧 parser を使用する。この範囲の新しい two-space break は未対応として残す。
+
+- footnote 書換で消える marker / destination の元行情報も保護する。marker を含む書換対象 footnote は、同じ段落の別行のリンクを含め旧 join を維持し、リンクがない場合も保守的に対象外とする。CRLF 行末の空白前に奇数個の backslash がある既存 hard break は、backslash を可視化せず維持する。

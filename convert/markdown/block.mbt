@@ -959,8 +959,22 @@ fn md_footnote_prepare(
     md_number_footnotes(line, defs, numbers, numbered)
   }
   let replaced : Array[String] = []
-  for line in kept {
-    replaced.push(md_replace_footnotes(line, numbers))
+  for index, line in kept {
+    let rewritten = md_replace_footnotes(line, numbers)
+    // Rewriting must not erase source evidence used by the conservative guard.
+    // Protect the whole receiving paragraph, including links on other lines.
+    // This intentionally also preserves legacy joins for marker-bearing
+    // footnotes without links instead of guessing their post-rewrite grammar.
+    if rewritten != line &&
+      (
+        line.contains("*") ||
+        line.contains("_") ||
+        line.contains("~") ||
+        line.contains("](")
+      ) {
+      guards[index] = true
+    }
+    replaced.push(rewritten)
   }
   let definitions : Array[(Int32, String)] = []
   for id in numbered {

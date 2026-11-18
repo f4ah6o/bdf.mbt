@@ -236,3 +236,11 @@ Nested-list continuation paragraphs that can be flattened into a receiving list
 retain legacy join and effects before emission. LF/CRLF, task markers, and inline
 GIF omission are baseline-tested. The oracle also checks 120k-character nested
 destinations with and without an eligible break under a 10-second per-case budget.
+
+Footnote rewrites retain conservative source evidence. If rewriting a footnote
+removes a line containing an emphasis/strike marker or inline-destination opener,
+the receiving paragraph keeps its legacy join (also when a link is on another
+line). This deliberately includes marker-bearing footnotes without links.
+Padded CRLF boundaries ending in an odd backslash preserve their existing
+backslash hard break; other eligible boundaries still promote. Even backslash
+runs retain the ordinary two-space behavior.

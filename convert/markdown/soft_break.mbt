@@ -72,7 +72,9 @@ fn md_join_paragraph_lines(
         raw_previous
       }
       out.write_string(
-        if !conservative_join && previous.has_suffix("  ") {
+        if !conservative_join &&
+          previous.has_suffix("  ") &&
+          !md_legacy_crlf_backslash(raw_previous) {
           if raw_previous.has_suffix("\r") {
             "  \r\n"
           } else {
@@ -135,7 +137,7 @@ fn md_has_two_space_boundary(lines : Array[String]) -> Bool {
     } else {
       line
     }
-    if end.has_suffix("  ") {
+    if end.has_suffix("  ") && !md_legacy_crlf_backslash(line) {
       return true
     }
   }
@@ -185,4 +187,21 @@ fn md_promotes_paragraph(lines : Array[String], protected : Bool) -> Bool {
   md_has_two_space_boundary(lines) &&
   !lines.any(md_source_line_protected) &&
   !md_ambiguous_inline_paragraph(lines)
+}
+
+///|
+/// Legacy CRLF joining removes trailing padding, exposing an odd backslash as
+/// an existing hardbreak. Do not insert new spaces that make it visible text.
+fn md_legacy_crlf_backslash(line : String) -> Bool {
+  if !line.has_suffix("\r") {
+    return false
+  }
+  let trimmed = line.trim().to_owned()
+  let mut end = trimmed.length()
+  let mut count = 0
+  while end > 0 && trimmed[end - 1] == '\\' {
+    count += 1
+    end -= 1
+  }
+  count % 2 == 1
 }

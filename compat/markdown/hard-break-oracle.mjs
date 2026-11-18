@@ -71,6 +71,13 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['footnote-marker-underscore', 'A  \nB [L](url) [^_]\n\n[^_]: note'],
+        ['footnote-marker-crossline', 'A [L](url)  \nB [^_]\n\n[^_]: note'],
+        ['footnote-marker-star', 'A  \nB [L](url) [^*]\n\n[^*]: note'],
+        ['footnote-marker-strike', 'A  \nB [L](url) [^~]\n\n[^~]: note'],
+        ['crlf-padded-odd-backslash', 'A\\  \r\nB'],
+        ['crlf-padded-three-backslashes', 'A\\\\\\  \r\nB'],
+
         ['flattened-task-lf', '- - A\n\n    [x]  \n    B'],
         ['flattened-task-crlf', '- - A\r\n\r\n    [x]  \r\n    B'],
         ['flattened-task-gif-lf', '- - A\n\n    [x]  \n    B ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)'],

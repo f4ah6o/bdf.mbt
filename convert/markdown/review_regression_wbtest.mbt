@@ -743,3 +743,25 @@ test "flattened paragraphs retain legacy source and image finalization" {
     }
   }
 }
+
+///|
+test "footnote rewriting preserves removed ambiguity markers" {
+  for marker in ["_", "*", "~"] {
+    let (lines, guards, _) = md_footnote_prepare(
+      ["A  ", "B [L](url) [^" + marker + "]", "", "[^" + marker + "]: note"],
+      [false, false, false, false],
+    )
+    assert_true(guards[1])
+    assert_false(
+      md_promotes_paragraph(lines[:2].to_array(), guards[0] || guards[1]),
+    )
+  }
+}
+
+///|
+test "CRLF padded odd backslash keeps legacy hardbreak" {
+  assert_eq(md_join_paragraph_lines(["A\\  \r", "B"]), "A\\\nB")
+  assert_eq(md_join_paragraph_lines(["A\\\\\\  \r", "B"]), "A\\\\\\\nB")
+  assert_eq(md_join_paragraph_lines(["A\\\\  \r", "B"]), "A\\\\  \r\nB")
+  assert_eq(md_join_paragraph_lines(["A\\  \r", "B  \r", "C"]), "A\\\nB  \r\nC")
+}
