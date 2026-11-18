@@ -27,7 +27,7 @@ pub struct Symbol {
 /// The barcode formats currently supported by this module.
 pub fn kinds() -> Array[String] {
   [
-    "ean13", "ean8", "upca", "code39", "code93", "code93-full-ascii", "code128",
+    "ean13", "ean8", "upca", "upce", "msi", "code39", "code93", "code93-full-ascii", "code128",
     "gs1-128", "itf", "itf14", "nw7",
   ]
 }
@@ -56,6 +56,8 @@ pub fn kind(name : String) -> String {
     "ean13" | "ean" | "jan" | "jan13" => "ean13"
     "ean8" | "jan8" => "ean8"
     "upca" | "upc" => "upca"
+    "upce" => "upce"
+    "msi" => "msi"
     "code39" => "code39"
     "code93" => "code93"
     "code93fullascii" => "code93-full-ascii"
@@ -181,6 +183,12 @@ pub fn encode(
     if bytes > MAX_TEXT {
       raise BarcodeError("barcode: text exceeds 8192 bytes")
     }
+  }
+  if format == "upce" {
+    return encode_upce(text, quiet).with_no_text(no_text)
+  }
+  if format == "msi" {
+    return encode_msi(text, quiet).with_no_text(no_text)
   }
   if format == "code93" || format == "code93-full-ascii" {
     return encode_code93(text, quiet, format).with_no_text(no_text)

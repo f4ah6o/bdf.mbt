@@ -61,7 +61,7 @@ pub fn Symbol::path(
   let verbs : Array[Byte] = []
   let coords : Array[Double] = []
   let has_text = !self.no_text &&
-    (self.format == "ean13" || self.format == "ean8" || self.format == "upca") &&
+    (self.format == "ean13" || self.format == "ean8" || self.format == "upca" || self.format == "upce") &&
     width > 0.0F &&
     height > 0.0F
   let mut bar_height = height
