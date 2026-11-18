@@ -88,3 +88,13 @@ Branch: feat/20261109-vector-pdfbdf
 ## 2026-11-18 現状の整理
 
 上記 JPEG と PNG の実装は main に統合済み。PNG alpha からの image SMask は対応済みだが、一般 group / soft mask の全契約を満たすとは確認していないため、SMask の包括条件は未チェックとする。conic、tile pattern、SVG、shadow と透明 gradient 等は残る。過去の test 件数は各固定 commit の結果で、最新 main を再実行した結果ではない。完了条件は未達のため open を維持する。
+
+## 2026-11-18: supplementary Unicode text strings
+
+- PDF Title/Author/URI text-string serialization now preserves supplementary
+  Unicode characters as UTF-16BE surrogate pairs, reusing the existing local
+  code-unit encoder. Existing ASCII/BMP/control/empty string bytes stay unchanged.
+- Focused tests cover U+10000/U+10FFFF, emoji, supplementary ideographs,
+  Japanese mixtures, and actual PDF metadata/link round-trip. This does not
+  change URL encoding policy, font glyph rendering, tagged structure or the
+  remaining vector-export features. The issue remains open.
