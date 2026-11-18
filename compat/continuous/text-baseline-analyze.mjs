@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 const data=JSON.parse(await readFile(process.argv[2],'utf8'));
 assert.equal(data.results.length,12);
+const conditionKey=r=>`${r.mode}/${r.zoom}/${r.dpr}`;
+const expectedConditions=['common','fallback'].flatMap(mode=>[.75,1,1.5].flatMap(zoom=>[1,2].map(dpr=>conditionKey({mode,zoom,dpr})))).sort();
+assert.deepEqual(data.results.map(conditionKey).sort(),expectedConditions,'exact Cartesian condition set required');
 const summary={conditions:12,runs:0,findings:[],maxSearchDelta:0,maxInkOverflow:0,checks:{copy:0,drag:0,hit:0,caret:0,font:0,search:0,ink:0,multipage:0}};
 const overflow=(a,b)=>({left:a.x-b.x,top:a.y-b.y,right:b.x+b.w-a.x-a.w,bottom:b.y+b.h-a.y-a.h});
 for(const r of data.results){
- assert.deepEqual(r.errors,[]);assert.equal(r.pages.length,2);
+ assert.deepEqual(r.errors,[]);assert.equal(r.pages.length,2);assert.deepEqual(r.pages.map(p=>p.page),[0,1]);
  assert.ok(r.fontStatus.length===2&&r.fontStatus.every(f=>f.status==='loaded'));
  assert.ok(r.drawCalls.length>=12&&r.drawCalls.every(c=>c.font.includes('Audit')));
  for(const baseline of ['top','alphabetic'])assert.ok(r.drawCalls.some(c=>c.baseline===baseline));
- for(const p of r.pages){assert.equal(p.measurements.length,6);assert.equal(p.spanCount,6);for(const m of p.measurements){
+ for(const p of r.pages){assert.equal(p.measurements.length,6);assert.equal(p.spanCount,6);assert.deepEqual(p.measurements.map(m=>[m.text,m.baseline]),['Hello','日本語','Hello日本語'].flatMap(text=>['top','alphabetic'].map(baseline=>[text,baseline])));for(const m of p.measurements){
   summary.runs++;const id={mode:r.mode,dpr:r.dpr,zoom:r.zoom,page:p.page,text:m.text,baseline:m.baseline};
   const check=(kind,ok,detail)=>{if(ok)summary.checks[kind]++;else summary.findings.push({...id,kind,detail})};
   check('copy',m.interaction.prevented&&m.interaction.copy===m.text,m.interaction);
