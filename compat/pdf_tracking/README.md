@@ -18,13 +18,20 @@ Requires Node with the repository's `pngjs` dependency, Poppler `pdftoppm`, and
 the existing bundled `site/form/fonts/MPLUS1p-Regular.ttf`. No additional font
 is downloaded or redistributed. Output goes to `_scratch/pdf-tracking/pixels`.
 
-Nine cases compare complete Poppler renders at 144 dpi against independently
+Eighteen cases compare complete Poppler renders at 144 dpi against independently
 specified, separately positioned glyphs with zero spacing. Expected positions
 are fixed fixture geometry, not extracted from candidate output. Both PDFs
 use the same exporter for font embedding and drawing, so this is an independent
 spacing/placement oracle, not an independent font-embedding implementation.
 Cases cover positive, negative and zero spacing, reset, save/restore, transform,
 stroke, right/center alignment, and the existing fixed-cell form contract.
+Additional cases cover fixed-cell standard-font fallback and zero advance,
+NaN, both infinities, huge positive/negative values, and tiny exponent values.
+Invalid or extreme (`abs > 1,000,000` pt) spacing is ignored, not allowed to
+poison the PDF stream. Values below 1e-6 pt follow the existing number helper
+and become zero; accepted exponent notation is expanded to PDF decimal form.
+The negative cases also require error-free Poppler text extraction retaining
+both the affected and the following run.
 Every pixel must match exactly and each case must contain visible ink.
 Fixed-cell output must also remain byte-identical with and without tracking.
 MoonBit tests check ordinary zero-spacing byte compatibility and state isolation.

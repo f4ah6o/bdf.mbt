@@ -102,3 +102,30 @@ test "PDF graphics state snapshot includes tracking" {
   assert_eq(saved.spacing, 4.0)
   assert_eq(PdfGState::new().spacing, 0.0)
 }
+
+///|
+test "PDF tracking operands reject nonfinite and extreme spacing and expand decimals" {
+  for invalid in [0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0, 1.0e22, -1.0e22] {
+    assert_eq(tracking_operand(invalid), "0")
+  }
+  assert_eq(tracking_operand(1.0e-7), "0")
+  assert_eq(tracking_operand(1.0e-6), "0.000001")
+  assert_eq(tracking_operand(-1.0e-6), "-0.000001")
+  assert_eq(tracking_operand(1.25e-6), "0.00000125")
+  assert_eq(tracking_operand(1000000.0), "1000000")
+}
+
+///|
+test "PDF invalid tracking retains affected and subsequent text" {
+  for spacing in [0.0F / 0.0F, 1.0F / 0.0F, -1.0F / 0.0F, 1.0e22F] {
+    let pdf = tracking_pdf(fn(object) {
+      object.text_style(0, 0, 0, spacing)
+      object.fill_text("AB", 20.0F, 40.0F, 20.0F)
+      object.text_style(0, 0, 0, 0.0F)
+      object.fill_text("CD", 20.0F, 80.0F, 20.0F)
+    })
+    assert_false(pdf.contains(" Tc"))
+    assert_true(pdf.contains("(AB) Tj"))
+    assert_true(pdf.contains("(CD) Tj"))
+  }
+}

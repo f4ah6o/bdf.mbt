@@ -7,7 +7,7 @@ pub fn tracking_fixture_pdf(
   font : Bytes,
 ) -> Bytes {
   let writer = @core.DocumentWriter::new(
-    meta=if kind == 8 {
+    meta=if kind >= 8 && kind <= 10 {
       Json::object({ "source": Json::string("text") })
     } else {
       Json::empty_object()
@@ -16,7 +16,11 @@ pub fn tracking_fixture_pdf(
   let object = @core.ObjectBuilder::new()
   let f = object.add_font({
     hash: None,
-    family: "M PLUS 1p",
+    family: if kind == 9 || kind >= 11 {
+      "Helvetica"
+    } else {
+      "M PLUS 1p"
+    },
     weight: 400,
     style: 0,
   })
@@ -53,11 +57,51 @@ pub fn tracking_fixture_pdf(
     }
   }
   let spacing = if kind == 1 { -2.0F } else if kind == 2 { 0.0F } else { 30.0F }
-  if kind == 8 {
-    object.text_style(0, 0, 0, if reference { 0.0F } else { 3.0F })
-    object.fill_text("漢字", 20.0F, 40.0F, 40.0F)
+  if kind >= 11 {
+    let spacing : Float = match kind {
+      11 => 0.0F / 0.0F
+      12 => 1.0F / 0.0F
+      13 => -1.0F / 0.0F
+      14 => 1.0e22F
+      15 => -1.0e22F
+      16 => 1.1e-6F
+      _ => 1.0e-22F
+    }
+    object.text_style(0, 0, 0, if reference { 0.0F } else { spacing })
+    object.fill_text("AB", 20.0F, 40.0F, 20.0F)
     object.text_style(0, 0, 0, 0.0F)
-    object.fill_text("漢字", 20.0F, 80.0F, 40.0F)
+    object.fill_text("CD", 20.0F, 80.0F, 20.0F)
+  } else if kind >= 8 {
+    object.text_style(0, 0, 0, if reference { 0.0F } else { 3.0F })
+    object.fill_text(
+      if kind == 9 {
+        "AB"
+      } else {
+        "漢字"
+      },
+      20.0F,
+      40.0F,
+      if kind == 10 {
+        0.0F
+      } else {
+        40.0F
+      },
+    )
+    object.text_style(0, 0, 0, 0.0F)
+    object.fill_text(
+      if kind == 9 {
+        "CD"
+      } else {
+        "漢字"
+      },
+      20.0F,
+      80.0F,
+      if kind == 10 {
+        0.0F
+      } else {
+        40.0F
+      },
+    )
   } else if kind == 3 {
     run(30.0F, 3.0F, false, 0)
     object.save()
@@ -105,7 +149,11 @@ pub fn tracking_fixture_pdf(
   )
   (try! @pdf.write_bytes(writer.write_single(), {
     ..@pdf.PdfOptions::new(),
-    fallback_font: Some(font),
+    fallback_font: if kind == 9 || kind >= 11 {
+      None
+    } else {
+      Some(font)
+    },
   })).bytes
 }
 

@@ -567,6 +567,67 @@ fn stroke_path(
 }
 
 ///|
+// Keep malformed or impractically large tracking from invalidating a content
+// stream. PDF numbers cannot use exponent notation, even for finite values.
+fn tracking_operand(value : Double) -> String {
+  if !pdf_finite([value]) || value.abs() > 1000000.0 {
+    return "0"
+  }
+  let raw = num(value)
+  if !raw.contains("e") && !raw.contains("E") {
+    return raw
+  }
+  let digits : Array[Char] = []
+  let mut negative = false
+  let mut dot = false
+  let mut point = 0
+  let mut exponent = 0
+  let mut in_exponent = false
+  let mut exponent_negative = false
+  for ch in raw {
+    if ch == 'e' || ch == 'E' {
+      in_exponent = true
+    } else if in_exponent {
+      if ch == '-' {
+        exponent_negative = true
+      } else if ch != '+' {
+        exponent = exponent * 10 + ch.to_int() - 48
+      }
+    } else if ch == '-' {
+      negative = true
+    } else if ch == '.' {
+      dot = true
+    } else {
+      digits.push(ch)
+      if !dot {
+        point += 1
+      }
+    }
+  }
+  point += if exponent_negative { -exponent } else { exponent }
+  let out = StringBuilder()
+  if negative {
+    out.write_char('-')
+  }
+  if point <= 0 {
+    out.write_string("0.")
+    for _ in 0..<-point {
+      out.write_char('0')
+    }
+  }
+  for i in 0..<digits.length() {
+    if i == point && point > 0 {
+      out.write_char('.')
+    }
+    out.write_char(digits[i])
+  }
+  for _ in digits.length()..<point {
+    out.write_char('0')
+  }
+  out.to_string()
+}
+
+///|
 fn draw_text_command(
   state : ContentState,
   resources : @core.ObjectResources,
@@ -641,13 +702,14 @@ fn draw_text_command(
     // Tc is persistent PDF text state. Scope nonzero tracking so that a
     // following untracked run or fixed-cell form cannot inherit it. Preserve
     // the byte stream for the common zero-spacing case.
-    let tracked = state.gs.spacing != 0.0
+    let spacing = tracking_operand(state.gs.spacing)
+    let tracked = !state.grid_text && spacing != "0"
     if tracked {
       state.op("q")
     }
     state.op("BT")
     if tracked {
-      state.op(num(state.gs.spacing) + " Tc")
+      state.op(spacing + " Tc")
     }
     state.op(if stroke { "1 Tr" } else { "0 Tr" })
     state.op("/" + name + " " + num(state.gs.font_size) + " Tf")
