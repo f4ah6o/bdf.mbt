@@ -182,3 +182,16 @@ test "new hardbreak does not change legacy marker suppression for formatted lite
   let doc = md_parse("- **[x]**  \n  B ![alt](x.png)")
   assert_eq(doc.images.length(), 1)
 }
+
+///|
+test "legacy same-run task trimming survives new newline including paragraph after heading" {
+  for source in ["- **[x]  \n  B**", "- title\n  ===\n\n  [x]  \n  B"] {
+    match md_parse(source).blocks[0] {
+      MdListItem(_, marker, runs) => {
+        assert_eq(marker, "")
+        assert_eq(md_runs_text(runs), "B")
+      }
+      _ => fail("expected list item")
+    }
+  }
+}

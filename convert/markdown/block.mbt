@@ -675,6 +675,7 @@ fn MdParser::parse_list(
     // task-like literals. Reconstruct only this ambiguous prefix from the exact
     // selected paragraph source, not from the list heading or another paragraph.
     let mut legacy_task = false
+    let mut legacy_trim_runs : Array[Bool] = []
     if !padded_task && (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n")) {
       match paragraph_sources.get(selected_paragraph) {
         Some(source) => {
@@ -683,6 +684,7 @@ fn MdParser::parse_list(
             md_style(), self.formulas, [], self.svgs, self.sprite, [])
           let old_text = md_runs_text(old_runs)
           legacy_task = old_text.has_prefix("[ ] ") || old_text.has_prefix("[x] ") || old_text.has_prefix("[X] ")
+          legacy_trim_runs = old_runs.map(run => run.text.has_prefix("[ ] ") || run.text.has_prefix("[x] ") || run.text.has_prefix("[X] "))
         }
         None => ()
       }
@@ -690,7 +692,7 @@ fn MdParser::parse_list(
     let task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") || padded_task
     if task {
-      runs = if padded_task { md_trim_padded_task_marker(runs) } else { md_trim_task_marker(runs) }
+      runs = if padded_task { md_trim_padded_task_marker(runs) } else { md_trim_task_marker(runs, newline_trim=legacy_trim_runs) }
     }
     let marker_text = if task {
       ""
