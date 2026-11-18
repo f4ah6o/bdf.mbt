@@ -195,3 +195,25 @@ test "SVG namespace preflight stops at reachable depth and element limits" {
   assert_eq(bounded.nodes.length(), 256)
   assert_eq(bounded.warnings.length(), 1)
 }
+
+///|
+test "SVG preflight counts retained text before later namespaces" {
+  let uri = String::from_array(Array::make(4097, 'u'))
+  let later = "<g xmlns:p=\"" + uri + "\"/>"
+  for content in ["x", "<![CDATA[x]]>", "x<!-- flush -->", "x&amp;y"] {
+    let doc = parse_tree(
+      @utf8.encode("<svg><text>" + content + "</text>" + later + "</svg>"),
+      max_nodes=2,
+    )
+    assert_eq(doc.nodes.length(), 2)
+    assert_eq(doc.warnings.length(), 1)
+  }
+  let prefixed = parse_tree(
+    @utf8.encode(
+      "<s:svg xmlns:s=\"urn:test\"><s:text>x</s:text>" + later + "</s:svg>",
+    ),
+    max_nodes=2,
+  )
+  assert_eq(prefixed.nodes.length(), 2)
+  assert_eq(prefixed.warnings.length(), 1)
+}
