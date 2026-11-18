@@ -42,5 +42,6 @@ test "tag-like text cannot consume explicit backslash boundary" {
 ///|
 test "malformed tag name preserves CRLF backslash boundary" {
   let doc = @core.open_single(convert(b"Use <tag\\  \r\nB > C").bdf)
-  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "Use <tagB > C")
+  // Fixed upstream preserves this literal backslash before the two-space break.
+  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "Use <tag\\B > C")
 }

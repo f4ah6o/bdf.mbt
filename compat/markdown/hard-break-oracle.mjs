@@ -55,6 +55,7 @@ try {
     };
     const cases = [
       ['cjk-soft','日本\n語','日本語',['日本語']],
+      ['malformed-tag','Use <tag\\  \r\nB > C','Use <tag\\B > C',['Use <tag\\','B > C']],
       ['cjk-emphasis','日本**語**\n文章','日本語文章',['日本語文章']],
       ['two-space','日本  \n語','日本語',['日本','語']],
       ['two-space-crlf','日本  \r\n語','日本語',['日本','語']],
