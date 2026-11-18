@@ -207,7 +207,12 @@ pub fn write(
       ),
     )
   }
-  writer.emit("bdf begin\n%%EndSetup\n")
+  writer.emit("bdf begin\n")
+  // Font banks are known only after all pages have been walked. Keep the
+  // setup prefix separate, while retaining one combined output-byte budget.
+  let prefix = writer.out.to_string()
+  writer.out = StringBuilder()
+  writer.emit("%%EndSetup\n")
   for i in 0..<pages.length() {
     let page = pages[i]
     let (w, h, m) = sheets[i]
@@ -237,8 +242,13 @@ pub fn write(
   writer.emit(
     "end\n%%Trailer\n%%Pages: " + pages.length().to_string() + "\n%%EOF\n",
   )
+  let body = writer.out.to_string()
+  writer.out = StringBuilder()
+  writer.emit(
+    writer.fonts.definitions(options.max_output_bytes - writer.output),
+  )
   {
-    bytes: @utf8.encode(writer.out.to_string()),
+    bytes: @utf8.encode(prefix + writer.out.to_string() + body),
     pages: pages.length(),
     fonts: writer.fonts.count(),
     pictures: 0,

@@ -22,11 +22,21 @@ struct PsTextCache {
   mut bytes : Int32
   mut glyphs : Int32
   mut commands : Int32
+  mut type3_codes : Map[String, (Int32, Int32)]
+  mut type3_banks : Array[PsType3Bank]
 }
 
 ///|
 fn PsTextCache::new() -> PsTextCache {
-  { faces: Map([]), used: Map([]), bytes: 0, glyphs: 0, commands: 0, }
+  {
+    faces: Map([]),
+    used: Map([]),
+    bytes: 0,
+    glyphs: 0,
+    commands: 0,
+    type3_codes: Map([]),
+    type3_banks: [],
+  }
 }
 
 ///|
@@ -183,13 +193,29 @@ fn ps_text_outline(
   sx : Double,
   sy : Double,
 ) -> String raise {
+  ps_text_outline_mode(commands, x, y, sx, sy, false)
+}
+
+///|
+fn ps_text_outline_mode(
+  commands : Array[@sfnt.OutlineCommand],
+  x : Double,
+  y : Double,
+  sx : Double,
+  sy : Double,
+  rounded : Bool,
+) -> String raise {
   let out = StringBuilder()
   let mut cx = 0.0
   let mut cy = 0.0
   let mut start_x = 0.0
   let mut start_y = 0.0
   fn point(px : Double, py : Double) -> String raise {
-    ps_num(x + px * sx) + " " + ps_num(y + py * sy)
+    if rounded {
+      ps_type3_num(x + px * sx, 10000) + " " + ps_type3_num(y + py * sy, 10000)
+    } else {
+      ps_num(x + px * sx) + " " + ps_num(y + py * sy)
+    }
   }
   for command in commands {
     match command {
@@ -249,6 +275,51 @@ fn PsTextCache::paths(
   baseline : Int32,
   direction : Int32,
   spacing : Double,
+) -> String raise {
+  self.text_run(
+    document, font, fallback, text, x, y, advance, size, align, baseline, direction,
+    spacing, false,
+  )
+}
+
+///|
+fn PsTextCache::fill_text(
+  self : PsTextCache,
+  document : @core.Document,
+  font : @core.Font?,
+  fallback : Bytes?,
+  text : String,
+  x : Double,
+  y : Double,
+  advance : Double,
+  size : Double,
+  align : Int32,
+  baseline : Int32,
+  direction : Int32,
+  spacing : Double,
+) -> String raise {
+  self.text_run(
+    document, font, fallback, text, x, y, advance, size, align, baseline, direction,
+    spacing, true,
+  )
+}
+
+///|
+fn PsTextCache::text_run(
+  self : PsTextCache,
+  document : @core.Document,
+  font : @core.Font?,
+  fallback : Bytes?,
+  text : String,
+  x : Double,
+  y : Double,
+  advance : Double,
+  size : Double,
+  align : Int32,
+  baseline : Int32,
+  direction : Int32,
+  spacing : Double,
+  type3 : Bool,
 ) -> String raise {
   for value in [x, y, advance, size, spacing] {
     ignore(ps_num(value))
@@ -366,10 +437,15 @@ fn PsTextCache::paths(
     )
     used[key] = true
   }
+  let result = if type3 {
+    self.type3_run(placed, x, by, dx, hs, size)
+  } else {
+    out.to_string()
+  }
   for key, _ in used {
     self.used[key] = true
   }
-  out.to_string()
+  result
 }
 
 ///|
@@ -461,4 +537,295 @@ fn ps_text_hhea(font : @sfnt.Font) -> (Double, Double) {
     }
     _ => (0.8, 0.2)
   }
+}
+
+///|
+// Resources are document-scoped, emitted in setup after all page runs. Stable
+// first-use order is independent of hash-map iteration and survives page gsave.
+struct PsType3Glyph {
+  body : String
+  box : (Double, Double, Double, Double)
+}
+
+///|
+struct PsType3Bank {
+  key : String
+  upem : Double
+  glyphs : Array[PsType3Glyph]
+}
+
+///|
+// Fixed upstream Num/Fine precision, but reject (never silently clamp) values
+// outside the supported numeric domain. Symmetric rounding matches Go Round.
+fn ps_type3_num(value : Double, precision : Double) -> String raise {
+  ignore(ps_num(value))
+  if value.abs() > 1000000000 {
+    raise UnsupportedText("postscript: Type3 numeric limit")
+  }
+  let rounded = (value.abs() * precision + 0.5).floor() / precision
+  ps_num(if value < 0 { -rounded } else { rounded })
+}
+
+///|
+// Control-point hull contains each Bezier. Include the converted cubic control
+// points (not only curve endpoints) so cachedevice cannot clip glyph overshoot.
+fn ps_type3_box(
+  commands : Array[@sfnt.OutlineCommand],
+) -> (Double, Double, Double, Double) raise {
+  let mut box : (Double, Double, Double, Double)? = None
+  let mut cx = 0.0
+  let mut cy = 0.0
+  let mut sx = 0.0
+  let mut sy = 0.0
+  fn point(x : Double, y : Double) -> Unit raise {
+    ignore(ps_type3_num(x, 10000))
+    ignore(ps_type3_num(y, 10000))
+    box = Some(
+      match box {
+        None => (x, y, x, y)
+        Some((a, b, c, d)) => (a.min(x), b.min(y), c.max(x), d.max(y))
+      },
+    )
+  }
+  for command in commands {
+    match command {
+      @sfnt.Move(x, y) => {
+        cx = x
+        cy = y
+        sx = x
+        sy = y
+        point(x, y)
+      }
+      @sfnt.Line(x, y) => {
+        point(x, y)
+        cx = x
+        cy = y
+      }
+      @sfnt.Quad(qx, qy, x, y) => {
+        point(cx + (qx - cx) * 2 / 3, cy + (qy - cy) * 2 / 3)
+        point(x + (qx - x) * 2 / 3, y + (qy - y) * 2 / 3)
+        point(x, y)
+        cx = x
+        cy = y
+      }
+      @sfnt.Cubic(ax, ay, bx, by, x, y) => {
+        point(ax, ay)
+        point(bx, by)
+        point(x, y)
+        cx = x
+        cy = y
+      }
+      @sfnt.Close => {
+        cx = sx
+        cy = sy
+      }
+    }
+  }
+  box.unwrap_or((0, 0, 0, 0))
+}
+
+///|
+fn ps_type3_box_string(box : (Double, Double, Double, Double)) -> String raise {
+  ps_type3_num(box.0, 10000) +
+  " " +
+  ps_type3_num(box.1, 10000) +
+  " " +
+  ps_type3_num(box.2, 10000) +
+  " " +
+  ps_type3_num(box.3, 10000)
+}
+
+///|
+fn PsTextCache::type3_run(
+  self : PsTextCache,
+  placed : Array[(String, PsTextFace, Int32, Double)],
+  x : Double,
+  y : Double,
+  dx : Double,
+  hs : Double,
+  size : Double,
+) -> String raise {
+  // Cache-hit runs never mutate resources and must not copy the full document
+  // cache for each short repeated label. Only novel glyphs need a transaction.
+  let mut novel = false
+  for (key, _, gid, _) in placed {
+    if !self.type3_codes.contains(key + ":" + gid.to_string()) {
+      novel = true
+    }
+  }
+  let codes : Map[String, (Int32, Int32)] = if novel {
+    let copy : Map[String, (Int32, Int32)] = Map([])
+    for key, code in self.type3_codes {
+      copy[key] = code
+    }
+    copy
+  } else {
+    self.type3_codes
+  }
+  let banks : Array[PsType3Bank] = if novel {
+    self.type3_banks.map(b => {
+      key: b.key,
+      upem: b.upem,
+      glyphs: b.glyphs.copy(),
+    })
+  } else {
+    self.type3_banks
+  }
+  let assigned : Array[(Int32, Int32)] = []
+  for (key, face, gid, _) in placed {
+    let identity = key + ":" + gid.to_string()
+    let code = match codes.get(identity) {
+      Some(code) => code
+      None => {
+        let commands = self.outline(face, gid)
+        let box = ps_type3_box(commands)
+        let upem = face.font.metrics.units_per_em.to_double()
+        if upem <= 0 {
+          raise UnsupportedText("postscript: invalid Type3 units")
+        }
+        let body = ps_type3_num(face.font.advance(gid) * upem, 10000) +
+          " 0 " +
+          ps_type3_box_string(box) +
+          " setcachedevice\n" +
+          ps_text_outline_mode(commands, 0, 0, 1, 1, true) +
+          "f\n"
+        let mut bank = -1
+        for i in 0..<banks.length() {
+          if banks[i].key == key && banks[i].glyphs.length() < 256 {
+            bank = i
+          }
+        }
+        if bank < 0 {
+          // 4096 cached glyphs + at most 64 partially filled final banks.
+          if banks.length() >= 80 {
+            raise UnsupportedText("postscript: Type3 bank limit")
+          }
+          bank = banks.length()
+          banks.push({ key, upem, glyphs: [], })
+        }
+        let index = banks[bank].glyphs.length()
+        banks[bank].glyphs.push({ body, box, })
+        let code = (bank, index)
+        codes[identity] = code
+        code
+      }
+    }
+    assigned.push(code)
+  }
+  let out = StringBuilder()
+  let matrix = ps_type3_num(size * hs, 1000000) +
+    " 0 0 " +
+    ps_type3_num(-size, 1000000) +
+    " 0 0"
+  // A rounded zero matrix cannot represent a nonzero requested text size.
+  if (size * hs).abs() < 0.0000005 || size < 0.0000005 {
+    raise UnsupportedText("postscript: Type3 matrix below precision")
+  }
+  let hex = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F',
+  ]
+  let mut i = 0
+  while i < placed.length() {
+    let bank = assigned[i].0
+    let start = i
+    let bytes = StringBuilder()
+    let offsets = StringBuilder()
+    while i < placed.length() && assigned[i].0 == bank {
+      let code = assigned[i].1
+      bytes.write_char(hex[code / 16])
+      bytes.write_char(hex[code % 16])
+      if i > start {
+        offsets.write_string(" ")
+      }
+      let advance = if i + 1 < placed.length() {
+        (placed[i + 1].3 - placed[i].3) * hs
+      } else {
+        placed[i].1.font.advance(placed[i].2) * size * hs
+      }
+      offsets.write_string(ps_type3_num(advance, 10000))
+      i += 1
+    }
+    out.write_string(
+      "/BDFT" +
+      bank.to_string() +
+      " findfont [" +
+      matrix +
+      "] makefont setfont " +
+      ps_type3_num(x + (dx + placed[start].3) * hs, 10000) +
+      " " +
+      ps_type3_num(y, 10000) +
+      " m <" +
+      bytes.to_string() +
+      ">\n[" +
+      offsets.to_string() +
+      "] xshow n\n",
+    )
+  }
+  let result = out.to_string()
+  self.type3_codes = codes
+  self.type3_banks = banks
+  result
+}
+
+///|
+fn PsTextCache::definitions(
+  self : PsTextCache,
+  max_bytes : Int32,
+) -> String raise {
+  let out = StringBuilder()
+  let mut length = 0
+  fn add(s : String) -> Unit raise {
+    // All emitted characters are ASCII, so code units equal serialized bytes.
+    if max_bytes < 0 || s.length() > max_bytes - length {
+      raise UnsupportedText("postscript: Type3 resource output limit")
+    }
+    length += s.length()
+    out.write_string(s)
+  }
+  for i in 0..<self.type3_banks.length() {
+    let bank = self.type3_banks[i]
+    let mut box = bank.glyphs[0].box
+    for g in bank.glyphs {
+      box = (
+        box.0.min(g.box.0),
+        box.1.min(g.box.1),
+        box.2.max(g.box.2),
+        box.3.max(g.box.3),
+      )
+    }
+    let upem = ps_type3_num(bank.upem, 10000)
+    add(
+      "/BDFT" +
+      i.to_string() +
+      " <<\n/FontType 3 /FontMatrix [1 " +
+      upem +
+      " div 0 0 1 " +
+      upem +
+      " div 0 0] /FontBBox [" +
+      ps_type3_box_string(box) +
+      "]\n/Encoding [\n",
+    )
+    for j in 0..<256 {
+      add(
+        if j < bank.glyphs.length() {
+          "/g" + j.to_string() + " "
+        } else {
+          "/.notdef "
+        },
+      )
+      if j % 16 == 15 {
+        add("\n")
+      }
+    }
+    add("]\n/CharProcs <<\n/.notdef {0 0 0 0 0 0 setcachedevice}\n")
+    for j in 0..<bank.glyphs.length() {
+      add("/g" + j.to_string() + " {")
+      add(bank.glyphs[j].body)
+      add("}\n")
+    }
+    add(
+      ">>\n/BuildGlyph {exch /CharProcs get exch 2 copy known not {pop /.notdef} if get bdf begin exec end} bind\n/BuildChar {1 index /Encoding get exch get 1 index /BuildGlyph get exec} bind\n>> definefont pop\n",
+    )
+  }
+  out.to_string()
 }

@@ -44,7 +44,7 @@ fn PsState::new() -> PsState {
 
 ///|
 struct PsWriter {
-  out : StringBuilder
+  mut out : StringBuilder
   document : @core.Document
   options : PostScriptOptions
   warnings : Array[String]
@@ -279,6 +279,37 @@ fn PsWriter::text(
       self.unsupported("text omitted: color alpha requires raster flattening")
       return
     }
+  }
+  if !stroke && paint is None {
+    let commands = self.fonts.fill_text(
+      self.document,
+      g.font,
+      self.options.fallback_font,
+      text,
+      x,
+      y,
+      advance,
+      g.size,
+      g.align,
+      g.baseline,
+      g.direction,
+      g.spacing,
+    ) catch {
+      UnsupportedText(reason) => {
+        self.unsupported("text omitted: " + reason)
+        return
+      }
+      e => {
+        self.unsupported("text omitted: " + e.to_string())
+        return
+      }
+    }
+    if commands != "" {
+      self.emit(
+        "q\n" + ps_color(color, self.options.gray) + "\n" + commands + "Q\n",
+      )
+    }
+    return
   }
   let path = self.fonts.paths(
     self.document,
