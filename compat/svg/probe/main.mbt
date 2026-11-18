@@ -49,7 +49,7 @@ fn main {
   for
     input in [
       "#f00", "#F00a", "#0080ff", "#0080ff80", "rgb(0,128,255)", "rgba(0,0,0,.5)",
-      "rgb(100% 0% 50% / 25%)", "rgb(300,-5,0)", "rgb(1e999,0,0)", "hsl(1e20,100%,50%)",
+      "rgb(100% 0% 50% / 25%)", "rgb(300,-5,0)", "rgb(1e999,0,0)", "rgb(+nan,0,0)", "rgb(-nan,0,0)", "hsl(1e20,100%,50%)",
       "hsl(120,100%,50%)", "hsla(240deg 100% 50% / .5)", "hsl(-120,100%,50%)", "hsl(0,0%,40%)",
       "rebeccapurple", " ReD ", "transparent", "currentColor", "", "none", "url(#g)",
       "#ff", "#ggg", "#0_0", "#0x0", "#12345", "rgb(1,2)", "rgb(", "notacolour",

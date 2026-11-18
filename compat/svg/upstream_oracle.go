@@ -20,7 +20,7 @@ func main() {
  }
  for _, s := range []string{"", "translate(10)", "scale(2 3)", "rotate(90)", "rotate(90,10,10)", "skewX(45)", "skewY(45)", "matrix(1 2 3 4 5 6)", "translate(10,0) scale(2)", "scale(2),translate(10,0)", "translate(5) bogus(1) scale(9)", "matrix(1 2 3)", "translate() scale()", "scale(2😀)"} { out["transform:"+s] = ParseTransform(s) }
  cur := Color{R:.25,G:.5,B:.75,A:1}
- for _, s := range []string{"#f00", "#F00a", "#0080ff", "#0080ff80", "rgb(0,128,255)", "rgba(0,0,0,.5)", "rgb(100% 0% 50% / 25%)", "rgb(300,-5,0)", "rgb(1e999,0,0)", "hsl(1e20,100%,50%)", "hsl(120,100%,50%)", "hsla(240deg 100% 50% / .5)", "hsl(-120,100%,50%)", "hsl(0,0%,40%)", "rebeccapurple", " ReD ", "transparent", "currentColor", "", "none", "url(#g)", "#ff", "#ggg", "#0_0", "#0x0", "#12345", "rgb(1,2)", "rgb(", "notacolour"} {
+ for _, s := range []string{"#f00", "#F00a", "#0080ff", "#0080ff80", "rgb(0,128,255)", "rgba(0,0,0,.5)", "rgb(100% 0% 50% / 25%)", "rgb(300,-5,0)", "rgb(1e999,0,0)", "rgb(+nan,0,0)", "rgb(-nan,0,0)", "hsl(1e20,100%,50%)", "hsl(120,100%,50%)", "hsla(240deg 100% 50% / .5)", "hsl(-120,100%,50%)", "hsl(0,0%,40%)", "rebeccapurple", " ReD ", "transparent", "currentColor", "", "none", "url(#g)", "#ff", "#ggg", "#0_0", "#0x0", "#12345", "rgb(1,2)", "rgb(", "notacolour"} {
   c, ok := ParseColor(s,cur); if ok { out["color:"+s] = []float64{c.R,c.G,c.B,c.A} } else { out["color:"+s] = nil }
  }
  for _, s := range []string{" FILL : red !important;stroke:blue;bad; A: b:c", "a:; :x; a:2 !important", "color:red!important ; x:1:2"} { out["css:"+s] = parseDecls(s) }
