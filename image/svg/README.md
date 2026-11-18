@@ -9,7 +9,11 @@ lists, CSS named/hex/rgb/hsl colors and simple declaration pairs. Behavior is
 based on upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`, under the
 MIT license in `licenses/Shibukawa-bdf.txt`. APIs preserve the upstream
 subset, including its permissive parsing of functional color arguments and
-its early termination of transform lists. This is not full CSS syntax:
+its early termination of transform lists. Functional color arguments do not
+support Go's nonstandard hexadecimal floating-point syntax (for example,
+`rgb(0x1p+7,0,0)`); they fall back to zero for such components. Unprefixed
+`NaN` may produce a non-finite component, as it does upstream; callers should
+check components before using them in rendering. This is not full CSS syntax:
 declarations split on semicolons and the first colon, including within quotes.
 
 Not implemented: SVG/XML parsing, the element tree, IDs, node and depth

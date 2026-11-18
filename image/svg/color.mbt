@@ -33,6 +33,10 @@ fn svg_color_number(value : String, scale : Double) -> Double {
   } else {
     value
   }
+  // Go's ParseFloat rejects signed NaN, even though MoonBit accepts it.
+  if text == "+nan" || text == "-nan" {
+    return 0.0
+  }
   let number = @string.parse_double(text) catch {
     Failure(message) if message == "value out of range" =>
       if text.has_prefix("-") {

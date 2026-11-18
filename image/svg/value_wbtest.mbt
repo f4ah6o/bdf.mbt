@@ -119,6 +119,8 @@ test "SVG numeric range and invalid hex regressions" {
   assert_true(parse_length("1e308%", ref=100.0, em=2.0).unwrap().is_pos_inf())
   assert_true(parse_length("1e308ex", ref=100.0, em=2.0).unwrap().is_pos_inf())
   let current : Color = { r: 0.0, g: 0.0, b: 0.0, a: 1.0, }
+  assert_eq(parse_color("rgb(+nan,0,0)", current~).unwrap().r, 0.0)
+  assert_eq(parse_color("rgb(-nan,0,0)", current~).unwrap().r, 0.0)
   let rgb = parse_color("rgb(1e999,0,0)", current~).unwrap()
   assert_eq(rgb.r, 1.0)
   let hsl = parse_color("hsl(1e20,100%,50%)", current~).unwrap()
