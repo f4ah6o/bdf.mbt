@@ -69,6 +69,6 @@ test "DXF single zero-length point uses one-unit model fit" {
   let result = convert(b"0\nSECTION\n2\nENTITIES\n0\nPOINT\n10\n10\n20\n20\n0\nENDSEC\n0\nEOF\n")
   let document = @core.open_single(result.bdf)
   let page = document.manifest.views[0].pages[0]
-  assert_true((page.w.to_double()-1190.5511811023623).abs()<0.001)
-  assert_true((page.h.to_double()-1190.5511811023623).abs()<0.001)
+  assert_true((page.width-1190.5511811023623).abs()<0.001)
+  assert_true((page.height-1190.5511811023623).abs()<0.001)
 }
