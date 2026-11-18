@@ -4,6 +4,10 @@
 
 ### Added
 
+- PPTX and XLSX share a bounded BDF chart renderer for supported bar, line and
+  pie charts. Supported worksheet charts use BDF child objects instead of SVG;
+  unsupported features retain their previous format-specific paths.
+
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
   basic Code 93 and PDFMe compatibility behavior are unchanged.
 
