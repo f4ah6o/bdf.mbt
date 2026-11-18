@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- XLSX unwrapped, unrotated numeric formats preserve non-drawing `_` gaps
+  and the first `*` fill glyph with ordinary left/right/center alignment,
+  including merged cells. Cell copy values remain unchanged. Wrapped,
+  rotated, justified/distributed/fill alignment and text-section formats
+  remain outside this bounded support.
+
 - Magnified PostScript Type3 text retains full placement precision instead of
   collapsing small advances. Type3 resource exhaustion uses the public output
   byte `Limit` error, consistent with page-body exhaustion.

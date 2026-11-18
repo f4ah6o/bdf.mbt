@@ -210,6 +210,7 @@ pub fn draw_sized_grid_no_fonts(
   auto_filter~ : (Int32, Int32, Int32)? = None,
   notes~ : Array[(Int32, Int32)] = [],
   rich_colors~ : Map[Int32, Map[Int32, Array[GridRichColorRun]]] = Map([]),
+  format_pieces~ : Map[Int32, Map[Int32, Array[GridFormatPiece]]]? = None,
   rich_base_sizes~ : Map[Int32, Map[Int32, Double]] = Map([]),
   table_headers~ : Array[(Int32, Int32, Int32, Int32, Int32)] = [],
   table_filters~ : Array[(Int32, Int32)] = [],
@@ -607,6 +608,67 @@ pub fn draw_sized_grid_no_fonts(
       } else {
         None
       }
+      let mut format_runs = match format_pieces {
+        Some(rows) =>
+          match rows.get(i) {
+            Some(columns) =>
+              match columns.get(column) {
+                Some(pieces) if !(hidden_values.get(i) is Some(values) && values.get(column).unwrap_or(false)) => {
+                  if wrap ||
+                    !rich_runs.is_empty() ||
+                    (
+                      rotations.get(i) is Some(r) &&
+                      r.get(column).unwrap_or(0) != 0
+                    ) {
+                    raise InvalidArgument(
+                      "format pieces require an unrotated single line",
+                    )
+                  }
+                  let alignment = match horizontals.get(i) {
+                    Some(columns) => columns.get(column).unwrap_or("general")
+                    None => "general"
+                  }
+                  if alignment != "general" &&
+                    alignment != "left" &&
+                    alignment != "right" &&
+                    alignment != "center" &&
+                    alignment != "centerContinuous" {
+                    raise InvalidArgument("unsupported format-piece alignment")
+                  }
+                  let source = StringBuilder()
+                  for piece in pieces {
+                    if piece is Text(value) {
+                      source.write_string(value)
+                    }
+                  }
+                  if sized_grid_text(source.to_string(), false) != text {
+                    raise InvalidArgument(
+                      "format pieces must match the cell display value",
+                    )
+                  }
+                  grid_format_runs(
+                    pieces,
+                    Double::max(
+                      col_positions[last + 1] -
+                      col_positions[column] -
+                      3.75 -
+                      indent,
+                      0.0,
+                    ),
+                    bold,
+                    advance,
+                  )
+                }
+                _ => []
+              }
+            None => []
+          }
+        None => []
+      }
+      let mut format_width = 0.0
+      for run in format_runs {
+        format_width += run.width
+      }
       let initial = grid_cell_layout(
         row,
         display,
@@ -622,10 +684,24 @@ pub fn draw_sized_grid_no_fonts(
         overflow_end=overflow_last,
         allow_overflow=last_row == i,
         force_wrap=wrap,
-        line_width=if varying && !wrap { Some(rich_width) } else { None },
+        line_width=if !format_runs.is_empty() {
+          Some(format_width)
+        } else if varying && !wrap {
+          Some(rich_width)
+        } else {
+          None
+        },
         rich_layout~,
         indent~,
       )
+      // The shared grid can independently replace oversized numbers with
+      // hashes. Compare against the normal visible trimming, not the full
+      // text: trailing literal spaces must not discard gaps or fills.
+      if !format_runs.is_empty() &&
+        initial.lines.length() == 1 &&
+        initial.lines[0].text != grid_visible_text(display.text) {
+        format_runs = []
+      }
       let horizontal : DrawCell = if centered.get(column).unwrap_or(false) {
         let lines = initial.lines.map(fn(line) {
           {
@@ -874,6 +950,7 @@ pub fn draw_sized_grid_no_fonts(
           underline=decoration.underline,
           strike=decoration.strike,
           rich_lines~,
+          format_runs~,
           rich_scale=scale,
           rich_base_size=original_size,
         )
