@@ -12,10 +12,10 @@ pub fn parse_declarations(input : String) -> Array[(String, String)] {
     let part = raw.to_owned()
     match part.find(":") {
       Some(pos) => {
-        let name = part[:pos].to_owned().trim().to_lower().to_owned()
-        let trimmed = part[pos + 1:].to_owned().trim().to_string()
+        let name = svg_trim_space(part[:pos].to_owned()).to_lower()
+        let trimmed = svg_trim_space(part[pos + 1:].to_owned())
         let value = if trimmed.has_suffix("!important") {
-          trimmed[:trimmed.length() - 10].to_owned().trim().to_string()
+          svg_trim_space(trimmed[:trimmed.length() - 10].to_owned())
         } else {
           trimmed
         }

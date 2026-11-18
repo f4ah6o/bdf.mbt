@@ -217,3 +217,12 @@ test "SVG preflight counts retained text before later namespaces" {
   assert_eq(prefixed.nodes.length(), 2)
   assert_eq(prefixed.warnings.length(), 1)
 }
+
+///|
+test "SVG namespace safety guard may precede malformed namespace recovery" {
+  let uri = String::from_array(Array::make(4097, 'u'))
+  let input = "<svg><undeclared:g/><g xmlns:p=\"" + uri + "\"/></svg>"
+  assert_true(try { ignore(parse_tree(@utf8.encode(input))); false } catch {
+    SvgTreeInvalid(message) => message == "svg: namespace URI exceeds length limit"
+  })
+}
