@@ -51,9 +51,14 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 
 ### 測定の契約（成功・終端・除外）
 
-- 計測の終端は「変換呼び出しの戻りを解析し、`ok===true` かつ BDF が 1 バイト以上得られる」までを含める。JS Worker は BDF bytes、`bdf_wasm_convert` 系は `{ok, bdf(base64)}` の JSON なので、decode/JSON.parse を終端に含める。
-- `ok:false`・非 0 終了・空出力は失敗として記録し、棒の数値行を出さない。median は成功した測定だけで取り、成功数が 3 未満なら行を出さず失敗リストに残す。
-- `soffice` 側の成功判定は終了コード 0 かつ PDF が 1 バイト以上書き出されること（上流 `benchmark-memory.py` と同じ）。
+- 計測の終端は「変換呼び出しの戻りを解析し BDF バイト列（`soffice` は PDF バイト列）を得る」までを含める。経路ごとに戻り値の形が違うため、成功判定は経路別に定義し、共通結果（出力 bytes）へ正規化する。
+  - JS（変換 Worker）: `converter.convert` は `reply.result` で resolve する（`browser/converter_client.mbt`）。resolve して `result.bdf`（BDF bytes）を得れば成功、reject は失敗。外側の `ok` は戻り値に現れない。
+  - wasm-gc: `bdf_wasm_convert` 系が `{ok:true, bdf}` を返し、base64 decode で BDF bytes を得る。`ok===false`・parse 失敗は失敗。
+  - `bdfbench`・`bdf`: 終了コード 0 かつ出力 BDF が 1 バイト以上。
+  - `soffice`: 終了コード 0 かつ PDF が 1 バイト以上書き出される（上流 `benchmark-memory.py` と同じ）。
+- 非空・構造正当だけでは入力全体の処理完了を保証しない。`convert/pptx/convert.mbt` はスライド出力が空でも 1 ページの BDF を生成するため、計測区間の外で BDF の読み戻し検証を行う。リポジトリの BDF リーダ（viewer が使う decode 経路）で `views[].pages` の総ページ数を数え、fixture ごとの代表コンテンツ（シート名・スライド本文の期待文字列など、`bdf_wasm_search_text` 相当の全文検索で確認）を検証する。不一致・parse 失敗・検証エラーはその測定値を捨て、failures に記録して棒の数値行を出さない。
+- 期待値は fixture 定義で明示する。生成 2 件は構成から既知（many-slides → 100 ページ、many-sheets → 4 シート／該当ページ数）。basic 3 件は検証済みの値を fixture 定義に固定し、上流 `bdf` バイナリがある環境では同入力の出力ページ数と突き合わせる。
+- median は読み戻し検証に合格した測定だけで取り、合格数が 3 未満なら行を出さず失敗リストに残す。
 - 入力ごとの sha256 を記録し、basic 3 件は upstream.json の記載値と一致することを検証する。合成 2 件は全系統で変換できることを試験で確かめる。
 
 ### ファイル・スクリプト
@@ -85,7 +90,8 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 - [ ] 同条件グループの 3 指標（経過時間・最大 RSS・CPU 時間）が同一環境・同一入力・変換のみで記録され、`bdfmbt.json` に workflow 別の中央値が入る。basic 3 件の sha256 が upstream.json と一致する。
 - [ ] 生成した `many-sheets.xlsx`・`many-slides.pptx` を `bdfbench`・JS Worker・wasm-gc・（あれば）上流 `bdf` の全経路で変換できる。生成物は git 管理外で再生成可能。
 - [ ] 同条件でない系列は別グループ／カードに分かれ、変換のみ・サムネイルなし・ブラウザ内などの条件差が注記される。上流の公開値に bdf.mbt の行が混ざらない。
-- [ ] 失敗した変換が数値行を出さないこと（`ok:false`・非 0 終了・空出力の各ケースを試験する）。
+- [ ] 失敗した変換が数値行を出さないこと（JS の reject・wasm の `ok:false`・非 0 終了・空出力の各ケースを試験する）。
+- [ ] BDF の読み戻し検証（ページ数・シート数・代表コンテンツの期待値一致）が成功条件に含まれ、不一致は集計対象外になること。部分的な出力（例: 100 スライドの入力から 1 ページだけの BDF）を失敗として検出する試験を含み、検証が計測区間の外であることを明記する。
 - [ ] ハイライトが同一グループ内のデータから自動計算され、上流と本計測のマシンをまたぐ比較をしない。
 - [ ] `site/benchmark-power.mjs（新設）` がこの Linux では計測不能を明示し、macOS での実行手順が出力される。`--workflow` ごとの work 相の回し方と、ゼロ完了・サンプラー失敗の扱いが定義される。
 - [ ] `benchmarks/bdfmbt*.json` が無い環境でもトップページが従来どおり描画される（4 状態の表示 matrix）。
@@ -96,6 +102,7 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 
 - `moon build --target native cmd/bdfbench` の後、`bdfbench convert` を手動実行して BDF が書き出されることを確認。
 - `node site/benchmark-fixtures.mjs` で生成した 2 ファイルを全経路で変換できることを確認。
+- BDF 読み戻しの試験: 期待ページ数に満たない出力（`convert/pptx` の空ページフォールバックで出る 1 ページの BDF を模した結果）を与え、数値行が出ず failures に残ることを確認。
 - GNU/BSD `time` のサンプル出力で RSS・CPU・経過時間のパース試験（単位と失敗時の明示エラー）。
 - `npm run bench:site`（ブラウザ部）と process 計測を実行し、`bdfmbt.json` の内容を確認。
 - `npm run build:site` → `node site/check-links.mjs` → `node site/test.mjs` でベンチ節の 4 状態を含めて確認。
