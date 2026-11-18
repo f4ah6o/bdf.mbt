@@ -54,3 +54,16 @@ SVG のラスタライズは `convert/image` の既存デコーダと責務が�
 ## 注記
 
 上流の行数は `image/svg` 937 と `image/formula` 503 の合計 1,440。
+
+## 2026-11-18 SVG value reader の限定移植
+
+固定上流 `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `image/svg` は
+ラスタライザーではなく、SVG の要素木・CSS と属性値を読む reader である。
+このスライスは `image/svg` に数値・長さ・変換行列・CSS 色・簡易宣言の
+読み取りを追加する。固定上流の Go 関数を実行する比較を `compat/svg` に置く。
+外部 entity の展開、ネットワーク取得、SVG 描画は行わない。
+
+要素木、XML 入力、ID、名前空間、stylesheet selector・cascade、制限と警告、
+encoding、壊れた文書の回復、および `image/formula` は未実装。既存の受け入れ
+条件は未達であり、この Issue は open のままとする。構文詳細と比較方法は
+`image/svg/README.md` を参照。

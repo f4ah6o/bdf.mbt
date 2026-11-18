@@ -1,0 +1,8 @@
+import {
+  "moonbit-community/ucd",
+  "moonbitlang/core/string",
+  "moonbitlang/core/math",
+  "moonbitlang/core/double",
+}
+
+supported_targets = "+js+wasm-gc+native"
