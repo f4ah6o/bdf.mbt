@@ -90,7 +90,8 @@ fn pptx_emit_special_shape_fill(
     }
     for key in ["fgClr", "bgClr"] {
       let node = pptx_child(Some(fill), key)
-      if node is Some(_) && pptx_solid_color(node, ctx.theme) is None {
+      if node is Some(_) &&
+        (pptx_solid_color(node, ctx.theme) is None || !pptx_pattern_srgb_valid(node)) {
         ctx.warn_once("shape-pattern-color", "PPTX pattern fill omitted: unsupported explicit color")
         return
       }
@@ -120,7 +121,7 @@ fn pptx_emit_special_shape_fill(
       match n {
         Some(value) =>
           for key in ["l", "t", "r", "b"] {
-            if (@string.parse_double(pptx_attribute(value.element, key, "0")) catch { _ => 1.0 }) != 0.0 {
+            if !pptx_zero_crop(pptx_attribute(value.element, key, "0")) {
               clipped = true
             }
           }
@@ -195,4 +196,38 @@ fn pptx_emit_special_shape_fill(
     )
   }
   object.restore()
+}
+
+///|
+// DrawingML percentage is an integer, or a decimal with a percent suffix.
+// Check lexical zero rather than floating-point conversion (no exponent/underflow).
+fn pptx_zero_crop(raw : String) -> Bool {
+  let text = raw.trim().to_owned()
+  let percent = text.has_suffix("%")
+  let end = text.length() - (if percent { 1 } else { 0 })
+  let start = if text.has_prefix("+") || text.has_prefix("-") { 1 } else { 0 }
+  let mut digits = 0
+  let mut point = false
+  for i in start..<end {
+    if text[i] == '0' {
+      digits += 1
+    } else if text[i] == '.' && percent && !point {
+      point = true
+    } else {
+      return false
+    }
+  }
+  digits > 0
+}
+
+///|
+fn pptx_pattern_srgb_valid(node : PptxXmlNode?) -> Bool {
+  match pptx_child(node, "srgbClr") {
+    None => true
+    Some(color) => {
+      let hex = pptx_attribute(color.element, "val", "")
+      hex.length() == 6 && hex.to_array().all(c =>
+        (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+    }
+  }
 }

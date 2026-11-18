@@ -184,7 +184,7 @@ test "PPTX non-rotating stretch fill warns rather than rotating the image" {
 
 ///|
 test "PPTX equivalent zero crop spellings retain stretch fills" {
-  for zero in ["0", "+0", "-0", "000"] {
+  for zero in ["0", "+0", "-0", "000", "0%", "+0.00%", "-.0%", "0.%"] {
     let result = pptx_fill_test_image(
       "<a:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"img\"/><a:srcRect l=\"" + zero + "\"/><a:stretch><a:fillRect r=\"" + zero + "\"/></a:stretch></a:blipFill>",
       "../media/pattern.png", @raster.encode_png(1, 1, b"\x28\x50\xa0\xff"),
@@ -205,4 +205,30 @@ test "PPTX explicit unsupported pattern colors and original geometry are omitted
   let result = convert(pptx_test_deck(pptx_test_slide_prefix + shape + pptx_test_slide_suffix, []))
   assert_true(!pptx_figure_body_commands(result).any(fn(c) { c is @render.FillPaint(_) }))
   assert_true(result.warnings.any(fn(s) { s.contains("unsupported shape geometry") }))
+}
+
+///|
+test "PPTX crop rejects nonzero and invalid lexical percentages" {
+  for crop in ["0e0", "1e-999", "0.0", "1", "0.0001%", "NaN", "Infinity", "", "%", ".%", "00%%"] {
+    for rectangle in ["srcRect", "fillRect"] {
+      let attribute = " l=\"" + crop + "\""
+      let fill = "<a:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"img\"/><a:srcRect" + (if rectangle == "srcRect" { attribute } else { "" }) + "/><a:stretch><a:fillRect" + (if rectangle == "fillRect" { attribute } else { "" }) + "/></a:stretch></a:blipFill>"
+      let result = pptx_fill_test_image(fill, "../media/pattern.png", @raster.encode_png(1, 1, b"\x28\x50\xa0\xff"))
+      assert_true(!pptx_figure_body_commands(result).any(fn(c) { c is @render.Image(_, _, _, _, _) }))
+      assert_true(result.warnings.any(fn(s) { s.contains("only unmodified stretch fills") }))
+    }
+  }
+}
+
+///|
+test "PPTX explicit pattern sRGB validates six hex digits" {
+  for key in ["fgClr", "bgClr"] {
+    for hex in ["GG0000", "00000", "0000000", "", "#000000", "000000"] {
+      let fill = "<a:pattFill><a:" + key + "><a:srgbClr val=\"" + hex + "\"/></a:" + key + "></a:pattFill>"
+      let result = convert(pptx_test_deck(pptx_test_slide_prefix + pptx_fill_test_shape(fill) + pptx_test_slide_suffix, []))
+      let drawn = pptx_figure_body_commands(result).any(fn(c) { c is @render.FillPaint(_) })
+      assert_eq(drawn, hex == "000000")
+      if hex != "000000" { assert_true(result.warnings.any(fn(s) { s.contains("unsupported explicit color") })) }
+    }
+  }
 }
