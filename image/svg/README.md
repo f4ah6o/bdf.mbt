@@ -27,7 +27,10 @@ The hard input limit is 8 MiB. Inputs with more than 1,024 `=` bytes are
 rejected before XML parsing to bound the dependency's quadratic attribute
 checks. Inputs with more than 4,096 `&` bytes are rejected before XML parsing
 to bound pending entity-reference events. These conservative counts include
-text, comments, and attribute values, so otherwise valid documents can be
+text, comments, and attribute values. Namespace declaration URIs additionally
+have a 4,096 UTF-16-unit cap, checked using the raw XML reader before namespace
+resolution. Together with the attribute count cap this bounds duplicated
+expanded-name keys. Otherwise valid documents can be
 rejected. Depth and node defaults and hard caps are 256
 and 1,048,576; positive options may lower them. Exceeding either stops parsing
 with a warning, including when a text node would exceed the node limit. This
@@ -54,5 +57,6 @@ cached beforehand; `--frozen` prevents MoonBit dependency synchronization. See t
 `compat/svg/compare_tree_upstream.py` compares tree names, attributes, child
 order, parent indices, first IDs, text and warning counts against the fixed Go
 reader. It needs the upstream checkout and its Go modules already cached, and
-disables Go network access. Its limited test corpus does not claim lenient XML
+uses immutable Git archive bytes with ambient workspace/overlay settings
+disabled, and disables Go network access and MoonBit dependency synchronization. Its limited test corpus does not claim lenient XML
 or stylesheet parity.

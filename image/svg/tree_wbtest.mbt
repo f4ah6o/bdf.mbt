@@ -146,3 +146,16 @@ test "SVG tree bounds entity reference events before XML parsing" {
     },
   )
 }
+
+///|
+test "SVG tree bounds shared namespace expansion before namespace reader" {
+  let uri = String::from_array(Array::make(4097, 'u'))
+  let input = "<svg xmlns:p=\"" + uri + "\" p:a=\"1\" p:b=\"2\"/>"
+  assert_true(try { ignore(parse_tree(@utf8.encode(input))); false } catch {
+    SvgTreeInvalid(message) => message == "svg: namespace URI exceeds length limit"
+  })
+  let allowed = String::from_array(Array::make(4096, 'u'))
+  let doc = parse_tree(@utf8.encode("<svg xmlns:p=\"" + allowed + "\" p:a=\"1\" p:b=\"2\"/>"))
+  assert_eq(doc.nodes[0].attributes.get("a"), Some("1"))
+  assert_eq(doc.nodes[0].attributes.get("b"), Some("2"))
+}

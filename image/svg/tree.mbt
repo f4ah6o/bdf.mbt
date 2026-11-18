@@ -16,6 +16,31 @@ pub const MAX_SVG_EQUALS : Int32 = 1024
 pub const MAX_SVG_REFERENCES : Int32 = 4096
 
 ///|
+/// Namespace URIs are capped before NamespaceReader duplicates expanded keys.
+pub const MAX_SVG_NAMESPACE_URI_UNITS : Int32 = 4096
+
+///|
+fn svg_check_namespace_budget(content : String) -> Unit raise SvgTreeError {
+  // Use the raw reader first: it does not concatenate URIs into attribute keys.
+  // DTDs have already been rejected, so attribute values cannot expand entities.
+  let reader = @xml.Reader::from_string(content)
+  while true {
+    let event = reader.read_event() catch { _ => break }
+    match event.kind {
+      Start(element) | Empty(element) =>
+        for attr in element.attributes {
+          if (attr.name == "xmlns" || attr.name.has_prefix("xmlns:")) &&
+            attr.value.length() > MAX_SVG_NAMESPACE_URI_UNITS {
+            raise SvgTreeInvalid("svg: namespace URI exceeds length limit")
+          }
+        }
+      Eof => break
+      _ => ()
+    }
+  }
+}
+
+///|
 /// An SVG element or text node, represented by indices in SvgTree.nodes.
 /// Text nodes use the name "#text"; their attributes and children are empty.
 pub(all) struct SvgNode {
@@ -106,6 +131,7 @@ pub fn parse_tree(
   if content.contains("<!DOCTYPE") {
     raise SvgTreeInvalid("svg: DOCTYPE is not allowed")
   }
+  svg_check_namespace_budget(content)
   let depth_limit = if max_depth > 0 { Int32::min(max_depth, 256) } else { 256 }
   let node_limit = if max_nodes > 0 {
     Int32::min(max_nodes, 1_048_576)
