@@ -180,9 +180,14 @@ fn markdown_sheet_blocks(
           cells.push(item)
         }
         Some(index) =>
-          if entry.complete && !complete_positions.get(pos).unwrap_or(false) {
+          // A clipped legacy cell still has a structural node but no runs.
+          // Do not let that empty placeholder hide the value owned by a later
+          // tile. Authoritative complete values (including empty strings) and
+          // the first nonempty legacy value retain their existing precedence.
+          if !complete_positions.get(pos).unwrap_or(false) &&
+            (entry.complete || (cells[index].text == "" && item.text != "")) {
             cells[index] = item
-            complete_positions[pos] = true
+            complete_positions[pos] = entry.complete
           }
       }
     }
