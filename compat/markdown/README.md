@@ -158,8 +158,9 @@ change does not claim to fix those Unicode paths or close the parent issue.
 
 For a separate old-join preservation check, build the immutable `287ae8b5`
 `native_converter_worker` under a localhost-served path and set
-`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional eleven
-angle/HTML/math/SVG cases compare candidate text and line grouping to this baseline;
+`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional 25
+angle/HTML/math/SVG/link-title cases compare candidate text, line grouping, warnings
+and image drawing counts to this baseline;
 upstream observations are reported separately, not counted as parity passes.
 
 Source protection is captured before footnote rewriting as per-line Boolean metadata.
@@ -187,9 +188,10 @@ If task mapping fails, the fallback restores the legacy task classification and
 list marker as well as the legacy runs, rather than trimming a newly inferred task.
 
 The authorized new hard-break path uses the local `inline_hardbreak` package,
-which preserves the pinned MoonMarkdown inline source except for two emphasis
-flanking-whitespace conditions (LF/CR cannot open/close emphasis). Legacy and
-protected paths still use the original dependency. See the local package README
+which scopes the changed emphasis closer condition to a two-space newline
+boundary. Ordinary soft newlines in the same paragraph keep the pinned rule.
+Link/image destination and title boundaries retain the legacy join, including
+the legacy CRLF distinction. Legacy and protected paths still use the original dependency. See the local package README
 for license, exact upstream source hash, patch scope, and removal criteria.
 
 Known pre-existing emphasis grouping difference: for `*A  \n*B*`, the base
@@ -202,3 +204,11 @@ this bounded patch; the two whitespace corrections do not claim to resolve it.
 The local inline alias is selected only when the paragraph contains at least one
 actual authorized two-space LF/CRLF boundary. Soft-break-only paragraphs retain
 the original parser, even if they have no other protection flags.
+
+Task paragraph alternatives now stage their image metadata and warnings before
+selection. Only the selected parse publishes effects, before subsequent blocks
+are parsed; fallback does not recursively reparse the item. Legacy/protected
+task finalization keeps its existing empty-image-run omission. Mixed soft/hard
+emphasis, LF/CRLF link/image titles, positive multiline labels and discarded
+image effects have focused and Worker regression coverage. Full Markdown parity
+and supplementary Unicode remain outside this change.

@@ -45,7 +45,8 @@ try {
       const view = doc.manifest.views[0];
       const text = view.textIndex ? decodeTextIndex(await doc.part(view.textIndex)).map(r => r.text).join('') : '';
       const positions = [];
-      class Sink extends NoopSink { fillText(t, x, y) { positions.push({t,y}); } }
+      let imageCount = 0;
+      class Sink extends NoopSink { fillText(t, x, y) { positions.push({t,y}); } image() { imageCount++; } }
       for (const pg of view.pages) for (const layer of pg.layers) walk(decodeObject(await doc.part(layer.obj)), new Sink());
       const lines = [];
       for (const item of positions) {
@@ -53,7 +54,7 @@ try {
         if (prev && prev.y === item.y) prev.text += item.t;
         else lines.push({y:item.y, text:item.t});
       }
-      return {text, lines:lines.map(l => l.text)};
+      return {text, lines:lines.map(l => l.text), warnings: result.warnings ?? [], imageCount};
     };
     const cases = [
       ['literal-delimiters','*A  \n*B','*A*B',['*A','*B']],
@@ -71,6 +72,11 @@ try {
     if (baseline) {
       const legacyCases = [
         ['softbreak-only-delimiter', '*A\n*B'],
+        ['link-title-boundary-lf', '*A\n*B [L](https://example.com  \n"title")'],
+        ['link-title-boundary-crlf', '*A\r\n*B [L](https://example.com  \r\n"title")'],
+        ['image-title-boundary-lf', '*A\n*B ![L](x.png  \n"title")'],
+        ['image-title-boundary-crlf', '*A\r\n*B ![L](x.png  \r\n"title")'],
+        ['task-svg-legacy', '- [x] A <svg width="10" height="10"><rect width="10" height="10"/></svg> B'],
         ['protected-bare-cr', 'A  \rB < C'],
         ['formatted-literal-task', '- **[x]** B'],
         ['hidden-svg-sprite', 'A  \nB <svg style="display:none"><defs></defs></svg>'],
@@ -99,22 +105,29 @@ try {
         upstream:await inspect(upstream,'*A  \n*B*')});
       baseline.terminate();
     }
+    for (const [name, source, expected] of [
+      ['mixed-soft-hard-emphasis', '*A\n*B\nC  \nD', {text:'A B CD', lines:['A B C','D'], warnings:[], imageCount:0}],
+      ['ordinary-image-syntax-effects', '- [x] *A ![alt\n  *](x.png)\n  C  \n  D', {text:'A ![alt ](x.png) CD', lines:['A ![alt ](x.png) C','D'], warnings:[], imageCount:0}],
+      ['multiline-link-label', '[A  \nB](https://example.com)', {text:'AB', lines:['A','B'], warnings:[], imageCount:0}],
+    ]) rows.push({name, regression:true, moon:await inspect(moon,source), expected});
     upstream.terminate(); moon.terminate();
     return rows;
   }, baselineWorker);
-  for (const row of rows.filter(r => !r.baselineOnly && !r.baselineTransition)) for (const side of ['upstream','moon']) {
+  for (const row of rows.filter(r => !r.baselineOnly && !r.baselineTransition && !r.regression)) for (const side of ['upstream','moon']) {
     assert.equal(row[side].text, row.text, `${row.name}: ${side} text`);
     assert.deepEqual(row[side].lines, row.lines, `${row.name}: ${side} lines`);
   }
-  const scoped = rows.filter(r => !r.baselineOnly && !r.baselineTransition), legacy = rows.filter(r => r.baselineOnly);
+  for (const row of rows.filter(r => r.regression)) assert.deepEqual(row.moon, row.expected, `${row.name}: regression`);
+  console.log(`Additional boundary/effect regressions: ${rows.filter(r => r.regression).length}`);
+  const scoped = rows.filter(r => !r.baselineOnly && !r.baselineTransition && !r.regression), legacy = rows.filter(r => r.baselineOnly);
   for (const row of legacy) assert.deepEqual(row.moon, row.baseline, `${row.name}: legacy text/line grouping`);
   console.log(`Fixed upstream and MoonBit: ${scoped.length}/${scoped.length} scoped cases passed`);
   console.log(`Legacy baseline preservation: ${legacy.length}/${legacy.length}; not counted as upstream parity`);
   for (const row of legacy) console.log(JSON.stringify(row));
   for (const row of rows.filter(r => r.baselineTransition)) {
-    assert.deepEqual(row.baseline, {text:'A *B', lines:['A *B']});
-    assert.deepEqual(row.moon, {text:'A*B', lines:['A','*B']});
-    assert.deepEqual(row.upstream, {text:'*AB', lines:['*A','B']});
+    assert.deepEqual(row.baseline, {text:'A *B', lines:['A *B'], warnings:[], imageCount:0});
+    assert.deepEqual(row.moon, {text:'A*B', lines:['A','*B'], warnings:[], imageCount:0});
+    assert.deepEqual(row.upstream, {text:'*AB', lines:['*A','B'], warnings:[], imageCount:0});
     console.log(`Known pre-existing emphasis grouping difference, not parity: ${JSON.stringify(row)}`);
   }
 } finally {

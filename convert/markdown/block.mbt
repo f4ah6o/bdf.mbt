@@ -1,14 +1,14 @@
 ///|
 priv struct MdListMarker {
   ordered : Bool
-  number : Int
-  indent : Int
-  content_start : Int
+  number : Int32
+  indent : Int32
+  content_start : Int32
   content : String
 }
 
 ///|
-fn md_indent_of(line : String) -> Int {
+fn md_indent_of(line : String) -> Int32 {
   let mut column = 0
   for c in line {
     if c == ' ' {
@@ -23,7 +23,7 @@ fn md_indent_of(line : String) -> Int {
 }
 
 ///|
-fn md_dedent(line : String, amount : Int) -> String {
+fn md_dedent(line : String, amount : Int32) -> String {
   let mut column = 0
   let mut index = 0
   let chars = line.to_array()
@@ -59,11 +59,10 @@ fn md_list_marker(line : String) -> MdListMarker? {
   }
   let c = chars[i]
   if c == '-' || c == '*' || c == '+' {
-    if i + 1 < chars.length() &&
-      (chars[i + 1] == ' ' || chars[i + 1] == '\t') {
+    if i + 1 < chars.length() && (chars[i + 1] == ' ' || chars[i + 1] == '\t') {
       let mut start = i + 1
       while start < chars.length() &&
-        (chars[start] == ' ' || chars[start] == '\t') {
+            (chars[start] == ' ' || chars[start] == '\t') {
         start += 1
       }
       return Some({
@@ -90,7 +89,7 @@ fn md_list_marker(line : String) -> MdListMarker? {
       }
       let mut start = end + 1
       while start < chars.length() &&
-        (chars[start] == ' ' || chars[start] == '\t') {
+            (chars[start] == ' ' || chars[start] == '\t') {
         start += 1
       }
       return Some({
@@ -106,7 +105,7 @@ fn md_list_marker(line : String) -> MdListMarker? {
 }
 
 ///|
-fn md_atx_heading(line : String) -> (Int, String)? {
+fn md_atx_heading(line : String) -> (Int32, String)? {
   let indent = md_indent_of(line)
   if indent > 3 {
     return None
@@ -129,8 +128,7 @@ fn md_atx_heading(line : String) -> (Int, String)? {
     return None
   }
   let mut start = i + level
-  while start < chars.length() &&
-    (chars[start] == ' ' || chars[start] == '\t') {
+  while start < chars.length() && (chars[start] == ' ' || chars[start] == '\t') {
     start += 1
   }
   let mut text = String::from_array(chars[start:]).trim().to_string()
@@ -201,11 +199,12 @@ fn md_is_html_start(line : String) -> Bool {
   if !trimmed.has_prefix("<") {
     return false
   }
-  for name in [
-    "<table", "<div", "<details", "<p", "<svg", "<img", "<style", "<script",
-    "<pre", "<blockquote", "<ul", "<ol", "<h1", "<h2", "<h3", "<h4", "<h5",
-    "<h6", "<figure", "<section", "<article", "<center", "<!doctype", "<!--",
-  ] {
+  for
+    name in [
+      "<table", "<div", "<details", "<p", "<svg", "<img", "<style", "<script", "<pre",
+      "<blockquote", "<ul", "<ol", "<h1", "<h2", "<h3", "<h4", "<h5", "<h6", "<figure",
+      "<section", "<article", "<center", "<!doctype", "<!--",
+    ] {
     if trimmed.has_prefix(name) {
       return true
     }
@@ -248,9 +247,9 @@ fn md_split_table_row(line : String) -> Array[String] {
 }
 
 ///|
-fn md_table_alignments(line : String) -> Array[Int] {
+fn md_table_alignments(line : String) -> Array[Int32] {
   let cells = md_split_table_row(line)
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   for cell in cells {
     let trimmed = cell.trim()
     let left = trimmed.has_prefix(":")
@@ -275,15 +274,29 @@ fn md_inline_runs(
   svgs : Array[MdSvg],
   sprite : StringBuilder,
   warnings : Array[String],
-  promote_two_spaces? : Bool = false,
+  promote_two_spaces~ : Bool = false,
 ) -> Array[MdRun] {
   let runs : Array[MdRun] = []
   let inlines = if promote_two_spaces {
-    @mdhardinline.parse_inlines_with_options(text, @mmtypes.MarkdownOptions::gfm())
+    @mdhardinline.parse_inlines_with_options(
+      text,
+      @mmtypes.MarkdownOptions::gfm(),
+    )
   } else {
     @mdinline.parse_inlines_with_options(text, @mmtypes.MarkdownOptions::gfm())
   }
-  md_collect_inlines(inlines, style, "", runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~)
+  md_collect_inlines(
+    inlines,
+    style,
+    "",
+    runs,
+    formulas,
+    images,
+    svgs,
+    sprite,
+    warnings,
+    promote_two_spaces~,
+  )
   md_resolve_soft_breaks(runs)
 }
 
@@ -298,16 +311,26 @@ priv struct MdParser {
 }
 
 ///|
-fn MdParser::paragraph(self : MdParser, text : String, promote_two_spaces? : Bool = false) -> MdBlock {
+fn MdParser::paragraph(
+  self : MdParser,
+  text : String,
+  promote_two_spaces~ : Bool = false,
+) -> MdBlock {
   let runs = md_inline_runs(
-    text, md_style(), self.formulas, self.images, self.svgs, self.sprite,
-    self.warnings, promote_two_spaces~,
+    text,
+    md_style(),
+    self.formulas,
+    self.images,
+    self.svgs,
+    self.sprite,
+    self.warnings,
+    promote_two_spaces~,
   )
   MdParagraph(runs)
 }
 
 ///|
-fn MdParser::heading(self : MdParser, level : Int, text : String) -> MdBlock {
+fn MdParser::heading(self : MdParser, level : Int32, text : String) -> MdBlock {
   let runs = md_inline_runs(
     text,
     md_style(size=md_heading_size(level), bold=true),
@@ -324,7 +347,7 @@ fn MdParser::heading(self : MdParser, level : Int, text : String) -> MdBlock {
 }
 
 ///|
-fn md_heading_size(level : Int) -> Double {
+fn md_heading_size(level : Int32) -> Double {
   match level {
     1 => 24.0
     2 => 20.0
@@ -334,7 +357,13 @@ fn md_heading_size(level : Int) -> Double {
 }
 
 ///|
-fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array[Bool], level : Int, paragraph_sources : Map[Int, Array[String]]) -> Array[MdBlock] {
+fn MdParser::parse_blocks(
+  self : MdParser,
+  lines : Array[String],
+  guards : Array[Bool],
+  level : Int32,
+  task_context~ : (String, Array[Bool])? = None,
+) -> Array[MdBlock] {
   let out : Array[MdBlock] = []
   let mut i = 0
   while i < lines.length() {
@@ -356,7 +385,8 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
       Some((marker, info)) => {
         i += 1
         let code : Array[String] = []
-        while i < lines.length() && !lines[i].trim().to_owned().has_prefix(marker) {
+        while i < lines.length() &&
+              !lines[i].trim().to_owned().has_prefix(marker) {
           code.push(lines[i])
           i += 1
         }
@@ -402,7 +432,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
           break
         }
       }
-      out.push(MdQuote(self.parse_blocks(quote_lines, quote_protected, level, Map([]))))
+      out.push(MdQuote(self.parse_blocks(quote_lines, quote_protected, level)))
       i = j
       continue
     }
@@ -426,23 +456,33 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
       for cell in header_cells {
         header.push(
           md_inline_runs(
-            cell, md_style(bold=true), self.formulas, self.images, self.svgs,
-            self.sprite, self.warnings,
+            cell,
+            md_style(bold=true),
+            self.formulas,
+            self.images,
+            self.svgs,
+            self.sprite,
+            self.warnings,
           ),
         )
       }
       let rows : Array[Array[Array[MdRun]]] = []
       i += 2
       while i < lines.length() &&
-        lines[i].trim() != "" &&
-        lines[i].contains("|") {
+            lines[i].trim() != "" &&
+            lines[i].contains("|") {
         let cells = md_split_table_row(lines[i])
         let row : Array[Array[MdRun]] = []
         for cell in cells {
           row.push(
             md_inline_runs(
-              cell, md_style(), self.formulas, self.images, self.svgs,
-              self.sprite, self.warnings,
+              cell,
+              md_style(),
+              self.formulas,
+              self.images,
+              self.svgs,
+              self.sprite,
+              self.warnings,
             ),
           )
         }
@@ -475,10 +515,15 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
           break
         }
       }
-      for block in md_block_from_html(
-        html_lines.join("\n"), self.formulas, self.images, self.svgs, self.sprite,
-        self.warnings,
-      ) {
+      for
+        block in md_block_from_html(
+          html_lines.join("\n"),
+          self.formulas,
+          self.images,
+          self.svgs,
+          self.sprite,
+          self.warnings,
+        ) {
         out.push(block)
       }
       i = j
@@ -487,7 +532,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
     if md_indent_of(line) >= 4 {
       let code : Array[String] = []
       while i < lines.length() &&
-        (lines[i].trim() == "" || md_indent_of(lines[i]) >= 4) {
+            (lines[i].trim() == "" || md_indent_of(lines[i]) >= 4) {
         if lines[i].trim() == "" {
           code.push("")
         } else {
@@ -500,7 +545,8 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
     }
     if i + 1 < lines.length() {
       let next = lines[i + 1].trim()
-      if next.length() > 0 && (next[0].to_char().unwrap() == '=' || next[0].to_char().unwrap() == '-') {
+      if next.length() > 0 &&
+        (next[0].to_char().unwrap() == '=' || next[0].to_char().unwrap() == '-') {
         let mut all_marker = true
         let marker = next[0].to_char().unwrap()
         for c in next {
@@ -511,9 +557,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
         }
         if all_marker {
           out.push(
-            self.heading(
-              if marker == '=' { 1 } else { 2 }, trimmed.to_string(),
-            ),
+            self.heading(if marker == '=' { 1 } else { 2 }, trimmed.to_string()),
           )
           i += 2
           continue
@@ -521,8 +565,13 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
       }
       if next.has_prefix(": ") {
         let term = md_inline_runs(
-          trimmed.to_owned(), md_style(), self.formulas, self.images,
-          self.svgs, self.sprite, self.warnings,
+          trimmed.to_owned(),
+          md_style(),
+          self.formulas,
+          self.images,
+          self.svgs,
+          self.sprite,
+          self.warnings,
         )
         let definitions : Array[Array[MdRun]] = []
         let mut j = i + 1
@@ -531,8 +580,12 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
           if current.has_prefix(": ") {
             definitions.push(
               md_inline_runs(
-                current[2:].to_owned().trim().to_owned(), md_style(),
-                self.formulas, self.images, self.svgs, self.sprite,
+                current[2:].to_owned().trim().to_owned(),
+                md_style(),
+                self.formulas,
+                self.images,
+                self.svgs,
+                self.sprite,
                 self.warnings,
               ),
             )
@@ -542,8 +595,13 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
           if current != "" && md_indent_of(lines[j]) > 0 {
             definitions.push(
               md_inline_runs(
-                current.to_owned(), md_style(), self.formulas, self.images,
-                self.svgs, self.sprite, self.warnings,
+                current.to_owned(),
+                md_style(),
+                self.formulas,
+                self.images,
+                self.svgs,
+                self.sprite,
+                self.warnings,
               ),
             )
             j += 1
@@ -581,9 +639,31 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
     if paragraph_lines.is_empty() {
       i += 1
     } else {
-      paragraph_sources[out.length()] = paragraph_lines
-      let promote_two_spaces = !paragraph_protected && !paragraph_lines.any(md_source_line_protected) && md_has_two_space_boundary(paragraph_lines)
-      out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines, source_protected=paragraph_protected), promote_two_spaces~))
+      match task_context {
+        Some((marker, flags)) if flags.is_empty() => {
+          let (block, task) = self.task_paragraph(
+            paragraph_lines,
+            paragraph_protected,
+            out.is_empty() && md_task_source_boundary(marker),
+          )
+          flags.push(task)
+          out.push(block)
+        }
+        _ => {
+          let promote_two_spaces = !paragraph_protected &&
+            !paragraph_lines.any(md_source_line_protected) &&
+            md_has_two_space_boundary(paragraph_lines)
+          out.push(
+            self.paragraph(
+              md_join_paragraph_lines(
+                paragraph_lines,
+                source_protected=paragraph_protected,
+              ),
+              promote_two_spaces~,
+            ),
+          )
+        }
+      }
     }
   }
   out
@@ -594,10 +674,10 @@ fn MdParser::parse_list(
   self : MdParser,
   lines : Array[String],
   guards : Array[Bool],
-  start : Int,
-  level : Int,
+  start : Int32,
+  level : Int32,
   first : MdListMarker,
-) -> (Array[MdBlock], Int) {
+) -> (Array[MdBlock], Int32) {
   let out : Array[MdBlock] = []
   let base_indent = first.indent
   let ordered = first.ordered
@@ -654,54 +734,26 @@ fn MdParser::parse_list(
           }
       }
     }
-    let paragraph_sources : Map[Int, Array[String]] = Map([])
-    let item_blocks = self.parse_blocks(item_lines, item_protected, level + 1, paragraph_sources)
+    let task_flags : Array[Bool] = []
+    let item_blocks = self.parse_blocks(
+      item_lines,
+      item_protected,
+      level + 1,
+      task_context=Some((marker.content, task_flags)),
+    )
     let mut runs : Array[MdRun] = []
     let rest : Array[MdBlock] = []
     let mut found = false
-    let mut selected_paragraph = -1
-    for block_index, block in item_blocks {
+    for block in item_blocks {
       match block {
         MdParagraph(value) if !found => {
           runs = value
           found = true
-          selected_paragraph = block_index
         }
         _ => rest.push(block)
       }
     }
-    let joined = md_runs_text(runs)
-    let padded_task = !item_blocks.is_empty() &&
-      item_blocks[0] is MdParagraph(_) && md_task_source_boundary(marker.content) &&
-      (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n"))
-    // New hard breaks must not change the legacy marker decision for formatted
-    // task-like literals. Recover every legacy run-trim decision from the exact
-    // selected paragraph source, not from the list heading or another paragraph.
-    let mut legacy_task = false
-    let mut legacy_runs = runs
-    match paragraph_sources.get(selected_paragraph) {
-      Some(source) => {
-        // Decision-only parse must not duplicate images or warnings.
-        let old_runs = md_inline_runs(md_join_paragraph_lines(source, source_protected=true),
-          md_style(), self.formulas, [], self.svgs, self.sprite, [])
-        let old_text = md_runs_text(old_runs)
-        legacy_task = old_text.has_prefix("[ ] ") || old_text.has_prefix("[x] ") || old_text.has_prefix("[X] ")
-        legacy_runs = old_runs
-      }
-      None => ()
-    }
-
-    let mut task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
-      joined.has_prefix("[X] ") || padded_task
-    if task {
-      match md_map_task_marker(runs, legacy_runs, padded_task) {
-        Some(mapped) => runs = mapped
-        None => {
-          task = legacy_task
-          runs = if legacy_task { md_task_legacy_trim(legacy_runs) } else { legacy_runs }
-        }
-      }
-    }
+    let task = !task_flags.is_empty() && task_flags[0]
     let marker_text = if task {
       ""
     } else if ordered {
@@ -750,7 +802,7 @@ fn md_footnote_definition(line : String) -> (String, String)? {
 fn md_number_footnotes(
   line : String,
   defs : Map[String, String],
-  numbers : Map[String, Int],
+  numbers : Map[String, Int32],
   numbered : Array[String],
 ) -> Unit {
   let chars = line.to_array()
@@ -794,7 +846,10 @@ fn md_number_footnotes(
 }
 
 ///|
-fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) -> (Array[String], Array[Bool], Array[(Int, String)]) {
+fn md_footnote_prepare(
+  lines : Array[String],
+  source_protected : Array[Bool],
+) -> (Array[String], Array[Bool], Array[(Int32, String)]) {
   let defs : Map[String, String] = Map([])
   let kept : Array[String] = []
   let guards : Array[Bool] = []
@@ -866,10 +921,10 @@ fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) ->
       None => ()
     }
     kept.push(line)
-      guards.push(source_protected[i] || md_source_line_protected(line))
+    guards.push(source_protected[i] || md_source_line_protected(line))
     i += 1
   }
-  let numbers : Map[String, Int] = Map([])
+  let numbers : Map[String, Int32] = Map([])
   let numbered : Array[String] = []
   for line in kept {
     md_number_footnotes(line, defs, numbers, numbered)
@@ -878,7 +933,7 @@ fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) ->
   for line in kept {
     replaced.push(md_replace_footnotes(line, numbers))
   }
-  let definitions : Array[(Int, String)] = []
+  let definitions : Array[(Int32, String)] = []
   for id in numbered {
     match defs.get(id) {
       Some(body) => definitions.push((numbers[id], body))
@@ -889,7 +944,7 @@ fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) ->
 }
 
 ///|
-fn md_replace_footnotes(line : String, numbers : Map[String, Int]) -> String {
+fn md_replace_footnotes(line : String, numbers : Map[String, Int32]) -> String {
   let out = StringBuilder()
   let chars = line.to_array()
   let mut i = 0
@@ -949,5 +1004,136 @@ fn md_replace_footnotes(line : String, numbers : Map[String, Int]) -> String {
 ///|
 fn md_task_source_boundary(text : String) -> Bool {
   (text.has_prefix("[ ]") || text.has_prefix("[x]") || text.has_prefix("[X]")) &&
-    text.length() > 3 && (text[3] == 32 || text[3] == 9)
+  text.length() > 3 &&
+  (text[3] == 32 || text[3] == 9)
+}
+
+///|
+/// Parsing alternatives must not publish effects until a result is selected.
+fn MdParser::stage(self : MdParser) -> MdParser {
+  {
+    formulas: self.formulas,
+    images: [],
+    warnings: [],
+    title: self.title,
+    svgs: self.svgs,
+    sprite: self.sprite,
+  }
+}
+
+///|
+fn MdParser::accept_effects(self : MdParser, selected : MdParser) -> Unit {
+  for image in selected.images {
+    self.images.push(image)
+  }
+  for warning in selected.warnings {
+    if !self.warnings.contains(warning) {
+      self.warnings.push(warning)
+    }
+  }
+  self.title = selected.title
+}
+
+///|
+/// Preserve the original task finalizer, including its empty-image-run loss,
+/// outside the newly promoted path or when that path falls back.
+fn md_task_original_trim(runs : Array[MdRun]) -> Array[MdRun] {
+  let out : Array[MdRun] = []
+  for run in runs {
+    let text = if md_task_old_prefix(run.text) {
+      run.text[4:].to_owned()
+    } else {
+      run.text
+    }
+    if text != "" {
+      out.push({ ..run, text, })
+    }
+  }
+  out
+}
+
+///|
+/// Finalize the selected task paragraph before parsing subsequent blocks.
+/// Both parses stage their own effects, and only the chosen parse is committed.
+/// No recursive item reparse is needed on fallback.
+fn MdParser::task_paragraph(
+  self : MdParser,
+  source : Array[String],
+  source_protected : Bool,
+  allow_padded : Bool,
+) -> (MdBlock, Bool) {
+  let promoted = !source_protected &&
+    !source.any(md_source_line_protected) &&
+    md_has_two_space_boundary(source)
+  let candidate = self.stage()
+  let runs = md_inline_runs(
+    md_join_paragraph_lines(source, source_protected~),
+    md_style(),
+    self.formulas,
+    candidate.images,
+    self.svgs,
+    self.sprite,
+    candidate.warnings,
+    promote_two_spaces=promoted,
+  )
+  let legacy = self.stage()
+  let old_runs = if promoted {
+    md_inline_runs(
+      md_join_paragraph_lines(source, source_protected=true),
+      md_style(),
+      self.formulas,
+      legacy.images,
+      self.svgs,
+      self.sprite,
+      legacy.warnings,
+    )
+  } else {
+    runs
+  }
+  let old_task = md_task_old_prefix(md_runs_text(old_runs))
+  if !promoted {
+    self.accept_effects(candidate)
+    return (
+      MdParagraph(
+        if old_task {
+          md_task_original_trim(old_runs)
+        } else {
+          old_runs
+        },
+      ),
+      old_task,
+    )
+  }
+  let text = md_runs_text(runs)
+  let padded = allow_padded &&
+    (
+      text.has_prefix("[ ]\n") ||
+      text.has_prefix("[x]\n") ||
+      text.has_prefix("[X]\n")
+    )
+  let task = old_task || md_task_old_prefix(text) || padded
+  if task {
+    match md_map_task_marker(runs, old_runs, padded) {
+      Some(mapped) => {
+        self.accept_effects(candidate)
+        (MdParagraph(mapped), true)
+      }
+      None => {
+        self.accept_effects(legacy)
+        (
+          MdParagraph(
+            if old_task {
+              md_task_original_trim(old_runs)
+            } else {
+              old_runs
+            },
+          ),
+          old_task,
+        )
+      }
+    }
+  } else {
+    self.accept_effects(candidate)
+    (MdParagraph(runs), false)
+  }
 }

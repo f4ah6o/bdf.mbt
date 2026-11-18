@@ -31,14 +31,14 @@ priv struct MdRun {
 
 ///|
 priv enum MdBlock {
-  MdHeading(Int, Array[MdRun])
+  MdHeading(Int32, Array[MdRun])
   MdParagraph(Array[MdRun])
   MdDefinition(Array[MdRun], Array[Array[MdRun]])
-  MdListItem(Int, String, Array[MdRun])
+  MdListItem(Int32, String, Array[MdRun])
   MdCode(Array[String])
   MdQuote(Array[MdBlock])
   MdRule
-  MdTable(Array[Array[MdRun]], Array[Array[Array[MdRun]]], Array[Int])
+  MdTable(Array[Array[MdRun]], Array[Array[Array[MdRun]]], Array[Int32])
   MdImage(String, String, String)
   MdMath(String)
 }
@@ -65,7 +65,11 @@ fn md_style(
 }
 
 ///|
-fn md_inline_style(base : @drawingml.TextStyle, bold : Bool, italic : Bool) -> @drawingml.TextStyle {
+fn md_inline_style(
+  base : @drawingml.TextStyle,
+  bold : Bool,
+  italic : Bool,
+) -> @drawingml.TextStyle {
   { ..base, bold: base.bold || bold, italic: base.italic || italic, }
 }
 
@@ -79,24 +83,36 @@ fn md_runs_text(runs : Array[MdRun]) -> String {
 }
 
 ///|
-fn md_push_run(runs : Array[MdRun], text : String, style : @drawingml.TextStyle, link : String) -> Unit {
+fn md_push_run(
+  runs : Array[MdRun],
+  text : String,
+  style : @drawingml.TextStyle,
+  link : String,
+) -> Unit {
   if text == "" {
     return
   }
   if !runs.is_empty() {
     let last = runs[runs.length() - 1]
-    if !last.soft_break && last.style.family == style.family &&
+    if !last.soft_break &&
+      last.style.family == style.family &&
       last.style.size == style.size &&
       last.style.bold == style.bold &&
       last.style.italic == style.italic &&
       last.style.color == style.color &&
       last.link == link &&
       last.image is None {
-      runs[runs.length() - 1] = { text: last.text + text, style, link, image: None, soft_break: false }
+      runs[runs.length() - 1] = {
+        text: last.text + text,
+        style,
+        link,
+        image: None,
+        soft_break: false,
+      }
       return
     }
   }
-  runs.push({ text, style, link, image: None, soft_break: false })
+  runs.push({ text, style, link, image: None, soft_break: false, })
 }
 
 ///|
@@ -106,7 +122,7 @@ fn md_push_image(
   style : @drawingml.TextStyle,
   link : String,
 ) -> Unit {
-  runs.push({ text: "", style, link, image: Some(image), soft_break: false })
+  runs.push({ text: "", style, link, image: Some(image), soft_break: false, })
 }
 
 ///|
@@ -123,11 +139,11 @@ fn md_image_run(
   }
   let width = if svg.width > 0.0 { svg.width } else { 225.0 }
   let height = if svg.height > 0.0 { svg.height } else { 112.5 }
-  md_push_image(runs, { data, width, height, fill: svg.fill }, style, link)
+  md_push_image(runs, { data, width, height, fill: svg.fill, }, style, link)
 }
 
 ///|
-fn md_placeholder(text : String) -> (Int, Int)? {
+fn md_placeholder(text : String) -> (Int32, Int32)? {
   if !text.has_prefix("\uE000") {
     return None
   }
@@ -166,7 +182,7 @@ fn md_push_text(
       }
       (Some(value), None) => value
       (None, Some(value)) => value
-      (Some(a), Some(b)) => Int::min(a, b)
+      (Some(a), Some(b)) => Int32::min(a, b)
     }
     md_push_run(runs, rest[:at].to_owned(), style, link)
     let after = rest[at:].to_owned()
@@ -227,7 +243,7 @@ fn md_collect_inlines(
   svgs : Array[MdSvg],
   sprite : StringBuilder,
   warnings : Array[String],
-  promote_two_spaces? : Bool = false,
+  promote_two_spaces~ : Bool = false,
 ) -> Unit {
   for index, node in nodes {
     match node {
@@ -239,17 +255,42 @@ fn md_collect_inlines(
       }
       @mmtypes.Inline::Emphasis(children) =>
         md_collect_inlines(
-          children, md_inline_style(style, false, true), link, runs, formulas,
-          images, svgs, sprite, warnings, promote_two_spaces~,
+          children,
+          md_inline_style(style, false, true),
+          link,
+          runs,
+          formulas,
+          images,
+          svgs,
+          sprite,
+          warnings,
+          promote_two_spaces~,
         )
       @mmtypes.Inline::Strong(children) =>
         md_collect_inlines(
-          children, md_inline_style(style, true, false), link, runs, formulas,
-          images, svgs, sprite, warnings, promote_two_spaces~,
+          children,
+          md_inline_style(style, true, false),
+          link,
+          runs,
+          formulas,
+          images,
+          svgs,
+          sprite,
+          warnings,
+          promote_two_spaces~,
         )
       @mmtypes.Inline::Strikethrough(children) =>
         md_collect_inlines(
-          children, style, link, runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~,
+          children,
+          style,
+          link,
+          runs,
+          formulas,
+          images,
+          svgs,
+          sprite,
+          warnings,
+          promote_two_spaces~,
         )
       @mmtypes.Inline::Link(children, url, _) =>
         md_collect_inlines(
@@ -261,12 +302,22 @@ fn md_collect_inlines(
           images,
           svgs,
           sprite,
-          warnings, promote_two_spaces~,
+          warnings,
+          promote_two_spaces~,
         )
       @mmtypes.Inline::Image(alt, url, title) => {
         let alt_runs : Array[MdRun] = []
         md_collect_inlines(
-          alt, style, link, alt_runs, formulas, images, svgs, sprite, warnings, promote_two_spaces~,
+          alt,
+          style,
+          link,
+          alt_runs,
+          formulas,
+          images,
+          svgs,
+          sprite,
+          warnings,
+          promote_two_spaces~,
         )
         let alt_text = md_runs_text(md_resolve_soft_breaks(alt_runs))
         images.push((alt_text, url, title.unwrap_or("")))
@@ -297,14 +348,22 @@ fn md_collect_inlines(
           while end > 0 && last.text[end - 1] == ' ' {
             end -= 1
           }
-          runs[last_index] = { ..last, text: last.text[:end].to_owned() }
+          runs[last_index] = { ..last, text: last.text[:end].to_owned(), }
           md_push_run(runs, "\n", style, link)
         } else {
-          runs.push({ text: " ", style, link, image: None, soft_break: true })
+          runs.push({ text: " ", style, link, image: None, soft_break: true, })
         }
       }
       @mmtypes.Inline::RawHTML(html) =>
-        md_push_text(md_strip_html(html), style, link, runs, formulas, svgs, sprite)
+        md_push_text(
+          md_strip_html(html),
+          style,
+          link,
+          runs,
+          formulas,
+          svgs,
+          sprite,
+        )
       @mmtypes.Inline::HtmlEntity(entity) =>
         md_push_run(runs, md_html_entity(entity), style, link)
       @mmtypes.Inline::Autolink(url) => md_push_run(runs, url, style, link)
@@ -334,8 +393,10 @@ fn md_front_term(key : String) -> String {
 fn md_front_unquote(value : String) -> String {
   let trimmed = value.trim().to_string()
   if trimmed.length() >= 2 &&
-    ((trimmed[0] == '"' && trimmed[trimmed.length() - 1] == '"') ||
-      (trimmed[0] == '\'' && trimmed[trimmed.length() - 1] == '\'')) {
+    (
+      (trimmed[0] == '"' && trimmed[trimmed.length() - 1] == '"') ||
+      (trimmed[0] == '\'' && trimmed[trimmed.length() - 1] == '\'')
+    ) {
     trimmed[1:trimmed.length() - 1].to_owned()
   } else {
     match trimmed.find(" #") {
@@ -426,15 +487,14 @@ fn md_front_matter(text : String) -> (String, Map[String, Array[String]]) {
               continue
             }
             last_key = key
-            if value == "|" ||
-              value == ">" ||
-              value == "|-" ||
-              value == ">-" {
+            if value == "|" || value == ">" || value == "|-" || value == ">-" {
               let parts : Array[String] = []
               while i < lines.length() &&
-                (lines[i].trim().is_empty() ||
-                  lines[i].has_prefix(" ") ||
-                  lines[i].has_prefix("\t")) {
+                    (
+                      lines[i].trim().is_empty() ||
+                      lines[i].has_prefix(" ") ||
+                      lines[i].has_prefix("\t")
+                    ) {
                 let part = lines[i].trim().to_string()
                 if part != "" {
                   parts.push(part)
@@ -494,7 +554,7 @@ fn md_scale_style(
   } else {
     style.family
   }
-  { ..style, size: style.size * scale, family }
+  { ..style, size: style.size * scale, family, }
 }
 
 ///|
@@ -505,7 +565,7 @@ fn md_scale_runs(
   mono : String,
 ) -> Array[MdRun] {
   runs.map(fn(run) {
-    { ..run, style: md_scale_style(run.style, scale, font, mono) }
+    { ..run, style: md_scale_style(run.style, scale, font, mono), }
   })
 }
 
@@ -523,9 +583,7 @@ fn md_scale_block(
     MdDefinition(term, definitions) =>
       MdDefinition(
         md_scale_runs(term, scale, font, mono),
-        definitions.map(fn(runs) {
-          md_scale_runs(runs, scale, font, mono)
-        }),
+        definitions.map(fn(runs) { md_scale_runs(runs, scale, font, mono) }),
       )
     MdListItem(level, marker, runs) =>
       MdListItem(level, marker, md_scale_runs(runs, scale, font, mono))
@@ -560,7 +618,9 @@ fn md_parse(text : String) -> MdDocument {
   let source_protected : Array[Bool] = [false]
   let svg_text = md_parse_svg_before(math_text, svgs, sprite, source_protected)
   let lines = md_lines(svg_text)
-  let (lines, guards, definitions) = md_footnote_prepare(lines, source_protected)
+  let (lines, guards, definitions) = md_footnote_prepare(
+    lines, source_protected,
+  )
   let parser : MdParser = {
     formulas,
     images,
@@ -569,7 +629,7 @@ fn md_parse(text : String) -> MdDocument {
     svgs,
     sprite,
   }
-  let blocks = parser.parse_blocks(lines, guards, 0, Map([]))
+  let blocks = parser.parse_blocks(lines, guards, 0)
   for definition in definitions {
     let (number, body) = definition
     let runs = md_inline_runs(
@@ -591,14 +651,15 @@ fn md_parse(text : String) -> MdDocument {
   if blocks.is_empty() {
     blocks.push(MdParagraph([]))
   }
-  { blocks, title: parser.title, meta, formulas, images, warnings }
+  { blocks, title: parser.title, meta, formulas, images, warnings, }
 }
 
 ///|
+#derive(Eq)
 priv enum MdTaskUnit {
   TaskChar(Char)
   TaskImage(Bytes, Double, Double, Bool)
-} derive(Eq)
+}
 
 ///|
 fn md_task_separator(ch : Char) -> Bool {
@@ -606,9 +667,11 @@ fn md_task_separator(ch : Char) -> Bool {
 }
 
 ///|
-fn md_task_projection(runs : Array[MdRun]) -> (Array[MdTaskUnit], Array[Int], Array[MdTaskUnit]) {
+fn md_task_projection(
+  runs : Array[MdRun],
+) -> (Array[MdTaskUnit], Array[Int32], Array[MdTaskUnit]) {
   let significant : Array[MdTaskUnit] = []
-  let positions : Array[Int] = []
+  let positions : Array[Int32] = []
   let units : Array[MdTaskUnit] = []
   for run in runs {
     match run.image {
@@ -642,7 +705,11 @@ fn md_task_old_prefix(text : String) -> Bool {
 fn md_task_legacy_trim(runs : Array[MdRun]) -> Array[MdRun] {
   let out : Array[MdRun] = []
   for run in runs {
-    let text = if md_task_old_prefix(run.text) { run.text[4:].to_owned() } else { run.text }
+    let text = if md_task_old_prefix(run.text) {
+      run.text[4:].to_owned()
+    } else {
+      run.text
+    }
     if text != "" || run.image is Some(_) {
       out.push({ ..run, text, })
     }
@@ -653,21 +720,29 @@ fn md_task_legacy_trim(runs : Array[MdRun]) -> Array[MdRun] {
 ///|
 /// Match legacy trim locations by Unicode-scalar content offsets, never run
 /// indexes. Images are significant tokens so no deletion can cross an image.
-fn md_map_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool) -> Array[MdRun]? {
+fn md_map_task_marker(
+  runs : Array[MdRun],
+  legacy : Array[MdRun],
+  padded : Bool,
+) -> Array[MdRun]? {
   let (old_tokens, _, _) = md_task_projection(legacy)
   let (new_tokens, positions, units) = md_task_projection(runs)
   if old_tokens != new_tokens {
     return None
   }
-  let targets : Array[(Int, String)] = []
+  let targets : Array[(Int32, String)] = []
   let mut ordinal = 0
   for run in legacy {
-    if run.image is Some(_) { ordinal += 1 }
+    if run.image is Some(_) {
+      ordinal += 1
+    }
     if md_task_old_prefix(run.text) {
       targets.push((ordinal, run.text[:3].to_owned()))
     }
     for ch in run.text {
-      if !md_task_separator(ch) { ordinal += 1 }
+      if !md_task_separator(ch) {
+        ordinal += 1
+      }
     }
   }
   if padded {
@@ -676,7 +751,9 @@ fn md_map_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool)
   }
   let removed : Array[Bool] = Array::make(units.length(), false)
   for (start, marker) in targets {
-    if start >= positions.length() { return None }
+    if start >= positions.length() {
+      return None
+    }
     let at = positions[start]
     let chars = marker.to_array()
     if chars.length() != 3 || at + 3 >= units.length() {
@@ -691,15 +768,21 @@ fn md_map_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool)
       TaskChar(ch) if md_task_separator(ch) => ()
       _ => return None
     }
-    for index in at..< (at + 4) { removed[index] = true }
+    for index in at..<(at + 4) {
+      removed[index] = true
+    }
   }
   let out : Array[MdRun] = []
   let mut at = 0
   for run in runs {
-    if run.image is Some(_) { at += 1 }
+    if run.image is Some(_) {
+      at += 1
+    }
     let text = StringBuilder()
     for ch in run.text {
-      if !removed[at] { text.write_char(ch) }
+      if !removed[at] {
+        text.write_char(ch)
+      }
       at += 1
     }
     let text = text.to_string()
@@ -711,6 +794,12 @@ fn md_map_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool)
 }
 
 ///|
-fn md_trim_task_marker(runs : Array[MdRun], legacy : Array[MdRun], padded : Bool) -> Array[MdRun] {
-  md_map_task_marker(runs, legacy, padded).unwrap_or_else(() => md_task_legacy_trim(legacy))
+fn md_trim_task_marker(
+  runs : Array[MdRun],
+  legacy : Array[MdRun],
+  padded : Bool,
+) -> Array[MdRun] {
+  md_map_task_marker(runs, legacy, padded).unwrap_or_else(() => {
+    md_task_legacy_trim(legacy)
+  })
 }

@@ -11,14 +11,20 @@ The original parser and inline tests are retained. `LICENSE` contains its MIT
 license and copyright notice. Types and utility functions still come from the
 pinned upstream package; this is not a fork of the whole Markdown implementation.
 
-Exactly two conditions differ in `try_emphasis`:
-- opener whitespace rejection includes CR (LF was already rejected);
-- closer whitespace rejection includes LF and CR (space/tab were already rejected).
+The closer rule differs only immediately after a two-space newline boundary.
+Ordinary soft newlines keep the original parser's rule, including inside the
+same paragraph. The original opener rule is unchanged. Recursive inline slices
+retain the exact two-space/newline bytes; no sentinel or synthetic escape is
+inserted. Link/image destinations and titles do not contain rendered inline
+breaks, so their promoted join sequences are restored to the legacy one-space
+join before URL/title parsing (LF sources become a space; CRLF sources retain
+the legacy newline). The paragraph join preserves CRLF provenance for this
+purpose. Multiple such boundaries are all restored.
 
-These are delimiter-flanking whitespace corrections, not injected escapes or
-synthetic spaces. Only the newly authorized two-space LF/CRLF paragraph path
-uses this alias. Legacy comparisons and protected paragraphs continue using the
-unmodified upstream inline package. This does not claim full CommonMark parity.
+Only authorized, unprotected paragraphs use this alias. It does not implement
+full CommonMark delimiter rules or change pre-existing ordinary-soft-break
+emphasis behavior. Original inline tests and new mixed-boundary, title and
+label regressions cover the boundary-specific contract.
 
 Remove this package when a pinned upstream release includes these corrections
 and the local original tests, delimiter regressions, full Markdown suite, and

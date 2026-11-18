@@ -31,7 +31,8 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
       if previous.image is None && next.image is None {
         let before = previous.text.to_array()
         let after = next.text.to_array()
-        omit = !before.is_empty() && !after.is_empty() &&
+        omit = !before.is_empty() &&
+          !after.is_empty() &&
           md_soft_break_cjk(before[before.length() - 1]) &&
           md_soft_break_cjk(after[0])
       }
@@ -52,10 +53,14 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 /// than turning that explicit whitespace into an elidable source-only break.
 /// Two spaces are preserved for the inline collector only when the paragraph
 /// has no backticks, `<`, or preprocessed math/SVG; otherwise keep the old join.
-fn md_join_paragraph_lines(lines : Array[String], source_protected? : Bool = false) -> String {
+fn md_join_paragraph_lines(
+  lines : Array[String],
+  source_protected~ : Bool = false,
+) -> String {
   let out = StringBuilder()
   // The source flag survives footnote replacement and recursive block slicing.
-  let conservative_join = source_protected || lines.any(md_source_line_protected)
+  let conservative_join = source_protected ||
+    lines.any(md_source_line_protected)
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]
@@ -64,16 +69,21 @@ fn md_join_paragraph_lines(lines : Array[String], source_protected? : Bool = fal
       } else {
         raw_previous
       }
-      out.write_string(if !conservative_join && previous.has_suffix("  ") {
-        "  \n"
-      } else if raw_previous.has_suffix(" ") || raw_previous.has_suffix("\t") {
-        " "
-      } else {
-        "\n"
-      })
+      out.write_string(
+        if !conservative_join && previous.has_suffix("  ") {
+          if raw_previous.has_suffix("\r") {
+            "  \r\n"
+          } else {
+            "  \n"
+          }
+        } else if raw_previous.has_suffix(" ") || raw_previous.has_suffix("\t") {
+          " "
+        } else {
+          "\n"
+        },
+      )
     }
     out.write_string(line.trim().to_string())
-
   }
   out.to_string()
 }
@@ -84,16 +94,24 @@ fn md_join_paragraph_lines(lines : Array[String], source_protected? : Bool = fal
 fn md_source_line_protected(line : String) -> Bool {
   (if line.has_suffix("\r") {
     line[:line.length() - 1].to_owned().contains("\r")
-  } else { line.contains("\r") }) ||
-  line.contains("`") || line.contains("<") ||
-    line.contains("\uE000") || line.contains("\uE002")
+  } else {
+    line.contains("\r")
+  }) ||
+  line.contains("`") ||
+  line.contains("<") ||
+  line.contains("\uE000") ||
+  line.contains("\uE002")
 }
 
 ///|
 /// Write unchanged source or an existing placeholder and carry output-line
 /// provenance. SVG removal marks the current line explicitly before emitting
 /// nothing; unlike control markers, this side channel cannot enter the output.
-fn md_source_write(out : StringBuilder, text : String, guards : Array[Bool]) -> Unit {
+fn md_source_write(
+  out : StringBuilder,
+  text : String,
+  guards : Array[Bool],
+) -> Unit {
   out.write_string(text)
   for ch in text {
     if ch == '\n' {
@@ -110,8 +128,14 @@ fn md_source_write(out : StringBuilder, text : String, guards : Array[Bool]) -> 
 fn md_has_two_space_boundary(lines : Array[String]) -> Bool {
   for index in 1..<lines.length() {
     let line = lines[index - 1]
-    let end = if line.has_suffix("\r") { line[:line.length() - 1].to_owned() } else { line }
-    if end.has_suffix("  ") { return true }
+    let end = if line.has_suffix("\r") {
+      line[:line.length() - 1].to_owned()
+    } else {
+      line
+    }
+    if end.has_suffix("  ") {
+      return true
+    }
   }
   false
 }

@@ -128,7 +128,10 @@ test "footnote source metadata length remains aligned through skipped definition
     "[^removed]: <body>", "", "A", "B[^a<b]", "", "[^a<b]: note", "    continuation",
     "", "C",
   ]
-  let (lines, flags, _) = md_footnote_prepare(source, source.map(md_source_line_protected))
+  let (lines, flags, _) = md_footnote_prepare(
+    source,
+    source.map(md_source_line_protected),
+  )
   assert_eq(lines.length(), flags.length())
   for index, line in lines {
     assert_eq(flags[index], line.contains("#fn-"))
@@ -137,11 +140,13 @@ test "footnote source metadata length remains aligned through skipped definition
 
 ///|
 test "removed SVG sprite carries source protection only to its output line" {
-  for sprite in [
-    "<svg style=\"display:none\"><defs></defs></svg>",
-    "<svg style=\"display:none\">\n<defs></defs>\n</svg>",
-  ] {
-    let texts = review_paragraph_texts(md_parse("A  \nB " + sprite + "\n\nC  \nD").blocks)
+  for
+    sprite in [
+      "<svg style=\"display:none\"><defs></defs></svg>", "<svg style=\"display:none\">\n<defs></defs>\n</svg>",
+    ] {
+    let texts = review_paragraph_texts(
+      md_parse("A  \nB " + sprite + "\n\nC  \nD").blocks,
+    )
     assert_eq(texts[0], "A B")
     assert_eq(texts[1], "C\nD")
   }
@@ -198,7 +203,10 @@ test "legacy same-run task trimming survives new newline including paragraph aft
 
 ///|
 test "all legacy task runs retain trimming decisions with new hardbreaks" {
-  for source in ["- [x] first **[x]  \n  second**", "- [x]  \n  first **[x] second**"] {
+  for
+    source in [
+      "- [x] first **[x]  \n  second**", "- [x]  \n  first **[x] second**",
+    ] {
     let texts = review_paragraph_texts(md_parse(source).blocks)
     assert_eq(texts[0], "first second")
   }
@@ -206,7 +214,7 @@ test "all legacy task runs retain trimming decisions with new hardbreaks" {
 
 ///|
 fn review_task_run(text : String) -> MdRun {
-  { text, style: md_style(), link: "", image: None, soft_break: false }
+  { text, style: md_style(), link: "", image: None, soft_break: false, }
 }
 
 ///|
@@ -220,11 +228,18 @@ test "task scalar offsets survive arbitrary run splitting and separator changes"
   for marker in ["[x]", "[X]", "[ ]"] {
     for sep in [" ", "\n", "\r", "\t"] {
       for padded in [false, true] {
-        let old = [review_task_run(marker + " 日本語 "), review_task_run(marker + " 😀𠮷")]
+        let old = [
+          review_task_run(marker + " 日本語 "),
+          review_task_run(marker + " 😀𠮷"),
+        ]
         let text = marker + sep + "日本\n語 " + marker + sep + "😀𠮷"
-        let current = text.to_array().map(ch => {
-          ..review_task_run(ch.to_string()), style: md_style(bold=true), link: "kept",
-        })
+        let current = text
+          .to_array()
+          .map(ch => {
+            ..review_task_run(ch.to_string()),
+            style: md_style(bold=true),
+            link: "kept",
+          })
         let result = md_trim_task_marker(current, old, padded)
         assert_eq(md_runs_text(result), "日本\n語 😀𠮷")
         for run in result {
@@ -238,16 +253,25 @@ test "task scalar offsets survive arbitrary run splitting and separator changes"
 
 ///|
 test "task trim duplicate and adjacent intervals are atomic" {
-  let old = [review_task_run("[x] "), review_task_run("[ ] "), review_task_run("body")]
+  let old = [
+    review_task_run("[x] "),
+    review_task_run("[ ] "),
+    review_task_run("body"),
+  ]
   let current = [review_task_run("[x]\n[ ]\nbody")]
   assert_eq(md_runs_text(md_trim_task_marker(current, old, true)), "body")
   let old = [review_task_run("[x] [x] body")]
-  assert_eq(md_runs_text(md_trim_task_marker([review_task_run("[x]\n[x] body")], old, true)), "[x] body")
+  assert_eq(
+    md_runs_text(
+      md_trim_task_marker([review_task_run("[x]\n[x] body")], old, true),
+    ),
+    "[x] body",
+  )
 }
 
 ///|
 test "task mapping mismatch falls back entirely to legacy including NBSP" {
-  let old = [{ ..review_task_run("[x] old"), link: "old-style" }]
+  let old = [{ ..review_task_run("[x] old"), link: "old-style", }]
   for text in ["[x]\nnew", "[x]\u00A0old", "[x]\nold changed", "[\n]\nold"] {
     let result = md_trim_task_marker([review_task_run(text)], old, false)
     assert_eq(md_runs_text(result), "old")
@@ -255,14 +279,18 @@ test "task mapping mismatch falls back entirely to legacy including NBSP" {
   }
   // First interval is valid, second marker has different internal whitespace.
   let old = [review_task_run("[x] A "), review_task_run("[ ] B")]
-  let result = md_trim_task_marker([review_task_run("[x]\nA [\t]\nB")], old, false)
+  let result = md_trim_task_marker(
+    [review_task_run("[x]\nA [\t]\nB")],
+    old,
+    false,
+  )
   assert_eq(md_runs_text(result), "A B")
 }
 
 ///|
 test "image anchors are matched by identity count and position" {
-  let img : MdImage = { data: b"image", width: 1.0, height: 2.0, fill: false }
-  let pic = { ..review_task_run(""), image: Some(img) }
+  let img : MdImage = { data: b"image", width: 1.0, height: 2.0, fill: false, }
+  let pic = { ..review_task_run(""), image: Some(img), }
   let old = [review_task_run("[x] A"), pic, review_task_run("[x] B"), pic]
   let current = [review_task_run("[x]\nA"), pic, review_task_run("[x]\nB"), pic]
   let result = md_trim_task_marker(current, old, false)
@@ -270,11 +298,17 @@ test "image anchors are matched by identity count and position" {
   assert_eq(result.length(), 4)
   assert_true(result[1].image is Some(_))
   assert_true(result[3].image is Some(_))
-  for bad in [
-    [pic, review_task_run("[x]\nA[x]\nB"), pic],
-    [review_task_run("[x]\nA"), pic, review_task_run("[x]\nB")],
-    [review_task_run("[x]\nA"), { ..pic, image: Some({ ..img, width: 3.0 }) }, review_task_run("[x]\nB"), pic],
-  ] {
+  for
+    bad in [
+      [pic, review_task_run("[x]\nA[x]\nB"), pic],
+      [review_task_run("[x]\nA"), pic, review_task_run("[x]\nB")],
+      [
+        review_task_run("[x]\nA"),
+        { ..pic, image: Some({ ..img, width: 3.0, }), },
+        review_task_run("[x]\nB"),
+        pic,
+      ],
+    ] {
     let result = md_trim_task_marker(bad, old, false)
     assert_eq(md_runs_text(result), "AB")
     assert_eq(result.length(), 4)
@@ -288,18 +322,26 @@ test "task offset deterministic partition fuzz" {
   for seed in 0..<64 {
     let marker = ["[x]", "[X]", "[ ]"][seed % 3]
     let sep = [" ", "\n", "\t", "\r"][seed % 4]
-    let old = [review_task_run(marker + " 😀日本語 "), review_task_run(marker + " fin")]
+    let old = [
+      review_task_run(marker + " 😀日本語 "),
+      review_task_run(marker + " fin"),
+    ]
     let chars = (marker + sep + "😀日本\n語 " + marker + sep + "fin").to_array()
     let current : Array[MdRun] = []
     let mut index = 0
     while index < chars.length() {
-      let end = Int::min(chars.length(), index + 1 + ((index * 17 + seed) % 7))
-      current.push({ ..review_task_run(String::from_array(chars[index:end])), link: "partition" })
+      let end = Int32::min(chars.length(), index + 1 + (index * 17 + seed) % 7)
+      current.push({
+        ..review_task_run(String::from_array(chars[index:end])),
+        link: "partition",
+      })
       index = end
     }
     let result = md_trim_task_marker(current, old, seed % 2 == 0)
     assert_eq(md_runs_text(result), "😀日本\n語 fin")
-    for run in result { assert_eq(run.link, "partition") }
+    for run in result {
+      assert_eq(run.link, "partition")
+    }
   }
 }
 
@@ -313,19 +355,26 @@ test "task offset independent old and new partition property" {
       for (width, output) in [(old_width, old), (new_width, current)] {
         let mut index = 0
         while index < chars.length() {
-          let end = Int::min(chars.length(), index + width)
+          let end = Int32::min(chars.length(), index + width)
           output.push(review_task_run(String::from_array(chars[index:end])))
           index = end
         }
       }
-      assert_eq(md_runs_text(md_trim_task_marker(current, old, false)), md_runs_text(md_task_legacy_trim(old)))
+      assert_eq(
+        md_runs_text(md_trim_task_marker(current, old, false)),
+        md_runs_text(md_task_legacy_trim(old)),
+      )
     }
   }
 }
 
 ///|
 test "changed emphasis grouping does not create a new task classification" {
-  for (source, marker) in [("- **[x] A  \n  **B", "• "), ("1. **[x] A  \n   **B", "1. ")] {
+  for
+    (source, marker) in [
+      ("- **[x] A  \n  **B", "• "),
+      ("1. **[x] A  \n   **B", "1. "),
+    ] {
     match md_parse(source).blocks[0] {
       MdListItem(_, actual_marker, runs) => {
         assert_eq(actual_marker, marker)
@@ -358,7 +407,12 @@ test "bare CR is legacy scoped while LF and CRLF paragraph promotion remains iso
 
 ///|
 test "split unchecked marker reaches legacy classification before new prefix check" {
-  for (source, marker) in [("- [  \n  ] item", ""), ("1. [  \n   ] item", ""), ("- [  \r\n  ] item", "")] {
+  for
+    (source, marker) in [
+      ("- [  \n  ] item", ""),
+      ("1. [  \n   ] item", ""),
+      ("- [  \r\n  ] item", ""),
+    ] {
     match md_parse(source).blocks[0] {
       MdListItem(_, actual_marker, runs) => {
         assert_eq(actual_marker, marker)
@@ -375,13 +429,19 @@ test "authorized hardbreak respects emphasis delimiter whitespace" {
     let plain = md_parse("*A  " + newline + "*B")
     assert_eq(review_paragraph_texts(plain.blocks)[0], "*A\n*B")
     match plain.blocks[0] {
-      MdParagraph(runs) => for run in runs { assert_false(run.style.italic) }
+      MdParagraph(runs) =>
+        for run in runs {
+          assert_false(run.style.italic)
+        }
       _ => fail("expected paragraph")
     }
     let emphasized = md_parse("*A  " + newline + "*B*")
     assert_eq(review_paragraph_texts(emphasized.blocks)[0], "A\n*B")
     match emphasized.blocks[0] {
-      MdParagraph(runs) => for run in runs { assert_true(run.style.italic) }
+      MdParagraph(runs) =>
+        for run in runs {
+          assert_true(run.style.italic)
+        }
       _ => fail("expected paragraph")
     }
   }
@@ -392,7 +452,15 @@ test "softbreak-only paragraphs keep the original inline parser" {
   for source in ["*A\n*B", "_A\n_B", "**A\n**B", "*A\r\n*B"] {
     let lines = source.split("\n").map(line => line.to_owned()).to_array()
     assert_false(md_has_two_space_boundary(lines))
-    let legacy = md_inline_runs(md_join_paragraph_lines(lines, source_protected=true), md_style(), [], [], [], StringBuilder(), [])
+    let legacy = md_inline_runs(
+      md_join_paragraph_lines(lines, source_protected=true),
+      md_style(),
+      [],
+      [],
+      [],
+      StringBuilder(),
+      [],
+    )
     match md_parse(source).blocks[0] {
       MdParagraph(runs) => {
         assert_eq(runs.length(), legacy.length())
@@ -404,5 +472,127 @@ test "softbreak-only paragraphs keep the original inline parser" {
       }
       _ => fail("expected paragraph")
     }
+  }
+}
+
+///|
+test "mixed ordinary and promoted boundaries preserve unrelated emphasis" {
+  let parsed = md_parse("*A\n*B\nC  \nD")
+  match parsed.blocks[0] {
+    MdParagraph(runs) => {
+      assert_eq(md_runs_text(runs), "A B C\nD")
+      assert_true(runs[0].style.italic)
+    }
+    _ => fail("expected paragraph")
+  }
+}
+
+///|
+test "link title boundary does not change unrelated emphasis" {
+  for newline in ["\n", "\r\n"] {
+    let parsed = md_parse(
+      "*A" + newline + "*B [L](https://example.com  " + newline + "\"title\")",
+    )
+    match parsed.blocks[0] {
+      MdParagraph(runs) => {
+        assert_eq(md_runs_text(runs), "A B L")
+        assert_true(runs[0].style.italic)
+      }
+      _ => fail("expected paragraph")
+    }
+  }
+}
+
+///|
+test "ordinary newline image-like source remains literal without effects" {
+  let parsed = md_parse("- [x] *A ![alt\n  *](x.png)\n  C  \n  D")
+  assert_eq(parsed.warnings.length(), 0)
+  assert_eq(parsed.images.length(), 0)
+  match parsed.blocks[0] {
+    MdListItem(_, _, runs) =>
+      assert_eq(md_runs_text(runs), "A ![alt ](x.png) C\nD")
+    _ => fail("expected item")
+  }
+}
+
+///|
+test "staged task retains other paragraphs and nested item effects exactly once" {
+  let parsed = md_parse(
+    "- [x] *A ![alt\n  *](x.png)\n  C  \n  D\n\n  ![kept](x.png)\n\n  - ![nested](y.png)\n\n![after](x.png)",
+  )
+  assert_eq(parsed.images.length(), 3)
+  assert_eq(parsed.images[0].0, "kept")
+  assert_eq(parsed.images[1].0, "nested")
+  assert_eq(parsed.images[2].0, "after")
+  assert_eq(parsed.warnings.length(), 2)
+  assert_true(parsed.warnings[0].contains("x.png"))
+  assert_true(parsed.warnings[1].contains("y.png"))
+}
+
+///|
+test "discarded parser effects are isolated and only selected effects are accepted" {
+  let parser : MdParser = {
+    formulas: [],
+    images: [],
+    warnings: [],
+    title: "",
+    svgs: [],
+    sprite: StringBuilder(),
+  }
+  let discarded = parser.stage()
+  ignore(discarded.paragraph("![discarded](x.png)"))
+  assert_eq(discarded.images.length(), 1)
+  assert_eq(discarded.warnings.length(), 1)
+  let selected = parser.stage()
+  ignore(selected.paragraph("kept text"))
+  parser.accept_effects(selected)
+  assert_eq(parser.images.length(), 0)
+  assert_eq(parser.warnings.length(), 0)
+}
+
+///|
+test "destination and title boundaries keep legacy metadata" {
+  for
+    source in [
+      "![alt](x.png  \n\"two  \nwords\")", "[link](path  \n\"two  \nwords\")", "![alt](x.png  \r\n\"title\")",
+    ] {
+    let lines = source.split("\n").map(x => x.to_owned()).to_array()
+    let old_images = []
+    let new_images = []
+    let old = md_inline_runs(
+      md_join_paragraph_lines(lines, source_protected=true),
+      md_style(),
+      [],
+      old_images,
+      [],
+      StringBuilder(),
+      [],
+    )
+    let current = md_inline_runs(
+      md_join_paragraph_lines(lines),
+      md_style(),
+      [],
+      new_images,
+      [],
+      StringBuilder(),
+      [],
+      promote_two_spaces=true,
+    )
+    assert_eq(md_runs_text(old), md_runs_text(current))
+    assert_eq(old_images, new_images)
+  }
+}
+
+///|
+test "protected task keeps original image run finalization" {
+  let parsed = md_parse(
+    "- [x] A <svg width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\"/></svg> B",
+  )
+  match parsed.blocks[0] {
+    MdListItem(_, _, runs) => {
+      assert_false(runs.any(run => run.image is Some(_)))
+      assert_eq(md_runs_text(runs), "A  B")
+    }
+    _ => fail("expected task")
   }
 }

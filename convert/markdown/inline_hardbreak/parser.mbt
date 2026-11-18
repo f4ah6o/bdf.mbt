@@ -29,8 +29,8 @@ pub fn parse_inlines_with_refs(
 ///|
 priv struct InlineParser {
   text : String
-  len : Int
-  mut pos : Int
+  len : Int32
+  mut pos : Int32
   options : @types.MarkdownOptions
   refs : Array[(String, String, String?)]
 }
@@ -41,7 +41,7 @@ fn InlineParser::new(
   options : @types.MarkdownOptions,
   refs : Array[(String, String, String?)],
 ) -> InlineParser {
-  { text, len: text.length(), pos: 0, options, refs }
+  { text, len: text.length(), pos: 0, options, refs, }
 }
 
 ///|
@@ -234,8 +234,7 @@ fn InlineParser::try_emphasis(
   let can_open = self.pos < self.len &&
     self.text[self.pos] != ' ' &&
     self.text[self.pos] != '\t' &&
-    self.text[self.pos] != '\n' &&
-    self.text[self.pos] != '\r'
+    self.text[self.pos] != '\n'
   if !can_open {
     self.pos = start
     return None
@@ -247,8 +246,11 @@ fn InlineParser::try_emphasis(
       let can_close = close_pos > content_start &&
         (
           close_pos == 0 ||
-          (self.text[close_pos - 1] != ' ' && self.text[close_pos - 1] != '\t' &&
-           self.text[close_pos - 1] != '\n' && self.text[close_pos - 1] != '\r')
+          (
+            self.text[close_pos - 1] != ' ' &&
+            self.text[close_pos - 1] != '\t' &&
+            !self.after_promoted_boundary(close_pos)
+          )
         )
       if can_close {
         let mut ccount = 0
@@ -313,9 +315,9 @@ fn InlineParser::try_link(self : InlineParser) -> Array[@types.Inline]? {
 ///|
 fn InlineParser::finish_inline_link(
   self : InlineParser,
-  start : Int,
+  start : Int32,
   link_text : String,
-  text_end : Int,
+  text_end : Int32,
 ) -> Array[@types.Inline]? {
   let url_start = text_end + 2
   let mut url_end = url_start
@@ -333,7 +335,9 @@ fn InlineParser::finish_inline_link(
     return None
   }
   url_end = url_end - 1
-  let url_part = self.text[url_start:url_end].to_owned()
+  let url_part = restore_joined_destination(
+    self.text[url_start:url_end].to_owned(),
+  )
   let (final_url, title) = parse_url_and_title(url_part)
   let children = parse_inlines_with_refs(link_text, self.options, self.refs)
   self.pos = url_end + 1
@@ -345,9 +349,9 @@ fn InlineParser::finish_inline_link(
 ///|
 fn InlineParser::finish_reference_link(
   self : InlineParser,
-  start : Int,
+  start : Int32,
   link_text : String,
-  text_end : Int,
+  text_end : Int32,
 ) -> Array[@types.Inline]? {
   let mut label = link_text
   let mut end_pos = text_end + 1
@@ -572,7 +576,7 @@ fn parse_url_and_title(url_part : String) -> (String, String?) {
 }
 
 ///|
-fn parse_quoted_title(s : String, start : Int, close : UInt16) -> String? {
+fn parse_quoted_title(s : String, start : Int32, close : UInt16) -> String? {
   let mut end = start
   while end < s.length() && s[end] != close {
     end = end + 1
@@ -694,4 +698,34 @@ fn is_escapable(c : UInt16) -> Bool {
   c == '|' ||
   c == '}' ||
   c == '~'
+}
+
+///|
+/// Only the join's two-space newline is a newly promoted delimiter boundary.
+/// Ordinary source newlines retain the pinned parser's closing rule, even in
+/// the same paragraph. Recursive inline slices retain these source bytes;
+/// link/image destination/title slices are not parsed as inline children.
+fn InlineParser::after_promoted_boundary(
+  self : InlineParser,
+  pos : Int32,
+) -> Bool {
+  let mut before = pos
+  if before > 0 && self.text[before - 1] == '\n' {
+    before -= 1
+    if before > 0 && self.text[before - 1] == '\r' {
+      before -= 1
+    }
+  } else if before > 0 && self.text[before - 1] == '\r' {
+    before -= 1
+  } else {
+    return false
+  }
+  before >= 2 && self.text[before - 1] == ' ' && self.text[before - 2] == ' '
+}
+
+///|
+/// Newlines consumed as destination/title syntax are not rendered breaks.
+/// Restore the previous one-space paragraph join only at promoted boundaries.
+fn restore_joined_destination(text : String) -> String {
+  text.split("  \r\n").join("\n").split("  \n").join(" ")
 }

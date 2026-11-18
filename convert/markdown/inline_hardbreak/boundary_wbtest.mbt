@@ -30,10 +30,14 @@ test "emphasis crosses newline without consuming the following literal delimiter
 }
 
 ///|
-test "CR cannot immediately follow an emphasis opener" {
+test "ordinary CR opener retains pinned parser behavior" {
   let nodes = parse_inlines("*\rA*")
-  assert_eq(nodes.length(), 3)
-  assert_true(nodes[0] is @types.Inline::Text(_))
-  assert_true(nodes[1] is @types.Inline::SoftBreak)
-  assert_true(nodes[2] is @types.Inline::Text(_))
+  assert_eq(nodes.length(), 1)
+  assert_true(nodes[0] is @types.Inline::Emphasis(_))
+}
+
+///|
+test "ordinary newline closer retains pinned parser behavior in mixed input" {
+  let nodes = parse_inlines("*A\n*B\nC  \nD")
+  assert_true(nodes[0] is @types.Inline::Emphasis(_))
 }
