@@ -657,7 +657,9 @@ fn MdParser::parse_list(
     let joined = md_runs_text(runs)
     let task = joined.has_prefix("[ ] ") ||
       joined.has_prefix("[x] ") ||
-      joined.has_prefix("[X] ")
+      joined.has_prefix("[X] ") ||
+      joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") ||
+      joined.has_prefix("[X]\n")
     if task {
       runs = md_trim_task_marker(runs)
     }

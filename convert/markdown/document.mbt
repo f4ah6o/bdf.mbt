@@ -314,15 +314,12 @@ fn md_collect_inlines(
 ///|
 fn md_trim_task_marker(runs : Array[MdRun]) -> Array[MdRun] {
   let out : Array[MdRun] = []
+  let mut remaining = 4
   for run in runs {
-    let text = if run.text.has_prefix("[ ] ") {
-      run.text[4:].to_owned()
-    } else if run.text.has_prefix("[x] ") || run.text.has_prefix("[X] ") {
-      run.text[4:].to_owned()
-    } else {
-      run.text
-    }
-    if text != "" {
+    let skip = Int::min(remaining, run.text.length())
+    remaining -= skip
+    let text = run.text[skip:].to_owned()
+    if text != "" || run.image is Some(_) {
       out.push({ ..run, text, })
     }
   }
