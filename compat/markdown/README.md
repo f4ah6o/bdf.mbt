@@ -131,7 +131,9 @@ remains `image`, unlike upstream's empty alt text.
 It checks both extracted text and per-line text for CJK soft breaks, two-space
 and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. To
 preserve the prior code-span behavior, paragraphs containing a backtick retain
-the previous two-space join and do not receive the new hard-break handling. Build
+the previous two-space join and do not receive the new hard-break handling.
+Blockquote lines also retain their existing gap: `> A  \n> B` loses the
+trailing spaces before paragraph joining and remains one line. Build
 `browser` and `native_converter_worker` for JS first. Set `BDF_CHROME_PATH`
 when using an installed browser in place of Playwright's bundled Chromium.
 The comparison asserts line grouping, not exact glyph coordinates or full
