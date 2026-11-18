@@ -48,6 +48,7 @@ priv struct DocxParaLine {
   break_before : String
   trailing_space : Bool
   justify_from : Int
+  right_indent : Double
   mut shade : UInt32?
   mut borders : Array[DocxLineBorder?]
   mut border_top : Bool
@@ -248,7 +249,8 @@ fn docx_layout_paragraph(
       scale: item.props.scale,
       source_spacing: item.props.spacing,
               spacing: 0.0,
-      gap_after: 0.0,
+      join_before: false,
+              gap_after: 0.0,
       underline: item.props.underline,
       strike: (item.props.toggles & 16) != 0 ||
         (item.props.toggles & 32) != 0,
@@ -290,6 +292,7 @@ fn docx_layout_paragraph(
       break_before: pending_break,
       trailing_space,
       justify_from: Int::min(last_tab, current.length()),
+      right_indent: ind_right,
       shade: None,
       borders: [],
       border_top: false,
@@ -337,6 +340,7 @@ fn docx_layout_paragraph(
                 scale: 1.0,
               source_spacing: 0.0,
               spacing: 0.0,
+              join_before: false,
               gap_after: 0.0,
                 underline: "",
                 strike: false,
@@ -412,6 +416,7 @@ fn docx_layout_paragraph(
               scale: 1.0,
               source_spacing: 0.0,
               spacing: 0.0,
+              join_before: false,
               gap_after: 0.0,
               underline: "",
               strike: false,
@@ -547,6 +552,7 @@ fn docx_layout_paragraph(
             scale: 1.0,
               source_spacing: 0.0,
               spacing: 0.0,
+              join_before: false,
               gap_after: 0.0,
             underline: "",
             strike: false,
@@ -580,6 +586,7 @@ fn docx_layout_paragraph(
             scale: 1.0,
               source_spacing: 0.0,
               spacing: 0.0,
+              join_before: false,
               gap_after: 0.0,
             underline: "",
             strike: false,
@@ -611,6 +618,7 @@ fn docx_layout_paragraph(
           scale: 1.0,
               source_spacing: 0.0,
               spacing: 0.0,
+              join_before: false,
               gap_after: 0.0,
           underline: "",
           strike: false,
@@ -644,6 +652,7 @@ fn docx_layout_paragraph(
           scale: 1.0,
               source_spacing: 0.0,
               spacing: 0.0,
+              join_before: false,
               gap_after: 0.0,
           underline: "",
           strike: false,
@@ -740,7 +749,7 @@ fn docx_layout_paragraph(
       distribute: false,
       break_before: "",
       trailing_space: false,
-      justify_from: -1,
+      justify_from: -1, right_indent: ind_right,
       shade: None,
       borders: [],
       border_top: false,
@@ -1336,7 +1345,6 @@ fn docx_emit_para_line(
       source_items = adjusted
     }
   }
-  let explicit_join = source_items.any(fn(item) { item.spacing != 0.0 || item.gap_after != 0.0 || item.kind == "tracking-space" })
   let runs = docx_merge_line_items(source_items)
   let mut width = 0.0
   if !runs.is_empty() {
@@ -1432,7 +1440,7 @@ fn docx_emit_para_line(
       }
     }
     object.font(index, Float::from_double(item.size))
-    if explicit_join { object.mark(@core.MARK_WRAP, "") }
+    if item.join_before { object.mark(@core.MARK_WRAP, "") }
     if item.spacing != 0.0 {
       object.text_style(0, 0, 0, Float::from_double(item.spacing))
     }
@@ -1536,7 +1544,7 @@ fn docx_emit_para_line(
         0.6F,
       )
     }
-    if item.emphasis != "" && item.kind != "justify-space" && item.kind != "tracking-space" {
+    if item.emphasis != "" && item.kind != "tracking-space" {
       let mark_size = Double::max(1.0, item.size * 0.12)
       let mut chars = 0
       for _ in text { chars += 1 }
@@ -3937,7 +3945,7 @@ fn docx_flow_emit_paragraph(
       flow.warnings,
       ctx.doc_language,
       ctx.language,
-      text_parity=ctx.text_parity,
+      text_parity=ctx.text_parity && (available - flow.width).abs() < 0.01 && (x - flow.x0).abs() < 0.01,
     )
   }
   // The floating objects of the paragraph stand beside its first line. A
@@ -4066,6 +4074,7 @@ fn docx_flow_emit_paragraph(
               break_before: "",
               trailing_space,
               justify_from,
+              right_indent: ind_right,
               shade: line_shade,
               borders: line_borders,
               border_top: line_border_top,
@@ -4100,7 +4109,7 @@ fn docx_flow_emit_paragraph(
           shifted.push({ ..image, x: image.x + shift, })
         }
         emit(
-          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images: shifted, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, right_indent: ind_right, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           available,
         )
@@ -4118,7 +4127,7 @@ fn docx_flow_emit_paragraph(
         }
         let rebased = docx_line_rebase(items, 0.0)
         emit(
-          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
+          { items: rebased, images, height, align, justify: false, distribute: false, break_before: "", trailing_space, justify_from: -1, right_indent: ind_right, shade: line_shade, borders: line_borders, border_top: line_border_top, border_bottom: line_border_bottom },
           flow.x0 + left_edge,
           Double::max(available, 1.0),
         )
@@ -4158,7 +4167,7 @@ fn docx_flow_emit_paragraph(
           distribute: false,
           break_before: "",
           trailing_space: false,
-          justify_from: -1,
+          justify_from: -1, right_indent: ind_right,
           shade: line_shade,
           borders: line_borders,
           border_top: line_border_top,

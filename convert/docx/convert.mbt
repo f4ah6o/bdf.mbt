@@ -29,6 +29,7 @@ priv struct DocxLineItem {
   source_spacing : Double
   spacing : Double
   // Positional gap after a Latin word, never folded into glyph advance.
+  join_before : Bool
   gap_after : Double
   underline : String
   strike : Bool

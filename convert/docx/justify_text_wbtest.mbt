@@ -38,7 +38,7 @@ test "DOCX justified text excludes trailing break spaces and distinguishes NBSP"
   for space in [" ", "\u3000", "\u2009", "\u2002", "\u2003"] {
     let base = justify_text_line("漢" + space + "字" + space, "left", 100.0)
     let adjusted = docx_justify_text({ ..base, justify: true }, 100.0).unwrap()
-    assert_eq(adjusted.length(), 3)
+    assert_eq(adjusted.length(), 4)
     assert_eq(adjusted[1].kind, "tracking-space")
     assert_eq(adjusted[2].x + adjusted[2].advance, 100.0)
   }
@@ -199,4 +199,49 @@ test "DOCX vertical sections retain legacy emission without new tracking splits"
   }
   assert_false(tracking)
   assert_eq(text_parity_index(result), "漢字。")
+}
+
+///|
+test "DOCX tracking preserves tabs and exact trailing Unicode spaces" {
+  for (xml, expected) in [("漢<w:tab/>字文", "漢 字文"), ("漢字文\u3000\u2009", "漢字文\u3000\u2009")] {
+    let content = if xml.contains("<w:tab/>") { "<w:t>漢</w:t><w:tab/><w:t>字文</w:t>" } else { "<w:t>" + xml + "</w:t>" }
+    let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:r>" + content + "</w:r></w:p>"
+    assert_eq(text_parity_index(convert(docx_test_docx(body, DOCX_TEST_SECTION, []))), expected)
+  }
+}
+
+///|
+test "DOCX tracked line respects right paragraph indent" {
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/><w:ind w:right=\"480\"/></w:pPr><w:r><w:t>漢字文</w:t></w:r></w:p>"
+  let section = "<w:sectPr><w:pgSz w:w=\"3440\" w:h=\"15840\"/><w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/></w:sectPr>"
+  let commands = docx_test_page_commands(convert(docx_test_docx(body, section, [])), "pages", 0, "body")
+  let mut end = 0.0
+  for command in commands {
+    if command is @render.FillText(_, x, _, advance) { end = x + advance }
+  }
+  assert_eq(end, 112.0)
+}
+
+///|
+test "DOCX new tracking excludes nonCJK distributed and shadowed lines" {
+  for (text, props, expected) in [("ab cd", "", "ab cd"), ("漢字文", "<w:shadow/>", "漢字文漢字文")] {
+    let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:r><w:rPr>" + props + "</w:rPr><w:t>" + text + "</w:t></w:r></w:p>"
+    let result = convert(docx_test_docx(body, DOCX_TEST_SECTION, []))
+    assert_eq(text_parity_index(result), expected)
+    for command in docx_test_page_commands(result, "pages", 0, "body") {
+      if command is @render.TextStyle(_, _, _, value) { assert_eq(value, 0.0) }
+    }
+  }
+}
+
+///|
+test "DOCX floating image reflow does not activate final distributed tracking" {
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr>" + docx_test_float("distT=\"0\" distB=\"0\" distL=\"0\" distR=\"114300\" behindDoc=\"0\" relativeHeight=\"1\"", docx_test_float_in_column(), "<wp:wrapSquare wrapText=\"right\"/>", "cx=\"914400\" cy=\"152400\"") + "<w:r><w:t>漢字文</w:t></w:r></w:p>"
+  let commands = docx_test_page_commands(convert(docx_test_float_docx(body)), "pages", 0, "body")
+  let widths : Array[Double] = []
+  for command in commands {
+    if command is @render.FillText("漢字文", _, _, width) { widths.push(width) }
+    if command is @render.TextStyle(_, _, _, value) { assert_eq(value, 0.0) }
+  }
+  assert_eq(widths, [30.0])
 }
