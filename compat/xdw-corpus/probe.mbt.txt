@@ -1,0 +1,93 @@
+// Diagnostic bridge compiled beside an exact copy of candidate sources.
+///|
+fn xdw_hex(v : Int) -> String {
+  let digits : Array[String] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f",
+  ]
+  if v <= 0 {
+    return "0"
+  }
+  let out = StringBuilder::new()
+  let mut x = v
+  while x > 0 {
+    out.write_string(digits[x % 16])
+    x = x / 16
+  }
+  out.to_string().rev()
+}
+
+///|
+/// The name in quotes, like the upstream CLI's Debug string.
+fn xdw_quote(s : String) -> String {
+  Json::string(s).stringify()
+}
+
+///|
+/// What a page and its objects look like in words, like the upstream CLI.
+fn xdw_pages_summary(doc : XdwDocument) -> String {
+  let out = StringBuilder::new()
+  match doc.binder_name() {
+    Some(n) => {
+      out.write_string("binder \{xdw_quote(n)}\n")
+      for i, d in doc.binder_docs() {
+        out.write_string(
+          "  document \{i + 1} \{xdw_quote(d.1)}: pages \{d.2 + 1}..\{d.2 + d.3}\n",
+        )
+      }
+    }
+    None => ()
+  }
+  let mut open = false
+  for i, page in doc.pages {
+    if open {
+      out.write_string("\n")
+    }
+    open = true
+    out.write_string("page \{i + 1} \{page.w}x\{page.h}\n")
+    let mut first_object = true
+    for o in page.objects {
+      if !first_object {
+        out.write_string("\n")
+      }
+      first_object = false
+      out.write_string(
+        "  \{xdw_kind_name(o.kind)} 0x\{xdw_hex(o.kind.to_int())} at \{o.x},\{o.y} size \{o.w}x\{o.h} rot \{o.rotation} ",
+      )
+      match o.text {
+        Some(t) => out.write_string(t)
+        None => ()
+      }
+    }
+  }
+  out.to_string()
+}
+
+
+///|
+#export_name("corpus_pages")
+pub fn corpus_pages(data : Bytes) -> String {
+  xdw_pages_summary(xdw_open_with(data, Limits::default())) catch { e => corpus_throw_string(e.to_string()) }
+}
+///|
+#export_name("corpus_convert")
+pub fn corpus_convert(data : Bytes) -> Bytes {
+  let result = xdw_convert(data) catch { e => return corpus_throw_bytes(e.to_string()) }
+  corpus_warning_state.val = result.warnings
+  result.bdf
+}
+///|
+extern "js" fn corpus_throw_string(message : String) -> String =
+  #| (message) => { throw new Error(message); }
+
+
+///|
+extern "js" fn corpus_throw_bytes(message : String) -> Bytes =
+  #| (message) => { throw new Error(message); }
+
+///|
+let corpus_warning_state : Ref[Array[String]] = Ref::new([])
+///|
+#export_name("corpus_warnings")
+pub fn corpus_warnings() -> String {
+  Json::array(corpus_warning_state.val.map(w => Json::string(w))).stringify()
+}
