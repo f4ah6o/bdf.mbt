@@ -1,0 +1,6 @@
+import {
+  "f4ah6o/bdf/image/svg",
+  "moonbitlang/core/encoding/utf8",
+}
+options("is-main": true)
+supported_targets = "+js+wasm-gc+native"

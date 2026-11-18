@@ -1,8 +1,8 @@
 # Barcode: linear subset
 
-This package currently implements **EAN-13 (JAN), EAN-8, UPC-A, Code 39, Code 93, Code 128, GS1-128,
+This package currently implements **EAN-13 (JAN), EAN-8, UPC-A, UPC-E, MSI, Code 39, Code 93, Code 128, GS1-128,
 ITF, ITF-14 and NW-7 (Codabar)**, as a slice of
-upstream `image/barcode`, plus the basic Code 93 alphabet shared with PDFMe. `encode` returns a linear symbol with `text`,
+upstream `image/barcode`, plus Code 93/basic/full-ASCII and the UPC-E/MSI APIs extending existing PDFMe formats. `encode` returns a linear symbol with `text`,
 `width`, `height`, `at`, and `rects` accessors. `path` and `object` create a
 scalable BDF drawing; the bounds include the quiet zone. Other symbologies
 are not implemented here. PDFMe shares the encoder for compatible Code 39,
@@ -105,3 +105,22 @@ Pinned BDF upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`
 [`Kinds`](https://github.com/shibukawa/bdf/blob/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/image/barcode/barcode.go)
 does not list Code 93. This addition extends the common encoder for an existing
 PDFMe format; it is not a port of an upstream Code 93 implementation.
+
+
+## UPC-E and MSI (no checksum)
+
+`upce` (also `UPC-E`) accepts exactly 6, 7 or 8 ASCII digits, without trimming:
+
+- 6 digits are the compressed body with implicit number system 0.
+- 7 digits are number system 0/1 plus the six-digit body; the expanded UPC-A check digit is computed.
+- 8 digits also supply the check digit, which must be correct.
+
+`text()` and MARK text contain the normalized 8-digit form. Number-system 1 uses the inverse parity of number-system 0. Every final-body-digit expansion branch is supported. Like the pinned BWIPP oracle, this implementation does not impose an additional canonical-compression restriction on representable bodies. Strict here means ASCII, length, number system and checksum validation, not a new canonicalization policy. Default quiet zones are 9 modules left and 7 right, following [GS1 quiet-zone guidance](https://gs1.se/en/guides/how-to-guides/size-guide/); negative quiet removes them and a positive value sets both sides, capped at 64. UPC-E's default path includes the same centered M PLUS digit outlines/layout policy as existing EAN/UPC-A. `no_text=true` emits bars only; both modes survive MARK roundtrip. This extends the existing drawing policy, not a claim that a separate upstream UPC-E visual layout was ported.
+
+`msi` encodes nonempty ASCII digits unchanged, with **no checksum**. It is not MSI Mod10/Mod11/Mod1010. The default quiet margin is 10 modules per side, with the same negative/positive overrides. It is bars-only; `no_text` is retained in MARK but does not add a new text layout. A nonempty MSI MARK `level` is rejected by `Mark::symbol`, rather than silently interpreting a requested checksum mode as no-checksum. MAX_TEXT remains 8192 bytes; maximum no-quiet MSI width is 98,311 modules.
+
+Independent bwip-js 4.7.0/BWIPP module rows, exact package/source fingerprints, license notices and regeneration scripts are in [compat/barcode/upce-msi](../../compat/barcode/upce-msi/README.md). There are 400 UPC-E rows covering NS0/1, all expansion branches/check digits, plus 18 MSI rows. BWIPP requires 7/8 UPC-E digits, so the six-digit shorthand uses an explicit NS0-prefix adapter. BWIPP's trailing-space UPC-E addon parser and empty-MSI framing behavior are intentionally not accepted by the shared API.
+
+The pinned BDF upstream `a5e4d7a6` has neither format in `image/barcode`; these are shared API extensions, not an upstream migration claim. PDFMe preserves its original inputs, errors, per-module rectangles and BDF bytes. It delegates only when **every** module agrees with the standard symbol, not merely the width. NS1 with valid check and MSI digits 0–7 have actual shared cases. Existing PDFMe bugs remain on fallback: UPC-E NS0 parity is inverted, supplied checks are not validated, and MSI digits 8/9 have an incorrect pattern. These outputs are preserved for compatibility, not endorsed as correct. Fixing legacy output requires a separate compatibility decision, as does the existing Code93 long-input K20 issue.
+
+At runtime commit `29eef1c5`, focused image/barcode + form/pdfme tests pass 502 cases on each JS/wasm-gc/native target. Full repository check/test/build succeeds on all three targets (tests 7686/7598/7596 respectively). Independent acceptance repeats focused tests and checks all 418 oracle rows and 15 pre-change PDFMe BDF hashes. Distribution/browser/release gates are not claimed here.

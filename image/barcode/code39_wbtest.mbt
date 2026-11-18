@@ -41,7 +41,7 @@ test "Code39 module pattern matches upstream vector" {
   assert_false(symbol.at(10, -1))
   assert_false(symbol.at(10, 1))
   assert_eq(kinds(), [
-    "ean13", "ean8", "upca", "code39", "code93", "code93-full-ascii", "code128",
+    "ean13", "ean8", "upca", "upce", "msi", "code39", "code93", "code93-full-ascii", "code128",
     "gs1-128", "itf", "itf14", "nw7",
   ])
   assert_eq(kind("Code_3 9"), "code39")

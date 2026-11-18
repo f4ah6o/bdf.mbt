@@ -1,0 +1,12 @@
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/render",
+  "f4ah6o/bdf/font/sfnt",
+  "f4ah6o/bdf/font/woff2",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/math",
+  "moonbitlang/core/compress/zlib" @png_zlib,
+}
+
+supported_targets = "+js+wasm-gc+native"

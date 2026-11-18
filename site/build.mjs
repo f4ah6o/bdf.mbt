@@ -53,7 +53,9 @@ await copyTree(join(site, "assets"), out);
 await copyTree(join(site, "samples"), join(out, "samples"));
 await copyTree(join(site, "previews"), join(out, "previews"));
 await copyTree(join(site, "licenses"), join(out, "licenses"));
-await copyTree(join(site, "benchmarks"), join(out, "benchmarks"));
+// Synthetic benchmark inputs are staged only by the benchmark harness.
+await mkdir(join(out, "benchmarks"), { recursive: true });
+await cp(join(site, "benchmarks"), join(out, "benchmarks"), { recursive: true, filter: source => source !== join(site, "benchmarks/fixtures") });
 await copyTree(join(root, "node_modules/minisearch/dist/es"), join(out, "minisearch"));
 await copyTree(join(site, "docs-src/images"), join(out, "docs/images"));
 

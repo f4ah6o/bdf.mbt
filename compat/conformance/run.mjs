@@ -1,0 +1,10 @@
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import * as bridge from '../../_build/js/debug/build/compat/conformance/conformance.js';
+import { writeReference } from './filesystem.mjs';
+const output = process.argv[2];
+if (!output) throw Error('usage: node compat/conformance/run.mjs NEW_OUTPUT_DIRECTORY');
+const report = writeReference(bridge, output);
+writeFileSync(resolve(output, 'observations.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+writeFileSync(resolve(output, 'demo.bdf'), bridge.demo_bytes(), { flag: 'wx' });
+console.log(JSON.stringify({ files: report.records.length, matches: report.matches, differences: report.differences }));

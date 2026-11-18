@@ -9,7 +9,10 @@
 // bdf.mbt の変換 Worker を回して測る。往復（BDF → PDF・Markdown・テキスト、PDF → BDF、
 // MiniSearch）は JS と wasm-gc の両方で測る。
 import { createReadStream } from "node:fs";
-import { stat, writeFile, readFile } from "node:fs/promises";
+import { stat, writeFile, readFile, rename, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { snapshotInputs, stageProcessInputs, verifyBrowserHashes } from "./benchmark-inputs.mjs";
+import { measureProcesses } from "./benchmark-process.mjs";
 import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import os from "node:os";
@@ -17,15 +20,21 @@ import { chromium } from "playwright";
 
 const site = resolve(import.meta.dirname);
 const root = resolve(site, "..");
-const built = resolve(root, "_build/pages");
+const built = resolve(process.env.BDF_BENCH_BUILT ?? resolve(root, "_build/pages"));
 const output = resolve(site, "benchmarks/bdfmbt.json");
 const iterations = 7;
 const warmup = 2;
 const check = process.argv.includes("--check");
+const upstream = JSON.parse(await readFile(resolve(site, "benchmarks/upstream.json"), "utf8"));
+// --check and normal runs both use memory-backed responses, never the built
+// site's possibly stale samples. Check mode creates no staged files.
+const inputs = await snapshotInputs({ samplesDir: resolve(site, "samples"), upstream, includeSynthetic: !check });
+const contract = await readFile(resolve(site, "benchmark-contract.mjs"));
 
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".wasm": "application/wasm",
@@ -45,6 +54,12 @@ const server = createServer(async (request, response) => {
   }
   let path = decodeURIComponent(url.pathname.slice("/bdf.mbt/".length));
   if (path === "" || path.endsWith("/")) path += "index.html";
+  if (path === "benchmark-contract.mjs") { response.writeHead(200, {"Content-Type": types[".mjs"]}).end(contract); return; }
+  if (path.startsWith("benchmark-inputs/")) {
+    const input = inputs.get(path.slice("benchmark-inputs/".length));
+    if (!input) { response.writeHead(404).end(); return; }
+    response.writeHead(200, {"Content-Type":"application/octet-stream", "Content-Length":input.bytes.length}).end(input.bytes); return;
+  }
   const file = resolve(built, path);
   if (!file.startsWith(built + "/")) {
     response.writeHead(403).end();
@@ -64,14 +79,15 @@ await new Promise((done, fail) => {
 });
 const base = "http://127.0.0.1:" + server.address().port + "/bdf.mbt/";
 
-const browser = await chromium.launch({ headless: true, ...(process.env.BDF_CHROMIUM ? { executablePath: process.env.BDF_CHROMIUM } : {}) });
+let browser;
 try {
+  browser = await chromium.launch({ headless: true, ...(process.env.BDF_CHROMIUM ? { executablePath: process.env.BDF_CHROMIUM } : {}) });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(600000);
   await page.goto(base + "index.html", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#demo canvas", { timeout: 120000 });
 
-  const data = await page.evaluate(async ({ iterations, warmup }) => {
+  const data = await page.evaluate(async ({ iterations, warmup, check }) => {
     const median = (values) => {
       const sorted = [...values].sort((a, b) => a - b);
       return sorted[Math.floor(sorted.length / 2)];
@@ -84,7 +100,7 @@ try {
       }
       return btoa(text);
     };
-    const fetchBytes = async (path) => new Uint8Array(await (await fetch(path)).arrayBuffer());
+    const fetchBytes = async (path) => { const response = await fetch(path); if (!response.ok) throw Error(`HTTP ${response.status}: ${path}`); return new Uint8Array(await response.arrayBuffer()); };
     const measureSync = (fn) => {
       for (let index = 0; index < warmup; index += 1) fn();
       const times = [];
@@ -168,21 +184,32 @@ try {
       for (const query of queries) searchIndex.search(query, { prefix: true, fuzzy: 0.2 });
     });
 
-    // --- Office 文書の変換（変換 Worker） ---
+    // Validate each output after the timer stops. Rejected or incomplete outputs
+    // never contribute to a median, even if the converter returned successfully.
+    const { expectations, verifyReadback, nonemptyBytes, wasmBytes, collectSamples } = await import("./benchmark-contract.mjs");
     const { bdf_create_native_converter } = await import("./browser.js");
     const converter = bdf_create_native_converter(new URL("./native_converter_worker.js", location.href).href);
     await converter.ready;
-    const office = [];
-    for (const name of ["basic.docx", "basic.pptx", "basic.xlsx"]) {
-      const bytes = await fetchBytes("./samples/" + name);
-      let pages = 0;
-      let size = 0;
-      const ms = await measureAsync(async () => {
-        const result = await converter.convert(bytes, { name });
-        size = result.bdf.length;
-        if (!pages) pages = result.summary ? Number(/(\d+)\s*page/.exec(result.summary)?.[1] ?? 0) : 0;
-      });
-      office.push({ input: name, js: { ms }, wasm: null, bytes: size, pages });
+    const office = [], failures = [];
+    for (const name of Object.keys(expectations)) {
+      // --check retains the original small-input smoke scope.
+      if (check && !name.startsWith("basic.")) continue;
+      const bytes = await fetchBytes("./benchmark-inputs/" + name);
+      const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(byte => byte.toString(16).padStart(2, "0")).join("");
+      const input64 = bytesToBase64(bytes);
+      const row = { input: name, sha256: hash, js: null, wasm: null };
+      for (const kind of (check ? ["js"] : ["js", "wasm"])) {
+        const samples = await collectSamples({ warmup, iterations,
+          convert: async () => kind === "js"
+            ? nonemptyBytes((await converter.convert(bytes, { name })).bdf)
+            : wasmBytes(wasm.convertAny(input64, name)),
+          verify: output => verifyReadback(JSON.parse(js.bdf_wasm_search_text(bytesToBase64(output))), expectations[name]),
+        });
+        failures.push(...samples.failures.map(f => ({ input: name, workflow: kind, ...f })));
+        if (samples.value !== null) row[kind] = { ms: samples.value };
+        else failures.push({ input: name, workflow: kind, error: 'fewer than three valid samples' });
+      }
+      office.push(row);
     }
     converter.terminate();
 
@@ -198,6 +225,7 @@ try {
         deviceMemory: navigator.deviceMemory ?? null,
       },
       office,
+      failures,
       times: { jsPdf, wasmPdf, jsMarkdown, wasmMarkdown, jsText, wasmText, jsPdfToBdf, wasmPdfToBdf, indexMs, searchMs: searchTotal / queries.length },
       sizes: {
         bdfBytes: bdfBytes.length,
@@ -214,8 +242,9 @@ try {
         records: records.length,
       },
     };
-  }, { iterations, warmup });
+  }, { iterations, warmup, check });
 
+  verifyBrowserHashes(data.office, inputs);
   const round = (value) => Math.round(value * 100) / 100;
   const formatBytes = (value) => (value >= 1024 * 1024 ? (value / 1024 / 1024).toFixed(1) + "MB" : Math.round(value / 1024) + "KB");
   const payload = {
@@ -233,20 +262,16 @@ try {
     methodology: {
       inputBdf: "demo.bdf",
       inputPdf: "demo.pdf",
-      officeInputs: ["basic.docx", "basic.pptx", "basic.xlsx"],
+      officeInputs: ["basic.docx", "basic.pptx", "basic.xlsx", "many-slides.pptx", "many-sheets.xlsx"],
       iterations,
       warmup,
       statistic: "median",
       miniSearchQueries: 10,
-      note: "bdf.mbt（MoonBit）をブラウザのタブの中で測った。Office 文書は変換 Worker（JS）で、BDF→PDF・Markdown・テキストと PDF→BDF は JS と wasm-gc の両方で測った。サムネイルは canvas で描くため含まない。",
+      outputVerification: "fixture-readback-v3",
+      note: "Office 文書は Chromium タブ内の JS Worker と wasm-gc で変換のみを測定。BDF 読み戻し検証は計測区間外。合成入力は上流の同名ファイルとは別物。サムネイルは含まない。",
     },
-    office: data.office.map((row) => ({
-      input: row.input,
-      js: { ms: round(row.js.ms) },
-      wasm: null,
-      bytes: row.bytes,
-      pages: row.pages || null,
-    })),
+    office: data.office.map((row) => ({ ...row, js: row.js ? { ms: round(row.js.ms) } : null, wasm: row.wasm ? { ms: round(row.wasm.ms) } : null })),
+    failures: data.failures,
     roundtrip: [
       { id: "bdf-pdf", label: "BDF → PDF", js: round(data.times.jsPdf), wasm: round(data.times.wasmPdf), detail: data.details.pdfPages + "ページ / " + formatBytes(data.sizes.pdfBytes) },
       { id: "bdf-markdown", label: "BDF → Markdown", js: round(data.times.jsMarkdown), wasm: round(data.times.wasmMarkdown), detail: data.sizes.markdownChars.toLocaleString("ja-JP") + "文字" },
@@ -260,39 +285,48 @@ try {
   };
 
   if (check) {
-    let previous = null;
-    try {
-      previous = JSON.parse(await readFile(output, "utf8"));
-    } catch {
-      console.log("no previous benchmark to compare; run without --check");
-      process.exit(0);
-    }
-    // 記録と違う CPU（CI のランナーなど）では、同じ 3 倍の枠で比べても意味が
-    // ない。数値の比較は飛ばして、測定が壊れていないことだけ確かめる。
-    if ((previous.environment?.cpu ?? "unknown") !== (payload.environment.cpu ?? "unknown")) {
-      console.log("benchmark ok (recorded on " + (previous.environment?.cpu ?? "unknown CPU") + "; this machine differs, so only the shape was checked)");
-      process.exit(0);
-    }
-    const before = new Map((previous.roundtrip ?? []).map((row) => [row.id, row]));
-    let failed = 0;
-    for (const row of payload.roundtrip) {
-      const old = before.get(row.id);
-      if (!old || old.js == null || row.js == null) continue;
-      const ratio = row.js / old.js;
-      if (ratio > 3) {
-        failed += 1;
-        console.log("slower: " + row.label + " " + old.js + " ms → " + row.js + " ms");
+    if (payload.failures.length || payload.office.some(row => !row.js)) {
+      console.error("benchmark conversion verification failed", payload.failures);
+      process.exitCode = 1;
+    } else {
+      let previous = null;
+      try { previous = JSON.parse(await readFile(output, "utf8")); } catch { /* previous data is optional */ }
+      if (!previous) console.log("no previous benchmark to compare; run without --check");
+      else if ((previous.environment?.cpu ?? "unknown") !== (payload.environment.cpu ?? "unknown")) {
+        console.log("benchmark ok (recorded on " + (previous.environment?.cpu ?? "unknown CPU") + "; this machine differs, so only the shape was checked)");
+      } else {
+        const before = new Map((previous.roundtrip ?? []).map(row => [row.id, row]));
+        let failed = 0;
+        for (const row of payload.roundtrip) {
+          const old = before.get(row.id);
+          if (old?.js != null && row.js != null && row.js / old.js > 3) {
+            failed++;
+            console.log("slower: " + row.label + " " + old.js + " ms → " + row.js + " ms");
+          }
+        }
+        console.log(failed ? failed + " regression(s)" : "benchmark ok (within 3x of the recorded run)");
+        process.exitCode = failed ? 1 : 0;
       }
     }
-    console.log(failed ? failed + " regression(s)" : "benchmark ok (within 3x of the recorded run)");
-    process.exit(failed ? 1 : 0);
-  }
-
-  await writeFile(output, JSON.stringify(payload, null, 2) + "\n");
-  console.log("Office: " + payload.office.map((row) => row.input + " " + row.js.ms + " ms").join(", "));
+  } else {
+  const sourceFlag = process.argv.indexOf("--upstream-src");
+  const source = sourceFlag >= 0 ? resolve(process.argv[sourceFlag + 1] ?? "") : resolve(root, ".upstream");
+  const { bdf_wasm_search_text } = await import(resolve(built, "export.js"));
+  const staged = await stageProcessInputs(inputs);
+  let processData;
+  try { processData = await measureProcesses({ root, upstreamSrc: existsSync(source) ? source : undefined, searchText: bdf_wasm_search_text, inputs: staged.paths }); }
+  finally { await staged.close(); }
+  for (const processRow of processData.office) Object.assign(payload.office.find(row => row.input === processRow.input), { process: processRow.process, sha256: processRow.sha256 });
+  payload.process = { measuredAt: processData.measuredAt, environment: processData.environment, methodology: processData.methodology };
+  payload.failures.push(...processData.failures);
+  const temporaryOutput = output + "." + process.pid + ".tmp";
+  try { await writeFile(temporaryOutput, JSON.stringify(payload, null, 2) + "\n"); await rename(temporaryOutput, output); }
+  finally { await rm(temporaryOutput, { force: true }); }
+  console.log("Office: " + payload.office.map((row) => row.input + " " + (row.js?.ms ?? "failed") + " ms").join(", "));
   console.log("Round trip: " + payload.roundtrip.map((row) => row.label + " JS " + row.js + " ms" + (row.wasm == null ? "" : " / wasm-gc " + row.wasm + " ms")).join("; "));
   console.log("Wrote " + output);
+  }
 } finally {
-  await browser.close();
+  if (browser) await browser.close();
   await new Promise((done) => server.close(done));
 }

@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { PAGES } from "./nav.mjs";
 
-const root = resolve(import.meta.dirname, "../_build/pages");
+const root = resolve(process.env.BDF_SITE_ROOT ?? resolve(import.meta.dirname, "../_build/pages"));
 const problems = [];
 
 async function* walk(dir) {

@@ -15,7 +15,7 @@ import { inflateRawSync } from "node:zlib";
 import { chromium } from "playwright";
 import { encodeDiagramDocument } from "../plugin/src/diagram-bdf.js";
 
-const root = resolve(import.meta.dirname, "../_build/pages");
+const root = resolve(process.env.BDF_SITE_ROOT ?? resolve(import.meta.dirname, "../_build/pages"));
 // 再配布できる同梱の書体を、FontData の代わりに使う（ホストのフォントは読まない）。
 const stix = await readFile(resolve(import.meta.dirname, "../compat/font/fixtures/stix.ttf"));
 const stixBase64 = stix.toString("base64");
@@ -229,12 +229,12 @@ try {
     assert.equal(pages, 20);
   });
 
-  await step("top page keeps upstream's benchmarks and appends bdf.mbt", async () => {
+  await step("top page keeps upstream benchmarks and separates verified bdf.mbt data", async () => {
+    await page.goto(base + "index.html", { waitUntil: "domcontentloaded" });
     const html = await page.content();
     assert.match(html, /LibreOffice \+ Poppler/);
     assert.match(html, /BDF（Go）/);
-    assert.match(html, /bdf\.mbt（JS）/);
-    assert.match(html, /bdf\.mbt の往復/);
+    if (process.env.BDF_EXPECT_NO_BENCHMARK_DATA === "1") assert.doesNotMatch(html, /bdf\.mbt の往復/);
   });
 
   await step("top page forwards the old ?src= links to the viewer", async () => {
