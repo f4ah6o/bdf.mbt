@@ -104,7 +104,7 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
       } else {
         raw_previous
       }
-      out.write_string(if html_boundaries[index] && !has_backtick {
+      out.write_string(if html_boundaries[index] && !has_backtick && previous.has_suffix("  ") {
         " "
       } else if !has_backtick && previous.has_suffix("  ") {
         "  \n"

@@ -29,3 +29,12 @@ test "literal angle openers do not suppress explicit breaks" {
   let doc = @core.open_single(convert(b"- [x]\\\n  B").bdf)
   assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "• [x]B")
 }
+
+///|
+test "tag-like text cannot consume explicit backslash boundary" {
+  let source = "Use <tag\\\nB > C"
+  let joined = md_join_paragraph_lines(source.split("\n").map(x => x.to_owned()).to_array())
+  assert_eq(joined, source)
+  let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
+  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "Use <tagB > C")
+}
