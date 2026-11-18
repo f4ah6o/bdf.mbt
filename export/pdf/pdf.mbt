@@ -80,14 +80,9 @@ fn pdf_string(text : String) -> String {
   let out = StringBuilder()
   out.write_string("<FEFF")
   for ch in text {
-    let code = ch.to_int()
-    let value = if code > 0xffff { 0xfffd } else { code }
-    let high = (value >> 8) & 0xff
-    let low = value & 0xff
-    out.write_char(hex_digit((high >> 4) & 0xf))
-    out.write_char(hex_digit(high & 0xf))
-    out.write_char(hex_digit((low >> 4) & 0xf))
-    out.write_char(hex_digit(low & 0xf))
+    // Share the existing UTF-16BE code-unit encoder used by ToUnicode maps.
+    // Keep the historical BOM/hex representation for ASCII and BMP strings.
+    out.write_string(unicode_hex(ch.to_int()))
   }
   out.write_string(">")
   out.to_string()
