@@ -1,6 +1,6 @@
 # encoding/htmlro の移植: HTML トークナイザー・ツリーパーサー
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-17
@@ -32,10 +32,10 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 
 ## 受け入れ条件
 
-- [ ] `encoding/htmlro` パッケージが存在する
-- [ ] 上流 fixture のトークン・属性値・ツリー構造を照合する
-- [ ] `convert/html` の既存契約を維持した統合と回帰検証を行う
-- [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
+- [x] `encoding/htmlro` パッケージが存在する
+- [x] 上流 fixture のトークン・属性値・ツリー構造を照合する
+- [x] `convert/html` の既存契約を維持した統合と回帰検証を行う
+- [x] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
 ## テスト計画
 
@@ -103,3 +103,27 @@ CSS レイアウト、Readability による本文選定、既定の全文変換�
 - Go stringの不正UTF-8保持とMoonBit Stringの境界を明記し、tree APIではInvalidUtf8を返す。Reader/ValueのBytes lossless契約は維持。Unicode lower/simple-foldとGo byte lex比較を固定データで再現する。
 - upstream html5lib/Go fixture全体と追加境界を独立Go oracleで比較。既知の6 parse blacklistを明示し、不正UTF-8契約差も別分類してGo結果を保存。stream I/O・converter統合・任意入力の完全parityは主張せず、本issueはopen維持。
 - Go oracleは2,841ケース、既知skip 6、不正UTF-8別契約90を明示。生成Moon tests 2,835と既存tokenizer/Value/converter/APIを含めscoped 3target各3,405/3,405成功。Nodeは公開interfaceでopaque型となり、外部からattrsへ触るnegative compile検証も意図通り拒否された。独立レビュー指摘を受け短token多数時の二次String copyを上流同様byte bufferへ修正し、20,000短token回帰を追加。固定コード `3ef9eaac30a1054b49710708499de6f4db575648` の全repo check/test/buildは3target成功（js 7,093/7,093、wasm-gc 7,008/7,008、native 7,006/7,006）。独立レビューも修正HEADを対象とする。
+
+
+## 2026-11-17: 完了判定の整理
+
+PR #85、#86、#87 は main に統合済み。最終確認 main は
+`f91711e3945883135fe357aab9e42794f1e09180`。上記の各時点の「open維持」は
+当時の進捗記録であり、本節の完了判定が最新状態となる。
+
+- 独立した `encoding/htmlro` パッケージを提供する。
+- 固定上流の Value 203 ケース、Reader 529 ケース、tree oracle 2,841 ケースを
+  照合した。既知 skip 6 と不正 UTF-8 の別契約 90 を隠さず記録している。
+- `convert/html` は `@htmlro.unescape_string` を利用する。共有参照復号の統合と、
+  変更前から採取した BDF 7 hash・既存変換回帰によって既存契約を確認した。
+- 統合済みコードを含む全 repository の check/test/build は JS 7,194、
+  wasm-gc 7,109、native 7,107 テストすべて成功。最終 main の tree は
+  この検証済み PNG HEAD と完全一致し、独立レビューで証跡も再確認した。
+
+受け入れ条件の「統合」は上記の共有復号と回帰で満たす。既存 converter の
+独自タグ走査・属性解析・ブロック構築を Reader/Node へ全面置換したわけではない。
+上流全 tree fixture を converter へ通したという主張でもない。
+stream I/O、任意入力の完全 parity、converter の全面置換は、この完了判定に
+新しい必須条件として追加しない。必要になれば既存出力への影響と受け入れ条件を
+定めた別課題で扱う。既知の API 制限は `encoding/htmlro/README.md`、
+`TOKENIZER.md`、`TREE.md` に引き続き記録する。

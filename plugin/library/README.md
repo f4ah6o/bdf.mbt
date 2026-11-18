@@ -153,8 +153,14 @@ client.terminate();
 
 Use an `ArrayBuffer` containing exactly the BDF bytes. Merged cells are
 expanded and hidden rows and columns omitted. Results and ranges are bounded;
-invalid or oversized requests reject. A current limitation is that embedded
-line breaks and tabs in some converted CSV cells become spaces when copied.
+invalid or oversized requests reject. Newly converted CSV and XLSX sheet cells
+retain their complete display values, including embedded line breaks and tabs,
+independently of visual wrapping and truncation. XLSX values are formatted display
+text, not raw values or formulas; hidden values remain hidden. Older BDF files
+without cell-value extensions retain the drawing-derived fallback and cannot
+recover lost separators. Values are limited to 1 MiB UTF-8 per cell and 64 MiB
+per text-extraction budget (including repeated tiles); exceeding limits rejects.
+Contradictory complete values for the same coordinate use the first tile value.
 The generated browser declarations currently type the renderer client and
 selection result as `any`; consumers should validate results at their boundary.
 

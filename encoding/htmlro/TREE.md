@@ -77,8 +77,11 @@ Expected trees come from Go execution, not this implementation. Tests compare
 node data, namespace, ordered children, sorted attribute dumps, doctypes and
 template structure, and verify parent/sibling/identity invariants. Additional
 public API tests verify copied arrays, persistent context ancestry and opaque
-node state. Known skips, UTF-8 policy differences, and excluded streaming/
-converter integration mean the parent issue remains open.
+node state. Known skips, UTF-8 policy differences, and excluded streaming I/O
+and full Reader/Node converter integration remain documented limitations.
+The [parent issue](../../issues/done/20261109-encoding-htmlro.md) is complete
+under its recorded acceptance criteria; see its closure rationale for the
+distinction between shared-decoder integration and full converter replacement.
 
 Source attribution: [Go Authors BSD](LICENSE),
 [Shibukawa BDF MIT](../../licenses/Shibukawa-bdf.txt), and the
