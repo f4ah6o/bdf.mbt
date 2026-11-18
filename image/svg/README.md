@@ -23,7 +23,12 @@ indexes the first nonempty ID. It preserves text and CDATA nodes under `text`,
 `tspan`, `textPath`, and `a`; style text is not retained or applied. Namespace
 URIs on the root are not restricted, matching upstream's local-name check.
 
-The hard input limit is 8 MiB. Depth and node defaults and hard caps are 256
+The hard input limit is 8 MiB. Inputs with more than 1,024 `=` bytes are
+rejected before XML parsing to bound the dependency's quadratic attribute
+checks. Inputs with more than 4,096 `&` bytes are rejected before XML parsing
+to bound pending entity-reference events. These conservative counts include
+text, comments, and attribute values, so otherwise valid documents can be
+rejected. Depth and node defaults and hard caps are 256
 and 1,048,576; positive options may lower them. Exceeding either stops parsing
 with a warning, including when a text node would exceed the node limit. This
 text-limit behavior differs from upstream, which skips that text and continues.

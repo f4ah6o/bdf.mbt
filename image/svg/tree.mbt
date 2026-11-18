@@ -7,6 +7,15 @@
 pub const MAX_SVG_INPUT_BYTES : Int32 = 8_388_608
 
 ///|
+/// Conservative limit on '=' bytes anywhere in input. Applied before XML
+/// parsing to bound the dependency's quadratic duplicate-attribute checks.
+pub const MAX_SVG_EQUALS : Int32 = 1024
+
+///|
+/// Conservative limit on '&' bytes, bounding XML reader pending events.
+pub const MAX_SVG_REFERENCES : Int32 = 4096
+
+///|
 /// An SVG element or text node, represented by indices in SvgTree.nodes.
 /// Text nodes use the name "#text"; their attributes and children are empty.
 pub(all) struct SvgNode {
@@ -75,6 +84,21 @@ pub fn parse_tree(
 ) -> SvgTree raise SvgTreeError {
   if data.length() > MAX_SVG_INPUT_BYTES {
     raise SvgTreeInvalid("svg: input exceeds byte limit")
+  }
+  let mut equals = 0
+  let mut references = 0
+  for byte in data {
+    if byte == b'=' {
+      equals += 1
+      if equals > MAX_SVG_EQUALS {
+        raise SvgTreeInvalid("svg: input exceeds equals-sign limit")
+      }
+    } else if byte == b'&' {
+      references += 1
+      if references > MAX_SVG_REFERENCES {
+        raise SvgTreeInvalid("svg: input exceeds reference limit")
+      }
+    }
   }
   let content = @utf8.decode(data[:], ignore_bom=true) catch {
     _ => raise SvgTreeInvalid("svg: input is not UTF-8")

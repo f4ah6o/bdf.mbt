@@ -98,3 +98,51 @@ test "SVG tree stops on malformed suffix with warning" {
   assert_eq(doc.nodes.length(), 2)
   assert_eq(doc.warnings.length(), 1)
 }
+
+///|
+test "SVG tree bounds attribute scan before XML parsing" {
+  let many = String::from_array(Array::make(MAX_SVG_EQUALS + 1, '='))
+  let allowed = String::from_array(Array::make(MAX_SVG_EQUALS, '='))
+  assert_true(
+    try {
+      ignore(parse_tree(@utf8.encode("<svg><text>" + many + "</text></svg>")))
+      false
+    } catch {
+      _ => true
+    },
+  )
+  let tree = parse_tree(@utf8.encode("<svg><text>" + allowed + "</text></svg>"))
+  assert_eq(tree.nodes[2].text, allowed)
+  let tags = StringBuilder()
+  tags.write_string("<svg ")
+  for i in 0..<=MAX_SVG_EQUALS {
+    tags.write_string("a" + i.to_string() + "=\"\" ")
+  }
+  tags.write_string("/>")
+  assert_true(
+    try {
+      ignore(parse_tree(@utf8.encode(tags.to_string()), max_nodes=1))
+      false
+    } catch {
+      _ => true
+    },
+  )
+}
+
+///|
+test "SVG tree bounds entity reference events before XML parsing" {
+  let input = StringBuilder()
+  input.write_string("<svg><text>")
+  for _ in 0..<=MAX_SVG_REFERENCES {
+    input.write_string("&amp;")
+  }
+  input.write_string("</text></svg>")
+  assert_true(
+    try {
+      ignore(parse_tree(@utf8.encode(input.to_string()), max_nodes=1))
+      false
+    } catch {
+      _ => true
+    },
+  )
+}

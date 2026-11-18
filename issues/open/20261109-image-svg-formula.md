@@ -72,6 +72,8 @@ encoding、壊れた文書の回復、および `image/formula` は未実装。�
 
 UTF-8・整形式 XML を基本とする bounded tree、namespace local name と属性、
 最初の ID、対象要素の text / CDATA、入力・深さ・ノード上限と警告を追加。
+XML parser の二次時間属性検査と entity event の蓄積を抑えるため、
+入力中の `=` と `&` も事前に上限を設ける。
 DOCTYPE を parser に渡す前に拒否し、外部 entity と network fetch は行わない。
 不正 XML・text 上限・encoding・HTML 回復は上流と異なる限定仕様として
 `image/svg/README.md` に記録する。stylesheet selector/cascade、描画、formula、
