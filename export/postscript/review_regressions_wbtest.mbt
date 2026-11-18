@@ -1,22 +1,19 @@
 ///|
-test "PS review opaque group keeps transformed temporary-surface bounds" {
+test "PS review opaque group preserves fixed Go unclipped bounds" {
   let b = @core.ObjectBuilder::new()
   b.fill_color(0xff0000ffU)
   b.group_begin(1, 0, 10, 10, 20, 20)
   b.fill_rect(0, 0, 80, 60)
   b.group_end()
   let ps = @utf8.decode(write_bytes(ps_test_doc(b)).bytes)
-  assert_true(ps.contains("10 50 20 20 re W n setmatrix"))
-  // Shear/rotation require transformed AABB, not a local-rectangle clip.
-  assert_true(
-    ps_group_clip((1, 1, -1, 1, 0, 0), 0, 0, 10, 20).contains(
-      "-20 0 30 30 re W n setmatrix",
-    ),
-  )
+  // Fixed Go preserves the group state scope but does not clip opaque bounds.
+  assert_true(ps.contains("q [] 0 d 0 J 0 j 10 M"))
+  assert_false(ps.contains("10 10 20 20 re W"))
+  assert_true(ps.contains("0 0 80 60 re"))
 }
 
 ///|
-test "PS review negative image extents preserve asymmetric pixel order" {
+test "PS review negative image extents preserve fixed Go signed transforms" {
   let image : PsImage = {
     width: 2,
     height: 1,
@@ -25,10 +22,16 @@ test "PS review negative image extents preserve asymmetric pixel order" {
     jpeg: false,
     transform: None,
   }
-  let normal = image.draw(0, 0, 2, 1, 10, 20, 40, 10, false)
-  assert_eq(image.draw(0, 0, 2, 1, 50, 20, -40, 10, false), normal)
-  assert_eq(image.draw(2, 0, -2, 1, 10, 20, 40, 10, false), normal)
-  assert_eq(image.draw(0, 1, 2, -1, 10, 30, 40, -10, false), normal)
+  // These signed crop/transform commands match the pinned Go exporter.
+  assert_true(image.draw(0, 0, 2, 1, 50, 20, -40, 10, false).contains(
+    "50 20 -40 10 re W n\n-40 0 0 10 50 20 cm",
+  ))
+  assert_true(image.draw(2, 0, -2, 1, 10, 20, 40, 10, false).contains(
+    "10 20 40 10 re W n\n-40 0 0 10 50 20 cm",
+  ))
+  assert_true(image.draw(0, 1, 2, -1, 10, 30, 40, -10, false).contains(
+    "10 30 40 -10 re W n\n40 0 0 10 10 20 cm",
+  ))
 }
 
 ///|

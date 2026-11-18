@@ -114,14 +114,12 @@ Type3 definitions exceeding `max_output_bytes` raise the same public
 
 ### Review corrections and deliberate upstream differences
 
-Opaque groups now clip to the transformed group rectangle's axis-aligned bounds
-in vector page space. The fixed Go opaque-group path does not apply that clip;
-the bounded temporary-surface interpretation follows BDF/Canvas instead. Pixel
-rounding of an actual browser offscreen surface is not emulated at every DPI.
-Negative source and destination image extents are independently normalized,
-matching Canvas growth without mirroring. Fixed Go retains signed matrices for
-those cases, so their outputs intentionally differ. Positive-extent fixtures
-remain on the exact-oracle comparison path.
+Opaque groups preserve the pinned Go exporter's unclipped behavior: the group
+rectangle does not constrain opaque drawing. Negative source/destination image
+extents also retain Go's signed crop and transform behavior, which can mirror
+pixels. These are known limits relative to Canvas temporary-group surfaces and
+negative-extent normalization, not newly corrected rendering behavior.
+Regression tests explicitly preserve this upstream compatibility contract.
 
 Omitted-only text does not increment the reported written-font count. Grayscale
 comparison is reproducible with the `--gray` flag on both published runners.
