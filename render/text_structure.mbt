@@ -602,3 +602,14 @@ fn TextCollector::grow_path(
     }
   }
 }
+
+///|
+fn TextCollector::cell_value(self : TextCollector, value : String) -> Unit {
+  if self.reserved is Some(n) && n.kind == "cell" {
+    self.reserved = Some({ ..n, data: Some(value), })
+    ignore(self.leaf_node())
+  } else if self.top_kind() == "cell" {
+    let index = self.top()
+    self.nodes[index] = { ..self.nodes[index], data: Some(value), }
+  }
+}

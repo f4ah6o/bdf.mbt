@@ -16,6 +16,7 @@ struct PdfGState {
   mut font_index : Int32
   mut font_size : Double
   mut align : Int32
+  mut spacing : Double
 }
 
 ///|
@@ -36,6 +37,7 @@ fn PdfGState::new() -> PdfGState {
     font_index: -1,
     font_size: 12.0,
     align: 0,
+    spacing: 0.0,
   }
 }
 
@@ -565,6 +567,67 @@ fn stroke_path(
 }
 
 ///|
+// Keep malformed or impractically large tracking from invalidating a content
+// stream. PDF numbers cannot use exponent notation, even for finite values.
+fn tracking_operand(value : Double) -> String {
+  if !pdf_finite([value]) || value.abs() > 1000000.0 {
+    return "0"
+  }
+  let raw = num(value)
+  if !raw.contains("e") && !raw.contains("E") {
+    return raw
+  }
+  let digits : Array[Char] = []
+  let mut negative = false
+  let mut dot = false
+  let mut point = 0
+  let mut exponent = 0
+  let mut in_exponent = false
+  let mut exponent_negative = false
+  for ch in raw {
+    if ch == 'e' || ch == 'E' {
+      in_exponent = true
+    } else if in_exponent {
+      if ch == '-' {
+        exponent_negative = true
+      } else if ch != '+' {
+        exponent = exponent * 10 + ch.to_int() - 48
+      }
+    } else if ch == '-' {
+      negative = true
+    } else if ch == '.' {
+      dot = true
+    } else {
+      digits.push(ch)
+      if !dot {
+        point += 1
+      }
+    }
+  }
+  point += if exponent_negative { -exponent } else { exponent }
+  let out = StringBuilder()
+  if negative {
+    out.write_char('-')
+  }
+  if point <= 0 {
+    out.write_string("0.")
+    for _ in 0..<-point {
+      out.write_char('0')
+    }
+  }
+  for i in 0..<digits.length() {
+    if i == point && point > 0 {
+      out.write_char('.')
+    }
+    out.write_char(digits[i])
+  }
+  for _ in digits.length()..<point {
+    out.write_char('0')
+  }
+  out.to_string()
+}
+
+///|
 fn draw_text_command(
   state : ContentState,
   resources : @core.ObjectResources,
@@ -636,12 +699,26 @@ fn draw_text_command(
   if state.grid_text && index >= 0 && advance > 0.0 {
     draw_grid_run(state, name, index, text, aligned_x, y, advance, stroke)
   } else {
+    // Tc is persistent PDF text state. Scope nonzero tracking so that a
+    // following untracked run or fixed-cell form cannot inherit it. Preserve
+    // the byte stream for the common zero-spacing case.
+    let spacing = tracking_operand(state.gs.spacing)
+    let tracked = !state.grid_text && spacing != "0"
+    if tracked {
+      state.op("q")
+    }
     state.op("BT")
+    if tracked {
+      state.op(spacing + " Tc")
+    }
     state.op(if stroke { "1 Tr" } else { "0 Tr" })
     state.op("/" + name + " " + num(state.gs.font_size) + " Tf")
     state.op("1 0 0 -1 " + num(aligned_x) + " " + num(y) + " Tm")
     state.op(encoded + " Tj")
     state.op("ET")
+    if tracked {
+      state.op("Q")
+    }
   }
   let suffix = state.alpha_suffix()
   if suffix != "" {
@@ -911,7 +988,10 @@ fn write_object(
         state.gs.font_index = index
         state.gs.font_size = size
       }
-      @render.TextStyle(align, _, _, _) => state.gs.align = align
+      @render.TextStyle(align, _, _, spacing) => {
+        state.gs.align = align
+        state.gs.spacing = spacing
+      }
       @render.FillRect(x, y, w, h) => fill_rect(state, resources, x, y, w, h)
       @render.StrokeRect(x, y, w, h) => {
         let path = num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n"

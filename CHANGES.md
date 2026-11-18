@@ -4,6 +4,9 @@
 
 ### Added
 
+- Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
+  basic Code 93 and PDFMe compatibility behavior are unchanged.
+
 - PDF export decodes bounded noninterlaced 8-bit RGB, Gray, RGBA, GrayAlpha
   and indexed PNG parts, preserving straight alpha with PDF soft masks.
   Unsupported image variants and color metadata emit explicit warnings.
@@ -38,13 +41,30 @@
 
 ### Fixed
 
+- Markdown source-only line breaks between East Asian characters no longer add
+  unwanted spaces, including across emphasis and links. Explicit whitespace,
+  and hard-break nodes retain their existing handling. Inline code with trailing
+  whitespace before a source newline now keeps a separating space; other
+  code-span newline normalization gaps remain.
+
+- Metafile conversion corrects stock pen null/cosmetic flags and renders
+  supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,
+  without spurious outlines. Unsupported bitmap-less operations warn.
+
+- DOCX page-view CJK-containing text-only justification and distributed alignment use
+  letter spacing instead of stretching glyph runs, including single/final
+  distributed lines. Positional gaps after Latin words do not widen the word.
+  Shared Canvas advance correction remains unchanged. Vertical sections, scaled/source-spaced/shadowed text, object/field
+  lines, complex character clusters and scroll-view justification retain their
+  existing behavior. PDF export now honors tracking for ordinary text, with
+  reset/save-restore isolation; fixed-cell form layout is unchanged.
+
 - DXF TEXT resolves STYLE font families and cap-height-based size/anchors locally,
   without changing shared font metrics. Model backgrounds and ACI palettes now
   follow the fixed reference; POINT uses PDMODE/PDSIZE strokes, including isolated
   point fitting. Unknown font names retain their explicit decoration flags.
   Full MTEXT formatting, SHX outlines and general CAD fidelity remain separate.
   See [DXF appearance](issues/done/20261118-dxf-appearance-parity.md).
-
 
 - DXF polyface meshes now draw edges from signed face indices instead of
   connecting face-record coordinates to the origin. Triangles, quads and hidden
@@ -331,6 +351,10 @@
 
 ### Fixed
 
+- Newly converted CSV and XLSX sheets retain full display values in cell copy
+  and Markdown export, preserving line breaks, tabs and text beyond visual
+  truncation. Existing BDF files keep the drawing-derived fallback.
+  ([issue](issues/done/20261115-sheet-cell-copy-value-fidelity.md))
 - Re-pin the XLSX compatibility oracle to a Linux ARM64 binary independently
   reproduced on Linux and macOS; historical fixture expectations remain fixed.
 
@@ -800,7 +824,6 @@
 
 ### Deprecated
 
-
 ### Removed
 
 - The `test:visual` aggregate no longer requires the dropped-format suites.
@@ -808,7 +831,6 @@
   run by hand.
 
 ### Security
-
 
 ### Migration
 

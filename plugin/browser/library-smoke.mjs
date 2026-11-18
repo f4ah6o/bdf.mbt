@@ -333,12 +333,10 @@ try {
     const csvClient = bdf_render_worker_client(new Worker(`/${relative}/dist/workers/render_worker.js`, { type: "module" }));
     await csvClient.open({ kind: "buffer", buffer: csvBdf.bdf.buffer });
     const csvCopy = await csvClient.sheetClipboard(csvSheet.id, { row0: 0, col0: 0, row1: 2, col1: 1 });
-    // Current BDF text extraction loses these embedded separators; keep the
-    // observed result explicit until the cell-value fidelity issue is fixed.
-    check("sheet: Unicode and current CSV separator behavior in TSV",
-      csvCopy.text === 'name\tnote\n日本語\tA&B <tag>\nline break\ttab here', JSON.stringify(csvCopy));
+    check("sheet: Unicode and exact CSV separators in TSV",
+      csvCopy.text === 'name\tnote\n日本語\tA&B <tag>\n"line\nbreak"\t"tab\there"', JSON.stringify(csvCopy));
     check("sheet: Unicode and escaped HTML",
-      csvCopy.html === '<meta charset="utf-8"><table><tr><th scope="col">name</th><th scope="col">note</th></tr><tr><td>日本語</td><td>A&amp;B &lt;tag&gt;</td></tr><tr><td>line break</td><td>tab here</td></tr></table>', csvCopy.html);
+      csvCopy.html === '<meta charset="utf-8"><table><tr><th scope="col">name</th><th scope="col">note</th></tr><tr><td>日本語</td><td>A&amp;B &lt;tag&gt;</td></tr><tr><td>line<br style="mso-data-placement:same-cell">break</td><td>tab\there</td></tr></table>', csvCopy.html);
     csvClient.terminate();
 
     // Hold content for pages 2 and 3 after their rendering has begun. A
