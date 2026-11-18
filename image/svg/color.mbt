@@ -73,7 +73,7 @@ fn svg_hue(p : Double, q : Double, input : Double) -> Double {
 /// Parse a named, hex, rgb/rgba, hsl/hsla, transparent or currentColor value.
 /// Unknown paint values return None. This is a reader, not a renderer.
 pub fn parse_color(input : String, current~ : Color) -> Color? {
-  let value = input.trim().to_lower().to_owned()
+  let value = svg_trim_space(input).to_lower()
   if value == "currentcolor" {
     return Some(current)
   }

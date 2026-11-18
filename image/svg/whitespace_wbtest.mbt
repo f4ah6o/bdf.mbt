@@ -1,0 +1,26 @@
+///|
+test "SVG value trims match Go Unicode White Space" {
+  for
+    code in [
+      9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197,
+      8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288,
+    ] {
+    assert_true(svg_go_space(code))
+  }
+  for code in [0, 8, 14, 8203, 65279] {
+    assert_false(svg_go_space(code))
+  }
+  assert_eq(svg_trim_space("\u{000C}red\u{00A0}"), "red")
+  let current : Color = { r: 0.0, g: 0.0, b: 0.0, a: 1.0, }
+  assert_eq(
+    parse_color("\u{000C}red", current~),
+    Some({ r: 1.0, g: 0.0, b: 0.0, a: 1.0, }),
+  )
+  assert_eq(parse_length("10px\u{00A0}", ref=100.0, em=10.0), Some(10.0))
+  assert_eq(parse_declarations("\u{000C}fill:red !important\u{000C}"), [
+    ("fill", "red"),
+  ])
+  assert_eq(parse_transform("translate\u{00A0}(10)").e, 10.0)
+  // ParseNumber intentionally uses upstream's narrower ASCII separators.
+  assert_false(parse_number("\u{00A0}10").2)
+}
