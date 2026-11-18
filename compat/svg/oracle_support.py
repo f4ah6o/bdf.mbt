@@ -32,7 +32,7 @@ def pinned_source(upstream, name):
 
 def go_environment():
     return {**os.environ, 'GOTOOLCHAIN': 'local', 'GOPROXY': 'off',
-            'GOSUMDB': 'off', 'GOWORK': 'off', 'GOFLAGS': '', 'GOENV': 'off',
+            'GOSUMDB': 'off', 'GONOPROXY': 'none', 'GOPRIVATE': '', 'GOWORK': 'off', 'GOFLAGS': '', 'GOENV': 'off',
             'GOVCS': '*:off'}
 
 

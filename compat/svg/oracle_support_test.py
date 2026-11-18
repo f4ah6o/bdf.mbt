@@ -18,12 +18,14 @@ class OracleRules(unittest.TestCase):
             self.assertEqual(call.call_args.args[0][-1], PIN+':image/svg/value.go')
             self.assertIn('show', call.call_args.args[0])
     def test_ambient_go_options_are_disabled(self):
-        with patch.dict(os.environ, {'GOFLAGS':'-overlay=bad.json','GOWORK':'bad.work'}):
+        with patch.dict(os.environ, {'GOFLAGS':'-overlay=bad.json','GOWORK':'bad.work', 'GONOPROXY':'*', 'GOPRIVATE':'golang.org/*'}):
             env = go_environment()
             self.assertEqual(env['GOFLAGS'], '')
             self.assertEqual(env['GOWORK'], 'off')
             self.assertEqual(env['GOPROXY'], 'off')
             self.assertEqual(env['GOENV'], 'off')
+            self.assertEqual(env['GONOPROXY'], 'none')
+            self.assertEqual(env['GOPRIVATE'], '')
     def test_missing_extra_keys_rejected_without_assert(self):
         for a,b in [({}, {'x':None}), ({'x':None}, {})]:
             with self.assertRaises(ValueError): require_same_keys(a,b)
