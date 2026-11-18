@@ -61,8 +61,41 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
       break
     }
   }
+  // Only completed, unescaped tags get the space-joining exception.
+  // An unmatched or escaped <tag remains ordinary Markdown text.
+  let html_boundaries = lines.map(_ => false)
   let mut html_open = false
   let mut html_quote : Char? = None
+  let pending : Array[Int] = []
+  for index, line in lines {
+    if index > 0 && html_open { pending.push(index) }
+    let chars = line.to_array()
+    let mut escaped = false
+    for i, ch in chars {
+      if html_open {
+        match html_quote {
+          Some(q) => if ch == q { html_quote = None }
+          None => if ch == '"' || ch == '\'' {
+            html_quote = Some(ch)
+          } else if ch == '>' {
+            html_open = false
+            for boundary in pending { html_boundaries[boundary] = true }
+            pending.clear()
+          }
+        }
+      } else if escaped {
+        escaped = false
+      } else if ch == '\\' {
+        escaped = true
+      } else if ch == '<' && i + 1 < chars.length() {
+        let next = chars[i + 1]
+        if (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') ||
+          next == '/' || next == '!' || next == '?' {
+          html_open = true
+        }
+      }
+    }
+  }
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]
@@ -71,7 +104,7 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
       } else {
         raw_previous
       }
-      out.write_string(if html_open && !has_backtick {
+      out.write_string(if html_boundaries[index] && !has_backtick {
         " "
       } else if !has_backtick && previous.has_suffix("  ") {
         "  \n"
@@ -82,27 +115,7 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
       })
     }
     out.write_string(line.trim().to_string())
-    // The pinned inline parser accepts a space but not a newline inside tags.
-    // Track quoted attributes too, so a literal > does not close a tag early.
-    let chars = line.to_array()
-    for i, ch in chars {
-      if html_open {
-        match html_quote {
-          Some(q) => if ch == q { html_quote = None }
-          None => if ch == '\"' || ch == '\'' {
-            html_quote = Some(ch)
-          } else if ch == '>' {
-            html_open = false
-          }
-        }
-      } else if ch == '<' && i + 1 < chars.length() {
-        let next = chars[i + 1]
-        if (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') ||
-          next == '/' || next == '!' || next == '?' {
-          html_open = true
-        }
-      }
-    }
+
   }
   out.to_string()
 }

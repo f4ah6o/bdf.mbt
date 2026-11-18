@@ -19,3 +19,13 @@ test "inline html boundary keeps quoted angle and trailing hard break" {
   let joined = md_join_paragraph_lines(["A <wbr>  ", "B"])
   assert_eq(joined, "A <wbr>  \nB")
 }
+
+///|
+test "literal angle openers do not suppress explicit breaks" {
+  for lines in [["Use \\<tag\\", "next"], ["Use \\<tag  ", "next"], ["Use <tag  ", "next"]] {
+    let joined = md_join_paragraph_lines(lines)
+    assert_true(joined.contains("\n"))
+  }
+  let doc = @core.open_single(convert(b"- [x]\\\n  B").bdf)
+  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "• [x]B")
+}
