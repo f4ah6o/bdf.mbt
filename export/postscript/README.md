@@ -26,8 +26,9 @@ copied into this package, not altered or made a new shared public API.
   negative geometry and smoothing. Gray RGB JPEG requires a decoder and is not
   silently emitted as color;
 - explicit embedded TrueType/CFF/WOFF2 font programs or caller fallback bytes,
-  glyph outline paths with size/tracking/advance/alignment/baseline. Output is
-  outlines, **not** upstream Type3 fonts; `fonts` counts used font programs.
+  size/tracking/advance/alignment/baseline. Opaque solid fills use bounded
+  Type3 font resources; strokes and non-solid fills retain outline paths.
+  `fonts` counts used font programs, not 256-glyph Type3 subfonts.
   This independent-character subset rejects unsupported shaping/RTL, missing
   glyphs, synthesized styles and fonts whose embedding permissions prohibit the
   outline use. It does not replace missing characters with `.notdef` silently.
@@ -72,19 +73,25 @@ is supported. Core decompression limits still apply before package-level part
 checks; this is not a universal hostile-input resource sandbox.
 
 Title/media strings encode UTF-8 bytes with PostScript escaping; arbitrary font
-names are never executable tokens. Glyph coordinates are transformed into user
-space rather than altering the CTM, preserving stroke widths.
+names are never executable tokens. Stroke glyph coordinates are transformed into user
+space rather than altering the CTM, preserving stroke widths. Solid fills use
+font-unit outline coordinates and Type3 cache devices with explicit advances.
+Resources are shared across pages, split into banks of at most 256 glyphs, and
+count toward the same total output budget. Failed runs do not register partial
+Type3 resources.
 
 ## Fixed comparison evidence
 
 The independent pinned-Go comparison uses identical synthetic BDF bytes and
 Ghostscript 10.02.1 at 72 dpi with text/graphics antialiasing 4. Opaque paths,
 gradients and PNG placement/crop have exact RGB and gray pixels. TTF, WOFF2 and
-CFF-present text retain 256, 495 and 594 differing fill pixels, respectively;
-stroke bands are exact. No tolerance was enlarged to relabel these as passes.
-Direct-fill outline controls and an oracle-assisted Type3 replacement control
-both isolate this difference to the fill font path, rather than outline/layout.
-Type3 output is a follow-up, not part of this initial outline implementation.
+CFF-present solid fills now use Type3 resources. The earlier outline-only fill
+differences (256, 495 and 594 pixels) are eliminated in both RGB and gray.
+The fixed comparison also covers 300 distinct glyphs reused across two pages
+and explicit fallback: 14 successful PS outputs / 15 rendered pages match all
+pixels without tolerance changes. Missing glyphs without fallback still fail;
+this intentional policy differs from upstream's silent `.notdef` substitution.
+This finite synthetic set is not a general typography or full-demo parity claim.
 
 The tiny nonzero matrix fix intentionally preserves a scale that fixed Go rounds
 to zero: its synthetic rectangle remains visible here. This is recorded as an
@@ -92,6 +99,18 @@ upstream numeric-rounding limitation, not an exact-oracle pass. Grayscale uses
 the fixed PostScript luma coefficients .299/.587/.114 for paints and PNG pixels.
 See [the independent probe](../../compat/postscript/README.md) and the original
 [open issue](../../issues/open/20261109-vector-psbdf.md) for scope and residuals.
+
+### Magnified Type3 placement and output budgets
+
+When the current transform magnifies coordinates, Type3 font matrices, starting
+positions and `xshow` displacements retain their full representable precision.
+The pinned Go formatter rounds them to six/four decimals, which can collapse
+visible spacing after large scaling. Native-scale fixed fixtures retain their
+existing formatting; magnified cases intentionally avoid that upstream limit.
+The regression `Scale(1000000,1)` / `advance=0.00008` places the second synthetic
+A at x=40 and matches the direct-outline control in Ghostscript at 72 dpi.
+Type3 definitions exceeding `max_output_bytes` raise the same public
+`PostScriptError.Limit("PostScript output bytes")` as page-body overflow.
 
 ### Review corrections and deliberate upstream differences
 

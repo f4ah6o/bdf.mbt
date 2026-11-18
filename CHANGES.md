@@ -4,6 +4,15 @@
 
 ### Fixed
 
+- Magnified PostScript Type3 text retains full placement precision instead of
+  collapsing small advances. Type3 resource exhaustion uses the public output
+  byte `Limit` error, consistent with page-body exhaustion.
+
+- PostScript opaque solid text fills use bounded Type3 fonts to match upstream
+  glyph-cache rendering, including multi-page reuse and explicit fallback.
+  Stroke and non-solid text keep outline paths; unsupported compositing and
+  raster flattening remain outside the supported subset.
+
 - PostScript excludes omitted-only text from written-font counts. Opaque group
   bounds and negative image extents retain pinned Go behavior, with known Canvas
   differences documented and protected by compatibility regressions.

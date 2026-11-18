@@ -63,9 +63,9 @@ for directory, dirs, files in os.walk(root, followlinks=False):
         actual.add(target.relative_to(root).as_posix())
 if actual != expected:
     raise SystemExit('unexpected source files: ' + ', '.join(sorted(actual - expected)))
-for name in ('fixtures', 'export', 'outlines'):
+for name in ('fixtures', 'export', 'outlines', 'bank', 'fallback'):
     if (root / 'cmd' / ('ps-audit-' + name)).exists():
         raise SystemExit('refusing existing wrapper directory: ' + name)
-for name in ('fixtures', 'export', 'outlines'):
+for name in ('fixtures', 'export', 'outlines', 'bank', 'fallback'):
     shutil.copytree(here / 'oracle' / name, root / 'cmd' / ('ps-audit-' + name))
-print(f'Verified all {len(expected)} archive files and no extra files; copied three wrappers. No build performed.')
+print(f'Verified all {len(expected)} archive files and no extra files; copied five wrappers. No build performed.')

@@ -6,6 +6,8 @@ pub fn report_ps(Bytes, Bool, Bool) -> String
 
 pub fn write_ps(Bytes, Bool, Bool) -> Bytes
 
+pub fn write_ps_fallback(Bytes, Bytes, Bool, Bool, Int32) -> Bytes
+
 // Errors
 
 // Types and methods

@@ -59,6 +59,10 @@ type PsTextCache
 
 type PsTextFace
 
+type PsType3Bank
+
+type PsType3Glyph
+
 type PsWriter
 
 pub(all) enum UnsupportedPolicy {

@@ -248,3 +248,189 @@ test "PS baselines use hhea not Canvas OS2 win metrics" {
   )
   assert_true(p.contains("10 28 m"))
 }
+
+///|
+test "PS Type3 shares placement and persists deterministic resources" {
+  let (d, f) = ps_text_test_doc()
+  let cache = PsTextCache::new()
+  let first = cache.fill_text(
+    d,
+    Some(f),
+    None,
+    "ABA",
+    10,
+    20,
+    0,
+    10,
+    0,
+    0,
+    0,
+    2,
+  )
+  assert_true(first.contains("[10 0 0 -10 0 0]"))
+  assert_true(first.contains("10 20 m <000100>"))
+  assert_true(first.contains("[8 8 6] xshow n"))
+  let defs = cache.definitions(100000)
+  assert_true(defs.contains("/FontType 3"))
+  assert_true(defs.contains("/FontMatrix [1 1000 div 0 0 1 1000 div 0 0]"))
+  assert_true(defs.contains("600 0 0 0 500 500 setcachedevice"))
+  assert_eq(cache.count(), 1)
+  assert_eq(cache.type3_banks.length(), 1)
+  let page2 = cache.fill_text(
+    d,
+    Some(f),
+    None,
+    "BA",
+    10,
+    20,
+    32,
+    10,
+    2,
+    1,
+    0,
+    2,
+  )
+  assert_true(page2.contains("[20 0 0 -10 0 0]"))
+  assert_true(page2.contains("-6 28 m <0100>"))
+  assert_eq(cache.definitions(100000), defs)
+  assert_true(
+    cache.paths(d, Some(f), None, "A", 0, 0, 0, 10, 0, 0, 0, 0).contains("m"),
+  )
+  assert_eq(cache.definitions(100000), defs)
+  assert_eq(cache.definitions(defs.length()), defs)
+  let rejected = try {
+    ignore(cache.definitions(defs.length() - 1))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+  assert_eq(cache.definitions(100000), defs)
+}
+
+///|
+test "PS Type3 failed runs do not install banks or codes" {
+  let (d, f) = ps_text_test_doc()
+  let cache = PsTextCache::new()
+  for text in ["AZ", "A\u{301}"] {
+    let failed = try {
+      ignore(cache.fill_text(d, Some(f), None, text, 0, 0, 0, 10, 0, 0, 0, 0))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(failed)
+    assert_eq(cache.definitions(10000), "")
+    assert_eq(cache.count(), 0)
+  }
+  // This position passes general outline range checks but fails Type3 Num.
+  let failed = try {
+    ignore(
+      cache.fill_text(d, Some(f), None, "A", 2000000000, 0, 0, 10, 0, 0, 0, 0),
+    )
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(failed)
+  assert_eq(cache.type3_codes.length(), 0)
+  assert_eq(cache.type3_banks.length(), 0)
+  assert_eq(cache.count(), 0)
+  let good = cache.fill_text(d, Some(f), None, "B", 0, 0, 0, 10, 0, 0, 0, 0)
+  assert_true(good.contains("<00>"))
+  let saved = cache.definitions(10000)
+  let failed = try {
+    ignore(
+      cache.fill_text(d, Some(f), None, "A", 0, 0, 0, 0.0000001, 0, 0, 0, 0),
+    )
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(failed)
+  assert_eq(cache.definitions(10000), saved)
+}
+
+///|
+test "PS Type3 explicit fallback changes banks without losing placement" {
+  let original = ps_text_test_font()
+  let modified = original.to_array()
+  // format 6 cmap: A becomes missing in the primary; B remains available.
+  modified[308] = 0
+  modified[309] = 0
+  let w = @core.DocumentWriter::new()
+  let hash = w.add_part("font", Bytes::from_array(modified))
+  let d = @core.open_single(w.write_single())
+  let f : @core.Font = {
+    hash: Some(hash),
+    family: "Test",
+    weight: 400,
+    style: 0,
+  }
+  let cache = PsTextCache::new()
+  let p = cache.fill_text(
+    d,
+    Some(f),
+    Some(original),
+    "BAB",
+    10,
+    20,
+    0,
+    10,
+    0,
+    0,
+    0,
+    1,
+  )
+  assert_true(p.contains("/BDFT0 findfont"))
+  assert_true(p.contains("/BDFT1 findfont"))
+  assert_true(p.contains("10 20 m <00>"))
+  assert_true(p.contains("17 20 m <00>"))
+  assert_true(p.contains("24 20 m <00>"))
+  assert_eq(cache.count(), 2)
+}
+
+///|
+test "PS Type3 code allocator crosses 256 glyphs without byte wrapping" {
+  let cache = PsTextCache::new()
+  let (key, face) = cache.face(ps_text_test_font())
+  let placed : Array[(String, PsTextFace, Int32, Double)] = []
+  // Exercise the allocator independently of a large fixture font. All 257
+  // outlines are synthetic; glyph geometry parsing is tested separately.
+  for gid in 0..<257 {
+    face.outlines[gid] = [
+      @sfnt.Move(0, 0),
+      @sfnt.Line(20, 0),
+      @sfnt.Line(10, 20),
+      @sfnt.Close,
+    ]
+    placed.push((key, face, gid, gid.to_double()))
+  }
+  let p = cache.type3_run(placed, 0, 20, 0, 1, 10)
+  assert_eq(cache.type3_banks.length(), 2)
+  assert_eq(cache.type3_banks[0].glyphs.length(), 256)
+  assert_eq(cache.type3_banks[1].glyphs.length(), 1)
+  assert_true(p.contains("FEFF>"))
+  assert_true(p.contains("/BDFT1 findfont"))
+  assert_true(p.contains("256 20 m <00>"))
+  let defs = cache.definitions(200000)
+  assert_true(defs.contains("/g255 {"))
+  assert_false(defs.contains("/g256 {"))
+}
+
+///|
+test "PS Type3 cache boxes include Bezier control hull and empty glyphs" {
+  assert_eq(ps_type3_box([]), (0, 0, 0, 0))
+  let box = ps_type3_box([
+    @sfnt.Move(0, 0),
+    @sfnt.Quad(90, 150, 30, 0),
+    @sfnt.Cubic(-20, -40, 200, 300, 0, 0),
+    @sfnt.Close,
+  ])
+  assert_eq(box, (-20, -40, 200, 300))
+  assert_eq(ps_type3_num(-1.23455, 10000), "-1.2346")
+  let (d, f) = ps_text_test_doc()
+  let cache = PsTextCache::new()
+  ignore(cache.fill_text(d, Some(f), None, " ", 0, 0, 0, 10, 0, 0, 0, 0))
+  assert_true(cache.definitions(10000).contains("600 0 0 0 0 0 setcachedevice"))
+}
