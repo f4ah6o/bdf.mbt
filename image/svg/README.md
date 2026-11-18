@@ -24,5 +24,7 @@ future tree reader must explicitly prevent external entity and network access.
 
 `compat/svg/compare_upstream.py` compares the implemented subset with the
 actual fixed upstream Go functions using temporary copies of their source and
-no network. The checkout is validated at the exact commit; a different or
-modified upstream source is rejected. See that script for invocation.
+no network. The HEAD is checked explicitly even under Python optimization; source bytes
+come from that immutable Git commit, never the mutable worktree. Ambient Go
+workspace/overlay settings are disabled. Go and MoonBit dependencies must be
+cached beforehand; `--frozen` prevents MoonBit dependency synchronization. See that script for invocation.
