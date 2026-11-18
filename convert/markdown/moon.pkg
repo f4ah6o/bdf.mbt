@@ -9,6 +9,7 @@ import {
   "moonbitlang/core/encoding/base64",
   "gaato/deflate/gzip",
   "oilleelssq-wq/moonmarkdown/inline" @mdinline,
+  "f4ah6o/bdf/convert/markdown/inline_hardbreak" @mdhardinline,
   "oilleelssq-wq/moonmarkdown/types" @mmtypes,
 }
 

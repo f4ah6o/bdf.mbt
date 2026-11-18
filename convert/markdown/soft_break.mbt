@@ -31,7 +31,8 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
       if previous.image is None && next.image is None {
         let before = previous.text.to_array()
         let after = next.text.to_array()
-        omit = !before.is_empty() && !after.is_empty() &&
+        omit = !before.is_empty() &&
+          !after.is_empty() &&
           md_soft_break_cjk(before[before.length() - 1]) &&
           md_soft_break_cjk(after[0])
       }
@@ -50,19 +51,157 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 /// The existing block reader trims paragraph lines. Preserve its one-space
 /// boundary when the source explicitly ends a line with spaces/tabs, rather
 /// than turning that explicit whitespace into an elidable source-only break.
-/// This does not implement the parser's separate two-space hard-break gap.
-fn md_join_paragraph_lines(lines : Array[String]) -> String {
+/// Two spaces are preserved for the inline collector only when the paragraph
+/// has no backticks, `<`, or preprocessed math/SVG; otherwise keep the old join.
+fn md_join_paragraph_lines(
+  lines : Array[String],
+  source_protected~ : Bool = false,
+  promotion~ : Bool? = None,
+) -> String {
   let out = StringBuilder()
+  // The source flag survives footnote replacement and recursive block slicing.
+  let conservative_join = !promotion.unwrap_or_else(fn() {
+    md_promotes_paragraph(lines, source_protected)
+  })
   for index, line in lines {
     if index > 0 {
-      let previous = lines[index - 1]
-      out.write_string(if previous.has_suffix(" ") || previous.has_suffix("\t") {
-        " "
+      let raw_previous = lines[index - 1]
+      let previous = if raw_previous.has_suffix("\r") {
+        raw_previous[:raw_previous.length() - 1].to_owned()
       } else {
-        "\n"
-      })
+        raw_previous
+      }
+      out.write_string(
+        if !conservative_join &&
+          previous.has_suffix("  ") &&
+          !md_legacy_crlf_backslash(raw_previous) {
+          if raw_previous.has_suffix("\r") {
+            "  \r\n"
+          } else {
+            "  \n"
+          }
+        } else if raw_previous.has_suffix(" ") || raw_previous.has_suffix("\t") {
+          " "
+        } else {
+          "\n"
+        },
+      )
     }
     out.write_string(line.trim().to_string())
   }
   out.to_string()
+}
+
+///|
+/// Capture before footnote replacement. Existing math/SVG placeholders denote
+/// conservatively guards source, not new user-visible control characters.
+fn md_source_line_protected(line : String) -> Bool {
+  (if line.has_suffix("\r") {
+    line[:line.length() - 1].to_owned().contains("\r")
+  } else {
+    line.contains("\r")
+  }) ||
+  line.contains("`") ||
+  line.contains("<") ||
+  line.contains("\uE000") ||
+  line.contains("\uE002")
+}
+
+///|
+/// Write unchanged source or an existing placeholder and carry output-line
+/// provenance. SVG removal marks the current line explicitly before emitting
+/// nothing; unlike control markers, this side channel cannot enter the output.
+fn md_source_write(
+  out : StringBuilder,
+  text : String,
+  guards : Array[Bool],
+) -> Unit {
+  out.write_string(text)
+  for ch in text {
+    if ch == '\n' {
+      guards.push(false)
+    } else if ch == '<' || ch == '`' || ch == '\uE000' || ch == '\uE002' {
+      guards[guards.length() - 1] = true
+    }
+  }
+}
+
+///|
+/// A scoped parser change is needed only when the join actually introduces a
+/// new two-space hardbreak, not for ordinary soft-break-only paragraphs.
+fn md_has_two_space_boundary(lines : Array[String]) -> Bool {
+  for index in 1..<lines.length() {
+    let line = lines[index - 1]
+    let end = if line.has_suffix("\r") {
+      line[:line.length() - 1].to_owned()
+    } else {
+      line
+    }
+    if end.has_suffix("  ") && !md_legacy_crlf_backslash(line) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// Conservative scope: inline destinations must be single-line and paragraphs
+/// containing inline links/images must not also contain emphasis/strike markers.
+/// This is a source guard, not an attempted Markdown syntax recognizer. Escaped
+/// markers and URL underscores deliberately fall back too. Plain multiline link
+/// labels remain supported when the destination is single-line.
+fn md_ambiguous_inline_paragraph(lines : Array[String]) -> Bool {
+  let text = lines.join("\n")
+  if !text.contains("](") {
+    return false
+  }
+  if text.contains("*") || text.contains("_") || text.contains("~") {
+    return true
+  }
+  let mut depth = 0
+  let mut i = 0
+  while i < text.length() {
+    if depth > 0 {
+      if text[i] == '\n' || text[i] == '\r' {
+        return true
+      }
+      if text[i] == '(' {
+        depth += 1
+      }
+      if text[i] == ')' {
+        depth -= 1
+      }
+    } else if i + 1 < text.length() && text[i] == ']' && text[i + 1] == '(' {
+      depth = 1
+      i += 1
+    }
+    i += 1
+  }
+  depth != 0
+}
+
+///|
+/// One eligibility decision per paragraph, reused by both join and parser.
+fn md_promotes_paragraph(lines : Array[String], protected : Bool) -> Bool {
+  !protected &&
+  md_has_two_space_boundary(lines) &&
+  !lines.any(md_source_line_protected) &&
+  !md_ambiguous_inline_paragraph(lines)
+}
+
+///|
+/// Legacy CRLF joining removes trailing padding, exposing an odd backslash as
+/// an existing hardbreak. Do not insert new spaces that make it visible text.
+fn md_legacy_crlf_backslash(line : String) -> Bool {
+  if !line.has_suffix("\r") {
+    return false
+  }
+  let trimmed = line.trim().to_owned()
+  let mut end = trimmed.length()
+  let mut count = 0
+  while end > 0 && trimmed[end - 1] == '\\' {
+    count += 1
+    end -= 1
+  }
+  count % 2 == 1
 }
