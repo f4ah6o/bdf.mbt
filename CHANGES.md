@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- PDF export preserves supplementary Unicode characters in Title, Author,
+  and link text strings using UTF-16BE surrogate pairs, instead of replacing
+  them with U+FFFD. Existing ASCII and BMP serialization stays unchanged.
+
 - Magnified PostScript Type3 text retains full placement precision instead of
   collapsing small advances. Type3 resource exhaustion uses the public output
   byte `Limit` error, consistent with page-body exhaustion.
