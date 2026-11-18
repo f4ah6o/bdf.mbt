@@ -4,6 +4,8 @@
 
 ### Added
 
+- Shared barcode APIs add validated UPC-E and no-checksum MSI symbols, paths, objects and BARCODE marks. PDFMe reuses only exact legacy module matches; existing incompatible legacy outputs remain unchanged. ([issue](issues/open/20261109-image-barcode-rowenc.md))
+
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
   basic Code 93 and PDFMe compatibility behavior are unchanged.
 

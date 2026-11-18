@@ -14,3 +14,5 @@ moon test image/barcode form/pdfme --target native
 ```
 
 `BWIP_JS_DIR` may point to an existing exact package directory. Generation checks package version and the pinned executable module hash before use. Review `git diff` after regeneration; never update expected module rows from the implementation under test.
+
+Quiet-zone policy is tested separately from BWIPP raw rows: shared UPC-E uses GS1 minimum left9/right7 ([GS1 guidance](https://gs1.se/en/guides/how-to-guides/size-guide/)), while this BWIPP renderer sets left/right border9 without an addon. We compare only the 51 encoded modules, not BWIPP border defaults. MSI uses a ten-module quiet policy.

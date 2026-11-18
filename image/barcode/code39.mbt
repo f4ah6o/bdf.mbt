@@ -140,7 +140,10 @@ fn code39_pattern(c : Char) -> String? {
 /// NW-7 accepts A–D start/stop characters and defaults to A at both ends.
 /// EAN and UPC-A add or validate a GTIN check digit. Code 128 accepts ASCII;
 /// GS1-128 supports parenthesized identifiers or raw group separators.
-/// Set `no_text` to omit the readable digits of EAN and UPC-A drawings.
+/// UPC-E accepts 6 body digits (NS0), 7 NS+body digits, or a verified 8-digit
+/// value; text is normalized to 8 digits. Only number systems 0/1 are accepted.
+/// MSI is nonempty ASCII digits without a checksum; no checksum is added.
+/// Set `no_text` to omit the readable digits of EAN and UPC drawings.
 ///
 /// Code 93 accepts the basic uppercase alphabet, adds C/K checksums (20/15),
 /// and rejects full-ASCII shift input. `code93-full-ascii` explicitly opts in
