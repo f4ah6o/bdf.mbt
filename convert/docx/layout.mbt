@@ -1464,7 +1464,7 @@ fn docx_emit_para_line(
       )
     }
     if item.spacing != 0.0 { object.text_style(0, 0, 0, 0.0F) }
-    if item.link != "" {
+    if item.link != "" && item.kind != "tracking-trailing-space" {
       let url = if item.link.has_prefix("#anchor:") {
         let name = item.link[8:].to_owned()
         match bookmark_pages.get(name) {

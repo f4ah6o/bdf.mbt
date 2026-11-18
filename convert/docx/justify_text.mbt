@@ -4,9 +4,29 @@ fn docx_justify_space(text : String) -> Bool {
 }
 
 ///|
+/// Conservative scalar whitelist, not a grapheme segmenter. Keep combining
+/// marks, variation selectors, joiners, Hangul jamo and complex scripts on the
+/// legacy path until spacing can be allocated to whole shaping clusters.
+fn docx_tracking_text_safe(text : String) -> Bool {
+  for ch in text {
+    let c = ch.to_int()
+    let safe = (c >= 0x20 && c <= 0x7e) || c == 0x00a0 ||
+      c == 0x2002 || c == 0x2003 || c == 0x2009 ||
+      (c >= 0x3000 && c <= 0x3029) || (c >= 0x3030 && c <= 0x303f) ||
+      (c >= 0x3041 && c <= 0x3096) || (c >= 0x309d && c <= 0x30ff) ||
+      (c >= 0x3130 && c <= 0x318f) || (c >= 0x31f0 && c <= 0x31ff) ||
+      (c >= 0x3400 && c <= 0x4dbf) || (c >= 0x4e00 && c <= 0x9fff) ||
+      (c >= 0xac00 && c <= 0xd7a3) || (c >= 0xf900 && c <= 0xfaff) ||
+      (c >= 0xff01 && c <= 0xff9d) || (c >= 0x20000 && c <= 0x3ffff)
+    if !safe { return false }
+  }
+  true
+}
+
+///|
 fn docx_justifiable_text(line : DocxParaLine) -> Bool {
   line.images.is_empty() && line.items.any(fn(item) { item.kind == "text" && docx_text_is_east_asian(item.text) }) && line.items.all(fn(item) {
-    (item.kind == "text" || item.kind == "bookmark") && item.scale == 1.0 && item.source_spacing == 0.0 && !item.shadow
+    (item.kind == "text" || item.kind == "bookmark") && item.scale == 1.0 && item.source_spacing == 0.0 && !item.shadow && (item.kind != "text" || docx_tracking_text_safe(item.text))
   })
 }
 

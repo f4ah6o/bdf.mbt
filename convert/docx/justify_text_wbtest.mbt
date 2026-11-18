@@ -284,3 +284,33 @@ test "DOCX trailing source whitespace keeps text but no decorations outside righ
     if command is @render.FillRect(x, _, width, _) { assert_true(x + width <= 112.001) }
   }
 }
+
+///|
+test "DOCX tracking retains original draw grouping for grapheme clusters" {
+  for text in ["漢か\u3099", "漢葛\u{E0100}", "漢e\u0301", "漢\u1100\u1161", "漢\u2764\ufe0f", "漢\u{1f469}\u200d\u{1f4bb}", "漢\uff76\uff9e"] {
+    let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:r><w:t>" + text + "</w:t></w:r></w:p>"
+    let result = convert(docx_test_docx(body, DOCX_TEST_SECTION, []))
+    let draws : Array[String] = []
+    for command in docx_test_page_commands(result, "pages", 0, "body") {
+      if command is @render.TextStyle(_, _, _, value) { assert_eq(value, 0.0) }
+      if command is @render.FillText(value, _, _, _) { draws.push(value) }
+    }
+    assert_eq(draws, [text])
+    assert_eq(text_parity_index(result), text)
+  }
+  assert_true(docx_tracking_text_safe("漢字かなカナABC2026한글𠮷"))
+}
+
+///|
+test "DOCX trailing linked whitespace keeps text without an out-of-indent hitbox" {
+  let text = "漢字文\u3000\u2009"
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/><w:ind w:right=\"480\"/></w:pPr><w:hyperlink w:anchor=\"target\"><w:r><w:t>" + text + "</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id=\"0\" w:name=\"target\"/><w:r><w:t>target</w:t></w:r><w:bookmarkEnd w:id=\"0\"/></w:p>"
+  let section = "<w:sectPr><w:pgSz w:w=\"3440\" w:h=\"15840\"/><w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/></w:sectPr>"
+  let result = convert(docx_test_docx(body, section, []))
+  let mut links = 0
+  for command in docx_test_page_commands(result, "pages", 0, "body") {
+    if command is @render.Link(x, _, width, _, _) { assert_true(x + width <= 112.001); links += 1 }
+  }
+  assert_true(links > 0)
+  assert_true(text_parity_index(result).has_prefix(text))
+}

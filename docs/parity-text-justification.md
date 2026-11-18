@@ -4,7 +4,7 @@ Reference: [shibukawa/bdf a5e4d7a6](https://github.com/shibukawa/bdf/blob/a5e4d7
 
 The shared Canvas renderer's `advance / measureText().width` correction also
 exists upstream and is not removed. This slice changes the DOCX page converter's
-inputs to that renderer: text-only, unscaled justified lines distribute space
+inputs to that renderer: CJK-containing text-only, unscaled justified lines distribute space
 into tracking and positional gaps rather than only enlarging glyph advance.
 
 - ASCII word justification keeps its existing path.
@@ -28,10 +28,26 @@ be rendered through the same upstream `PageRenderer` to isolate converter output
 from renderer differences. The single distributed Japanese paragraph now spans
 the available width using tracking, not a stretched glyph run.
 
-This is not full DOCX or fontset parity. Word/CJK automatic spacing, line metrics,
+This is not full DOCX or fontset parity. A conservative scalar whitelist keeps
+combining marks, variation selectors, joiners, Hangul jamo and other complex
+scripts on the legacy path; this slice does not implement grapheme segmentation. Word/CJK automatic spacing, line metrics,
 run highlighting, numbering/indentation, inline-image placement, field/object or
 scaled/source-spaced/shadowed-text justification, vertical-section tracking, float reflow, and scroll-view justification remain
 outside this slice. Existing rendering for unsupported lines is retained. The
 broader [fontset issue](../issues/open/20261109-parity-fontset-metrics.md) remains open.
 Canonical operation counts can increase as new TEXT_STYLE/reset and run boundaries
 are emitted; a smaller positional diff count is not the acceptance criterion.
+
+## PDF export compatibility
+
+Ordinary PDF text now honors `TEXT_STYLE.spacing` as character spacing (`Tc`),
+matching upstream's pinned `vector/pdfbdf/content.go` and `text.go` behavior.
+Nonzero spacing is scoped to its draw with PDF save/restore so it cannot leak
+into following untracked text. Zero-spacing output and fixed-cell form layout
+retain their previous behavior. This prevents the new DOCX tracking runs from
+collapsing when exported to PDF.
+
+See [PDF tracking fixtures](../compat/pdf_tracking/README.md) for positive and
+negative spacing, reset/save-restore, transforms, stroke, alignment and grid
+regressions, plus an independent glyph-position oracle. This does not redesign
+PDF font selection, shaping or advance-based scaling.

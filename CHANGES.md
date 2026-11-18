@@ -42,7 +42,9 @@
   letter spacing instead of stretching glyph runs, including single/final
   distributed lines. Positional gaps after Latin words do not widen the word.
   Shared Canvas advance correction remains unchanged. Vertical sections, scaled/source-spaced/shadowed text, object/field
-  lines and scroll-view justification retain their existing behavior.
+  lines, complex character clusters and scroll-view justification retain their
+  existing behavior. PDF export now honors tracking for ordinary text, with
+  reset/save-restore isolation; fixed-cell form layout is unchanged.
 
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
