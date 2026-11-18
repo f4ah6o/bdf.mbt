@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- PPTX first-line height and baseline account for resolved text-bullet ascent
+  and descent. Leading break-created empty lines retain the larger of bullet
+  and paragraph-end metrics. Image-bullet layout and bullet-style selection
+  remain unchanged.
+
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
   Complete values and the first nonempty value retain their precedence.
