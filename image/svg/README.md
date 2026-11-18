@@ -31,7 +31,7 @@ checks. Inputs with more than 4,096 `&` bytes are rejected before XML parsing
 to bound pending entity-reference events. These conservative counts include
 text, comments, and attribute values. Namespace declaration URIs additionally
 have a 4,096 UTF-16-unit cap, checked using the raw XML reader before namespace
-resolution. The preflight stops at the same depth/element reachability
+resolution. The preflight stops at the same depth/element and retained-text node reachability
 boundaries (including the one boundary event the main reader consumes); it
 does not scan arbitrary deeper descendants first. Together with the attribute count cap this bounds duplicated
 expanded-name keys. Otherwise valid documents can be

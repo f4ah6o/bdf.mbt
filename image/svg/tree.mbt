@@ -28,29 +28,62 @@ fn svg_check_namespace_budget(
   // Use the raw reader first: it does not concatenate URIs into attribute keys.
   // DTDs have already been rejected, so attribute values cannot expand entities.
   let reader = @xml.Reader::from_string(content)
-  let mut depth = 0
-  let mut elements = 0
+  let stack : Array[String] = []
+  let mut nodes = 0
+  let mut pending_text = false
   while true {
     let event = reader.read_event() catch { _ => break }
+    // NamespaceReader resolves this event before the main loop flushes text.
+    // Check the URI first, then mirror the retained-text node boundaries.
     match event.kind {
-      Start(element) | Empty(element) => {
+      Start(element) | Empty(element) =>
         for attr in element.attributes {
           if (attr.name == "xmlns" || attr.name.has_prefix("xmlns:")) &&
             attr.value.length() > MAX_SVG_NAMESPACE_URI_UNITS {
             raise SvgTreeInvalid("svg: namespace URI exceeds length limit")
           }
         }
-        // The main reader consumes this event before checking its limits.
-        // Inspect this one boundary event, but never scan unreachable descendants.
-        elements += 1
-        if depth >= depth_limit || elements > node_limit {
+      _ => ()
+    }
+    if !(event.kind is Text(_)) && pending_text {
+      if nodes >= node_limit {
+        break
+      }
+      nodes += 1
+      pending_text = false
+    }
+    match event.kind {
+      Start(element) | Empty(element) => {
+        if stack.length() >= depth_limit || nodes >= node_limit {
           break
         }
+        let name = element.name.split(":").last().unwrap().to_owned()
+        if nodes == 0 && name != "svg" {
+          break
+        }
+        nodes += 1
         if event.kind is Start(_) {
-          depth += 1
+          stack.push(name)
         }
       }
-      End(_) => depth -= 1
+      End(_) => ignore(stack.pop())
+      Text(text) | CData(text) =>
+        if !stack.is_empty() && text != "" {
+          let name = stack[stack.length() - 1]
+          if name == "text" ||
+            name == "tspan" ||
+            name == "textPath" ||
+            name == "a" {
+            pending_text = true
+            if event.kind is CData(_) {
+              if nodes >= node_limit {
+                break
+              }
+              nodes += 1
+              pending_text = false
+            }
+          }
+        }
       Eof => break
       _ => ()
     }
