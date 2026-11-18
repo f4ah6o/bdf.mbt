@@ -1,7 +1,7 @@
 ///|
 fn main raise {
   let cases = [
-    ("unicode-lower", "<svg><style>.İ{FİLL:whİte;--Écart:wide}</style><rect id=\"r\" class=\"İ\"/><rect id=\"s\" class=\"i\"/><rect id=\"t\" style=\"FİLL:red;--Écart:inline\"/></svg>", 4194304),
+    ("unicode-lower", "<svg><style>.İ{FİLL:whİte;--Écart:wide;--𖺠cart:new}</style><rect id=\"r\" class=\"İ\"/><rect id=\"s\" class=\"i\"/><rect id=\"t\" style=\"FİLL:red;--Écart:inline;--𖺠cart:new-inline\"/></svg>", 4194304),
     ("unicode-space", "<svg><style> rect　{ fill: red!important }</style><rect id=\"r\" stroke=\" blue　\"/></svg>", 4194304),
     (
       "quoted-selector-comma", "<svg><style>rect[data=\",rect,\"]{fill:red}</style><rect id=\"r\"/></svg>",
@@ -65,7 +65,7 @@ fn main raise {
         None => Json::null()
       }
       let props : Map[String, Json] = Map([])
-      for prop in ["fill", "stroke", "stroke-width", "--écart", "a", "b", "c", "d", "e"] {
+      for prop in ["fill", "stroke", "stroke-width", "--écart", "--𖺻cart", "a", "b", "c", "d", "e"] {
         match doc.declared(index, prop) {
           Some(v) => props[prop] = Json::string(v)
           None => ()

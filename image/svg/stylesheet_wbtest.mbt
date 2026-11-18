@@ -194,8 +194,10 @@ test "SVG stylesheet trims and fields match Go Unicode whitespace" {
 
 ///|
 test "SVG declaration keys use simple lowercase but selectors stay case sensitive" {
-  let doc = parse_styled_tree(@utf8.encode("<svg><style>.İ{FİLL:whİte;--Écart:wide}</style><rect id=\"r\" class=\"İ\"/><rect id=\"s\" class=\"i\"/><rect id=\"t\" style=\"FİLL:red;--Écart:inline\"/></svg>"))
+  let doc = parse_styled_tree(@utf8.encode("<svg><style>.İ{FİLL:whİte;--Écart:wide;--𖺠cart:new}</style><rect id=\"r\" class=\"İ\"/><rect id=\"s\" class=\"i\"/><rect id=\"t\" style=\"FİLL:red;--Écart:inline;--𖺠cart:new-inline\"/></svg>"))
   assert_eq(doc.declared(doc.tree.ids["r"], "fill"), Some("whİte"))
+  assert_eq(doc.declared(doc.tree.ids["r"], "--𖺻cart"), Some("new"))
+  assert_eq(doc.declared(doc.tree.ids["t"], "--𖺻cart"), Some("new-inline"))
   assert_eq(doc.declared(doc.tree.ids["r"], "--écart"), Some("wide"))
   assert_eq(doc.declared(doc.tree.ids["t"], "--écart"), Some("inline"))
   assert_eq(doc.declared(doc.tree.ids["s"], "fill"), None)
