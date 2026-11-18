@@ -24,3 +24,25 @@ test "PPTX media framing rejects signature-only and truncated payloads" {
     assert_true(pptx_figure_body_commands(result).any(fn(c) { c is @render.Image(_, _, _, _, _) }))
   }
 }
+
+///|
+test "PPTX JPEG accepts legal marker fill padding before SOF" {
+  let fill = "<a:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"img\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>"
+  for original in [pptx_media_rgb(), pptx_media_progressive()] {
+    let padded : Array[Byte] = []
+    let mut inserted = false
+    for i in 0..<original.length() {
+      if !inserted && i + 1 < original.length() && original[i] == 0xff && (original[i + 1] == 0xc0 || original[i + 1] == 0xc2) {
+        padded.push(0xff)
+        inserted = true
+      }
+      padded.push(original[i])
+    }
+    assert_true(inserted)
+    let bytes = Bytes::from_array(padded)
+    assert_true(pptx_shape_fill_media_framed(bytes))
+    let result = pptx_fill_test_image(fill, "../media/pattern.png", bytes)
+    assert_true(pptx_figure_body_commands(result).any(fn(c) { c is @render.Image(_, _, _, _, _) }))
+    assert_true(!result.warnings.any(fn(s) { s.contains("malformed or oversized") }))
+  }
+}
