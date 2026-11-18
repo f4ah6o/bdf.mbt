@@ -332,7 +332,7 @@ fn md_heading_size(level : Int) -> Double {
 }
 
 ///|
-fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -> Array[MdBlock] {
+fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Array[Bool], level : Int) -> Array[MdBlock] {
   let out : Array[MdBlock] = []
   let mut i = 0
   while i < lines.length() {
@@ -377,10 +377,12 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
     }
     if md_is_quote(line) {
       let quote_lines : Array[String] = []
+      let quote_protected : Array[Bool] = []
       let mut j = i
       while j < lines.length() {
         if md_is_quote(lines[j]) {
           quote_lines.push(md_quote_content(lines[j]))
+          quote_protected.push(protected[j])
           j += 1
         } else if lines[j].trim() == "" {
           let mut k = j + 1
@@ -389,6 +391,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
           }
           if k < lines.length() && md_is_quote(lines[k]) {
             quote_lines.push("")
+            quote_protected.push(protected[j])
             j += 1
           } else {
             break
@@ -397,13 +400,13 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
           break
         }
       }
-      out.push(MdQuote(self.parse_blocks(quote_lines, level)))
+      out.push(MdQuote(self.parse_blocks(quote_lines, quote_protected, level)))
       i = j
       continue
     }
     match md_list_marker(line) {
       Some(marker) => {
-        let (items, next) = self.parse_list(lines, i, level, marker)
+        let (items, next) = self.parse_list(lines, protected, i, level, marker)
         for item in items {
           out.push(item)
         }
@@ -552,6 +555,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
       }
     }
     let paragraph_lines : Array[String] = []
+    let mut paragraph_protected = false
     while i < lines.length() {
       let current = lines[i]
       if current.trim() == "" {
@@ -569,12 +573,13 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
         }
       }
       paragraph_lines.push(current)
+      paragraph_protected = paragraph_protected || protected[i]
       i += 1
     }
     if paragraph_lines.is_empty() {
       i += 1
     } else {
-      out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines)))
+      out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines, source_protected=paragraph_protected)))
     }
   }
   out
@@ -584,6 +589,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
 fn MdParser::parse_list(
   self : MdParser,
   lines : Array[String],
+  protected : Array[Bool],
   start : Int,
   level : Int,
   first : MdListMarker,
@@ -602,6 +608,7 @@ fn MdParser::parse_list(
     }
     let content_indent = marker.content_start
     let item_lines : Array[String] = [marker.content]
+    let item_protected : Array[Bool] = [protected[i]]
     i += 1
     while i < lines.length() {
       let current = lines[i]
@@ -624,6 +631,7 @@ fn MdParser::parse_list(
         }
         if md_indent_of(lines[j]) > base_indent {
           item_lines.push("")
+          item_protected.push(protected[i])
           i += 1
           continue
         }
@@ -635,13 +643,14 @@ fn MdParser::parse_list(
         _ =>
           if md_indent_of(current) > base_indent {
             item_lines.push(md_dedent(current, content_indent))
+            item_protected.push(protected[i])
             i += 1
           } else {
             break
           }
       }
     }
-    let item_blocks = self.parse_blocks(item_lines, level + 1)
+    let item_blocks = self.parse_blocks(item_lines, item_protected, level + 1)
     let mut runs : Array[MdRun] = []
     let rest : Array[MdBlock] = []
     let mut found = false
@@ -658,8 +667,7 @@ fn MdParser::parse_list(
     let task = joined.has_prefix("[ ] ") ||
       joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") ||
-      ((marker.content.has_prefix("[ ] ") || marker.content.has_prefix("[x] ") ||
-        marker.content.has_prefix("[X] ")) &&
+      (md_task_source_boundary(marker.content) &&
         (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") ||
          joined.has_prefix("[X]\n")))
     if task {
@@ -757,9 +765,10 @@ fn md_number_footnotes(
 }
 
 ///|
-fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[(Int, String)]) {
+fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[Bool], Array[(Int, String)]) {
   let defs : Map[String, String] = Map([])
   let kept : Array[String] = []
+  let protected : Array[Bool] = []
   let mut fenced = false
   let mut fence = ""
   let mut i = 0
@@ -768,6 +777,7 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[(Int, Str
     let trimmed = line.trim()
     if fenced {
       kept.push(line)
+      protected.push(md_source_line_protected(line))
       if trimmed.has_prefix(fence) {
         fenced = false
       }
@@ -778,11 +788,13 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[(Int, Str
       fenced = true
       fence = trimmed[:3].to_owned()
       kept.push(line)
+      protected.push(md_source_line_protected(line))
       i += 1
       continue
     }
     if md_indent_of(line) >= 4 {
       kept.push(line)
+      protected.push(md_source_line_protected(line))
       i += 1
       continue
     }
@@ -825,6 +837,7 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[(Int, Str
       None => ()
     }
     kept.push(line)
+      protected.push(md_source_line_protected(line))
     i += 1
   }
   let numbers : Map[String, Int] = Map([])
@@ -843,7 +856,7 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[(Int, Str
       None => ()
     }
   }
-  (replaced, definitions)
+  (replaced, protected, definitions)
 }
 
 ///|
@@ -902,4 +915,10 @@ fn md_replace_footnotes(line : String, numbers : Map[String, Int]) -> String {
     i += 1
   }
   out.to_string()
+}
+
+///|
+fn md_task_source_boundary(text : String) -> Bool {
+  (text.has_prefix("[ ]") || text.has_prefix("[x]") || text.has_prefix("[X]")) &&
+    text.length() > 3 && (text[3] == 32 || text[3] == 9)
 }

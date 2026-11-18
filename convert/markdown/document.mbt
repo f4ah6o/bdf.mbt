@@ -573,7 +573,7 @@ fn md_parse(text : String) -> MdDocument {
   let math_text = md_parse_math_before(body, formulas)
   let svg_text = md_parse_svg_before(math_text, svgs, sprite)
   let lines = md_lines(svg_text)
-  let (lines, definitions) = md_footnote_prepare(lines)
+  let (lines, protected, definitions) = md_footnote_prepare(lines)
   let parser : MdParser = {
     formulas,
     images,
@@ -582,7 +582,7 @@ fn md_parse(text : String) -> MdDocument {
     svgs,
     sprite,
   }
-  let blocks = parser.parse_blocks(lines, 0)
+  let blocks = parser.parse_blocks(lines, protected, 0)
   for definition in definitions {
     let (number, body) = definition
     let runs = md_inline_runs(

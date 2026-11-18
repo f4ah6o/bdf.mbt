@@ -161,3 +161,9 @@ For a separate old-join preservation check, build the immutable `287ae8b5`
 `BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional eleven
 angle/HTML/math/SVG cases compare candidate text and line grouping to this baseline;
 upstream observations are reported separately, not counted as parity passes.
+
+Source protection is captured before footnote rewriting as per-line Boolean metadata.
+Removed definitions remove their metadata too; list/blockquote slicing carries the
+corresponding flags, and only the current paragraph combines them. No new inline
+control markers or document-wide disabling are used. Space and tab task-marker
+padding are distinguished from an explicit backslash hard break.

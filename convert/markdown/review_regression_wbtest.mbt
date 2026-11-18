@@ -6,19 +6,23 @@ test "review task marker boundary" {
 
 ///|
 test "HTML and angle-containing paragraphs keep exact legacy join" {
-  for (lines, expected) in [
-    (["A <wbr  ", "class=\"x\">B"], "A <wbr class=\"x\">B"),
-    (["A <wbr  \r", "class=\"x\">B"], "A <wbr\nclass=\"x\">B"),
-    (["A <wbr title=\">\"  ", "class=\"x\">B"], "A <wbr title=\">\" class=\"x\">B"),
-    (["A <wbr>  ", "B"], "A <wbr> B"),
-    (["Use \\<tag  ", "next"], "Use \\<tag next"),
-    (["Use <tag  ", "next"], "Use <tag next"),
-    (["Use <tag\\  \r", "B > C"], "Use <tag\\\nB > C"),
-    (["Use <tag/  \r", "B > C"], "Use <tag/\nB > C"),
-    (["Use <tag  \r", "B < C > D"], "Use <tag\nB < C > D"),
-    (["A\t", "B < C"], "A B < C"),
-    (["A  \r", "B < C"], "A\nB < C"),
-  ] {
+  for
+    (lines, expected) in [
+      (["A <wbr  ", "class=\"x\">B"], "A <wbr class=\"x\">B"),
+      (["A <wbr  \r", "class=\"x\">B"], "A <wbr\nclass=\"x\">B"),
+      (
+        ["A <wbr title=\">\"  ", "class=\"x\">B"],
+        "A <wbr title=\">\" class=\"x\">B",
+      ),
+      (["A <wbr>  ", "B"], "A <wbr> B"),
+      (["Use \\<tag  ", "next"], "Use \\<tag next"),
+      (["Use <tag  ", "next"], "Use <tag next"),
+      (["Use <tag\\  \r", "B > C"], "Use <tag\\\nB > C"),
+      (["Use <tag/  \r", "B > C"], "Use <tag/\nB > C"),
+      (["Use <tag  \r", "B < C > D"], "Use <tag\nB < C > D"),
+      (["A\t", "B < C"], "A B < C"),
+      (["A  \r", "B < C"], "A\nB < C"),
+    ] {
     assert_eq(md_join_paragraph_lines(lines), expected)
   }
 }
@@ -26,7 +30,10 @@ test "HTML and angle-containing paragraphs keep exact legacy join" {
 ///|
 test "legacy malformed tag join retains literal text rather than swallowing it" {
   let doc = @core.open_single(convert(b"Use <tag  \r\nB < C > D").bdf)
-  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "Use <tag B < C > D")
+  assert_eq(
+    markdown_text_of_view(doc, doc.manifest.views[0]),
+    "Use <tag B < C > D",
+  )
 }
 
 ///|
@@ -39,10 +46,90 @@ test "task marker explicit backslash remains distinct from padding" {
 test "preprocessed math and SVG paragraphs retain legacy source boundaries" {
   for marker in ["\uE0000\uE001", "\uE0020\uE003"] {
     assert_eq(md_join_paragraph_lines(["A  ", "B " + marker]), "A B " + marker)
-    assert_eq(md_join_paragraph_lines(["A  \r", "B " + marker]), "A\nB " + marker)
+    assert_eq(
+      md_join_paragraph_lines(["A  \r", "B " + marker]),
+      "A\nB " + marker,
+    )
   }
-  for (source, expected) in [("A  \nB $x<y$", "A B x<y"), ("A  \nB $`x`$", "A B x")] {
+  for
+    (source, expected) in [
+      ("A  \nB $x<y$", "A B x<y"),
+      ("A  \nB $`x`$", "A B x"),
+    ] {
     let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
     assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), expected)
+  }
+}
+
+///|
+fn review_paragraph_texts(blocks : Array[MdBlock]) -> Array[String] {
+  let texts : Array[String] = []
+  for block in blocks {
+    match block {
+      MdParagraph(runs) | MdListItem(_, _, runs) =>
+        if md_runs_text(runs) != "" {
+          texts.push(md_runs_text(runs))
+        }
+      MdQuote(children) =>
+        for text in review_paragraph_texts(children) {
+          texts.push(text)
+        }
+      _ => ()
+    }
+  }
+  texts
+}
+
+///|
+test "source protection survives footnote rewriting and recursive block slicing" {
+  for
+    source in [
+      "A  \nB[^a<b]\n\n[^a<b]: note", "> A  \n> B[^a<b]\n\n[^a<b]: note", "- A  \n  B[^a<b]\n\n[^a<b]: note",
+      "> - A  \n>   B[^a<b]\n\n[^a<b]: note", "- > A  \n  > B[^a<b]\n\n[^a<b]: note",
+      "[^a<b]: note\n\nA  \nB[^a<b]", "[^unused]: <removed>\n\n[^a<b]: note\n\nA  \r\nB[^a<b]",
+    ] {
+    let texts = review_paragraph_texts(md_parse(source).blocks)
+    assert_eq(texts[0], "A B 1")
+  }
+}
+
+///|
+test "protected footnotes do not affect other paragraphs or removed definitions" {
+  for
+    source in [
+      "A  \nB[^a<b]\n\nC  \nD\n\n[^a<b]: note", "> A  \n> B[^a<b]\n>\n>\n> C  \n> D\n\n[^a<b]: note",
+      "- A  \n  B[^a<b]\n\n\n  C  \n  D\n\n[^a<b]: note",
+    ] {
+    let texts = review_paragraph_texts(md_parse(source).blocks)
+    assert_eq(texts[0], "A B 1")
+    assert_eq(texts[1], if source.has_prefix(">") { "C D" } else { "C\nD" })
+  }
+  let texts = review_paragraph_texts(
+    md_parse("[^unused]: <removed>\n\nC  \nD").blocks,
+  )
+  assert_eq(texts[0], "C\nD")
+}
+
+///|
+test "tab padded task markers retain task semantics but explicit slash does not" {
+  for
+    source in [
+      "- [x]\t  \n  B", "- [ ]\t  \n  B", "1. [X]\t  \n   B", "1. [ ]\t  \n   B",
+      "- [X]\t  \r\n  B",
+    ] {
+    let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
+    assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "B")
+  }
+}
+
+///|
+test "footnote source metadata length remains aligned through skipped definitions" {
+  let (lines, flags, _) = md_footnote_prepare([
+    "[^removed]: <body>", "", "A", "B[^a<b]", "", "[^a<b]: note", "    continuation",
+    "", "C",
+  ])
+  assert_eq(lines.length(), flags.length())
+  for index, line in lines {
+    assert_eq(flags[index], line.contains("#fn-"))
   }
 }

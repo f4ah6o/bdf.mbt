@@ -52,13 +52,10 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 /// than turning that explicit whitespace into an elidable source-only break.
 /// Two spaces are preserved for the inline collector only when the paragraph
 /// has no backticks, `<`, or preprocessed math/SVG; otherwise keep the old join.
-fn md_join_paragraph_lines(lines : Array[String]) -> String {
+fn md_join_paragraph_lines(lines : Array[String], source_protected? : Bool = false) -> String {
   let out = StringBuilder()
-  // Do not invent a second Markdown/HTML scanner: ambiguous angle brackets
-  // and code spans retain the exact pre-feature paragraph join. Math/SVG
-  // placeholders can hide those source characters, so keep them conservative too.
-  let conservative_join = lines.any(line => line.contains("`") || line.contains("<") ||
-    line.contains("\uE000") || line.contains("\uE002"))
+  // The source flag survives footnote replacement and recursive block slicing.
+  let conservative_join = source_protected || lines.any(md_source_line_protected)
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]
@@ -79,4 +76,12 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
 
   }
   out.to_string()
+}
+
+///|
+/// Capture before footnote replacement. Existing math/SVG placeholders denote
+/// conservatively protected source, not new user-visible control characters.
+fn md_source_line_protected(line : String) -> Bool {
+  line.contains("`") || line.contains("<") ||
+    line.contains("\uE000") || line.contains("\uE002")
 }
