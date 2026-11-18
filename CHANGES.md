@@ -4,6 +4,11 @@
 
 ### Added
 
+- `conformance` exposes a pinned 248-case reference suite, typed observations,
+  explicit callback I/O and a safe new-directory Node adapter with readback.
+  Current-reader differences remain separate from reference expectations.
+  `fixture.demo()` builds a licensed-font slide/flow/sheet demonstration document.
+
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
   basic Code 93 and PDFMe compatibility behavior are unchanged.
 
