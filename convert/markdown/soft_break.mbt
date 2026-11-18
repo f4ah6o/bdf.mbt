@@ -91,7 +91,20 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
         let next = chars[i + 1]
         if (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') ||
           next == '/' || next == '!' || next == '?' {
-          html_open = true
+          // A tag name cannot contain a backslash or arbitrary punctuation.
+          // Do not let a later > turn literal <tag\ text into HTML.
+          let mut end = i + 1
+          if chars[end] == '/' { end += 1 }
+          while end < chars.length() &&
+            ((chars[end] >= 'a' && chars[end] <= 'z') ||
+             (chars[end] >= 'A' && chars[end] <= 'Z') ||
+             (chars[end] >= '0' && chars[end] <= '9') ||
+             chars[end] == ':' || chars[end] == '-' || chars[end] == '_') {
+            end += 1
+          }
+          html_open = next == '!' || next == '?' || end == chars.length() ||
+            chars[end] == ' ' || chars[end] == '\t' || chars[end] == '\r' ||
+            chars[end] == '>' || chars[end] == '/'
         }
       }
     }

@@ -38,3 +38,9 @@ test "tag-like text cannot consume explicit backslash boundary" {
   let doc = @core.open_single(convert(@utf8.encode(source)).bdf)
   assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "Use <tagB > C")
 }
+
+///|
+test "malformed tag name preserves CRLF backslash boundary" {
+  let doc = @core.open_single(convert(b"Use <tag\\  \r\nB > C").bdf)
+  assert_eq(markdown_text_of_view(doc, doc.manifest.views[0]), "Use <tagB > C")
+}
