@@ -526,7 +526,16 @@ fn MdParser::parse_blocks(
           self.sprite,
           self.warnings,
         ) {
-        out.push(block)
+        match (task_context, block) {
+          (Some((_, flags)), MdParagraph(runs)) if flags.is_empty() => {
+            let task = md_task_old_prefix(md_runs_text(runs))
+            flags.push(task)
+            out.push(
+              MdParagraph(if task { md_task_original_trim(runs) } else { runs }),
+            )
+          }
+          _ => out.push(block)
+        }
       }
       i = j
       continue

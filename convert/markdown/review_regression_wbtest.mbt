@@ -647,3 +647,45 @@ test "task promotion counts only boundaries reaching selected text runs" {
     _ => fail("expected task")
   }
 }
+
+///|
+test "HTML first paragraph owns list task finalization" {
+  let blocks = md_parse("- <div>A</div>\n\n  [x] B").blocks
+  match blocks[0] {
+    MdListItem(_, marker, runs) => {
+      assert_eq(marker, "• ")
+      assert_eq(md_runs_text(runs), "A")
+    }
+    _ => fail("expected list")
+  }
+  assert_eq(review_paragraph_texts(blocks), ["A", "[x] B"])
+}
+
+///|
+test "consumed label opener cannot suppress following visible hardbreak" {
+  for newline in ["\n", "\r\n"] {
+    let blocks = md_parse("*[x*](u  " + newline + "Z)").blocks
+    assert_eq(review_paragraph_texts(blocks), ["[x](u\nZ)"])
+  }
+}
+
+///|
+test "only selected first HTML paragraph uses legacy task finalizer" {
+  for
+    (source, marker, expected) in [
+      ("- <div>[x] A</div>\n\n  [x] B", "", ["A", "[x] B"]),
+      (
+        "- <div>A</div><div>[x] B</div>\n\n  [x] C",
+        "• ",
+        ["A", "[x] B", "[x] C"],
+      ),
+      ("- # Heading\n\n  <div>A</div>\n\n  [x] B", "• ", ["A", "[x] B"]),
+    ] {
+    let blocks = md_parse(source).blocks
+    match blocks[0] {
+      MdListItem(_, actual, _) => assert_eq(actual, marker)
+      _ => fail("expected list")
+    }
+    assert_eq(review_paragraph_texts(blocks), expected)
+  }
+}

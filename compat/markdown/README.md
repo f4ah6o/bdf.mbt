@@ -219,3 +219,9 @@ offsets are stored in parser context. Task finalization requires an actual
 promoted break in paragraph text runs, not merely a raw source boundary inside
 link/image metadata or nonrendered alternative text. Tests include metadata-only
 image tasks and title delimiters with a real hardbreak elsewhere.
+
+Round-three regressions bind task detection to the first emitted list paragraph
+(including HTML) and preserve hard breaks in destination-shaped visible tails
+whose opener was consumed by another inline construct. The parser keeps source
+bytes immutable and tests context commit, failed speculation, and recursive
+ownership separately. These are bounded regressions, not full Markdown parity.

@@ -71,6 +71,8 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['html-first-list-paragraph', '- <div>A</div>\n\n  [x] B'],
+        ['html-first-task-paragraph', '- <div>[x] A</div>\n\n  [x] B'],
         ['softbreak-only-delimiter', '*A\n*B'],
         ['metadata-task-image-lf', '- [x] A ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7  \n  "title") B'],
         ['metadata-task-image-crlf', '- [x] A ![L](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 "ti  \r\n  tle") B'],
@@ -112,6 +114,8 @@ try {
       ['metadata-emphasis-plus-real-break', '*A [L](https://example.com "title  \r\n*more") Z*\r\nC  \r\nD', {text:'A [L](https://example.com "title more") Z* CD', lines:['A [L](https://example.com "title more") Z* C','D'], warnings:[], imageCount:0}],
       ['mixed-soft-hard-emphasis', '*A\n*B\nC  \nD', {text:'A B CD', lines:['A B C','D'], warnings:[], imageCount:0}],
       ['ordinary-image-syntax-effects', '- [x] *A ![alt\n  *](x.png)\n  C  \n  D', {text:'A ![alt ](x.png) CD', lines:['A ![alt ](x.png) C','D'], warnings:[], imageCount:0}],
+      ['orphan-destination-lf', '*[x*](u  \nZ)', {text:'[x](uZ)', lines:['[x](u','Z)'], warnings:[], imageCount:0}],
+      ['orphan-destination-crlf', '*[x*](u  \r\nZ)', {text:'[x](uZ)', lines:['[x](u','Z)'], warnings:[], imageCount:0}],
       ['multiline-link-label', '[A  \nB](https://example.com)', {text:'AB', lines:['A','B'], warnings:[], imageCount:0}],
     ]) rows.push({name, regression:true, moon:await inspect(moon,source), expected});
     upstream.terminate(); moon.terminate();
