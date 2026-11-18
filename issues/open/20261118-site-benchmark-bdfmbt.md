@@ -8,67 +8,106 @@ Branch: feat/20261118-site-benchmark-bdfmbt
 
 ## 概要
 
-トップページの「文書変換が速く、メモリと電力も少なく」節（`site/home.mjs`）で、bdf.mbt 側の実測を充実させる。native バイナリの新規プロセス max RSS・CPU 時間・経過時間、ブラウザ内 wasm-gc の Office 変換時間、合成大容量入力、上流式ハイライトを追加し、macOS 向けの電力計測の仕組みを作る。
+トップページの「文書変換が速く、メモリと電力も少なく」節（`site/home.mjs`）で、bdf.mbt 側の実測を充実させる。上流と同じ条件で測れる部分（新規プロセスの経過時間・最大 RSS・CPU 時間）は同一環境で再計測し、条件の揃わない系列は別グループのカードに分ける。macOS 向けの電力計測は仕組みを先に作る。
 
 ## 背景
 
-- 上流 [shibukawa/bdf](https://github.com/shibukawa/bdf) のサイトは、`tools/benchmark-memory.py`（`/usr/bin/time -l` で新規プロセスの最大 RSS・real/user/sys を計測）と `tools/benchmark-power.py`（idle/work 相の powermetrics 積分で文書あたり推定 SoC エネルギー）の結果を `docs/benchmarks/latest.json` にまとめ、トップページに LibreOffice + Poppler 対 BDF Go の棒グラフと「主な結果」ハイライトを出している。
-- bdf.mbt は `site/benchmark-upstream.mjs` で上流の JSON を取り、`site/benchmark.mjs` が Chromium タブ内で計測した `site/benchmarks/bdfmbt.json` を追記する構成。
+- 上流 [shibukawa/bdf](https://github.com/shibukawa/bdf) は、`tools/benchmark-memory.py`（`/usr/bin/time -l` で新規プロセスの最大 RSS・real/user/sys）と `tools/benchmark-power.py`（idle/work 相の powermetrics 積分で文書あたり推定 SoC エネルギー）の結果を `docs/benchmarks/latest.json` にまとめ、トップページに LibreOffice + Poppler 対 BDF Go の棒グラフと「主な結果」ハイライトを出している。計測は「変換＋先頭ページのサムネイル作成」、Apple M3・AC 電源。
+- bdf.mbt は `site/benchmark-upstream.mjs` で上流の JSON を取り、`site/benchmark.mjs` が Chromium タブ内で計測した `site/benchmarks/bdfmbt.json` を追記する構成。現状はファイル名で結合して同じ尺度に載せている。
 - `moon.mod` は `+js+wasm-gc+native+wasm` を対象とし、`convert/all` も `+js+wasm-gc+native` に対応する。`cmd/bdf` は wasm の読取専用 CLI で、変換バイナリはまだ無い。
+- 開発機には Go 1.25.5、`/usr/bin/soffice`、`/usr/bin/pdftoppm`、GNU `time` があり、上流の測定と同じ 3 系統（soffice→PDF、Go `bdf generate`、bdf.mbt native 変換）を同一環境で再現できる。
 - 関連 issue: `issues/open/20261113-upstream-performance-comparison.md`（配信サイズ・初回ロードなどを含む広い比較。本件はそのうち実行時コストの一部分を先に仕上げるもの）。
 
 ## 問題
 
 bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` の 3 件・JS のみで、`wasm` は未測定（JSON 上 `null`）。`many-sheets.xlsx`・`many-slides.pptx` の 2 件は上流の棒だけが出る。メモリとエネルギーのカードは上流 2 系列のみで、「メモリと電力も少なく」という主張を bdf.mbt 自身の数値で裏付けられていない。上流にある「主な結果」ハイライトも移植されていない。
 
+加えて現状の結合表示は、別環境（Chromium タブ vs Apple M3 の新規プロセス）・別処理範囲（変換のみ vs 変換＋サムネイル）・別入力（未生成の合成ファイル）の値を同じ尺度の棒に並べており、注記があっても同条件の比較に見えてしまう。
+
 ## 目標
 
-- メモリと CPU 時間のグラフに、上流と同じ測定法（新規プロセス・`/usr/bin/time`）で取った `bdf.mbt（native）` の行が出る。
-- 時間グラフに `bdf.mbt（wasm-gc）` 行が入り、5 件すべての入力に bdf.mbt の棒が出る。
-- 上流と同じ形式のハイライトチップが、測定データから自動計算で表示される。
-- `site/benchmark-power.mjs` が macOS（powermetrics）での計測と `bdfmbt-power.json` 出力を備え、データが存在するときだけエネルギーカードに bdf.mbt 行が出る。
+- 「上流の公開計測（Apple M3・変換＋サムネイル）」と「このリポジトリの計測（変換のみ・同一環境）」を視覚的に別グループに分け、共通尺度の棒に載せるのは比較条件（入力ハッシュ・処理範囲・環境）が一致する系列だけにする。
+- 同一環境のグループで、LibreOffice（soffice→PDF）・BDF Go・bdf.mbt native の新規プロセス計測（経過時間・最大 RSS・CPU 時間）を同じ入力で並べる。browser 系（JS・wasm-gc）は「ブラウザ内の変換」として別カードに置く。
+- 上流と同じ形式のハイライトチップを、同条件グループの内側だけでデータから自動計算して表示する。
+- `site/benchmark-power.mjs（新設）` が macOS（powermetrics）での複数 workflow 計測と `bdfmbt-power.json` 出力を備え、データが存在するときだけエネルギーの行が出る。
 
 ## 対象外
 
-- Linux 環境での実電力計測（powermetrics 不在、RAPL `energy_uj` 読み取り不可、`perf_event_paranoid=4`）。実計測は Mac で後日行う。
-- ブラウザ外ラスタライザによるサムネイル生成。上流の「変換＋サムネイル作成」に相当する指標は取らず、bdf.mbt 側は変換のみと明記する。
+- Linux 環境での実電力計測（powermetrics 不在、RAPL `energy_uj` 読み取り不可、`perf_event_paranoid=4`、バッテリー無し）。実計測は Mac で後日行う。
+- ブラウザ外ラスタライザによるサムネイル生成。上流の「変換＋サムネイル作成」に相当する指標は取らず、こちらの計測は全系統「変換のみ」に揃える。
+- 上流の公開値（Apple M3 の計測）の再現や更新、upstream.json の上流側データの改変。
 - 配信サイズ・初回ロード量の比較（`issues/open/20261113-upstream-performance-comparison.md` の範囲に残す）。
-- 上流の LibreOffice・BDF Go の再計測、ならびに `20261113-` issue の完了。
 - ブラウザ内 `performance.measureMemory()` の採用。Chromium 限定の GC ヒープ指標で RSS と同列にできないため。
+- 既存 `--check` 契約の変更。CI／Pages の呼び出しを変えない。
 
 ## 提案する方針
 
-1. `cmd/bdfbench/`（pkgtype executable、`supported_targets = "native"`）を新設し、`bdfbench convert <input> <out.bdf>` が `f4ah6o/bdf/convert/all` の変換を実行して BDF を書き出す。失敗は非 0 終了、警告は stderr。
-2. `site/benchmark-process.mjs` を新設（上流 `benchmark-memory.py` の移植、`benchmark.mjs` から呼ぶヘルパ）。`moon build --target native --release` したバイナリを `/usr/bin/time` 経由で入力ごとに 5 ラウンド起動し、Linux `-v`（`Maximum resident set size (kbytes)` など）と macOS `-l`（`maximum resident set size`、`real/user/sys`）の両形式をパースする。中央値を返し、`benchmark.mjs` が `bdfmbt.json` の `office[].native = {elapsed_seconds, cpu_seconds, max_rss_bytes}` に記録。環境情報とバイナリの SHA-256・バイト数も保存する。
-3. `site/benchmark-fixtures.mjs` を新設し、`node:zlib` と手組み ZIP で `site/benchmarks/fixtures/many-sheets.xlsx`（4 シート × 3,000 行）と `many-slides.pptx`（100 スライド）を生成。生成物は `.gitignore` に入れ、上流の実ファイルが Git に無いため同構成の別物であることを注記する。`benchmark.mjs` の入力を 5 件に拡張し、wasm-gc の変換時間も測る（`wasm.convertAny` = `bdf_wasm_convert`）。
-4. `site/benchmark-power.mjs` を新設（上流 `benchmark-power.py` 準拠）。`--rounds`・`--work-seconds`・`--engine js|wasm|native` を取り、darwin では `sudo -n powermetrics`（事前 `sudo -v` と AC 電源確認）、Linux では RAPL を試して不可なら明示エラー。work 相は既存のローカルサーバー + Playwright で basic 3 件を繰り返し変換する。上流と同形の `pairs`・`median_estimated_soc_j_per_document`・`range`・`inputs`・`method` を `site/benchmarks/bdfmbt-power.json` に書く。
-5. `site/home.mjs` を更新: メモリグラフに `bdf.mbt（native）` 行、「1 文書あたりの CPU 時間（中央値）」カード（`cpu_seconds` は upstream.json にもある 3 系列共通の指標）を追加、`bdfmbt-power.json` があればエネルギーカードに行を追加、`ul.benchmark-highlights` を上流式で追加（マシンをまたぐ比率は出さない）。方法注記を全測定の日付・環境・手順に合わせて更新。
-6. 付随更新: `package.json`（`bench:site` に fixtures 生成と native ビルドを直列化、`bench:power`・`bench:fixtures` 追加）、`site/copy.txt`、`site/test.mjs`（条件付きアサーション）、`site/README.md`、`.gitignore`、`CHANGES.md`。
+### 計測対象と比較条件
+
+- **同条件グループ（この環境・変換のみ・同一入力・新規プロセス）**: `soffice --headless --convert-to pdf`、`bdf generate`（`-thumbnail` なし）、`bdfbench convert`（native）。入力は basic 3 件（`upstream.json` の `inputs[].sha256` と一致を確認して記録）と、こちらで生成する合成 2 件（全系統で同じバイト列）。
+- **上流グループ**: upstream.json の公開値をそのまま出す参照カード（変換＋サムネイル、Apple M3）。bdf.mbt 系の行は入れない。
+- **ブラウザグループ**: `benchmark.mjs` 既存ハーネス（Chromium タブ）で JS・wasm-gc の変換時間。環境が違うため同条件グループの棒とは別カード。
+- **エネルギー**: `bdfmbt-power.json` があるときだけ、同じ Mac・同じサンプラーで測った workflow の行を出す（J/文書は絶対量だが、環境は method 注記で開示）。
+
+### 測定の契約（成功・終端・除外）
+
+- 計測の終端は「変換呼び出しの戻りを解析し、`ok===true` かつ BDF が 1 バイト以上得られる」までを含める。JS Worker は BDF bytes、`bdf_wasm_convert` 系は `{ok, bdf(base64)}` の JSON なので、decode/JSON.parse を終端に含める。
+- `ok:false`・非 0 終了・空出力は失敗として記録し、棒の数値行を出さない。median は成功した測定だけで取り、成功数が 3 未満なら行を出さず失敗リストに残す。
+- `soffice` 側の成功判定は終了コード 0 かつ PDF が 1 バイト以上書き出されること（上流 `benchmark-memory.py` と同じ）。
+- 入力ごとの sha256 を記録し、basic 3 件は upstream.json の記載値と一致することを検証する。合成 2 件は全系統で変換できることを試験で確かめる。
+
+### ファイル・スクリプト
+
+1. `cmd/bdfbench/`（新設、pkgtype executable、`supported_targets = "native"`）: `bdfbench convert <input> <out.bdf>` が `f4ah6o/bdf/convert/all` の変換を実行して BDF を書き出す。失敗は非 0 終了、警告は stderr。
+2. `site/benchmark-process.mjs（新設）`（上流 `benchmark-memory.py` の移植で `benchmark.mjs` のヘルパ）: 対象 pkg を明示して `moon build --target native --release cmd/bdfbench` し、各 workflow を `/usr/bin/time` 経由で入力ごとに 5 ラウンド起動する。上流の `bdf` バイナリは `--upstream-src`（または `.upstream` の checkout）からビルドし、無ければその系統を省略して記録する。`soffice` は存在するときだけ測る。
+3. `site/benchmark-fixtures.mjs（新設）`: `node:zlib` と手組み ZIP で `site/benchmarks/fixtures/many-sheets.xlsx`（4 シート × 3,000 行）と `many-slides.pptx`（100 スライド）を生成。生成物は `.gitignore` 管理、上流の実ファイルが Git に無いため同構成の別物であることを注記。`benchmark.mjs` は起動時に `site/benchmarks/fixtures/` を `_build/pages/benchmarks/fixtures/` へ staging してから配る（build 順序に依存しない）。
+4. `site/benchmark-power.mjs（新設）`（上流 `benchmark-power.py` 準拠）: `--rounds`・`--work-seconds`・`--workflow libreoffice|bdf|bdfmbt-js|bdfmbt-wasm|bdfmbt-native` を取る。darwin は `sudo -n powermetrics`（事前 `sudo -v` と AC 電源確認）、Linux は RAPL を試して不可なら明示エラー。browser 系は Playwright のタブで、`bdfmbt-native` は子プロセス連打で work 相を回す。ゼロ完了・サンプラー失敗・idle/work 時間の非対称はエラー。既存エネルギーカードと同じ統計（round ごとの `estimated_soc_j_per_document` の平均）で `bdfmbt-power.json` に書く。
+5. `site/home.mjs`: 上記グループ構成に再編し、同条件グループの行だけを同じ尺度の棒にする。「主な結果」ハイライトは上流式で、各チップは同一グループ内の比較（例: 同環境での LibreOffice 対 bdf.mbt native）に限る。方法注記は日付・環境・手順・入力ハッシュの出所を網羅する。
+6. `bdfmbt.json` の拡張: `office[].wasm.ms` と `office[].process = { libreoffice?, bdf?, bdfmbt }`（`{elapsed_seconds, cpu_seconds, max_rss_bytes}` の中央値）を追加。`benchmark.mjs` が書き込みを一元管理し、`--check` は今どおり JSON を変更しない（クリーン環境で差分が出ないことを試験する）。
+
+### GNU/BSD `time` のパース
+
+- Linux `time -v`: `Maximum resident set size (kbytes)`（×1024 で bytes）、`User time`＋`System time`、`Elapsed (wall clock) time`。
+- macOS `time -l`: `maximum resident set size`（bytes）、`peak memory footprint`（bytes）、`real/user/sys`。
+- 想定フォーマットに合わない出力はゼロ扱いせず明示エラー。両形式のサンプル出力でパースの試験を書く。
+
+### 表示 matrix の定義
+
+カードごとに「上流のみ／同条件グループあり／ブラウザあり／power あり」の 4 状態を定義し、データの有無で描画が変わる全組み合わせを試験する。条件付き assert で skip するだけにせず、各状態で必要な見出しと行があることを確かめる。
+
+### 付随更新
+
+`package.json`（`bench:site` に fixtures 生成と native ビルドを直列化、`bench:power`・`bench:fixtures` 追加、`--check` の引数転送を確実にする）、`site/copy.txt`、`site/test.mjs`、`site/README.md`、`.gitignore`、`CHANGES.md`。
 
 ## 受け入れ条件
 
-- [ ] `cmd/bdfbench` が `moon build --target native` で通り、`convert` で入力→BDF を書き出す。retained selector の完備チェックを壊さない（`supported_targets` で js/wasm-gc から自動除外される）。
-- [ ] `bdfmbt.json` の `office[]` に `wasm.ms`（5 件）と `native.{elapsed_seconds,cpu_seconds,max_rss_bytes}`（5 件）が入る。
-- [ ] 生成した `many-sheets.xlsx`・`many-slides.pptx` を native・JS Worker・wasm-gc の 3 経路で変換できる。生成物は git 管理外で再生成可能。
-- [ ] メモリ・CPU グラフに `bdf.mbt（native）` 行、時間グラフに `bdf.mbt（wasm-gc）` 行が出る。変換のみ（サムネイルなし）である点と合成ファイルの出所が注記される。
-- [ ] ハイライトが測定データから自動計算され、上流・bdf.mbt 間でマシンをまたぐ比較をしない。
-- [ ] `site/benchmark-power.mjs` がこの Linux では計測不能を明示し、macOS での実行手順が README または出力に示される。
-- [ ] `benchmarks/bdfmbt*.json` が無い環境でもトップページが従来どおり描画される。
-- [ ] `site/check-links.mjs` と `site/test.mjs` が通る。
+- [ ] `cmd/bdfbench` が `moon build --target native cmd/bdfbench` で通り、`convert` で入力→BDF を書き出す。retained selector の完備チェックを壊さない（`supported_targets` で js/wasm-gc から自動除外される）。
+- [ ] 同条件グループの 3 指標（経過時間・最大 RSS・CPU 時間）が同一環境・同一入力・変換のみで記録され、`bdfmbt.json` に workflow 別の中央値が入る。basic 3 件の sha256 が upstream.json と一致する。
+- [ ] 生成した `many-sheets.xlsx`・`many-slides.pptx` を `bdfbench`・JS Worker・wasm-gc・（あれば）上流 `bdf` の全経路で変換できる。生成物は git 管理外で再生成可能。
+- [ ] 同条件でない系列は別グループ／カードに分かれ、変換のみ・サムネイルなし・ブラウザ内などの条件差が注記される。上流の公開値に bdf.mbt の行が混ざらない。
+- [ ] 失敗した変換が数値行を出さないこと（`ok:false`・非 0 終了・空出力の各ケースを試験する）。
+- [ ] ハイライトが同一グループ内のデータから自動計算され、上流と本計測のマシンをまたぐ比較をしない。
+- [ ] `site/benchmark-power.mjs（新設）` がこの Linux では計測不能を明示し、macOS での実行手順が出力される。`--workflow` ごとの work 相の回し方と、ゼロ完了・サンプラー失敗の扱いが定義される。
+- [ ] `benchmarks/bdfmbt*.json` が無い環境でもトップページが従来どおり描画される（4 状態の表示 matrix）。
+- [ ] `npm run bench:site -- --check` が従来どおり JSON を変更せず終了する。
+- [ ] `site/check-links.mjs`・`site/test.mjs`・`.github/local/validate-roadmap.mjs` が通る。
 
 ## テスト計画
 
 - `moon build --target native cmd/bdfbench` の後、`bdfbench convert` を手動実行して BDF が書き出されることを確認。
-- `node site/benchmark-fixtures.mjs` で生成した 2 ファイルを 3 経路で変換できることを確認。
-- `npm run bench:site`（ブラウザ部）と native 計測を実行し、`bdfmbt.json` の内容を確認。
-- `npm run build:site` → `node site/check-links.mjs` → `node site/test.mjs` でベンチ節のアサーションを含めて確認。
+- `node site/benchmark-fixtures.mjs` で生成した 2 ファイルを全経路で変換できることを確認。
+- GNU/BSD `time` のサンプル出力で RSS・CPU・経過時間のパース試験（単位と失敗時の明示エラー）。
+- `npm run bench:site`（ブラウザ部）と process 計測を実行し、`bdfmbt.json` の内容を確認。
+- `npm run build:site` → `node site/check-links.mjs` → `node site/test.mjs` でベンチ節の 4 状態を含めて確認。
 - `site/benchmarks/bdfmbt*.json` を一時的に除いた状態で `build:site` し、セクションが壊れないことを確認。
+- `ROADMAP_BASE=<base> node .github/local/validate-roadmap.mjs` で index と repo path の解決を確認。
 
 ## リスク
 
-- 変換のみの計測は上流の「変換＋サムネイル」より有利に見える。グラフの注記で差異を開示する（既存の methodology note と同じ方針）。
+- 上流 `bdf` のローカルビルドは環境依存（Go・ネットワーク・`.upstream`）。無い環境では workflow を省略して進めるが、同条件グループの比較列が減ることを注記で示す。
+- `soffice→PDF` と `*→BDF` は出力形式が異なる（上流も「出力形式と表示結果は異なります」と開示済み）。同じ注意を同条件グループの注記に残す。
 - Go と MoonBit native のランタイム差は RSS に出るが、測定法が同じならそのまま情報になる。環境情報とバイナリ SHA を記録して再現可能にする。
-- 合成ファイルは上流のものと同一ではないため、ケース名ラベルは構成（4 シート × 3,000 行など）のままにし、方法注記で出所を明記する。
+- 合成ファイルは上流のものと同一ではないため、ケース名ラベルは構成（4 シート × 3,000 行など）のままにし、方法注記で出所を明記する。上流 `bdf` でも読めることを試験しないと同入力比較にならない。
 - 新しい `cmd/` パッケージ追加で retained selector（`compat/retained-test.mjs`）の完備チェックに影響する可能性。`supported_targets = "native"` なら native で選ばれ、チェックを満たす想定だが、CI で確認する。
 - `site/benchmarks/` はビルドでそのまま公開されるため、fixtures と `bdfmbt-power.json` の配置・公開範囲に注意する。
 
@@ -78,8 +117,8 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 
 項目案：
 
-- The site benchmark section reports measured bdf.mbt rows — native-process max RSS and CPU time plus browser wasm-gc conversion times across all five inputs — and the upstream-style highlight chips; a macOS power-measurement harness adds bdf.mbt rows to the energy card when data exists.
+- The site benchmark section gains a same-condition group measured in this environment (soffice→PDF, upstream BDF Go and bdf.mbt native converters compared on elapsed time, max RSS and CPU seconds), browser JS/wasm-gc conversion times for all five inputs, upstream-style highlight chips, and a macOS power-measurement harness whose rows appear when data exists.
 
 ## 注記
 
-上流の合成入力（`many-sheets.xlsx`・`many-slides.pptx`）は Git に含まれず、`tools/benchmark-all.py` が「generate the large fixture first」と要求するローカル生成物。上流の電力計測は macOS の `powermetrics` と AC 電源が前提で、同じ前提を `benchmark-power.mjs` にも設ける。検証用メモ: この Linux では `wasm-gc.wasm` が Node 26 で `bdf_wasm_convert` を含めて instantiate 可能（js-string builtins）。計画の詳細はセッションの調査結果に基づく。
+上流の合成入力（`many-sheets.xlsx`・`many-slides.pptx`）は Git に含まれず、`tools/benchmark-all.py` が「generate the large fixture first」と要求するローカル生成物。上流の電力計測は macOS の `powermetrics` と AC 電源が前提で、同じ前提を `site/benchmark-power.mjs（新設）` にも設ける。検証済みの環境事実: Go 1.25.5・`/usr/bin/soffice`・`/usr/bin/pdftoppm`・GNU `time` あり。`wasm-gc.wasm` は Node 26 で `bdf_wasm_convert` を含めて instantiate 可能（js-string builtins）。RAPL `energy_uj` は読み取り不可、`perf_event_paranoid=4`、電源センサー無しのため、この Linux では電力は計測不能。
