@@ -3,8 +3,8 @@
 Status: open
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-15
-Branch: research/20261113-dxf-megasoft-parity
+Updated: 2026-11-18
+Branch: research/20261118-dxf-megasoft-completion
 
 ## 概要
 
@@ -101,3 +101,48 @@ Validation: DXF JS tests pass (9/9), including existing binary-DXF regression. I
 - 2D は双方とも最初のビューが 1 ページ・body レイヤで、ページ寸法は約 1190.55 × 1061.32 pt。抽出文字の置換文字は双方 0 件だが、テキスト索引は upstream 86 run、修正後 60 run で一致しない。これは文字デコードの改善を示すが、文字列やグリフの一致を示さない。
 - AutoCAD.DXF は双方とも最初のビューが 1 ページ・body レイヤ、同じ寸法、テキスト索引 0 run。2D とは独立の描画比較が必要であり、文字化けを原因と断定しない。
 - 両者ともフォントなしの警告を返した。描画命令・画像の比較、グリフの確認、差分の分類と修正 Issue の分割、固定 source commit でビルドした upstream との再比較は未実施のため、本 Issue は open のままとする。
+
+## 2026-11-18 固定バイナリでの追加調査
+
+対象はmain `9be8469b6a30eb50d5054f41d159a9031834a61f`。両原本のbytes/SHA256は冒頭表と完全一致。
+比較上流は既存の `@bdfkit/convert-all` 0.2.1 WASM、SHA256 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`。
+固定source `a5e4d7a` の新規buildではなく、配布WASMとsource commitの対応は未検証。
+候補commitと上流binary version/hashは固定したが、原受け入れ条件の上流使用commitをまだ確定できないため、本issueはopenを維持する。
+比較方法と自作7fixtureは [再現手順](../../compat/dxf/investigation/README.md) に保存した。
+
+### 表示条件と文字層の分離
+
+Chromium `156.0.8078.4`、viewport 1400×1200、deviceScaleFactor 1、scale 1、同一 `@bdfkit/render` 0.2.1。
+既定変換で双方の第1view第1pageを同じPageRendererへ渡し、初期背景は白。BDF内部の背景fillは保持するため、最終背景色は同一とはならない。
+別の診断passではローカルNotoSansCJK-Regular.ttc（SHA256 `b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a`）をFontFaceとして明示loadし、両canvasのfamilyだけをAuditJPへ置換した。
+font-size、位置、transform、変換時の推定metricsは変更しない。これは製品のfont指定設定ではなく、fallback差を分離する診断用adapterである。
+双方のfont statusはloaded、document.fonts.checkはtrue、fontの第0face cmapは2Dの非空白51codepoints全てを含む。
+固定font画像を独立に確認し、双方とも日本語グリフは可読でtofuやU+FFFDを認めない。
+font原本、サンプル、派生PNG/BDF/JSONはGitに含めない。
+
+### 2Dの分類
+
+- 元入力は60 TEXT。上流の索引/canvas fillTextは86run、候補は60run。上流は26個の㎡を別runへ分割する。
+- 候補60runには各末尾U+000Dが残り、上流には無い。CR除去後の文字列連結は完全一致するが、これは根因診断であり無条件な空白正規化によるparity成功とは扱わない。
+- 自作CP932ヘッダなし、明示ANSI_932、UTF-8 LFの日本語は双方一致。CRLF自作TEXTのみ候補にCRが1個残り、`read_tags` のLF split後value無変更と対応する。Unicode escape自作例は上流日本語に対し候補literalとなる。
+- 従って過去の置換文字問題は現在の2Dでは再現せず、文字tag終端/escape、run分割、font/style/metricsの差を分離できる。未知の全codepageやbinary DXFの新規保証ではない。
+- 同じAuditJPでも候補57runは14.9243px、上流83runは21.3205px。残り各3runは19.8991px/28.4273px。約0.7倍のサイズ差があり、重なりやanchorの全面一致は未達。通常passの候補sans-serifと上流MS Gothic等のfamily差も別に残る。
+- POINT6件が上流strokeから候補fillとなり、strokePath721/715、候補fillPath6。背景は上流0x212830ff/候補0x303821ff。色・文字サイズ・形状を混ぜた画素差をglyph単独の差と解釈しない。
+
+### AutoCADの独立分類
+
+- 全2120 POLYLINEと88119 VERTEX、TEXT0。索引/fillTextとも双方0で、日本語の原因を流用しない。
+- 双方strokePath2120でも形状は異なる。候補はpolyfaceのface-index VERTEXの座標(0,0,0)を通常頂点へ混入し、原点に集まる放射状の誤線となる。
+- 自作4座標+1面索引の `polyface-square.dxf` で再現。上流は索引1/2/3/4に従う閉じた四角、候補は原点を含む5点折線となりboundsも変わる。元sample由来の座標はfixtureへ転記していない。
+- strokeColor変更数は509/474で色集合も違い、候補ACI10以降のHSV近似が別要因。2D同様の背景差もある。投影/全視点/隠線処理や全エンティティ対応は未検証で、2120という件数一致をgeometry一致としない。
+
+### 残件と検証範囲
+
+- [文字tag CRLF/Unicode解釈](20261118-dxf-string-tag-decoding.md)。
+- [polyface索引/bounds/辺](20261118-dxf-polyface-indexed-geometry.md)。
+- [DXF appearance/style/size/ACI/POINT](20261118-dxf-appearance-parity.md)。共有fontsetの変更は既存fontset issueと調整する。
+
+JS DXF scoped12/12 PASS、browser/native_converter_worker JS build成功。実原本2件と自作7件の比較は完走。
+今回の調査ではruntime変更、全体テスト、native/wasm再実行、実AutoCADアプリ比較、全font/全viewport再現は行っていない。
+原本/画像再配布許諾は未確認であり非公開のまま保持する。
+差の分類と後続issue分割まで進めたが、上流binary/source commit対応が未検証なので調査完了とはしない。後続修正やDXF全面parityも未完了。
