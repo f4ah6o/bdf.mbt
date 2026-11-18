@@ -74,3 +74,12 @@ JPX の残差（別 Issue）。
 - 登録済み indirect OCG が既定 configuration で OFF のとき、その注釈の link 領域と appearance を出力しない。既存 PDF-local visibility state/helper を再利用する。
 - ON／未指定の表示、Hidden／NoView flags、通常リンク、本文描画と unbalanced content transform の注釈座標補正を回帰テストする。
 - 同一 OCG を ON/OFF の両方へ列挙する競合 configuration、OCMD／VE、未登録・direct OCG の完全対応、StructTree／フォーム再構成は含めない。PDF 全パリティは未達のため本 Issue は open を維持する。
+
+
+## 2026-11-18: XObject の optional-content gate
+
+- `draw_graphics.mbt` の `draw_xobject` に既存 `pdf_oc_visible` を使う gate を追加。Image / Form の `/OC` が非表示なら、decode・描画・画像登録・Form内のtext/mark生成前にreturnする。
+- 根拠は公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `converter/pdf/interp.go`、`doXObject`。既存のOCG map/helper、ActualText、annotation、上位dispatchは変更しない。OCMDの別変更はこの差分に含めない。
+- 専用synthetic PDFで、修正前はhidden Image/Formの2テストが失敗（既存707とvisible controlの1テストは成功）。OFF/BaseState、ON/override、D/OCProperties/OC欠落、未知OC、nested Form、marked-content復帰、CTM、壊れたhidden streamのdecode回避を検証する。単純hidden出力はDo省略control、visible出力はOCなしcontrolとBDF全体・warningsを比較する。
+- 境界制限: text object内のhidden Doは既存の事前flushによってtext commandの分割が変わる。textの内容・始点・終端・総advanceは保持するが、完全byte一致ではない。soft maskだけのコンテキストは既存の事前setupによる空group/maskが残り、省略controlとbyte不一致。group外のpaintは発生しない。後続drawがあるmask controlはbyte一致。不要な上位dispatch再設計は行わない。
+- 最終 JS / wasm-gc / native は各712/712成功。独立レビューは別途確定する。VE/direct/unregistered OCGの意味拡張、OCMD、full-repository/corpus/pixel parityは今回対象外。元issueはopenを維持する。

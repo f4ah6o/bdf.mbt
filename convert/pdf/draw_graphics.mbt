@@ -824,6 +824,10 @@ fn PdfGraphics::draw_xobject(
     PdfRef(number, _) => file.load(number, 0)
     _ => { value: reference, stream: None, }
   }
+  if pdf_dict_get(loaded.value, b"OC") is Some(oc) &&
+    !pdf_oc_visible(file, self.optional_content, oc) {
+    return
+  }
   match file.page_deref(pdf_dict_get(loaded.value, b"Subtype")) {
     PdfName(b"Image") => {
       let raw = match loaded.stream {

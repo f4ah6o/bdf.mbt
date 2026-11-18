@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- PDF Image and Form XObjects in hidden optional-content groups are skipped
+  before image/form decoding and drawing, using the existing group visibility
+  rules. Text flushing and soft-mask setup before XObject dispatch are unchanged.
+
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
   Complete values and the first nonempty value retain their precedence.
