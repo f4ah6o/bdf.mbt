@@ -12,6 +12,8 @@ python3 compat/conformance/minimal/generate.py NEW_INPUT_DIR core/reference_poli
 moonfmt -w core/reference_policy_wbtest.mbt
 moon build compat/conformance --target js
 node compat/conformance/minimal/run.mjs NEW_INPUT_DIR NEW_CANDIDATE_REPORT.json
+node compat/conformance/minimal/compare.mjs NEW_CANDIDATE_REPORT.json NEW_COMPARISON.json
+node --test compat/conformance/minimal/cli.test.mjs
 moon test core --target js
 moon test core --target wasm-gc
 moon test core --target native
@@ -77,3 +79,28 @@ explicitly unresolved forward-compatibility policy question. The unknown-type
 sentence alone does not establish that arbitrary encodings must be accepted or
 allocated. No runtime change is made, no spec-compliance success is claimed for
 this intersection, and it is not folded into the original thirteen decisions.
+
+
+## Independently executed oracle
+
+`oracle.json` records all 42 fixed-Go observations and input SHA-256/size/kind.
+It was derived from a separate execution of the pinned Go `Observe`, not from
+MoonBit results. Copy `oracle-main.go` to `cmd/minimal-oracle/main.go` in a
+separate verified upstream checkout and run:
+
+```sh
+GOPROXY=off go run ./cmd/minimal-oracle NEW_INPUT_DIR NEW_GO_REPORT.json
+```
+
+Verify the checkout against `../upstream-source-sha256.json` first; do not execute
+an unverified checkout. The package needs the original Go 1.27 toolchain and
+locked dependencies. Source licensing is covered by the existing upstream MIT
+notice. The generator and probe driver are self-authored.
+
+The final minimized comparison is **17 matching / 25 different**, not 42 passes.
+These are new controls (including valid baselines) and are not substitutes for
+the original **235 / 13** score. Comparison ignores only non-normative error
+messages, preserves all expected/actual fields, and rejects input hash/size/kind
+or case-coverage drift. CLI negative tests reject traversal, missing coverage,
+changed hashes and output overwrite. No tests convert a Go mismatch into a pass;
+policy regression success is explicitly distinct from conformance agreement.

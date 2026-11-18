@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+const run = (script,...args) => execFileSync(process.execPath, [`compat/conformance/minimal/${script}.mjs`,...args],{timeout:15000,stdio:'pipe'});
+test('reproducible minimal comparison keeps differences and refuses drift', () => {
+ const root=mkdtempSync(join(tmpdir(),'bdf-minimal-'));
+ try {
+  const inputs=join(root,'inputs'),candidate=join(root,'candidate.json'),report=join(root,'report.json');
+  execFileSync('python3',['compat/conformance/minimal/generate.py',inputs],{timeout:5000});
+  run('run',inputs,candidate);run('compare',candidate,report);
+  const actual=JSON.parse(readFileSync(report,'utf8'));
+  assert.equal(actual.results.length,42);assert.equal(actual.matches,17);assert.equal(actual.differences,25);
+  assert.throws(()=>run('compare',candidate,report)); // no overwrite
+  const rows=JSON.parse(readFileSync(candidate,'utf8'));
+  rows[0].sha256='0'.repeat(64);writeFileSync(join(root,'drift.json'),JSON.stringify(rows));
+  assert.throws(()=>run('compare',join(root,'drift.json'),join(root,'drift-out.json')));
+  rows.pop();writeFileSync(join(root,'missing.json'),JSON.stringify(rows));
+  assert.throws(()=>run('compare',join(root,'missing.json'),join(root,'missing-out.json')));
+  const manifest=JSON.parse(readFileSync(join(inputs,'manifest.json'),'utf8'));
+  manifest[0].input='../escape.bin';writeFileSync(join(inputs,'manifest.json'),JSON.stringify(manifest));
+  assert.throws(()=>run('run',inputs,join(root,'bad-path.json')));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
