@@ -8,7 +8,7 @@ test "PS review opaque group preserves fixed Go unclipped bounds" {
   let ps = @utf8.decode(write_bytes(ps_test_doc(b)).bytes)
   // Fixed Go preserves the group state scope but does not clip opaque bounds.
   assert_true(ps.contains("q [] 0 d 0 J 0 j 10 M"))
-  assert_false(ps.contains("10 10 20 20 re W"))
+  assert_false(ps.contains("re W n setmatrix"))
   assert_true(ps.contains("0 0 80 60 re"))
 }
 

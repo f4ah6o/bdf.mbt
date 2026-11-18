@@ -620,4 +620,3 @@ fn PsWriter::object(
   self.emit("Q\n")
   self.active.remove(hash)
 }
-
