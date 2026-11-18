@@ -19,3 +19,10 @@ pub fn read_compare(read : (String) -> Bytes) -> String {
 pub fn demo_bytes() -> Bytes {
   try! @fixture.demo_bytes()
 }
+
+///|
+/// Test adapter for independent minimized synthetic inputs.
+#export_name("observe_json")
+pub fn observe_json(kind : String, bytes : Bytes) -> String {
+  (try! @conformance.observe(kind, bytes)).to_json().stringify()
+}
