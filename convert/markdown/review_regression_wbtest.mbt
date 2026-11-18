@@ -160,3 +160,9 @@ test "task fallback does not borrow heading source padding for later paragraph" 
   // An empty list item has no selected paragraph and must not index its blocks.
   ignore(md_parse("- "))
 }
+
+///|
+test "formatted task-like literal retains baseline runs" {
+  let texts = review_paragraph_texts(md_parse("- **[x]** B").blocks)
+  assert_eq(texts[0], "[x] B")
+}

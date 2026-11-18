@@ -312,7 +312,7 @@ fn md_collect_inlines(
 }
 
 ///|
-fn md_trim_task_marker(runs : Array[MdRun]) -> Array[MdRun] {
+fn md_trim_padded_task_marker(runs : Array[MdRun]) -> Array[MdRun] {
   let out : Array[MdRun] = []
   let mut remaining = 4
   for run in runs {
@@ -606,4 +606,22 @@ fn md_parse(text : String) -> MdDocument {
     blocks.push(MdParagraph([]))
   }
   { blocks, title: parser.title, meta, formulas, images, warnings }
+}
+
+///|
+fn md_trim_task_marker(runs : Array[MdRun]) -> Array[MdRun] {
+  let out : Array[MdRun] = []
+  for run in runs {
+    let text = if run.text.has_prefix("[ ] ") {
+      run.text[4:].to_owned()
+    } else if run.text.has_prefix("[x] ") || run.text.has_prefix("[X] ") {
+      run.text[4:].to_owned()
+    } else {
+      run.text
+    }
+    if text != "" {
+      out.push({ ..run, text, })
+    }
+  }
+  out
 }

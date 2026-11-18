@@ -664,14 +664,13 @@ fn MdParser::parse_list(
       }
     }
     let joined = md_runs_text(runs)
-    let task = joined.has_prefix("[ ] ") ||
-      joined.has_prefix("[x] ") ||
-      joined.has_prefix("[X] ") ||
-      (!item_blocks.is_empty() && item_blocks[0] is MdParagraph(_) && md_task_source_boundary(marker.content) &&
-        (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") ||
-         joined.has_prefix("[X]\n")))
+    let padded_task = !item_blocks.is_empty() &&
+      item_blocks[0] is MdParagraph(_) && md_task_source_boundary(marker.content) &&
+      (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n"))
+    let task = joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
+      joined.has_prefix("[X] ") || padded_task
     if task {
-      runs = md_trim_task_marker(runs)
+      runs = if padded_task { md_trim_padded_task_marker(runs) } else { md_trim_task_marker(runs) }
     }
     let marker_text = if task {
       ""
