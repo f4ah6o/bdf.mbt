@@ -11,7 +11,7 @@ Use a disposable extraction of the pinned upstream archive, Go 1.27 and its
 locked, already available dependencies. Keep its original `go.mod`/`go.sum`.
 Run `python3 compat/postscript/prepare.py PINNED_ARCHIVE FRESH_EXTRACTED_SOURCE` to verify the
 archive SHA256, every original regular file byte, and absence of extra files
-(including added Go code), then copy the three wrappers into new
+(including added Go code), then copy the five wrappers into new
 `cmd/ps-audit-*` directories. Use a complete fresh extraction, not a previously instrumented checkout.
 Symlinks, missing/changed files and extra files are rejected before copying.
 The check covers readers, fontchain, flattening and every other archived file,
@@ -61,3 +61,27 @@ It is not a general hostile-PostScript sandbox, nor a physical-printer test.
 Keep original PS, PNG, input hashes and observed differences. Never rewrite the
 fixed Go expected result to match the candidate. The upstream full demo needs
 raster flattening, so successful lossy rendering does not complete that scope.
+
+## Type3 bank and explicit fallback regression
+
+The verified `prepare.py` also installs `cmd/ps-audit-bank` and
+`cmd/ps-audit-fallback`. The bank generator uses the fixed MPLUS font cmap,
+selects 300 distinct glyph IDs deterministically, and writes two grid pages
+(the second reverses order). Run it from the upstream root with a **new** output
+directory; existing directories/files are rejected, not overwritten.
+
+For explicit fallback, use the original `text-cff.bdf` fixture and a new local
+font directory containing **only** the pinned MPLUS TTF plus its OFL notice.
+Run `ps-audit-fallback INPUT.bdf NEW_OUTPUT.ps FONT_DIRECTORY`; it disables system
+font discovery. On the candidate, the JS bridge's
+`write_ps_fallback(inputBytes, mplusBytes, false, false, maxOutputBytes)` selects
+exactly those fallback bytes. Do not point the oracle at a general system-font
+directory or replace the original missing-glyph negative case with this case.
+
+At fixed runtime `24a72141`, RGB/gray original positive fixtures plus bank and
+fallback produced 14 successful PS files / 15 pages, all pixels identical to
+fixed Go in the stated GS configuration. Original missing-glyph rejection
+remains explicit. `result.fonts` still counts source font programs, not Type3
+banks: the 300-glyph case has 1 program / 2 banks, unlike Go's Fonts=2 counter.
+This closes the former solid-fill raster difference, not unsupported flattening
+or arbitrary shaping/RTL/font-selection coverage.
