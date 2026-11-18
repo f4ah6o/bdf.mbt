@@ -1,0 +1,37 @@
+///|
+/// The "?" placeholder reserves a digit-width gap, not a visible zero.
+/// Upstream converter/xlsx/numfmt.go splitGaps/appendDigits maps each internal
+/// NUL marker to a separate gap whose measurement text is "0".
+test "numeric placeholder markers preserve gap and text pieces" {
+  let cases : Array[(String, Array[(Int32, String)])] = [
+    ("", []),
+    ("12", [(0, "12")]),
+    ("\u0000", [(1, "0")]),
+    ("\u000012", [(1, "0"), (0, "12")]),
+    ("12\u0000", [(0, "12"), (1, "0")]),
+    ("1\u0000\u00002", [(0, "1"), (1, "0"), (1, "0"), (0, "2")]),
+  ]
+  for (digits, expected) in cases {
+    let pieces : Array[XlsxFormatPiece] = []
+    xlsx_append_digits(pieces, digits)
+    assert_eq(pieces.length(), expected.length())
+    for i in 0..<expected.length() {
+      assert_eq(pieces[i].kind, expected[i].0)
+      assert_eq(pieces[i].text, expected[i].1)
+    }
+  }
+}
+
+///|
+test "numeric digit append merges adjacent text but never crosses a gap" {
+  let pieces : Array[XlsxFormatPiece] = [{ kind: 0, text: "-", }]
+  xlsx_append_digits(pieces, "1\u0000")
+  xlsx_append_digits(pieces, "23")
+  assert_eq(pieces.length(), 3)
+  assert_eq(pieces[0].kind, 0)
+  assert_eq(pieces[0].text, "-1")
+  assert_eq(pieces[1].kind, 1)
+  assert_eq(pieces[1].text, "0")
+  assert_eq(pieces[2].kind, 0)
+  assert_eq(pieces[2].text, "23")
+}
