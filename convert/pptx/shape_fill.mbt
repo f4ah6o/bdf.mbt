@@ -162,6 +162,10 @@ fn pptx_emit_special_shape_fill(
       )
       return
     }
+    if !pptx_shape_fill_media_framed(bytes) {
+      ctx.warn_once("shape-image-damaged", "PPTX image fill omitted: malformed or oversized embedded image framing")
+      return
+    }
     bytes
   }
   let image = object.add_image(ctx.writer.add_part("img", bytes))

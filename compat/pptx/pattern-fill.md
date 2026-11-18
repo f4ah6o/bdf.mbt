@@ -79,3 +79,12 @@ The candidate was merged normally with main `1c0cd32a655fd6798b572de544c14bc7eea
 The integrated 15-input public probe replay exits 0; `verify-variants.mjs` passes the exact no-shadow controls and explicit omission guards. Original alpha/offset cases with effects remain diagnostic differences, not parity passes.
 
 Before starting its server/browser, `compare.mjs` requires the fixed oracle WASM SHA-256 above. Missing or mismatched files abort; the successful hash is recorded in `run.json`. The negative test uses temporary synthetic files, not mutations of the installed oracle.
+
+Embedded image fills now require bounded complete PNG/JPEG framing (64 MiB
+input cap, dimensions, bounded chunks/segments, payload and terminal marker),
+so signature-only and truncated examples warn and omit before registration.
+This is not full PNG inflation/CRC or JPEG entropy validation. Corrupt compressed
+payloads with otherwise intact framing can still fail a downstream browser
+decoder; that limitation remains explicit. No decompression/allocation based on
+image dimensions is performed here. 16-bit/interlaced PNG and progressive JPEG
+are not excluded by these framing checks.
