@@ -101,10 +101,9 @@ export function benchmarkSection(upstreamData = upstream, ourData = ours, powerD
   if (upstreamHighlights.length) cards.push(card('上流公開値の主な結果','<p>'+upstreamHighlights.map(x=>'<span class="benchmark-highlight">'+esc(x)+'</span>').join(' ')+'</p>','上流の同一環境の経過時間から計算。'));
   // Upstream JSON does not record sampled domain sets per phase. Keep its
   // published values visible as separate references, without a common scale.
-  const pair = upstreamData.power?.pairs ?? [];
   for (const key of ['libreoffice','bdf']) {
-    const xs=pair.filter(x=>x.workflow===key).map(x=>x.estimated_soc_j_per_document).filter(Number.isFinite);
-    if (xs.length) cards.push(card(`上流公開値：エネルギー参考値・${key==='libreoffice'?'LibreOffice + Poppler':names[key]}`, '<p>'+esc((xs.reduce((a,b)=>a+b,0)/xs.length).toFixed(2)+' J / 文書')+'</p>', '上流の公表値。各相の power 領域が未記録のため、系列間の比較はできません。'));
+    const value=upstreamData.power?.median_estimated_soc_j_per_document?.[key];
+    if (Number.isFinite(value)) cards.push(card(`上流公開値：エネルギー参考値・${key==='libreoffice'?'LibreOffice + Poppler':names[key]}`, '<p>'+esc(value.toFixed(2)+' J / 文書')+'</p>', '上流公表の中央値。各相の power 領域が未記録のため、系列間の比較はできません。'));
   }
   const office = ourData?.office ?? [];
   const procRows = office.filter(r=>Object.keys(r.process ?? {}).length);
@@ -125,7 +124,7 @@ export function benchmarkSection(upstreamData = upstream, ourData = ours, powerD
     cards.push(card('この環境：推定 SoC エネルギー',cases([{label:'文書あたりの平均',values}],x=>x.toFixed(2)+' J'),`${powerData.measuredAt ?? ''} ${powerData.environment?.description ?? ''} ${powerData.environment?.browser ?? ''}。CPU・GPU・ANE の同じ対象、同じサンプラーでアイドル分を差し引いた推定。入力 SHA-256: ${(powerData.methodology?.inputs ?? []).map(x=>x.name+': '+x.sha256).join('、')}。`));
   }
   const roundtrip=ourData?.roundtrip ?? [];
-  if(roundtrip.length) cards.push(card('bdf.mbt の往復（20 ページの BDF）',cases(roundtrip.map(r=>({label:r.label,values:[{key:'js',label:'JS（Worker）',value:r.js},{key:'wasm',label:'wasm-gc',value:r.wasm}]})),x=>Math.round(x)+' ms'),'ブラウザ（Chromium）の中の測定。'));
+  if(roundtrip.length) cards.push(card('bdf.mbt の往復（20 ページの BDF）',cases(roundtrip.map(r=>({label:r.label,values:[{key:'js',label:'JS',value:r.js},{key:'wasm',label:'wasm-gc',value:r.wasm}]})),x=>Math.round(x)+' ms'),'ブラウザ（Chromium）の中の測定。'));
   const proc = ourData?.process;
   const hashInfo=procRows.map(r=>`${r.input}: ${r.sha256 ?? '未記録'}`).join('、');
   return '<section class="wrap benchmarks" aria-labelledby="benchmark-title"><h2 id="benchmark-title">文書変換の計測結果</h2><p class="lead">上流の公開値、新規プロセス、ブラウザ内の測定を条件ごとに分けています。</p><div class="benchmark-grid">'+cards.join('')+'</div><p class="benchmark-method">上流: '+esc(upstreamData.process.created_utc?.slice(0,10) ?? '')+'。ブラウザ: '+esc(ourData?.measuredAt?.slice(0,10) ?? '')+' '+esc(ourData?.environment?.browser ?? '')+' '+esc(ourData?.environment?.cpu ?? '')+'。新規プロセス: '+esc(proc?.measuredAt?.slice(0,10) ?? '未測定')+' '+esc(proc?.environment?.cpu ?? '')+' '+esc(proc?.environment?.platform ?? '')+' '+esc(proc?.environment?.release ?? '')+' '+esc(Object.entries(proc?.environment?.versions ?? {}).map(([k,v])=>k+': '+v).join(' / '))+'（各 '+esc(proc?.methodology?.rounds ?? '未測定')+' 回の中央値）。basic の SHA-256 は上流と照合、合成ファイルは本リポジトリで生成した別物。'+esc(hashInfo)+'。検証は計測区間の外で実施。</p></section>';

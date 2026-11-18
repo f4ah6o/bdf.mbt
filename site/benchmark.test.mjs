@@ -192,9 +192,19 @@ test('partial and inconsistent power domains cannot become comparable SoC values
   assert.doesNotMatch(benchmarkSection(upstream,null,mixed),/この環境：推定 SoC エネルギー/);
   const mismatched={...data,pairs:[{...pair,work:{...sample,fields:'cpu+gpu'}}]};
   assert.doesNotMatch(benchmarkSection(upstream,null,mismatched),/この環境：推定 SoC エネルギー/);
-  const upstreamPower={...upstream,power:{pairs:[{workflow:'libreoffice',estimated_soc_j_per_document:7},{workflow:'bdf',estimated_soc_j_per_document:1}]}};
+  const upstreamPower={...upstream,power:{median_estimated_soc_j_per_document:{libreoffice:7,bdf:1},pairs:[{workflow:'libreoffice',estimated_soc_j_per_document:7},{workflow:'bdf',estimated_soc_j_per_document:1}]}};
   const references=benchmarkSection(upstreamPower,null,null);
   const cards=[...references.matchAll(/<figure class="benchmark-card">([\s\S]*?)<\/figure>/g)].map(m=>m[1]).filter(card=>card.includes('エネルギー参考値'));
   assert.equal(cards.length,2); for(const card of cards){assert.doesNotMatch(card,/benchmark-track|SoC|倍の速度/);assert.match(card,/未記録/);}
   assert.match(cards.join(' '),/7\.00 J/);assert.match(cards.join(' '),/1\.00 J/);
+});
+
+
+test('upstream energy uses published median and roundtrip JS is not labelled Worker',()=>{
+  const data={process:{results:{},created_utc:'2026-11-18'},power:{pairs:[1,2,9].map(value=>({workflow:'libreoffice',estimated_soc_j_per_document:value})),median_estimated_soc_j_per_document:{libreoffice:2}}};
+  const html=benchmarkSection(data,{roundtrip:[{label:'PDF',js:3,wasm:2}]},null);
+  assert.match(html,/2\.00 J \/ 文書/);
+  assert.doesNotMatch(html,/4\.00 J \/ 文書/);
+  assert.match(html,/上流公表の中央値/);
+  assert.doesNotMatch(html,/JS（Worker）/);
 });
