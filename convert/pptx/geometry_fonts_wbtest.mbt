@@ -19,13 +19,18 @@ fn pptx_test_put_u32(bytes : Array[Byte], at : Int32, value : Int32) -> Unit {
 ///|
 /// Build a ZIP archive of stored entries for synthetic PresentationML packages.
 fn pptx_test_zip(files : Array[(String, String)]) -> Bytes {
+  pptx_test_zip_bytes(files.map(fn(entry) { (entry.0, @utf8.encode(entry.1)) }))
+}
+
+///|
+fn pptx_test_zip_bytes(files : Array[(String, Bytes)]) -> Bytes {
   let names : Array[Bytes] = []
   let bodies : Array[Bytes] = []
   let offsets : Array[Int32] = []
   let mut total = 22
   for (name, body) in files {
     let name_bytes = @utf8.encode(name)
-    let body_bytes = @utf8.encode(body)
+    let body_bytes = body
     names.push(name_bytes)
     bodies.push(body_bytes)
     total += 30 + 76 + name_bytes.length() * 2 + body_bytes.length()
