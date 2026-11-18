@@ -27,7 +27,7 @@ export function reader(directory) {
   return path => {
     relativePath(path);
     const limit = path === 'suite.json' ? 4 * 1024 * 1024 : 16 * 1024 * 1024;
-    const fd = openSync(join(root, path), constants.O_RDONLY | constants.O_NOFOLLOW);
+    const fd = openSync(join(root, path), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const stat = fstatSync(fd);
       if (!stat.isFile() || stat.size > limit || (path !== 'suite.json' && total + stat.size > 64 * 1024 * 1024)) throw Error('suite file size/type limit');

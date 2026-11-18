@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import * as bridge from '../../_build/js/debug/build/compat/conformance/conformance.js';
 import { reader, writeReference } from './filesystem.mjs';
 
@@ -31,6 +32,13 @@ test('physical reader refuses traversal, symlinks, nonfiles and oversized manife
     assert.throws(() => read('inputs/link.bin'));
     mkdirSync(join(root,'inputs','directory.bin'));
     assert.throws(() => read('inputs/directory.bin'), /type limit/);
+    execFileSync('mkfifo', [join(root, 'inputs', 'pipe.bin')]);
+    // A child timeout makes a future blocking-open regression fail rather than hang CI.
+    const moduleUrl = new URL('./filesystem.mjs', import.meta.url).href;
+    execFileSync(process.execPath, ['--input-type=module', '-e',
+      `import assert from 'node:assert/strict'; import { reader } from ${JSON.stringify(moduleUrl)};
+       assert.throws(() => reader(${JSON.stringify(root)})('inputs/pipe.bin'), /type limit/);`],
+      { timeout: 5000 });
     writeFileSync(join(root,'suite.json'), Buffer.alloc(4194305));
     assert.throws(() => read('suite.json'), /size/);
     symlinkSync(root,join(root,'alias'));
