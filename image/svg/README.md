@@ -105,4 +105,3 @@ warning counts for fixed selector, cascade, and budget cases against upstream.
 
 All three SVG comparison scripts use immutable Git object sources, explicit
 non-assert guards, offline Go settings and MoonBit `--frozen`.
-
