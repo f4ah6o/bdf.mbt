@@ -377,7 +377,11 @@ fn MdParser::parse_blocks(
     }
     match md_atx_heading(line) {
       Some((heading_level, text)) => {
-        out.push(self.heading(heading_level, text))
+        self.emit_block(
+          out,
+          Ready(self.heading(heading_level, text)),
+          task_context,
+        )
         i += 1
         continue
       }
@@ -396,16 +400,16 @@ fn MdParser::parse_blocks(
           i += 1
         }
         if info.to_lower() == "math" {
-          out.push(MdMath(code.join("\n")))
+          self.emit_block(out, Ready(MdMath(code.join("\n"))), task_context)
         } else {
-          out.push(MdCode(code))
+          self.emit_block(out, Ready(MdCode(code)), task_context)
         }
         continue
       }
       None => ()
     }
     if md_is_thematic(line) {
-      out.push(MdRule)
+      self.emit_block(out, Ready(MdRule), task_context)
       i += 1
       continue
     }
@@ -434,7 +438,11 @@ fn MdParser::parse_blocks(
           break
         }
       }
-      out.push(MdQuote(self.parse_blocks(quote_lines, quote_protected, level)))
+      self.emit_block(
+        out,
+        Ready(MdQuote(self.parse_blocks(quote_lines, quote_protected, level))),
+        task_context,
+      )
       i = j
       continue
     }
@@ -442,7 +450,7 @@ fn MdParser::parse_blocks(
       Some(marker) => {
         let (items, next) = self.parse_list(lines, guards, i, level, marker)
         for item in items {
-          out.push(item)
+          self.emit_block(out, Ready(item), task_context)
         }
         i = next
         continue
@@ -491,7 +499,11 @@ fn MdParser::parse_blocks(
         rows.push(row)
         i += 1
       }
-      out.push(MdTable(header, rows, alignments))
+      self.emit_block(
+        out,
+        Ready(MdTable(header, rows, alignments)),
+        task_context,
+      )
       continue
     }
     if md_is_html_start(line) {
@@ -526,16 +538,7 @@ fn MdParser::parse_blocks(
           self.sprite,
           self.warnings,
         ) {
-        match (task_context, block) {
-          (Some((_, flags)), MdParagraph(runs)) if flags.is_empty() => {
-            let task = md_task_old_prefix(md_runs_text(runs))
-            flags.push(task)
-            out.push(
-              MdParagraph(if task { md_task_original_trim(runs) } else { runs }),
-            )
-          }
-          _ => out.push(block)
-        }
+        self.emit_block(out, Ready(block), task_context)
       }
       i = j
       continue
@@ -551,7 +554,7 @@ fn MdParser::parse_blocks(
         }
         i += 1
       }
-      out.push(MdCode(code))
+      self.emit_block(out, Ready(MdCode(code)), task_context)
       continue
     }
     if i + 1 < lines.length() {
@@ -567,8 +570,19 @@ fn MdParser::parse_blocks(
           }
         }
         if all_marker {
-          out.push(
-            self.heading(if marker == '=' { 1 } else { 2 }, trimmed.to_string()),
+          self.emit_block(
+            out,
+            Ready(
+              self.heading(
+                if marker == '=' {
+                  1
+                } else {
+                  2
+                },
+                trimmed.to_string(),
+              ),
+            ),
+            task_context,
           )
           i += 2
           continue
@@ -620,7 +634,11 @@ fn MdParser::parse_blocks(
           }
           break
         }
-        out.push(MdDefinition(term, definitions))
+        self.emit_block(
+          out,
+          Ready(MdDefinition(term, definitions)),
+          task_context,
+        )
         i = j
         continue
       }
@@ -650,31 +668,11 @@ fn MdParser::parse_blocks(
     if paragraph_lines.is_empty() {
       i += 1
     } else {
-      match task_context {
-        Some((marker, flags)) if flags.is_empty() => {
-          let (block, task) = self.task_paragraph(
-            paragraph_lines,
-            paragraph_protected,
-            out.is_empty() && md_task_source_boundary(marker),
-          )
-          flags.push(task)
-          out.push(block)
-        }
-        _ => {
-          let promote_two_spaces = !paragraph_protected &&
-            !paragraph_lines.any(md_source_line_protected) &&
-            md_has_two_space_boundary(paragraph_lines)
-          out.push(
-            self.paragraph(
-              md_join_paragraph_lines(
-                paragraph_lines,
-                source_protected=paragraph_protected,
-              ),
-              promote_two_spaces~,
-            ),
-          )
-        }
-      }
+      self.emit_block(
+        out,
+        OrdinaryParagraph(paragraph_lines, paragraph_protected),
+        task_context,
+      )
     }
   }
   out
@@ -1075,6 +1073,7 @@ fn MdParser::task_paragraph(
 ) -> (MdBlock, Bool) {
   let promoted = !source_protected &&
     !source.any(md_source_line_protected) &&
+    !md_ambiguous_inline_paragraph(source) &&
     md_has_two_space_boundary(source)
   let emitted_breaks : Array[Int32] = []
   let candidate = self.stage()
@@ -1148,5 +1147,61 @@ fn MdParser::task_paragraph(
   } else {
     self.accept_effects(candidate)
     (MdParagraph(runs), false)
+  }
+}
+
+///|
+priv enum MdEmission {
+  Ready(MdBlock)
+  OrdinaryParagraph(Array[String], Bool)
+}
+
+///|
+/// The only emission sink for parse_blocks. Selection is based on the first
+/// emitted MdParagraph, exactly as parse_list extracts it, regardless of origin.
+fn MdParser::emit_block(
+  self : MdParser,
+  out : Array[MdBlock],
+  emission : MdEmission,
+  task_context : (String, Array[Bool])?,
+) -> Unit {
+  let first = match task_context {
+    Some((_, flags)) => flags.is_empty()
+    None => false
+  }
+  match emission {
+    Ready(MdParagraph(runs)) if first => {
+      let task = md_task_old_prefix(md_runs_text(runs))
+      if task_context is Some((_, flags)) {
+        flags.push(task)
+      }
+      out.push(
+        MdParagraph(if task { md_task_original_trim(runs) } else { runs }),
+      )
+    }
+    Ready(block) => out.push(block)
+    OrdinaryParagraph(source, protected) =>
+      if first {
+        let allow = match task_context {
+          Some((marker, _)) => out.is_empty() && md_task_source_boundary(marker)
+          None => false
+        }
+        let (block, task) = self.task_paragraph(source, protected, allow)
+        if task_context is Some((_, flags)) {
+          flags.push(task)
+        }
+        out.push(block)
+      } else {
+        let promote_two_spaces = !protected &&
+          !source.any(md_source_line_protected) &&
+          !md_ambiguous_inline_paragraph(source) &&
+          md_has_two_space_boundary(source)
+        out.push(
+          self.paragraph(
+            md_join_paragraph_lines(source, source_protected=protected),
+            promote_two_spaces~,
+          ),
+        )
+      }
   }
 }

@@ -213,15 +213,21 @@ emphasis, LF/CRLF link/image titles, positive multiline labels and discarded
 image effects have focused and Worker regression coverage. Full Markdown parity
 and supplementary Unicode remain outside this change.
 
-Metadata boundaries are now classified before emphasis scanning using the same
-link destination-range routine as inline parsing, then eligible newline end
-offsets are stored in parser context. Task finalization requires an actual
-promoted break in paragraph text runs, not merely a raw source boundary inside
-link/image metadata or nonrendered alternative text. Tests include metadata-only
-image tasks and title delimiters with a real hardbreak elsewhere.
+Task finalization requires an actual promoted break in paragraph text runs,
+not merely a source boundary in nonrendered alternative text. Multiline
+metadata paragraphs now use the conservative fallback described below.
 
-Round-three regressions bind task detection to the first emitted list paragraph
-(including HTML) and preserve hard breaks in destination-shaped visible tails
-whose opener was consumed by another inline construct. The parser keeps source
-bytes immutable and tests context commit, failed speculation, and recursive
-ownership separately. These are bounded regressions, not full Markdown parity.
+## Conservative scope after independent review
+
+Ambiguous inline destinations are now paragraph-wide legacy fallback: any `](`
+combined with `*`, `_`, or `~`, or any multiline/unclosed destination. Escaped
+markers and URL underscores intentionally also fall back. A plain multiline
+link label with a single-line destination remains in scope. Other two-space
+boundaries in a fallback paragraph do not become new hard breaks.
+
+The earlier orphan-destination, metadata-plus-text, and image-like mixed-boundary
+expectations were changed to legacy preservation under this explicit scope
+choice. Baseline Worker comparisons cover those same inputs, warnings and image
+counts included. Truncated strikethrough destination syntax remains unsupported.
+Speculative metadata ownership code was removed, not claimed fixed. The issue
+remains open. All block emission origins now share first-paragraph task selection.

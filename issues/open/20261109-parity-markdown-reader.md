@@ -83,3 +83,12 @@ Markdown の 6 ケースが pass する。
 - task marker直後のpadding境界修正は維持。angle/HTMLの既存差は固定base `287ae8b5` との比較に分離し、upstream parity成功には加算しない。親issueはopenのまま。
 
 - math/SVG前処理で`<`やbacktickがplaceholderへ置換される場合も旧joinを保護するため、それらplaceholderを含む段落も保守経路に限定。通常8ケースのupstream比較とは別に、math/SVGを含む11ケースで旧Workerのtext/line grouping維持を検証する。
+
+## PR #108 の保守的な部分対応範囲
+
+- source-only CJK soft break と限定的な two-space hard break を検証する。Issue は open を維持し、全体パリティの完了とはしない。
+- `](` を含む段落に `*`、`_`、`~` のいずれかがある場合、または destination が複数行・未閉鎖の場合は、段落全体を旧 parser と旧 join に戻す。URL 内の underscore や escape 済み marker も保守的に対象外。
+- destination が単一行の単純な multiline link label、plain/CJK、LF/CRLF の単純な hard break は対象に残す。
+- `*[x*](u  \nZ)`、`~~[x](u  \nY~~)` などの literal destination-shaped text の hard break は未対応。曖昧な段落内の別の hard break も旧挙動となる。
+- 独立レビューで不安定だった speculative metadata ownership 実装は除去する。task 判定は、通常・HTML・入れ子 list 由来を問わず list が実際に選ぶ最初の paragraph と同一にする。
+- 今後は未対応 inline 構文の仕様を整理し、段落の一部だけを変更して他部分を壊さない parser 設計・上流比較を別途行う。

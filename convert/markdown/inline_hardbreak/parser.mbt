@@ -34,7 +34,6 @@ priv struct InlineParser {
   options : @types.MarkdownOptions
   refs : Array[(String, String, String?)]
   promoted_ends : Map[Int32, Bool]
-  metadata : Map[Int32, Int32]
 }
 
 ///|
@@ -59,8 +58,7 @@ fn InlineParser::new(
       }
     }
   }
-  let metadata = classify_metadata_boundaries(text, options, refs)
-  { text, len: text.length(), pos: 0, options, refs, promoted_ends, metadata, }
+  { text, len: text.length(), pos: 0, options, refs, promoted_ends, }
 }
 
 ///|
@@ -68,7 +66,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
   let inlines = Array::new(capacity=8)
   let mut buf = ""
   while self.pos < self.len {
-    let iteration_start = self.pos
     let c = self.text[self.pos]
     if self.options.gfm && c == '~' {
       match self.try_strikethrough() {
@@ -80,7 +77,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
           for j = 0; j < nodes.length(); j = j + 1 {
             inlines.push(nodes[j])
           }
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -94,7 +90,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
             buf = ""
           }
           inlines.push(node)
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -111,7 +106,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
           for j = 0; j < nodes.length(); j = j + 1 {
             inlines.push(nodes[j])
           }
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -140,7 +134,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
             buf = ""
           }
           inlines.push(@types.Inline::CodeSpan(content))
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -157,7 +150,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
           for j = 0; j < nodes.length(); j = j + 1 {
             inlines.push(nodes[j])
           }
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -172,7 +164,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
             buf = ""
           }
           inlines.push(node)
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -187,7 +178,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
             buf = ""
           }
           inlines.push(node)
-          self.commit_context(iteration_start, self.pos)
           continue
         }
         _ => ()
@@ -200,7 +190,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
               buf = ""
             }
             inlines.push(node)
-            self.commit_context(iteration_start, self.pos)
             continue
           }
           _ => ()
@@ -227,22 +216,6 @@ fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
       }
     }
     if c == '\n' || c == '\r' {
-      let end = if c == '\r' &&
-        self.pos + 1 < self.len &&
-        self.text[self.pos + 1] == '\n' {
-        self.pos + 2
-      } else {
-        self.pos + 1
-      }
-      if self.metadata.contains(end) && self.promoted_ends.contains(end) {
-        // Keep source immutable. Only the selected context consumes this join.
-        buf = buf[0:buf.length() - 2].to_owned()
-        if c == '\n' {
-          buf += " "
-          self.pos = end
-          continue
-        }
-      }
       if buf != "" {
         inlines.push(@types.Inline::Text(buf))
         buf = ""
@@ -293,11 +266,7 @@ fn InlineParser::try_emphasis(
           (
             self.text[close_pos - 1] != ' ' &&
             self.text[close_pos - 1] != '\t' &&
-            !self.after_promoted_boundary(close_pos) &&
-            !(self.metadata.contains(close_pos) &&
-            close_pos > 0 &&
-            self.text[close_pos - 1] == '\n' &&
-            (close_pos < 2 || self.text[close_pos - 2] != '\r'))
+            !self.after_promoted_boundary(close_pos)
           )
         )
       if can_close {
@@ -308,7 +277,11 @@ fn InlineParser::try_emphasis(
           cp = cp + 1
         }
         if ccount == count {
-          let inner_inlines = self.parse_child(content_start, close_pos)
+          let inner_inlines = parse_inlines_with_refs(
+            self.text[content_start:close_pos].to_owned(),
+            self.options,
+            self.refs,
+          )
           let node = if count == 1 {
             @types.Inline::Emphasis(inner_inlines)
           } else if count == 2 {
@@ -369,11 +342,13 @@ fn InlineParser::finish_inline_link(
       return None
     }
   }
-  let url_part = restore_joined_destination(
-    self.text[url_start:url_end].to_owned(),
-  )
+  let url_part = self.text[url_start:url_end].to_owned()
   let (final_url, title) = parse_url_and_title(url_part)
-  let children = self.parse_child(start + 1, text_end)
+  let children = parse_inlines_with_refs(
+    self.text[start + 1:text_end].to_owned(),
+    self.options,
+    self.refs,
+  )
   self.pos = url_end + 1
   let result = Array::new(capacity=1)
   result.push(@types.Inline::Link(children, final_url, title))
@@ -408,7 +383,11 @@ fn InlineParser::finish_reference_link(
     Some((url, title)) => {
       self.pos = end_pos
       let result = Array::new(capacity=1)
-      let children = self.parse_child(start + 1, text_end)
+      let children = parse_inlines_with_refs(
+        self.text[start + 1:text_end].to_owned(),
+        self.options,
+        self.refs,
+      )
       result.push(@types.Inline::Link(children, url, title))
       Some(result)
     }
@@ -524,7 +503,11 @@ fn InlineParser::try_strikethrough(
   let mut end = start + 2
   while end + 1 < self.len {
     if self.text[end] == '~' && self.text[end + 1] == '~' {
-      let inlines = self.parse_child(start + 2, end)
+      let inlines = parse_inlines_with_refs(
+        self.text[start + 2:end].to_owned(),
+        self.options,
+        self.refs,
+      )
       self.pos = end + 2
       let result = Array::new(capacity=1)
       result.push(@types.Inline::Strikethrough(inlines))
@@ -742,14 +725,7 @@ fn InlineParser::after_promoted_boundary(
   self : InlineParser,
   pos : Int32,
 ) -> Bool {
-  self.promoted_ends.get(pos).unwrap_or(false) && !self.metadata.contains(pos)
-}
-
-///|
-/// Newlines consumed as destination/title syntax are not rendered breaks.
-/// Restore the previous one-space paragraph join only at promoted boundaries.
-fn restore_joined_destination(text : String) -> String {
-  text.split("  \r\n").join("\n").split("  \n").join(" ")
+  self.promoted_ends.get(pos).unwrap_or(false)
 }
 
 ///|
@@ -771,111 +747,4 @@ fn inline_destination_end(text : String, start : Int32) -> Int32? {
   } else {
     None
   }
-}
-
-///|
-/// Record destination/title boundary ownership without rewriting source.
-/// The same first-`]` and balanced-parenthesis rules are used by try_link.
-/// Escaped brackets and code spans do not start links. Label text is retained
-/// so eligible breaks within labels remain visible to recursive inline parsing.
-/// Successful parser constructs later revoke ownership of any stranded boundary.
-fn classify_metadata_boundaries(
-  text : String,
-  options : @types.MarkdownOptions,
-  refs : Array[(String, String, String?)],
-) -> Map[Int32, Int32] {
-  let probe : InlineParser = {
-    text,
-    len: text.length(),
-    pos: 0,
-    options,
-    refs,
-    promoted_ends: Map([]),
-    metadata: Map([]),
-  }
-  let out : Map[Int32, Int32] = Map([])
-  while probe.pos < probe.len {
-    let c = text[probe.pos]
-    if c == '\\' &&
-      probe.pos + 1 < probe.len &&
-      is_escapable(text[probe.pos + 1]) {
-      probe.pos += 2
-      continue
-    }
-    if c == '`' {
-      match probe.try_code_span() {
-        Some(_) => continue
-        None => ()
-      }
-    }
-    if c == '[' {
-      let mut label_end = probe.pos + 1
-      while label_end < probe.len && text[label_end] != ']' {
-        label_end += 1
-      }
-      if label_end + 1 < probe.len && text[label_end + 1] == '(' {
-        match inline_destination_end(text, label_end + 2) {
-          Some(end) => {
-            for i in (label_end + 4)..<end {
-              if text[i - 2] == ' ' && text[i - 1] == ' ' {
-                if text[i] == '\n' {
-                  out[i + 1] = probe.pos
-                }
-                if text[i] == '\r' && i + 1 < end && text[i + 1] == '\n' {
-                  out[i + 2] = probe.pos
-                }
-              }
-            }
-            probe.pos = end + 1
-            continue
-          }
-          None => ()
-        }
-      }
-    }
-    probe.pos += 1
-  }
-  out
-}
-
-///|
-/// A successful construct transfers ownership of its source. Metadata whose
-/// opener was consumed but whose boundary remains outside is no longer syntax
-/// in this context. Failed attempts never mutate this provenance.
-fn InlineParser::commit_context(
-  self : InlineParser,
-  start : Int32,
-  end : Int32,
-) -> Unit {
-  let release : Array[Int32] = []
-  for boundary, opener in self.metadata {
-    if opener >= start && opener < end && boundary > end {
-      release.push(boundary)
-    }
-  }
-  for boundary in release {
-    self.metadata.remove(boundary)
-  }
-}
-
-///|
-/// A child inherits only boundaries whose opener belongs to the same slice.
-/// Even an incomplete destination retains its parent's speculative provenance;
-/// a destination-shaped tail without its opener does not.
-fn InlineParser::parse_child(
-  self : InlineParser,
-  start : Int32,
-  end : Int32,
-) -> Array[@types.Inline] {
-  let child = InlineParser::new(
-    self.text[start:end].to_owned(),
-    self.options,
-    self.refs,
-  )
-  for boundary, opener in self.metadata {
-    if opener >= start && boundary <= end {
-      child.metadata[boundary - start] = opener - start
-    }
-  }
-  child.parse()
 }

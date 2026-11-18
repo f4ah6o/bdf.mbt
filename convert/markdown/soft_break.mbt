@@ -60,7 +60,8 @@ fn md_join_paragraph_lines(
   let out = StringBuilder()
   // The source flag survives footnote replacement and recursive block slicing.
   let conservative_join = source_protected ||
-    lines.any(md_source_line_protected)
+    lines.any(md_source_line_protected) ||
+    md_ambiguous_inline_paragraph(lines)
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]
@@ -136,6 +137,46 @@ fn md_has_two_space_boundary(lines : Array[String]) -> Bool {
     if end.has_suffix("  ") {
       return true
     }
+  }
+  false
+}
+
+///|
+/// Conservative scope: inline destinations must be single-line and paragraphs
+/// containing inline links/images must not also contain emphasis/strike markers.
+/// This is a source guard, not an attempted Markdown syntax recognizer. Escaped
+/// markers and URL underscores deliberately fall back too. Plain multiline link
+/// labels remain supported when the destination is single-line.
+fn md_ambiguous_inline_paragraph(lines : Array[String]) -> Bool {
+  let text = lines.join("\n")
+  if !text.contains("](") {
+    return false
+  }
+  if text.contains("*") || text.contains("_") || text.contains("~") {
+    return true
+  }
+  let mut i = 0
+  while i + 1 < text.length() {
+    if text[i] == ']' && text[i + 1] == '(' {
+      let mut depth = 1
+      let mut j = i + 2
+      while j < text.length() && depth > 0 {
+        if text[j] == '\n' || text[j] == '\r' {
+          return true
+        }
+        if text[j] == '(' {
+          depth += 1
+        }
+        if text[j] == ')' {
+          depth -= 1
+        }
+        j += 1
+      }
+      if depth != 0 {
+        return true
+      }
+    }
+    i += 1
   }
   false
 }

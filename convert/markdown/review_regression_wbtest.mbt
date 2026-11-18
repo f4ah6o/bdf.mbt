@@ -510,7 +510,7 @@ test "ordinary newline image-like source remains literal without effects" {
   assert_eq(parsed.images.length(), 0)
   match parsed.blocks[0] {
     MdListItem(_, _, runs) =>
-      assert_eq(md_runs_text(runs), "A ![alt ](x.png) C\nD")
+      assert_eq(md_runs_text(runs), "A ![alt ](x.png) C D")
     _ => fail("expected item")
   }
 }
@@ -621,7 +621,7 @@ test "metadata boundary is restored before enclosing emphasis matching" {
         assert_eq(
           md_runs_text(runs),
           "A [L](https://example.com \"title more\") Z*" +
-          (if suffix == "" { "" } else { " C\nD" }),
+          (if suffix == "" { "" } else { " C D" }),
         )
       _ => fail("expected paragraph")
     }
@@ -637,12 +637,12 @@ test "task promotion counts only boundaries reaching selected text runs" {
     MdListItem(_, _, runs) => assert_false(runs.any(r => r.image is Some(_)))
     _ => fail("expected task")
   }
-  // A genuine text break elsewhere selects the promoted path.
+  // Paragraph-wide fallback also preserves a text boundary elsewhere.
   let real = md_parse("- [x] A ![L](" + gif + "  \n  \"title\") B  \n  C")
   match real.blocks[0] {
     MdListItem(_, _, runs) => {
-      assert_true(runs.any(r => r.image is Some(_)))
-      assert_true(md_runs_text(runs).contains("B\nC"))
+      assert_false(runs.any(r => r.image is Some(_)))
+      assert_true(md_runs_text(runs).contains("B C"))
     }
     _ => fail("expected task")
   }
@@ -662,10 +662,10 @@ test "HTML first paragraph owns list task finalization" {
 }
 
 ///|
-test "consumed label opener cannot suppress following visible hardbreak" {
+test "ambiguous consumed label uses legacy paragraph fallback" {
   for newline in ["\n", "\r\n"] {
     let blocks = md_parse("*[x*](u  " + newline + "Z)").blocks
-    assert_eq(review_paragraph_texts(blocks), ["[x](u\nZ)"])
+    assert_eq(review_paragraph_texts(blocks), ["[x](u Z)"])
   }
 }
 
@@ -687,5 +687,41 @@ test "only selected first HTML paragraph uses legacy task finalizer" {
       _ => fail("expected list")
     }
     assert_eq(review_paragraph_texts(blocks), expected)
+  }
+}
+
+///|
+test "flattened nested paragraph owns outer list task identity" {
+  let blocks = md_parse("- - A\n\n    B\n\n  [x] C").blocks
+  match blocks[0] {
+    MdListItem(_, marker, runs) => {
+      assert_eq(marker, "• ")
+      assert_eq(md_runs_text(runs), "B")
+    }
+    _ => fail("expected outer list")
+  }
+  assert_eq(review_paragraph_texts(blocks), ["B", "A", "[x] C"])
+}
+
+///|
+test "ambiguous alternate link and image openers retain legacy effects" {
+  for
+    (source, expected) in [
+      ("*[* *[L](u  \r\n*z)*", "[ [L](u z)*"),
+      ("*[* *![x](x.png \"t  \r\n*z\")*", "[ ![x](x.png \"t z\")*"),
+    ] {
+    let parsed = md_parse(source)
+    assert_eq(review_paragraph_texts(parsed.blocks), [expected])
+    assert_eq(parsed.warnings.length(), 0)
+  }
+}
+
+///|
+test "ambiguous truncated metadata is explicitly outside promotion scope" {
+  for newline in ["\n", "\r\n"] {
+    assert_eq(
+      review_paragraph_texts(md_parse("~~[x](u  " + newline + "Y~~)").blocks),
+      ["[x](u Y)"],
+    )
   }
 }

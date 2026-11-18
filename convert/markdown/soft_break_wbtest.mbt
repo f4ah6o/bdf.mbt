@@ -111,3 +111,30 @@ test "single trailing space on CRLF retains previous CJK behavior" {
   let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [], promote_two_spaces=true)
   assert_eq(md_runs_text(runs), "日本語")
 }
+
+///|
+test "conservative inline scope has an explicit source boundary" {
+  for
+    source in [
+      "*[x*](u  \nZ)", "~~[x](u  \nY~~)", "[A](u_name) B  \nC", "[A](u  \n title)",
+      "[A](unfinished",
+    ] {
+    let lines = source.split("\n").map(x => x.to_owned()).to_array()
+    assert_true(md_ambiguous_inline_paragraph(lines))
+    assert_eq(
+      md_join_paragraph_lines(lines),
+      md_join_paragraph_lines(lines, source_protected=true),
+    )
+  }
+  for
+    source in [
+      "日本  \n語", "*A  \n*B", "[A  \nB](url)", "[A  \r\nB](url)", "A  \nB [L](outer(inner))",
+      "- [x] A  \nB",
+    ] {
+    assert_false(
+      md_ambiguous_inline_paragraph(
+        source.split("\n").map(x => x.to_owned()).to_array(),
+      ),
+    )
+  }
+}

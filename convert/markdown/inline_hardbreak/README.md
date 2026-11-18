@@ -11,38 +11,31 @@ The original parser and inline tests are retained. `LICENSE` contains its MIT
 license and copyright notice. Types and utility functions still come from the
 pinned upstream package; this is not a fork of the whole Markdown implementation.
 
-Before delimiter matching, a source pass records each candidate metadata
-boundary's original offset and link/image opener offset. It uses the pinned
-parser's first-closing-bracket and balanced-parenthesis rules, skipping escaped
-brackets and code spans. **Source bytes remain immutable**, including boundaries
-that only look like metadata but eventually become visible text.
+This local parser is now deliberately narrow. It records original two-space
+newline end offsets and changes only the closing-delimiter decision at those
+newly promoted boundaries. Ordinary soft newlines retain the pinned behavior.
+The previous speculative metadata owner/prepass/rollback implementation was
+removed after independent review exposed contextual ambiguity.
 
-Speculative delimiter matching consults this context to retain legacy metadata
-join semantics (LF -> space, CRLF -> newline). Recursive parser slices inherit
-only ownership whose opener is within that same slice, even when a speculative
-closing delimiter truncates the destination. A failed construct does not change
-ownership. When a successful construct consumes an opener but leaves its
-boundary outside, ownership is revoked in the remaining context, restoring
-that visible boundary's eligibility. Destination/title text is normalized only
-when consumed; visible text applies the selected context's join semantics.
-This avoids normalizing orphan destination-shaped text and avoids turning
-metadata-only boundaries into rendered breaks.
+The block reader gates promotion before choosing this parser. A paragraph with
+inline destination syntax `](` falls back entirely to the pinned parser and
+legacy join if it contains any `*`, `_`, or `~`, or if any destination is
+multiline/unclosed. This is intentionally a conservative source predicate:
+escaped markers and underscores inside URLs also fall back. Plain multiline
+link labels with single-line destinations remain supported. Existing backtick,
+HTML, math/SVG, and bare-CR protection remains unchanged.
 
-Ordinary soft newlines retain the original delimiter rule, including in mixed
-paragraphs. The original opener rule is unchanged; no sentinel, injected escape,
-or recursive whole-item retry is used.
+Fallback also applies to unrelated two-space boundaries in that paragraph.
+Examples `*[x*](u  \nZ)` and `~~[x](u  \nY~~)` therefore retain the legacy
+one-line rendering; these are explicitly unsupported, not repaired hard breaks.
+This scope was selected to preserve legacy output after independent review;
+no full CommonMark, full metadata, or complete issue resolution is claimed.
 
-The collector separately counts promoted breaks that actually reach paragraph
-text runs. Decoded-image alternative text is not rendered and does not count;
-unresolved-image fallback text does. Task finalization uses the new mapping
-only when this count is nonzero. Metadata-only boundaries therefore retain
-legacy task image omission even though the source had trailing spaces.
-List task selection and trimming are bound to the first emitted `MdParagraph`,
-including HTML-generated paragraphs, which always use the legacy finalizer.
-
-Only authorized, unprotected paragraphs use this alias. It does not implement
-full CommonMark delimiter rules. Original inline tests and mixed-boundary,
-metadata-offset, title, label and task-image regressions cover this contract.
+Task finalization counts only promoted breaks reaching visible text. All block
+emissions share one selection sink, binding task classification and trimming to
+the exact first emitted `MdParagraph` that the list extracts. HTML paragraphs
+and paragraphs flattened from nested lists use the legacy finalizer. Parse
+side effects are staged and only the selected ordinary-paragraph parse commits.
 
 Remove this package when a pinned upstream release includes these corrections
 and the local original tests, delimiter regressions, full Markdown suite, and

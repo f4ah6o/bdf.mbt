@@ -71,6 +71,16 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['nested-first-list-paragraph', '- - A\n\n    B\n\n  [x] C'],
+        ['alternate-link-owner', '*[* *[L](u  \r\n*z)*'],
+        ['alternate-image-owner', '*[* *![x](x.png "t  \r\n*z")*'],
+        ['truncated-strike-lf', '~~[x](u  \nY~~)'],
+        ['truncated-strike-crlf', '~~[x](u  \r\nY~~)'],
+        ['fallback-orphan-lf', '*[x*](u  \nZ)'],
+        ['fallback-orphan-crlf', '*[x*](u  \r\nZ)'],
+        ['fallback-metadata-plus-text', '*A [L](https://example.com "title  \r\n*more") Z*\r\nC  \r\nD'],
+        ['fallback-image-effects', '- [x] *A ![alt\n  *](x.png)\n  C  \n  D'],
+
         ['html-first-list-paragraph', '- <div>A</div>\n\n  [x] B'],
         ['html-first-task-paragraph', '- <div>[x] A</div>\n\n  [x] B'],
         ['softbreak-only-delimiter', '*A\n*B'],
@@ -111,11 +121,11 @@ try {
       baseline.terminate();
     }
     for (const [name, source, expected] of [
-      ['metadata-emphasis-plus-real-break', '*A [L](https://example.com "title  \r\n*more") Z*\r\nC  \r\nD', {text:'A [L](https://example.com "title more") Z* CD', lines:['A [L](https://example.com "title more") Z* C','D'], warnings:[], imageCount:0}],
+      ['metadata-emphasis-plus-real-break', '*A [L](https://example.com "title  \r\n*more") Z*\r\nC  \r\nD', {text:'A [L](https://example.com "title more") Z* C D', lines:['A [L](https://example.com "title more") Z* C D'], warnings:[], imageCount:0}],
       ['mixed-soft-hard-emphasis', '*A\n*B\nC  \nD', {text:'A B CD', lines:['A B C','D'], warnings:[], imageCount:0}],
-      ['ordinary-image-syntax-effects', '- [x] *A ![alt\n  *](x.png)\n  C  \n  D', {text:'A ![alt ](x.png) CD', lines:['A ![alt ](x.png) C','D'], warnings:[], imageCount:0}],
-      ['orphan-destination-lf', '*[x*](u  \nZ)', {text:'[x](uZ)', lines:['[x](u','Z)'], warnings:[], imageCount:0}],
-      ['orphan-destination-crlf', '*[x*](u  \r\nZ)', {text:'[x](uZ)', lines:['[x](u','Z)'], warnings:[], imageCount:0}],
+      ['ordinary-image-syntax-effects', '- [x] *A ![alt\n  *](x.png)\n  C  \n  D', {text:'A ![alt ](x.png) C D', lines:['A ![alt ](x.png) C D'], warnings:[], imageCount:0}],
+      ['orphan-destination-lf', '*[x*](u  \nZ)', {text:'[x](u Z)', lines:['[x](u Z)'], warnings:[], imageCount:0}],
+      ['orphan-destination-crlf', '*[x*](u  \r\nZ)', {text:'[x](u Z)', lines:['[x](u Z)'], warnings:[], imageCount:0}],
       ['multiline-link-label', '[A  \nB](https://example.com)', {text:'AB', lines:['A','B'], warnings:[], imageCount:0}],
     ]) rows.push({name, regression:true, moon:await inspect(moon,source), expected});
     upstream.terminate(); moon.terminate();
