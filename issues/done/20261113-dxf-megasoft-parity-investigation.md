@@ -142,7 +142,7 @@ font原本、サンプル、派生PNG/BDF/JSONはGitに含めない。
 
 - [文字tag CRLF/Unicode解釈](20261118-dxf-string-tag-decoding.md)。
 - [polyface索引/bounds/辺](20261118-dxf-polyface-indexed-geometry.md)。
-- [DXF appearance/style/size/ACI/POINT](../open/20261118-dxf-appearance-parity.md)。共有fontsetの変更は既存fontset issueと調整する。
+- [DXF appearance/style/size/ACI/POINT](20261118-dxf-appearance-parity.md)。共有fontsetの変更は既存fontset issueと調整する。
 
 JS DXF scoped12/12 PASS、browser/native_converter_worker JS build成功。実原本2件と自作7件の比較は完走。
 今回の調査ではruntime変更、全体テスト、native/wasm再実行、実AutoCADアプリ比較、全font/全viewport再現は行っていない。

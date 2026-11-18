@@ -38,6 +38,14 @@
 
 ### Fixed
 
+- DXF TEXT resolves STYLE font families and cap-height-based size/anchors locally,
+  without changing shared font metrics. Model backgrounds and ACI palettes now
+  follow the fixed reference; POINT uses PDMODE/PDSIZE strokes, including isolated
+  point fitting. Unknown font names retain their explicit decoration flags.
+  Full MTEXT formatting, SHX outlines and general CAD fidelity remain separate.
+  See [DXF appearance](issues/done/20261118-dxf-appearance-parity.md).
+
+
 - DXF polyface meshes now draw edges from signed face indices instead of
   connecting face-record coordinates to the origin. Triangles, quads and hidden
   edges preserve their topology; invalid indices and nonfinite vertices are skipped.
