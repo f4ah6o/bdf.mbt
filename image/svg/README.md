@@ -71,3 +71,9 @@ reader. It needs the upstream checkout and its Go modules already cached, and
 uses immutable raw Git tree/blob bytes (not attribute-sensitive archives) with ambient workspace/overlay settings
 disabled, and disables Go network access and MoonBit dependency synchronization. Its limited test corpus does not claim lenient XML
 or stylesheet parity.
+Lowercase compatibility is explicitly Unicode 17.0.0 (Go 1.27 oracle).
+The existing UCD 0.5.2 dependency supplies Unicode 16.0.0 plus all 28 added
+simple lowercase mappings: U+A7CE/A7D2/A7D4 and U+16EA0..U+16EB8.
+The value oracle rejects a different Go Unicode version and exhaustively compares
+all scalar lowercase mappings, excluding only ASCII declaration separators.
+Full case folding is not used.

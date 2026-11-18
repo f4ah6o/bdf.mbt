@@ -3,7 +3,17 @@
 fn svg_go_lower(input : String) -> String {
   let out = StringBuilder::new()
   for c in input.iter() {
-    out.write_char(@ucd.to_simple_lowercase(c))
+    // UCD 0.5.2 is Unicode 16.0.0. These are all 28 lowercase changes
+    // in Go's Unicode 17.0.0, verified over every Unicode scalar value.
+    let cp = c.to_int()
+    let lower = if cp == 0xA7CE || cp == 0xA7D2 || cp == 0xA7D4 {
+      (cp + 1).unsafe_to_char()
+    } else if cp >= 0x16EA0 && cp <= 0x16EB8 {
+      (cp + 0x1B).unsafe_to_char()
+    } else {
+      @ucd.to_simple_lowercase(c)
+    }
+    out.write_char(lower)
   }
   out.to_string()
 }

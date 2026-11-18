@@ -1,6 +1,18 @@
 ///|
 fn main {
   let out : Map[String, Json] = Map([])
+  // Exhaustively compare simple lowercase, not just selected repros.
+  // ':' and ';' are parser separators and are ASCII lowercase identities.
+  for cp = 0; cp <= 0x10FFFF; cp = cp + 1 {
+    if (cp >= 0xD800 && cp <= 0xDFFF) || cp == 58 || cp == 59 {
+      continue
+    }
+    let key = "x" + cp.unsafe_to_char().to_string() + "x"
+    let lower = @svg.parse_declarations(key + ":v")[0].0
+    if lower != key {
+      out["lower:" + cp.to_string()] = Json::string(lower)
+    }
+  }
   for
     input in [
       "12", " ,\t-1.5e2px", "+.5.5", "3e", "1em", "", "abc", ".", "-", ", 😀",
