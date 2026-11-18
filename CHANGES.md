@@ -39,6 +39,7 @@
 ### Fixed
 
 
+
 - Markdown source-only line breaks between East Asian characters no longer add
   unwanted spaces, including across emphasis and links. Explicit whitespace,
   and hard-break nodes retain their existing handling. Inline code with trailing
@@ -55,6 +56,13 @@
   lines, complex character clusters and scroll-view justification retain their
   existing behavior. PDF export now honors tracking for ordinary text, with
   reset/save-restore isolation; fixed-cell form layout is unchanged.
+
+
+- ASCII DXF string tags now remove the CRLF line terminator without trimming
+  meaningful spaces, and decode single-pass `\U+XXXX` / `\u+XXXX` Unicode escapes.
+  Malformed escapes remain literal; isolated surrogate escapes become U+FFFD.
+  Legacy multibyte interchange escapes and binary DXF decoding are unchanged.
+  ([issue](issues/done/20261118-dxf-string-tag-decoding.md))
 
 
 - PPTX percentage paragraph spacing uses the first line for spacing before and

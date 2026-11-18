@@ -140,7 +140,7 @@ font原本、サンプル、派生PNG/BDF/JSONはGitに含めない。
 
 ### 残件と検証範囲
 
-- [文字tag CRLF/Unicode解釈](../open/20261118-dxf-string-tag-decoding.md)。
+- [文字tag CRLF/Unicode解釈](20261118-dxf-string-tag-decoding.md)。
 - [polyface索引/bounds/辺](../open/20261118-dxf-polyface-indexed-geometry.md)。
 - [DXF appearance/style/size/ACI/POINT](../open/20261118-dxf-appearance-parity.md)。共有fontsetの変更は既存fontset issueと調整する。
 

@@ -1,0 +1,22 @@
+{
+  "bad-hex": "x\\U+65G5y",
+  "lower-prefix": "\u65e5",
+  "short": "x\\U+65E",
+  "extra-digit": "\u65e50",
+  "lower-hex": "\u65e5",
+  "cp932-space": "  \u65e5\u672c\u8a9e\u30c6\u30b9\u30c8  ",
+  "mixed": "A\u65e5B\u65e5\u672c\u8a9eZ",
+  "tab-crlf": "\t\u65e5\u672c\u8a9e\t",
+  "space-lf": "  \u65e5\u672c\u8a9e  ",
+  "space-crlf": "  \u65e5\u672c\u8a9e  ",
+  "pair": "\ufffd\ufffd",
+  "escape-space": "A B",
+  "interior-cr": "A\rB",
+  "nonbmp": "A\ud840\udc00B",
+  "isolated-low": "x\ufffdy",
+  "escape-cr": "A\rB",
+  "unknown": "A\\X+1234B",
+  "double-slash": "\\\u65e5",
+  "isolated-high": "x\ufffdy",
+  "nul": "A\u0000B"
+}
