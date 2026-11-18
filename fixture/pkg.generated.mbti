@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/fixture"
+
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/font/sfnt",
+}
+
+// Values
+pub fn demo() -> @core.Document raise
+
+pub fn demo_bytes() -> Bytes raise
+
+pub fn load_fonts(@core.DocumentWriter) -> Fonts raise
+
+// Errors
+pub suberror FixtureError {
+  InvalidMeasurement(String)
+}
+
+// Types and methods
+pub struct Fonts {
+  regular : @core.Font
+  bold : @core.Font
+  regular_m : Measurer
+  bold_m : Measurer
+}
+
+pub struct Measurer {
+  font : @sfnt.Font
+}
+pub fn Measurer::advance(Self, String, Float) -> Float raise FixtureError
+pub fn Measurer::new(Bytes) -> Self raise
+
+// Type aliases
+
+// Traits

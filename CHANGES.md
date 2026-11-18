@@ -15,6 +15,11 @@
   images and embedded-font outlines. Unsupported compositing is rejected by
   default; explicitly requested diagnostic omission returns warnings.
   This is not full PostScript parity or raster-flattening support.
+- `conformance` exposes a pinned 248-case reference suite, typed observations,
+  explicit callback I/O and a safe new-directory Node adapter with readback.
+  Current-reader differences remain separate from reference expectations.
+  `fixture.demo()` builds a licensed-font slide/flow/sheet demonstration document.
+- Shared barcode APIs add validated UPC-E and no-checksum MSI symbols, paths, objects and BARCODE marks. PDFMe reuses only exact legacy module matches; existing incompatible legacy outputs remain unchanged. ([issue](issues/open/20261109-image-barcode-rowenc.md))
 
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
   basic Code 93 and PDFMe compatibility behavior are unchanged.
