@@ -15,6 +15,14 @@ test('reproducible minimal comparison keeps differences and refuses drift', () =
   assert.equal(actual.results.length,42);assert.equal(actual.matches,17);assert.equal(actual.differences,25);
   assert.throws(()=>run('compare',candidate,report)); // no overwrite
   const rows=JSON.parse(readFileSync(candidate,'utf8'));
+  for (const [name, value] of [['missing', undefined], ['null', null], ['empty', {}], ['array', []], ['bad-verdict', {open:'unknown'}], ['missing-parts', {open:'ok'}]]) {
+    const incomplete = structuredClone(rows);
+    const row = incomplete.find(r => r.id === 'layer-null');
+    if (value === undefined) delete row.actual; else row.actual = value;
+    const path = join(root, `observation-${name}.json`);
+    writeFileSync(path, JSON.stringify(incomplete));
+    assert.throws(()=>run('compare',path,join(root,`observation-${name}-out.json`)));
+  }
   rows[0].sha256='0'.repeat(64);writeFileSync(join(root,'drift.json'),JSON.stringify(rows));
   assert.throws(()=>run('compare',join(root,'drift.json'),join(root,'drift-out.json')));
   rows.pop();writeFileSync(join(root,'missing.json'),JSON.stringify(rows));

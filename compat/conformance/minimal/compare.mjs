@@ -10,12 +10,33 @@ function normalized(value) {
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).filter(k => k !== 'message').sort().map(k => [k, normalized(value[k])]));
   return value;
 }
+function observation(value, kind) {
+  const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const count = v => Number.isSafeInteger(v) && v >= 0;
+  const verdict = v => v === 'ok' || v === 'error';
+  if (!object(value)) throw Error('missing or invalid observation');
+  const phase = kind === 'single' ? 'open' : 'decode';
+  if (!verdict(value[phase])) throw Error('missing or invalid observation verdict');
+  if ('message' in value && typeof value.message !== 'string') throw Error('invalid observation message');
+  if (value[phase] === 'error') return;
+  if (kind === 'single') {
+    if (!count(value.parts)) throw Error('missing or invalid part count');
+    for (const key of ['locked', 'allParts']) if (key in value && typeof value[key] !== 'boolean') throw Error('invalid observation flag');
+    if ('views' in value && (!Array.isArray(value.views) || value.views.some(v => !object(v) || typeof v.id !== 'string' || typeof v.kind !== 'string' || !count(v.pages)))) throw Error('invalid view observation');
+    if ('reads' in value && (!Array.isArray(value.reads) || value.reads.some(r => !object(r) || typeof r.h !== 'string' || !verdict(r.read) || (r.read === 'ok' && !count(r.size))))) throw Error('invalid read observation');
+  } else if (kind === 'object') {
+    if (!verdict(value.walk) || !count(value.instructions)) throw Error('missing object walk observation');
+  } else if (kind === 'paths') {
+    if (!count(value.paths)) throw Error('missing path count');
+  } else throw Error('unknown observation kind');
+}
 for (const expected of oracle) {
   const rows = candidate.filter(row => row.id === expected.id);
   if (rows.length !== 1 || seen.has(expected.id)) throw Error('duplicate or missing case');
   seen.add(expected.id);
   const actual = rows[0];
   if (actual.kind !== expected.kind || actual.sha256 !== expected.sha256 || actual.size !== expected.size) throw Error('input identity differs');
+  observation(actual.actual, expected.kind);
   const matches = JSON.stringify(normalized(expected.expected)) === JSON.stringify(normalized(actual.actual));
   results.push({ id: expected.id, matches, expected: expected.expected, actual: actual.actual });
 }
