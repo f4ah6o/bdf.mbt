@@ -123,17 +123,25 @@ fn svg_flush_tree_text(
   text : StringBuilder,
   warnings : Array[String],
   node_limit : Int32,
+  styles : Array[String]?,
 ) -> Bool {
   let value = text.to_string()
   text.reset()
   if value == "" || stack.is_empty() {
     return true
   }
+  let parent = stack[stack.length() - 1]
+  if nodes[parent].name == "style" {
+    match styles {
+      Some(values) => values.push(value)
+      None => ()
+    }
+    return true
+  }
   if nodes.length() >= node_limit {
     warnings.push("svg: maximum nodes reached; remaining input was not read")
     return false
   }
-  let parent = stack[stack.length() - 1]
   let index = nodes.length()
   nodes.push({
     name: "#text",
@@ -156,6 +164,16 @@ pub fn parse_tree(
   data : Bytes,
   max_depth~ : Int32 = 256,
   max_nodes~ : Int32 = 1_048_576,
+) -> SvgTree raise SvgTreeError {
+  svg_parse_tree(data, max_depth, max_nodes, None)
+}
+
+///|
+fn svg_parse_tree(
+  data : Bytes,
+  max_depth : Int32,
+  max_nodes : Int32,
+  styles : Array[String]?,
 ) -> SvgTree raise SvgTreeError {
   if data.length() > MAX_SVG_INPUT_BYTES {
     raise SvgTreeInvalid("svg: input exceeds byte limit")
@@ -198,7 +216,7 @@ pub fn parse_tree(
     let event = reader.read_event() catch {
       _ => {
         if !svg_flush_tree_text(
-            nodes, stack, pending_text, warnings, node_limit,
+            nodes, stack, pending_text, warnings, node_limit, styles,
           ) {
           break
         }
@@ -210,7 +228,9 @@ pub fn parse_tree(
       }
     }
     if !(event.kind is Text(_)) &&
-      !svg_flush_tree_text(nodes, stack, pending_text, warnings, node_limit) {
+      !svg_flush_tree_text(
+        nodes, stack, pending_text, warnings, node_limit, styles,
+      ) {
       break
     }
     match event.kind {
@@ -265,14 +285,15 @@ pub fn parse_tree(
         if !stack.is_empty() {
           let parent = stack[stack.length() - 1]
           let name = nodes[parent].name
-          if name == "text" ||
+          if (name == "style" && styles is Some(_)) ||
+            name == "text" ||
             name == "tspan" ||
             name == "textPath" ||
             name == "a" {
             pending_text.write_string(text)
             if event.kind is CData(_) {
               if !svg_flush_tree_text(
-                  nodes, stack, pending_text, warnings, node_limit,
+                  nodes, stack, pending_text, warnings, node_limit, styles,
                 ) {
                 break
               }

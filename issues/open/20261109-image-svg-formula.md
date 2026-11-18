@@ -78,3 +78,11 @@ DOCTYPE を parser に渡す前に拒否し、外部 entity と network fetch �
 不正 XML・text 上限・encoding・HTML 回復は上流と異なる限定仕様として
 `image/svg/README.md` に記録する。stylesheet selector/cascade、描画、formula、
 DTD・HTML entity と非 UTF-8 対応は未完了。受け入れ条件は未達、open を維持。
+
+## 2026-11-18 SVG stylesheet の限定移植
+
+`parse_styled_tree` で embedded stylesheet の type・ID・class・compound・
+descendant selector、限定 cascade、inline style / presentation 属性、match budget
+と警告を追加。既存 `parse_tree` の公開型は変更せず、描画や外部取得へ接続しない。
+属性 selector・疑似クラス・完全 CSS・継承・DTD 等は未対応。処理量上限による
+stylesheet 不適用を明記し、formula と画像出力も未達のため open のままとする。

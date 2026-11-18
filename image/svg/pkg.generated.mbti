@@ -26,6 +26,8 @@ pub fn parse_number(String) -> (Double, String, Bool)
 
 pub fn parse_numbers(String) -> Array[Double]
 
+pub fn parse_styled_tree(Bytes, max_depth? : Int32, max_nodes? : Int32, max_style_matches? : Int32) -> SvgStyledTree raise SvgTreeError
+
 pub fn parse_transform(String) -> Matrix
 
 pub fn parse_tree(Bytes, max_depth? : Int32, max_nodes? : Int32) -> SvgTree raise SvgTreeError
@@ -62,6 +64,12 @@ pub(all) struct SvgNode {
   parent : Int32?
   text : String
 }
+
+pub(all) struct SvgStyledTree {
+  tree : SvgTree
+  sheets : Array[Map[String, String]?]
+}
+pub fn SvgStyledTree::declared(Self, Int32, String) -> String?
 
 pub(all) struct SvgTree {
   nodes : Array[SvgNode]

@@ -1,6 +1,6 @@
 # SVG value reader (partial)
 
-This package reads a limited SVG tree and subset of SVG/CSS values. It does
+This package reads a limited SVG tree, embedded stylesheet subset, and SVG/CSS values. It does
 not render, rasterize, open files or URLs, fetch network resources, or expand
 custom XML entities.
 It is not a complete port of `shibukawa/bdf/image/svg`.
@@ -20,8 +20,10 @@ declarations split on semicolons and the first colon, including within quotes.
 The tree reader accepts bounded UTF-8 XML, uses local names for elements and
 attributes, omits namespace declarations, prefers an unprefixed `href`, and
 indexes the first nonempty ID. It preserves text and CDATA nodes under `text`,
-`tspan`, `textPath`, and `a`; style text is not retained or applied. Namespace
-URIs on the root are not restricted, matching upstream's local-name check.
+`tspan`, `textPath`, and `a`. `parse_tree` ignores style text; the separate
+`parse_styled_tree` API collects and applies embedded styles without changing
+`SvgTree` or connecting to a renderer. Namespace URIs on the root are not
+restricted, matching upstream's local-name check.
 
 The hard input limit is 8 MiB. Inputs with more than 1,024 `=` bytes are
 rejected before XML parsing to bound the dependency's quadratic attribute
@@ -50,9 +52,34 @@ a root it returns an error. UTF-8 errors and all inputs containing the literal
 comments or CDATA. This conservative rule prevents DTD and external entity
 processing. `href` values are retained as inert strings; they are never fetched.
 
-Not implemented: stylesheet rules/selectors and cascade, HTML named entities,
-HTML void-element recovery, non-UTF-8 encodings and upstream's lenient parsing
-and DTD entity support. The XML dependency validates namespaces and duplicate
+The stylesheet subset supports type, ID, class, compound and descendant
+selectors. As upstream does, it treats `>` as descendant, skips at-rules,
+unsupported selector branches and pseudo-classes, and strips `!important` without giving
+it priority. `declared` checks the first inline declaration, then stylesheet,
+then presentation attribute; it does not inherit. URL values are inert strings.
+Two fixed-upstream parser quirks are deliberately retained: selector lists are
+split on every comma before unsupported branches are rejected, so a quoted
+comma in an attribute selector can expose a supported branch (for example
+`rect[data=",rect,"]` also matches rectangles). Text/CDATA fragments inside a
+style element are joined with a newline, so splitting `rect` across a CDATA
+boundary does not match `rect`. These are documented compatibility limits,
+not CSS conformance; both are checked against the immutable Go oracle.
+The default and hard maximum of the style-match budget is 4,194,304 candidate
+checks; a positive option can lower it. Exhaustion preserves matches already
+processed and warns that remaining styles were not applied. Separately,
+compound-selector checks and declaration applications each have a hard
+262,144-work limit; reaching either retains processed results and warns.
+
+Additional conservative CSS limits are 262,144 UTF-16 units of stylesheet
+source, 2,048 parsed rules, 32 selector compounds, 32 classes per compound,
+1,024 UTF-16 units per selector part and 4,096 per class attribute. Exceeding
+one skips all stylesheet application and emits a warning; valid SVG can thus
+be rejected for styling. Tree parsing remains available. These are work and
+input limits, not a promise of a specific peak memory use.
+
+Not implemented: full CSS syntax, inheritance, external stylesheet fetching,
+HTML named entities, HTML void-element recovery, non-UTF-8 encodings and
+upstream's lenient parsing and DTD entity support. The XML dependency validates namespaces and duplicate
 expanded attributes more strictly than upstream. The limits bound this reader's
 input and output but are not a claim of full SVG or CSS conformance.
 
@@ -68,9 +95,17 @@ cached beforehand; `--frozen` prevents MoonBit dependency synchronization. See t
 `compat/svg/compare_tree_upstream.py` compares tree names, attributes, child
 order, parent indices, first IDs, text and warning counts against the fixed Go
 reader. It needs the upstream checkout and its Go modules already cached, and
-uses immutable raw Git tree/blob bytes (not attribute-sensitive archives) with ambient workspace/overlay settings
-disabled, and disables Go network access and MoonBit dependency synchronization. Its limited test corpus does not claim lenient XML
-or stylesheet parity.
+uses immutable raw Git tree/blob bytes (not attribute-sensitive archives), with
+ambient workspace/overlay settings disabled. Go network access and MoonBit
+dependency synchronization are disabled. Its limited corpus does not claim
+lenient XML or full stylesheet parity.
+
+`compat/svg/compare_css_upstream.py` compares sheets, declared values, and
+warning counts for fixed selector, cascade, and budget cases against upstream.
+
+All three SVG comparison scripts use immutable Git object sources, explicit
+non-assert guards, offline Go settings and MoonBit `--frozen`.
+
 Lowercase compatibility is explicitly Unicode 17.0.0 (Go 1.27 oracle).
 The existing UCD 0.5.2 dependency supplies Unicode 16.0.0 plus all 28 added
 simple lowercase mappings: U+A7CE/A7D2/A7D4 and U+16EA0..U+16EB8.
