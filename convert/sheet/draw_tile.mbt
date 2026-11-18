@@ -276,6 +276,7 @@ fn DrawTile::emit_cell(
   underline~ : String = "",
   strike~ : Bool = false,
   rich_lines~ : Array[Array[GridRichColorRun]] = [],
+  format_runs~ : Array[GridFormatRun] = [],
   rich_scale~ : Double = 1.0,
   rich_base_size~ : Double = 0.0,
 ) -> Unit raise {
@@ -318,7 +319,28 @@ fn DrawTile::emit_cell(
     if i > 0 {
       self.object.mark(if line.cjk_wrap { 5 } else { 1 }, "")
     }
-    if !rich_lines.is_empty() {
+    if !format_runs.is_empty() {
+      let mut offset = 0.0
+      for run in format_runs {
+        if run.text != "" {
+          self.emit_line(
+            { ..line, text: run.text, x: line.x + offset, width: run.width, },
+            family,
+            bold,
+            color,
+            advance,
+            face,
+            hash,
+            size~,
+            east_asian~,
+            italic~,
+            underline~,
+            strike~,
+          )
+        }
+        offset += run.width
+      }
+    } else if !rich_lines.is_empty() {
       let rich_runs = rich_lines[i]
       let mut offset = 0.0
       for run in rich_runs {

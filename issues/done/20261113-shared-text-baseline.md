@@ -1,10 +1,10 @@
 # 共通テキスト baseline と描画・選択座標の契約を調査する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-16
-Branch: research/20261113-shared-text-baseline
+Updated: 2026-11-18
+Branch: test/20261118-text-baseline-acceptance
 
 ## 概要
 
@@ -41,11 +41,11 @@ baseline 情報をどこで保持・正規化するかが利用側にとって�
 
 ## 受け入れ条件
 
-- [ ] main・パッケージ版・ブラウザー・フォント・実行条件を固定して再現結果を記録する。
-- [ ] baseline 情報の保持または正規化箇所を特定し、描画と選択の契約を明記する。
-- [ ] 日本語・欧文・フォールバックで描画と選択の誤差を測定し、許容誤差を明示する。
-- [ ] 未再現、利用側の誤用、共通側の不足を区別する。
-- [ ] 共通側を変更する場合の二重補正回避と既存文書への影響を整理する。
+- [x] main・パッケージ版・ブラウザー・フォント・実行条件を固定して再現結果を記録する。
+- [x] baseline 情報の保持または正規化箇所を特定し、描画と選択の契約を明記する。
+- [x] 日本語・欧文・フォールバックで描画と選択の誤差を測定し、許容誤差を明示する。
+- [x] 未再現、利用側の誤用、共通側の不足を区別する。
+- [x] 共通側を変更する場合の二重補正回避と既存文書への影響を整理する。
 
 ## テスト計画
 
@@ -68,6 +68,7 @@ baseline 情報をどこで保持・正規化するかが利用側にとって�
 ## 注記
 
 既存の [選択・コピー API 調査（done）](../done/20261112-selection-clipboard-api.md) は範囲コピー・ページ間選択と公開 API 契約を対象とする。本課題は baseline と座標の整合を独立して扱い、同じ調査や修正を重複実施しない。
+- 2026-11-18: 原5研究条件を公開合成入力・固定条件で検証し、契約と既知限界・私有利用側未確認を整理。runtime変更なし。
 
 ## 2026-11-16 の部分進捗と残件
 
@@ -76,3 +77,22 @@ baseline 情報をどこで保持・正規化するかが利用側にとって�
 - `moon check render` / `moon test render` の JS・wasm-gc・native はすべて PASS（各401テスト）。合成ブラウザ試験 `compat/continuous/text-baseline-test.mjs` は DPR 1・倍率 1 で top/alphabetic の描画・検索・ドラッグ選択、および Worker の既存出力不変を確認した。fixture/font のハッシュは試験出力に含む。
 - 日本語・フォールバック・複数行/ページ、倍率 0.75 / 1.5、DPR 2、コピー結果と利用側の二重補正撤去は本試験では未検証。full aggregate/release gate の通過もこの記録では主張しない。
 - 上記の限定修正・検証を再利用し、残る契約・誤差測定・利用側影響を別途調査する。本課題の受け入れ条件を全達成したものとはせず、`open` を維持する。
+
+
+## 2026-11-18 調査完了
+
+固定 main `67ea8d38` に対し test `30b75721`、analyzer `274e463e` で原 5 条件を確認した。
+[座標契約と利用側の確認手順](../../docs/text-baseline-contract.md)、
+[事前 protocol](../../compat/continuous/text-baseline-matrix.md)、
+[測定条件・結果・hash](../../compat/continuous/text-baseline-results.json) を公開可能な成果とする。
+12 条件・144 標本の基準内、複数ページ範囲・copy 12 条件の期待値一致、
+render 409 tests × 3 target と Worker 旧契約、11 改変入力拒否を確認。
+独立レビューでは analyzer の条件重複 false PASS を指摘・修正し再承認を得た。
+
+これは研究課題の完了であり、全 baseline / Worker / 複合 object の完全対応でも、
+私有利用側の報告原因が解消したとの判断でもない。
+対象外の私有 adapter は未確認で、誤用と断定しない。
+対応する main-thread simple object の現契約と既知非対応の区別を文書化した。
+今回 runtime を変更せず、既存文書の表示を変えない。
+既知非対応の新規実装は本調査の完了条件ではなく、必要時に独立して扱う。
+CHANGES.md impact は test / research のため no を維持する。

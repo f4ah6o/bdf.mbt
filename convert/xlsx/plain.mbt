@@ -3115,6 +3115,8 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let fills : Map[Int32, Map[Int32, @sheet.GridSolidFill]] = Map([])
   let sizes : Map[Int32, Map[Int32, Double]] = Map([])
   let wraps : Map[Int32, Map[Int32, Bool]] = Map([])
+  let format_pieces : Map[Int32, Map[Int32, Array[@sheet.GridFormatPiece]]] = Map([],
+  )
   let rotations : Map[Int32, Map[Int32, Int32]] = Map([])
   let font_families : Map[Int32, Map[Int32, String]] = Map([])
   let east_asian_fonts : Map[Int32, Map[Int32, String]] = Map([])
@@ -3387,6 +3389,20 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
         // Gap pieces advance without drawing and fill pieces pad the cell;
         // the visible text leaves both out.
         let mut text = formatted.text()
+        let horizontal_format = styles.cell_formats[format_index].alignment.horizontal
+        let structured_format = cell.kind == 1 &&
+          !wrap &&
+          rotation == 0 &&
+          (
+            horizontal_format == "general" ||
+            horizontal_format == "left" ||
+            horizontal_format == "right" ||
+            horizontal_format == "center" ||
+            horizontal_format == "centerContinuous"
+          ) &&
+          formatted.pieces.any(p => p.kind == 1 || p.kind == 2)
+        let mut fitted_format = false
+
         if styles.cell_formats[format_index].alignment.shrink &&
           !wrap &&
           cell.kind != 1 {
@@ -3493,7 +3509,11 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
               if fill_index < 0 {
                 fill_index = item_index
               }
-              extra_width += xlsx_fitted_advance(' ', false, drawn_size, supplied_face)
+              if !structured_format {
+                extra_width += xlsx_fitted_advance(
+                  ' ', false, drawn_size, supplied_face,
+                )
+              }
             } else {
               item_index += piece.text.length()
             }
@@ -3503,12 +3523,13 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
             cell_width > 0.0 &&
             width + extra_width > cell_width - 3.75 - indent + 0.01 {
             let available = Double::max(cell_width - 3.75 - indent, 0.0)
+            fitted_format = structured_format
             text = if formatted.general {
               xlsx_fit_plain_number(cell.number, available, drawn_size, supplied_face)
             } else {
               let hash_width = xlsx_hash_advance(drawn_size, supplied_face)
               let hashes = (available / hash_width).to_int()
-              if fill_index >= 0 && hashes > 0 {
+              if !structured_format && fill_index >= 0 && hashes > 0 {
                 let space_width = xlsx_fitted_advance(
                   ' ', false, drawn_size, supplied_face,
                 )
@@ -3802,6 +3823,57 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
           }
           row_colors[cell.column] = segments
         }
+        if structured_format {
+          let pieces : Array[@sheet.GridFormatPiece] = []
+          if fitted_format {
+            // Numeric overflow replaces ordinary items, then reinserts only
+            // the first fill at its original item boundary, as upstream does.
+            let mut at = 0
+            let mut first_fill : Char? = None
+            for piece in formatted.pieces {
+              if piece.kind == 2 {
+                for ch in piece.text {
+                  first_fill = Some(ch)
+                  break
+                }
+                break
+              }
+              for _ in piece.text {
+                at += 1
+              }
+            }
+            let chars = text.to_array()
+            if first_fill is Some(ch) && at <= chars.length() {
+              pieces.push(Text(String::from_array(chars[:at].to_array())))
+              pieces.push(Fill(ch))
+              pieces.push(Text(String::from_array(chars[at:].to_array())))
+            } else {
+              pieces.push(Text(text))
+            }
+          } else {
+            for piece in formatted.pieces {
+              if piece.kind == 1 {
+                pieces.push(Gap(piece.text))
+              } else if piece.kind == 2 {
+                for ch in piece.text {
+                  pieces.push(Fill(ch))
+                  break
+                }
+              } else {
+                pieces.push(Text(piece.text))
+              }
+            }
+          }
+          let columns = match format_pieces.get(row.index) {
+            Some(columns) => columns
+            None => {
+              let columns = Map([])
+              format_pieces[row.index] = columns
+              columns
+            }
+          }
+          columns[cell.column] = pieces
+        }
         entries.push({
           column: cell.column,
           cell: { text, number: cell.kind == 1, },
@@ -3883,6 +3955,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       },
       notes~,
       rich_colors~,
+      format_pieces=Some(format_pieces),
       rich_base_sizes=run_base_sizes,
       table_headers~,
       table_filters~,

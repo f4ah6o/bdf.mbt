@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-18
 Branch: fix/20261109-parity-pdf-structure
 
 ## 概要
@@ -68,3 +68,9 @@ JPX の残差（別 Issue）。
 - 埋め込みが許可された NoSubset font は全 glyph を保持し、実出力時に警告する。同一警告を重複させない。
 - 短い OS/2 table と reserved bit を含む permission の組合せも固定上流の判定に合わせる。
 - PUA/multi-character Unicode、StructTree、段落 MARK は別の未完課題であり、weasyprint-webfonts の全差分解消とは扱わない。
+
+## 部分実装: annotation OCG visibility (2026-11-18)
+
+- 登録済み indirect OCG が既定 configuration で OFF のとき、その注釈の link 領域と appearance を出力しない。既存 PDF-local visibility state/helper を再利用する。
+- ON／未指定の表示、Hidden／NoView flags、通常リンク、本文描画と unbalanced content transform の注釈座標補正を回帰テストする。
+- 同一 OCG を ON/OFF の両方へ列挙する競合 configuration、OCMD／VE、未登録・direct OCG の完全対応、StructTree／フォーム再構成は含めない。PDF 全パリティは未達のため本 Issue は open を維持する。

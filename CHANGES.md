@@ -4,6 +4,25 @@
 
 ### Fixed
 
+- BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
+  when an earlier clipped tile contributed only an incomplete empty placeholder.
+  Complete values and the first nonempty value retain their precedence.
+
+- XLSX unwrapped, unrotated numeric formats preserve non-drawing `_` gaps
+  and the first `*` fill glyph with ordinary left/right/center alignment,
+  including merged cells. Cell copy values remain unchanged. Wrapped,
+  rotated, justified/distributed/fill alignment and text-section formats
+  remain outside this bounded support.
+
+- PDF export preserves supplementary Unicode characters in Title, Author,
+  and link text strings using UTF-16BE surrogate pairs, instead of replacing
+  them with U+FFFD. Existing ASCII and BMP serialization stays unchanged.
+
+- PDF import omits link areas and annotation appearances belonging to
+  registered indirect optional-content groups disabled by the default layer
+  configuration. Existing flags and annotation coordinates are preserved;
+  membership dictionaries and visibility expressions remain outside this fix.
+
 - Magnified PostScript Type3 text retains full placement precision instead of
   collapsing small advances. Type3 resource exhaustion uses the public output
   byte `Limit` error, consistent with page-body exhaustion.
