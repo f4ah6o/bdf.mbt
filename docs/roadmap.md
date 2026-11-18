@@ -306,7 +306,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 C | `20261109-sign` | 736 | open |
 | M2 C | `20261109-encoding-htmlro` | 5,278 | done |
 | M2 C | `20261109-conformance-fixture` | 1,073 | done: suite artifacts/demo/3-target tests; 13 core differences tracked separately |
-| Follow-up | `20261118-core-reference-conformance-differences` | — | open: 13 classified reader differences; fixed reference retained |
+| Follow-up | `20261118-core-reference-conformance-differences` | — | done: 13 policies investigated; 42 controls; original 235/13 unchanged |
 | M3 | `20261109-parity-fontset-metrics` | — | open |
 | M3 | `20261109-parity-mark-emission` | — | open |
 | M3 | `20261109-parity-chart-renderer` | — | open |
