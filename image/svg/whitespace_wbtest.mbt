@@ -33,3 +33,17 @@ test "SVG casing matches Go simple Unicode lowercase" {
   assert_eq(parse_color("whİte", current~), Some({ r: 1.0, g: 1.0, b: 1.0, a: 1.0, }))
   assert_eq(parse_declarations("FİLL:red;ẞ:Σ;𐐀:x"), [("fill", "red"), ("ß", "Σ"), ("𐐨", "x")])
 }
+
+///|
+test "SVG Go Unicode 17 lowercase additions and boundaries" {
+  for cp in [0xA7CE, 0xA7D2, 0xA7D4] {
+    assert_eq(svg_go_lower(cp.unsafe_to_char().to_string()), (cp + 1).unsafe_to_char().to_string())
+  }
+  for cp = 0x16EA0; cp <= 0x16EB8; cp = cp + 1 {
+    assert_eq(svg_go_lower(cp.unsafe_to_char().to_string()), (cp + 0x1B).unsafe_to_char().to_string())
+  }
+  for cp in [0x16E9F, 0x16EB9, 0x16EBB, 0xA7CD, 0xA7CF] {
+    assert_eq(svg_go_lower(cp.unsafe_to_char().to_string()), cp.unsafe_to_char().to_string())
+  }
+  assert_eq(parse_declarations("--𖺠:wide"), [("--𖺻", "wide")])
+}

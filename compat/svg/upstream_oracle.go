@@ -6,10 +6,18 @@ import (
  "encoding/json"
  "fmt"
  "math"
+ "unicode"
+ "strings"
 )
 
 func main() {
+ if unicode.Version != "17.0.0" { panic("SVG lowercase oracle requires Unicode 17.0.0; got " + unicode.Version) }
  out := map[string]any{}
+ for c:=rune(0);c<=unicode.MaxRune;c++ {
+  if (c>=0xD800 && c<=0xDFFF) || c==58 || c==59 { continue }
+  key:="x"+string(c)+"x"; lower:=strings.ToLower(key)
+  if lower!=key { out[fmt.Sprintf("lower:%d",c)]=lower }
+ }
  for _, s := range []string{"12", " ,\t-1.5e2px", "+.5.5", "3e", "1em", "", "abc", ".", "-", ", 😀", "1e999px", "-0", "1e-999tail"} {
   v, rest, ok := ParseNumber(s); var number any = v
   if math.IsInf(v, 0) || math.IsNaN(v) { number = nil }
