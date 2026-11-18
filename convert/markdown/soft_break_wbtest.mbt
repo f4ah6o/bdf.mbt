@@ -103,3 +103,11 @@ test "hard break syntax stays literal inside code spans and honors escapes" {
     assert_eq(md_runs_text(runs), expected)
   }
 }
+
+///|
+test "single trailing space on CRLF retains previous CJK behavior" {
+  let lines = ["日本 \r", "語"]
+  let joined = md_join_paragraph_lines(lines)
+  let runs = md_inline_runs(joined, md_style(), [], [], [], StringBuilder(), [])
+  assert_eq(md_runs_text(runs), "日本語")
+}

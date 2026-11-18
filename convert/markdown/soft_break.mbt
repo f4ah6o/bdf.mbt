@@ -71,7 +71,7 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
       }
       out.write_string(if !has_backtick && previous.has_suffix("  ") {
         "  \n"
-      } else if previous.has_suffix(" ") || previous.has_suffix("\t") {
+      } else if raw_previous.has_suffix(" ") || raw_previous.has_suffix("\t") {
         " "
       } else {
         "\n"
