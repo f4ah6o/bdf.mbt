@@ -18,6 +18,11 @@
   and link text strings using UTF-16BE surrogate pairs, instead of replacing
   them with U+FFFD. Existing ASCII and BMP serialization stays unchanged.
 
+- PDF import omits link areas and annotation appearances belonging to
+  registered indirect optional-content groups disabled by the default layer
+  configuration. Existing flags and annotation coordinates are preserved;
+  membership dictionaries and visibility expressions remain outside this fix.
+
 - Magnified PostScript Type3 text retains full placement precision instead of
   collapsing small advances. Type3 resource exhaustion uses the public output
   byte `Limit` error, consistent with page-body exhaustion.
