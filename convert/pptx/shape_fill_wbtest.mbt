@@ -82,6 +82,7 @@ fn pptx_fill_test_image(
   fill : String,
   target : String,
   media : Bytes,
+  rotation~ : String = "",
 ) -> PptxResult raise {
   let rel = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"img\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"" +
     target +
@@ -97,7 +98,10 @@ fn pptx_fill_test_image(
       "ppt/slides/slide1.xml",
       @utf8.encode(
         pptx_test_slide_prefix +
-        pptx_fill_test_shape(fill, geometry="ellipse") +
+        pptx_fill_test_shape(fill, geometry="ellipse").replace(
+          old="<a:xfrm>",
+          new="<a:xfrm rot=\"" + rotation + "\">",
+        ) +
         pptx_test_slide_suffix,
       ),
     ),
@@ -147,6 +151,28 @@ test "PPTX missing and tiled image fills warn instead of silent or solid success
     )
     assert_true(
       result.warnings.any(fn(s) { s.contains("PPTX image fill omitted:") }),
+    )
+    assert_true(
+      !pptx_figure_body_commands(result).any(fn(c) {
+        c is @render.Image(_, _, _, _, _)
+      }),
+    )
+  }
+}
+
+///|
+test "PPTX non-rotating stretch fill warns rather than rotating the image" {
+  for rotate in ["0", "false"] {
+    let result = pptx_fill_test_image(
+      "<a:blipFill rotWithShape=\"" +
+      rotate +
+      "\"><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"img\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>",
+      "../media/pattern.png",
+      @raster.encode_png(1, 1, b"\x28\x50\xa0\xff"),
+      rotation="1800000",
+    )
+    assert_true(
+      result.warnings.any(fn(s) { s.contains("non-rotating image fills") }),
     )
     assert_true(
       !pptx_figure_body_commands(result).any(fn(c) {

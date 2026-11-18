@@ -100,6 +100,11 @@ fn pptx_emit_special_shape_fill(
     )
     @raster.encode_png(8, 8, pptx_pct5_pixels(fg, bg))
   } else {
+    let rotate = pptx_attribute(fill.element, "rotWithShape", "1")
+    if rotate == "0" || rotate == "false" {
+      ctx.warn_once("shape-image-rotation", "PPTX image fill omitted: non-rotating image fills are unsupported")
+      return
+    }
     let stretch = pptx_child(Some(fill), "stretch")
     let rect = pptx_child(stretch, "fillRect")
     let src = pptx_child(Some(fill), "srcRect")
