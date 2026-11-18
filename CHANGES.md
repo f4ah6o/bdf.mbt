@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- PDF optional-content membership dictionaries support AnyOn, AllOn, AnyOff,
+  and AllOff for registered indirect groups in named marked content and
+  annotations. Unsupported members and non-null visibility expressions remain
+  visible; this does not add XObject visibility or full optional-content parity.
+
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
   Complete values and the first nonempty value retain their precedence.
