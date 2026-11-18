@@ -20,6 +20,8 @@
 
 ### Added
 
+- Separate upstream, fresh-process and browser benchmark groups; add generated Office fixtures and native conversion; the macOS power harness fails closed until sample coverage and domains can be proven.
+
 - Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
   images and embedded-font outlines. Unsupported compositing is rejected by
   default; explicitly requested diagnostic omission returns warnings.

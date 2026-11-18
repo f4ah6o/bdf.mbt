@@ -26,3 +26,6 @@ node_modules
 # turtles mutation-testing pilot (local tool + raw reports)
 bin/
 .turtles-artifacts/
+
+# Generated benchmark inputs
+site/benchmarks/fixtures/

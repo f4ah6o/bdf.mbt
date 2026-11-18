@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "measuredAt": "2026-11-08T01:33:01.610Z",
+  "measuredAt": "2026-11-18T11:52:38.518Z",
   "environment": {
-    "browser": "Chromium 149.0.7827.55",
+    "browser": "Chromium 154.0.0.0",
     "platform": "MacIntel",
-    "cpu": "Apple M4",
-    "hardwareConcurrency": 10,
-    "deviceMemory": 16,
-    "node": "v26.13.0",
-    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.7827.55 Safari/537.36"
+    "cpu": "Apple M2",
+    "hardwareConcurrency": 8,
+    "deviceMemory": 8,
+    "node": "v26.3.0",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36"
   },
   "methodology": {
     "inputBdf": "demo.bdf",
@@ -16,76 +16,178 @@
     "officeInputs": [
       "basic.docx",
       "basic.pptx",
-      "basic.xlsx"
+      "basic.xlsx",
+      "many-slides.pptx",
+      "many-sheets.xlsx"
     ],
     "iterations": 7,
     "warmup": 2,
     "statistic": "median",
     "miniSearchQueries": 10,
-    "note": "bdf.mbt（MoonBit）をブラウザのタブの中で測った。Office 文書は変換 Worker（JS）で、BDF→PDF・Markdown・テキストと PDF→BDF は JS と wasm-gc の両方で測った。サムネイルは canvas で描くため含まない。"
+    "outputVerification": "fixture-readback-v3",
+    "note": "Office 文書は Chromium タブ内の JS Worker と wasm-gc で変換のみを測定。BDF 読み戻し検証は計測区間外。合成入力は上流の同名ファイルとは別物。サムネイルは含まない。"
   },
   "office": [
     {
       "input": "basic.docx",
+      "sha256": "f4830cd362996f3e07b9b370a4f118de8617e98daff42c3d475efeb7b6eef335",
       "js": {
-        "ms": 23.2
+        "ms": 29.1
       },
-      "wasm": null,
-      "bytes": 19006,
-      "pages": 3
+      "wasm": {
+        "ms": 21.8
+      },
+      "process": {
+        "bdfmbt": {
+          "elapsed_seconds": 0.02,
+          "cpu_seconds": 0.01,
+          "max_rss_bytes": 17694720,
+          "peak_footprint_bytes": 11075944
+        },
+        "bdf": {
+          "elapsed_seconds": 0.04,
+          "cpu_seconds": 0.05,
+          "max_rss_bytes": 47366144,
+          "peak_footprint_bytes": 29016712
+        }
+      }
     },
     {
       "input": "basic.pptx",
+      "sha256": "2c471caddae2b9a32318fa1e87626e060db68f700d54a6b11250690b25dc6e56",
       "js": {
-        "ms": 22.3
+        "ms": 23.9
       },
-      "wasm": null,
-      "bytes": 11807,
-      "pages": null
+      "wasm": {
+        "ms": 19.7
+      },
+      "process": {
+        "bdfmbt": {
+          "elapsed_seconds": 0.01,
+          "cpu_seconds": 0.01,
+          "max_rss_bytes": 17465344,
+          "peak_footprint_bytes": 10797416
+        },
+        "bdf": {
+          "elapsed_seconds": 0.03,
+          "cpu_seconds": 0.04,
+          "max_rss_bytes": 44646400,
+          "peak_footprint_bytes": 26772128
+        }
+      }
     },
     {
       "input": "basic.xlsx",
+      "sha256": "75d6011ad3dce051b341d7829e48a399f77eec1c35e5b830f74454bddd5662a1",
       "js": {
-        "ms": 45.4
+        "ms": 52.9
       },
-      "wasm": null,
-      "bytes": 18898,
-      "pages": null
+      "wasm": {
+        "ms": 30.6
+      },
+      "process": {
+        "bdfmbt": {
+          "elapsed_seconds": 0.02,
+          "cpu_seconds": 0.02,
+          "max_rss_bytes": 18087936,
+          "peak_footprint_bytes": 10568040
+        },
+        "bdf": {
+          "elapsed_seconds": 0.02,
+          "cpu_seconds": 0.03,
+          "max_rss_bytes": 41779200,
+          "peak_footprint_bytes": 24560216
+        }
+      }
+    },
+    {
+      "input": "many-slides.pptx",
+      "sha256": "21e49cc33f0dc346d9d1e1301a04d55bcf62a5192ef1ba540167455bab0537c7",
+      "js": {
+        "ms": 22.4
+      },
+      "wasm": {
+        "ms": 15.7
+      },
+      "process": {
+        "bdfmbt": {
+          "elapsed_seconds": 0.01,
+          "cpu_seconds": 0.01,
+          "max_rss_bytes": 16400384,
+          "peak_footprint_bytes": 9879912
+        },
+        "bdf": {
+          "elapsed_seconds": 0.02,
+          "cpu_seconds": 0.01,
+          "max_rss_bytes": 33390592,
+          "peak_footprint_bytes": 17891952
+        }
+      }
+    },
+    {
+      "input": "many-sheets.xlsx",
+      "sha256": "7a3f3f4551c4826c8a352b83e9224d28a92e7c3eddc96db389d739359acda4eb",
+      "js": {
+        "ms": 738.7
+      },
+      "wasm": {
+        "ms": 394.2
+      },
+      "process": {
+        "bdfmbt": {
+          "elapsed_seconds": 0.29,
+          "cpu_seconds": 0.29,
+          "max_rss_bytes": 22298624,
+          "peak_footprint_bytes": 15090024
+        },
+        "bdf": {
+          "elapsed_seconds": 0.07,
+          "cpu_seconds": 0.09,
+          "max_rss_bytes": 38699008,
+          "peak_footprint_bytes": 22725280
+        }
+      }
+    }
+  ],
+  "failures": [
+    {
+      "workflow": "libreoffice",
+      "error": "soffice unavailable"
     }
   ],
   "roundtrip": [
     {
       "id": "bdf-pdf",
       "label": "BDF → PDF",
-      "js": 176.7,
-      "wasm": 105.2,
+      "js": 174.1,
+      "wasm": 152.1,
       "detail": "20ページ / 2.3MB"
     },
     {
       "id": "bdf-markdown",
       "label": "BDF → Markdown",
-      "js": 29.9,
-      "wasm": 15.2,
-      "detail": "31,488文字"
+      "js": 47.4,
+      "wasm": 27.1,
+      "detail": "30,458文字"
     },
     {
       "id": "bdf-text",
       "label": "BDF → 検索テキスト",
-      "js": 8,
-      "wasm": 5.5,
+      "js": 8.3,
+      "wasm": 6.2,
       "detail": "20ページ"
     },
     {
       "id": "pdf-bdf",
       "label": "PDF → BDF",
-      "js": 376,
-      "wasm": 157.9,
+      "js": 415,
+      "wasm": 208.4,
       "detail": "20ページ / 396KB"
     },
     {
       "id": "minisearch-index",
       "label": "MiniSearch 索引",
-      "js": 2.1,
+      "js": 2.8,
       "wasm": null,
       "detail": "20ページ"
     },
@@ -99,8 +201,8 @@
   ],
   "sizes": {
     "bdfBytes": 401594,
-    "pdfBytes": 2405252,
-    "markdownChars": 31488,
+    "pdfBytes": 2412593,
+    "markdownChars": 30458,
     "textChars": 32235,
     "convertedBdfBytes": 405888
   },
@@ -110,5 +212,36 @@
     "markdownFiles": 0,
     "textPages": 20,
     "records": 20
+  },
+  "process": {
+    "measuredAt": "2026-11-18T11:53:00.977Z",
+    "environment": {
+      "platform": "darwin",
+      "release": "25.5.0",
+      "arch": "arm64",
+      "cpu": "Apple M2",
+      "node": "v26.3.0",
+      "versions": {
+        "moon": "moon 0.1.20261117 (eb64713 2026-11-17)",
+        "go": "go version go1.27.0 darwin/arm64"
+      },
+      "binaries": {
+        "bdfmbt": {
+          "sha256": "26fed5df25ace6b0cfb251ac125bfd9c2f64c704e9ebb71b1f81399999e08032",
+          "bytes": 21560128
+        },
+        "bdf": {
+          "sha256": "567d3156af4550370986ce2ed5548dd0ad75718e051c7c76aed60f69f52a4788",
+          "bytes": 51464674
+        }
+      }
+    },
+    "methodology": {
+      "rounds": 5,
+      "statistic": "median",
+      "outputVerification": "fixture-readback-v3",
+      "scope": "conversion only; verification outside timing",
+      "inputHashes": "basic: upstream published SHA-256; synthetic: generated locally"
+    }
   }
 }

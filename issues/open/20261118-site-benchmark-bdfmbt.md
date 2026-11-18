@@ -133,3 +133,11 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 ## 注記
 
 上流の合成入力（`many-sheets.xlsx`・`many-slides.pptx`）は Git に含まれず、`tools/benchmark-all.py` が「generate the large fixture first」と要求するローカル生成物。上流の電力計測は macOS の `powermetrics` と AC 電源が前提で、同じ前提を `site/benchmark-power.mjs（新設）` にも設ける。検証済みの環境事実: Go 1.25.5・`/usr/bin/soffice`・`/usr/bin/pdftoppm`・GNU `time` あり。`wasm-gc.wasm` は Node 26 で `bdf_wasm_convert` を含めて instantiate 可能（js-string builtins）。RAPL `energy_uj` は読み取り不可、`perf_event_paranoid=4`、電源センサー無しのため、この Linux では電力は計測不能。
+
+## 実装・実測状況（2026-11-18）
+
+- native / Go の新規プロセス（経過時間・CPU・RSS）、ブラウザ JS / wasm-gc の変換時間、条件別表示を実装。別 Codex の完成スコープ APPROVE 後に Apple M2 で 5 入力を実測し、`site/benchmarks/bdfmbt.json` に保存した。
+- 実測コードは base `14efba9947b5cae7d63b98a34700bcff7bdf1aec` に適用した実装差分 SHA-256 `7a0d4d74516cc37422e0cea7a9eec97ecafd556d7d9bbf7ca17bd14a81f96f98`。2026-11-18 11:52–11:53 UTC の測定であり、その後の main 統合コードを再測定した数値ではない。
+- Mac のサイト build・link 39 ページ・site tests・benchmark unit 15 件、および Chrome での実表示を確認。入力 hash と出力完全性は計測区間外で検証。
+- **未完了**: LibreOffice は PDF fixture ごとの完全性期待値・読み戻し・計測区間の実装不足により省略。実電力は sampler の連続性・計測領域を証明できず fail-closed。ブラウザ電力も未実装。これらを測定済みとは扱わず、本 issue は open のまま残す。
+- 見出しは優位性を断定しない「文書変換の計測結果」。大容量 XLSX は native が Go より遅い実測値もそのまま表示する。上流の入力 hash 不一致/未確認系列と power 領域未確認値は非比較参考値として分離。

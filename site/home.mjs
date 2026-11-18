@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { esc, head, header, footer } from "./docs.mjs";
 import { REPO } from "./nav.mjs";
+import { comparablePowerPairs } from "./benchmark-power-policy.mjs";
 
 const root = resolve(import.meta.dirname);
 const readJson = (path, fallback) => {
@@ -13,6 +14,7 @@ const readJson = (path, fallback) => {
 };
 const upstream = readJson("benchmarks/upstream.json", null);
 const ours = readJson("benchmarks/bdfmbt.json", null);
+const powerOurs = readJson("benchmarks/bdfmbt-power.json", null);
 
 /** ギャラリーのカード。このサイトに置いてあるサンプルだけを並べる。 */
 export const GALLERY = [
@@ -67,94 +69,65 @@ function measure(cls, label, ratio, value) {
     '%"></span></span><strong class="benchmark-value">' + esc(value) + "</strong></div>";
 }
 
-/** 上流のベンチマーク（Office 文書）と、bdf.mbt の追記分をまとめた表。 */
-function benchmarkSection() {
-  if (!upstream?.process?.results) return "";
-  const results = upstream.process.results;
-  const names = Object.keys(results);
-  const labels = {
-    "basic.docx": "小さい DOCX",
-    "basic.pptx": "小さい PPTX",
-    "basic.xlsx": "小さい XLSX",
-    "many-sheets.xlsx": "合成 XLSX · 4 シート × 3,000 行",
-    "many-slides.pptx": "合成 PPTX · 100 スライド",
-  };
-  const office = new Map((ours?.office ?? []).map((row) => [row.input, row]));
-
-  const timeCases = names.map((name) => {
-    const row = results[name];
-    const mine = office.get(name);
-    const longest = Math.max(
-      row.libreoffice.elapsed_seconds,
-      row.bdf.elapsed_seconds,
-      mine?.js?.ms ? mine.js.ms / 1000 : 0,
-      mine?.wasm?.ms ? mine.wasm.ms / 1000 : 0,
-    );
-    const bar = (seconds) => (longest > 0 ? (seconds / longest) * 100 : 0);
-    const parts = [
-      measure("office", "LibreOffice + Poppler", bar(row.libreoffice.elapsed_seconds), formatSeconds(row.libreoffice.elapsed_seconds)),
-      measure("bdf", "BDF（Go）", bar(row.bdf.elapsed_seconds), formatSeconds(row.bdf.elapsed_seconds)),
-    ];
-    if (mine?.js?.ms) parts.push(measure("bdfmbt", "bdf.mbt（JS）", bar(mine.js.ms / 1000), formatSeconds(mine.js.ms / 1000)));
-    if (mine?.wasm?.ms) parts.push(measure("bdfmbt", "bdf.mbt（wasm-gc）", bar(mine.wasm.ms / 1000), formatSeconds(mine.wasm.ms / 1000)));
-    return '<li class="benchmark-case"><h4>' + esc(labels[name] ?? name) + "</h4>" + parts.join("") + "</li>";
-  }).join("");
-
-  const memoryCases = names.map((name) => {
-    const row = results[name];
-    const longest = Math.max(row.libreoffice.max_rss_bytes, row.bdf.max_rss_bytes);
-    return '<li class="benchmark-case"><h4>' + esc(labels[name] ?? name) + "</h4>" +
-      measure("office", "LibreOffice + Poppler", (row.libreoffice.max_rss_bytes / longest) * 100, formatMiB(row.libreoffice.max_rss_bytes)) +
-      measure("bdf", "BDF（Go）", (row.bdf.max_rss_bytes / longest) * 100, formatMiB(row.bdf.max_rss_bytes)) +
-      "</li>";
-  }).join("");
-
-  const power = upstream.power?.pairs ?? [];
-  const loJ = power.filter((p) => p.workflow === "libreoffice");
-  const bdfJ = power.filter((p) => p.workflow === "bdf");
-  const mean = (list) => (list.length ? list.reduce((sum, p) => sum + p.estimated_soc_j_per_document, 0) / list.length : NaN);
-  const energy = loJ.length && bdfJ.length
-    ? '<ul class="benchmark-cases"><li class="benchmark-case"><h4>小さい DOCX・小さい PPTX・小さい XLSX の文書あたり平均</h4>' +
-      measure("office", "LibreOffice + Poppler", 100, mean(loJ).toFixed(2) + " J") +
-      measure("bdf", "BDF（Go）", (mean(bdfJ) / mean(loJ)) * 100, mean(bdfJ).toFixed(2) + " J") +
-      "</li></ul>"
-    : "";
-
-  const roundtrip = (ours?.roundtrip ?? []).length
-    ? '<figure class="benchmark-card"><h3 id="benchmark-roundtrip-title">bdf.mbt の往復（20 ページの BDF）</h3>' +
-      '<ul class="benchmark-cases">' +
-      ours.roundtrip.map((row) => {
-        const longest = Math.max(row.js ?? 0, row.wasm ?? 0);
-        const bar = (ms) => (longest > 0 ? (ms / longest) * 100 : 0);
-        const parts = [];
-        if (row.js != null) parts.push(measure("bdfmbt", "JS（Worker）", bar(row.js), Math.round(row.js) + " ms"));
-        if (row.wasm != null) parts.push(measure("bdfmbt-wasm", "wasm-gc", bar(row.wasm), Math.round(row.wasm) + " ms"));
-        return '<li class="benchmark-case"><h4>' + esc(row.label) + "</h4>" + parts.join("") +
-          (row.detail ? '<p class="note">' + esc(row.detail) + "</p>" : "") + "</li>";
-      }).join("") +
-      "</ul><figcaption>ブラウザ（Chromium）の中の測定。JS と wasm-gc は同じ MoonBit の実装です。</figcaption></figure>"
-    : "";
-
-  return '<section class="wrap benchmarks" aria-labelledby="benchmark-title">' +
-    '<h2 id="benchmark-title">文書変換が速く、メモリと電力も少なく</h2>' +
-    '<p class="lead">同じ Office ファイルを LibreOffice + Poppler と BDF の Go 変換器で処理して比較した上流の計測に、bdf.mbt（ブラウザ内、JS と wasm-gc）の結果を追記しています。</p>' +
-    '<div class="benchmark-grid">' +
-    '<figure class="benchmark-card"><h3 id="benchmark-time-title">変換＋サムネイル作成の経過時間（中央値）</h3>' +
-    '<ul class="benchmark-cases">' + timeCases + "</ul>" +
-    '<figcaption>横棒はファイルごとに比較し、長い方を 100% に正規化。上流の数値は上流の公開値、bdf.mbt の数値はこのサイトの測定値です。</figcaption></figure>' +
-    '<figure class="benchmark-card"><h3 id="benchmark-memory-title">最大 RSS（中央値）</h3>' +
-    '<ul class="benchmark-cases">' + memoryCases + "</ul>" +
-    '<figcaption>上流の測定（新規プロセスを起動して計測）。ブラウザの内側では同じ意味の値を測れないため、bdf.mbt の行は載せていません。</figcaption></figure>' +
-    (energy ? '<figure class="benchmark-card"><h3 id="benchmark-energy-title">1 文書あたりの推定 SoC エネルギー</h3>' + energy +
-      '<figcaption>上流の測定値（powermetrics からアイドル分を差し引いた推定）。</figcaption></figure>' : "") +
-    roundtrip +
-    "</div>" +
-    '<p class="benchmark-method">上流の数値: ' + esc(upstream.process.created_utc?.slice(0, 10) ?? "") +
-    " の計測（LibreOffice " + esc((upstream.process.versions?.soffice ?? "").split(" ").slice(0, 2).join(" ")) +
-    "、Poppler、Go " + esc((upstream.process.versions?.go ?? "").replace("go version ", "")) +
-    "）。bdf.mbt の数値: " + esc(ours?.environment?.browser ?? "Chromium") +
-    " で " + (ours?.methodology?.iterations ?? 7) + " 回の中央値。bdf.mbt はブラウザのタブの中で、ファイルの取得と Worker の起動を除いて計測しています。</p>" +
-    "</section>";
+/** Each scale contains only measurements from the same workflow and host. */
+export function benchmarkSection(upstreamData = upstream, ourData = ours, powerData = powerOurs) {
+  if (!upstreamData?.process?.results) return "";
+  const labels = {"basic.docx":"小さい DOCX", "basic.pptx":"小さい PPTX", "basic.xlsx":"小さい XLSX", "many-sheets.xlsx":"合成 XLSX · 4 シート × 3,000 行", "many-slides.pptx":"合成 PPTX · 100 スライド"};
+  const names = {libreoffice:"LibreOffice", bdf:"BDF（Go）", bdfmbt:"bdf.mbt（native）", js:"bdf.mbt（JS）", wasm:"bdf.mbt（wasm-gc）"};
+  const cases = (rows, format) => '<ul class="benchmark-cases">' + rows.map(({label,values}) => {
+    const valid = values.filter(v=>Number.isFinite(v.value) && v.value >= 0);
+    if (!valid.length) return "";
+    const max = Math.max(...valid.map(v=>v.value));
+    return '<li class="benchmark-case"><h4>' + esc(label) + '</h4>' + valid.map(v=>measure(v.cls ?? ({libreoffice:'office',js:'bdfmbt',wasm:'bdfmbt-wasm','bdfmbt-native':'bdfmbt','bdfmbt-js':'bdfmbt','bdfmbt-wasm':'bdfmbt-wasm'}[v.key] ?? v.key), v.label ?? names[v.key], max ? v.value/max*100 : 0, format(v.value))).join("") + '</li>';
+  }).join("") + '</ul>';
+  const card = (title, body, note) => '<figure class="benchmark-card"><h3>' + esc(title) + '</h3>' + body + '<figcaption>' + esc(note) + '</figcaption></figure>';
+  const upRows = Object.entries(upstreamData.process.results);
+  // Only the three basic inputs have matching upstream workflow provenance.
+  const comparable = upRows.filter(([name])=>['basic.docx','basic.pptx','basic.xlsx'].includes(name));
+  const unverified = upRows.filter(([name])=>['many-sheets.xlsx','many-slides.pptx'].includes(name));
+  const up = field => comparable.map(([name,row])=>({label:labels[name] ?? name,values:[{key:'libreoffice',label:'LibreOffice + Poppler',value:row.libreoffice?.[field]},{key:'bdf',value:row.bdf?.[field]}]}));
+  const cards = [card('上流公開値：変換＋サムネイルの経過時間', cases(up('elapsed_seconds'),formatSeconds), 'Apple M3、変換と先頭ページのサムネイル。上流の公開値。'), card('上流公開値：最大 RSS',cases(up('max_rss_bytes'),formatMiB),'上流の新規プロセス測定。')];
+  // The two large upstream inputs were regenerated for the Go run. Preserve
+  // both published values, but never imply a shared scale or calculate ratios.
+  for (const [name,row] of unverified) for (const key of ['libreoffice','bdf']) {
+    const value=row[key]; if (!value) continue;
+    const metrics=[Number.isFinite(value.elapsed_seconds)?formatSeconds(value.elapsed_seconds):null,Number.isFinite(value.max_rss_bytes)?formatMiB(value.max_rss_bytes):null].filter(Boolean);
+    if(metrics.length) cards.push(card(`上流参考値：${labels[name] ?? name}・${key==='libreoffice'?'LibreOffice + Poppler':names[key]}`, '<p>'+esc(metrics.join(' / '))+'</p>', '経過時間 / 最大 RSS。入力ハッシュの系列間一致は未確認。別々の参考値であり比較できません。'));
+  }
+  const upstreamHighlights = comparable.flatMap(([name,row]) => {
+    const a=row.libreoffice?.elapsed_seconds, b=row.bdf?.elapsed_seconds;
+    return a>0 && b>0 ? [`${labels[name] ?? name}: BDF（Go）は ${(a/b).toFixed(1)} 倍の速度`] : [];
+  });
+  if (upstreamHighlights.length) cards.push(card('上流公開値の主な結果','<p>'+upstreamHighlights.map(x=>'<span class="benchmark-highlight">'+esc(x)+'</span>').join(' ')+'</p>','上流の同一環境の経過時間から計算。'));
+  // Upstream JSON does not record sampled domain sets per phase. Keep its
+  // published values visible as separate references, without a common scale.
+  for (const key of ['libreoffice','bdf']) {
+    const value=upstreamData.power?.median_estimated_soc_j_per_document?.[key];
+    if (Number.isFinite(value)) cards.push(card(`上流公開値：エネルギー参考値・${key==='libreoffice'?'LibreOffice + Poppler':names[key]}`, '<p>'+esc(value.toFixed(2)+' J / 文書')+'</p>', '上流公表の中央値。各相の power 領域が未記録のため、系列間の比較はできません。'));
+  }
+  const office = ourData?.office ?? [];
+  const procRows = office.filter(r=>Object.keys(r.process ?? {}).length);
+  if (procRows.length && ourData?.process?.methodology?.outputVerification === 'fixture-readback-v3') {
+    for (const [field,title,format] of [['elapsed_seconds','同一環境：経過時間',formatSeconds],['max_rss_bytes','同一環境：最大 RSS',formatMiB],['cpu_seconds','同一環境：CPU 時間',formatSeconds]]) {
+      const rows=procRows.map(r=>({label:labels[r.input] ?? r.input,values:['libreoffice','bdf','bdfmbt'].map(key=>({key,value:r.process[key]?.[field]}))}));
+      cards.push(card(title,cases(rows,format),'新規プロセス、同じ入力、変換のみ。PDF と BDF は出力形式と表示結果が異なります。'));
+    }
+    const highlights=procRows.flatMap(r=>{const a=r.process.libreoffice?.elapsed_seconds,b=r.process.bdfmbt?.elapsed_seconds;return a>0&&b>0?[`${labels[r.input] ?? r.input}: native は LibreOffice の ${(a/b).toFixed(1)} 倍の速度`]:[];});
+    if(highlights.length) cards.push(card('同一環境の主な結果','<p>'+highlights.map(x=>'<span class="benchmark-highlight">'+esc(x)+'</span>').join(' ')+'</p>','同じ入力・環境の経過時間から計算。'));
+  }
+  const browserRows=ourData?.methodology?.outputVerification === 'fixture-readback-v3' ? office.filter(r=>r.js?.ms != null || r.wasm?.ms != null) : [];
+  if(browserRows.length) cards.push(card('ブラウザ内の変換時間',cases(browserRows.map(r=>({label:labels[r.input] ?? r.input,values:['js','wasm'].map(key=>({key,value:r[key]?.ms}))})),x=>x.toFixed(1)+' ms'),'Chromium タブ内、変換のみ。新規プロセスや上流の値とは別の条件。'));
+  const powerPairs=comparablePowerPairs(powerData);
+  if(powerPairs.length) {
+    const keys=[...new Set(powerPairs.map(x=>x.workflow))];
+    const values=keys.map(key=>{const xs=powerPairs.filter(x=>x.workflow===key).map(x=>x.estimated_soc_j_per_document).filter(Number.isFinite);return {key,label:names[key] ?? key,value:xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:NaN};});
+    cards.push(card('この環境：推定 SoC エネルギー',cases([{label:'文書あたりの平均',values}],x=>x.toFixed(2)+' J'),`${powerData.measuredAt ?? ''} ${powerData.environment?.description ?? ''} ${powerData.environment?.browser ?? ''}。CPU・GPU・ANE の同じ対象、同じサンプラーでアイドル分を差し引いた推定。入力 SHA-256: ${(powerData.methodology?.inputs ?? []).map(x=>x.name+': '+x.sha256).join('、')}。`));
+  }
+  const roundtrip=ourData?.roundtrip ?? [];
+  if(roundtrip.length) cards.push(card('bdf.mbt の往復（20 ページの BDF）',cases(roundtrip.map(r=>({label:r.label,values:[{key:'js',label:'JS',value:r.js},{key:'wasm',label:'wasm-gc',value:r.wasm}]})),x=>Math.round(x)+' ms'),'ブラウザ（Chromium）の中の測定。'));
+  const proc = ourData?.process;
+  const hashInfo=procRows.map(r=>`${r.input}: ${r.sha256 ?? '未記録'}`).join('、');
+  return '<section class="wrap benchmarks" aria-labelledby="benchmark-title"><h2 id="benchmark-title">文書変換の計測結果</h2><p class="lead">上流の公開値、新規プロセス、ブラウザ内の測定を条件ごとに分けています。</p><div class="benchmark-grid">'+cards.join('')+'</div><p class="benchmark-method">上流: '+esc(upstreamData.process.created_utc?.slice(0,10) ?? '')+'。ブラウザ: '+esc(ourData?.measuredAt?.slice(0,10) ?? '')+' '+esc(ourData?.environment?.browser ?? '')+' '+esc(ourData?.environment?.cpu ?? '')+'。新規プロセス: '+esc(proc?.measuredAt?.slice(0,10) ?? '未測定')+' '+esc(proc?.environment?.cpu ?? '')+' '+esc(proc?.environment?.platform ?? '')+' '+esc(proc?.environment?.release ?? '')+' '+esc(Object.entries(proc?.environment?.versions ?? {}).map(([k,v])=>k+': '+v).join(' / '))+'（各 '+esc(proc?.methodology?.rounds ?? '未測定')+' 回の中央値）。basic の SHA-256 は上流と照合、合成ファイルは本リポジトリで生成した別物。'+esc(hashInfo)+'。検証は計測区間の外で実施。</p></section>';
 }
 
 function gallerySection() {

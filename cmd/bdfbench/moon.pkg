@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "f4ah6o/bdf/convert/all",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"
