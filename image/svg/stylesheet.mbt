@@ -30,7 +30,7 @@ fn svg_css_words(source : String, combinators : Bool) -> Array[String] {
   let out : Array[String] = []
   let word = StringBuilder()
   for c in source {
-    if c.is_whitespace() || (combinators && c == '>') {
+    if svg_go_space(c.to_int()) || (combinators && c == '>') {
       let text = word.to_string()
       if text != "" {
         out.push(text)
@@ -148,7 +148,7 @@ fn svg_css_rules(source : String) -> Array[SvgCssRule]? {
     if pos == css.length() {
       break
     }
-    let prelude = String::from_array(css[start:pos]).trim().to_string()
+    let prelude = svg_trim_space(String::from_array(css[start:pos]))
     let body_start = pos + 1
     let mut depth = 1
     pos += 1
@@ -171,7 +171,7 @@ fn svg_css_rules(source : String) -> Array[SvgCssRule]? {
       String::from_array(css[body_start:pos - 1]),
     )
     for raw in prelude.split(",") {
-      match svg_css_selector(raw.to_owned().trim().to_string()) {
+      match svg_css_selector(svg_trim_space(raw.to_owned())) {
         Some((selector, specificity, limited)) => {
           if limited || rules.length() >= 2048 {
             return None
@@ -463,11 +463,11 @@ pub fn SvgStyledTree::declared(
     for raw in inline.split(";") {
       match raw.find(":") {
         Some(pos) => {
-          let key = raw[:pos].trim().to_lower()
+          let key = svg_trim_space(raw[:pos].to_owned()).to_lower()
           if key == name {
-            let trimmed = raw[pos + 1:].trim().to_string()
+            let trimmed = svg_trim_space(raw[pos + 1:].to_owned())
             let value = if trimmed.has_suffix("!important") {
-              trimmed[:trimmed.length() - 10].to_owned().trim().to_string()
+              svg_trim_space(trimmed[:trimmed.length() - 10].to_owned())
             } else {
               trimmed
             }
@@ -487,7 +487,7 @@ pub fn SvgStyledTree::declared(
     None => ()
   }
   match element.attributes.get(name) {
-    Some(value) => Some(value.trim().to_string())
+    Some(value) => Some(svg_trim_space(value))
     None => None
   }
 }

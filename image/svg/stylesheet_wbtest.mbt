@@ -183,3 +183,11 @@ test "SVG CSS preserves fixed upstream comma and CDATA limitations" {
   )
   assert_eq(cdata.declared(cdata.tree.ids["r"], "fill"), None)
 }
+
+///|
+test "SVG stylesheet trims and fields match Go Unicode whitespace" {
+  let doc = parse_styled_tree(@utf8.encode("<svg><style>\u{00A0}rect\u{3000}{\u{00A0}fill:\u{00A0}red!important\u{00A0}}</style><rect id=\"r\" stroke=\"\u{00A0}blue\u{3000}\"/></svg>"))
+  let r = doc.tree.ids["r"]
+  assert_eq(doc.declared(r, "fill"), Some("red"))
+  assert_eq(doc.declared(r, "stroke"), Some("blue"))
+}
