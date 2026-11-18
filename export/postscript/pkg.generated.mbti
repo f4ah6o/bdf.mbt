@@ -1,0 +1,75 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/export/postscript"
+
+import {
+  "f4ah6o/bdf/core",
+}
+
+// Values
+pub fn write(@core.Document, options? : PostScriptOptions) -> PostScriptResult raise
+
+pub fn write_bytes(Bytes, options? : PostScriptOptions) -> PostScriptResult raise
+
+// Errors
+pub suberror PostScriptError {
+  Invalid(String)
+  Unsupported(String)
+  Limit(String)
+}
+
+type PsTextError
+
+// Types and methods
+pub(all) struct PostScriptOptions {
+  views : Array[String]
+  pages : Array[Int32]?
+  skip_roles : Array[String]
+  gray : Bool
+  title : String
+  copies : Int32
+  collate : Bool
+  sides : String
+  media_type : String
+  media_position : Int32
+  fallback_font : Bytes?
+  place : ((Double, Double) -> (Double, Double, (Double, Double, Double, Double, Double, Double)))?
+  unsupported : UnsupportedPolicy
+  max_output_bytes : Int32
+  max_instructions : Int32
+}
+pub fn PostScriptOptions::new() -> Self
+
+pub(all) struct PostScriptResult {
+  bytes : Bytes
+  pages : Int32
+  fonts : Int32
+  pictures : Int32
+  warnings : Array[String]
+}
+
+type PsImage
+
+type PsPage
+
+type PsPen
+
+type PsState
+
+type PsTextCache
+
+type PsTextFace
+
+type PsType3Bank
+
+type PsType3Glyph
+
+type PsWriter
+
+pub(all) enum UnsupportedPolicy {
+  Reject
+  OmitWithWarnings
+}
+
+// Type aliases
+
+// Traits
