@@ -46,3 +46,31 @@ test "PPTX JPEG accepts legal marker fill padding before SOF" {
     assert_true(!result.warnings.any(fn(s) { s.contains("malformed or oversized") }))
   }
 }
+
+///|
+test "PPTX JPEG scan before frame is warned and omitted" {
+  let original = pptx_media_rgb()
+  let mut start = -1
+  let mut end = -1
+  for i in 0..<(original.length() - 3) {
+    if original[i] == 0xff && original[i + 1] == 0xc0 {
+      start = i
+      end = i + 2 + (original[i + 2].to_int() << 8) + original[i + 3].to_int()
+      break
+    }
+  }
+  assert_true(start >= 0 && end > start && end < original.length() - 2)
+  let malformed : Array[Byte] = []
+  for i in 0..<(original.length() - 2) {
+    if i < start || i >= end { malformed.push(original[i]) }
+  }
+  for i in start..<end { malformed.push(original[i]) }
+  malformed.push(0xff)
+  malformed.push(0xd9)
+  let bytes = Bytes::from_array(malformed)
+  assert_true(!pptx_shape_fill_media_framed(bytes))
+  let fill = "<a:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"img\"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>"
+  let result = pptx_fill_test_image(fill, "../media/pattern.png", bytes)
+  assert_true(!pptx_figure_body_commands(result).any(fn(c) { c is @render.Image(_, _, _, _, _) }))
+  assert_true(result.warnings.any(fn(s) { s.contains("malformed or oversized embedded image framing") }))
+}

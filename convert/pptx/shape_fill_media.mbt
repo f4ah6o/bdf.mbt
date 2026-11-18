@@ -63,6 +63,7 @@ fn pptx_shape_fill_media_framed(data : Bytes) -> Bool {
       }
       pos += length
       if marker == 0xda {
+        if !saw_frame { return false }
         saw_scan = true
         scan = true
       }
