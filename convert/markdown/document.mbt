@@ -583,7 +583,7 @@ fn md_parse(text : String) -> MdDocument {
     svgs,
     sprite,
   }
-  let blocks = parser.parse_blocks(lines, guards, 0)
+  let blocks = parser.parse_blocks(lines, guards, 0, Map([]))
   for definition in definitions {
     let (number, body) = definition
     let runs = md_inline_runs(

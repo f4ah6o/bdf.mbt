@@ -166,3 +166,19 @@ test "formatted task-like literal retains baseline runs" {
   let texts = review_paragraph_texts(md_parse("- **[x]** B").blocks)
   assert_eq(texts[0], "[x] B")
 }
+
+///|
+test "new hardbreak does not change legacy marker suppression for formatted literal" {
+  for source in ["- **[x]**  \n  B", "1. **[x]**  \n   B"] {
+    let doc = md_parse(source)
+    match doc.blocks[0] {
+      MdListItem(_, marker, runs) => {
+        assert_eq(marker, "")
+        assert_eq(md_runs_text(runs), "[x]\nB")
+      }
+      _ => fail("expected list item")
+    }
+  }
+  let doc = md_parse("- **[x]**  \n  B ![alt](x.png)")
+  assert_eq(doc.images.length(), 1)
+}

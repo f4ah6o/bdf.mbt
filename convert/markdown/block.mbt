@@ -332,7 +332,7 @@ fn md_heading_size(level : Int) -> Double {
 }
 
 ///|
-fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array[Bool], level : Int) -> Array[MdBlock] {
+fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array[Bool], level : Int, paragraph_sources : Map[Int, Array[String]]) -> Array[MdBlock] {
   let out : Array[MdBlock] = []
   let mut i = 0
   while i < lines.length() {
@@ -400,7 +400,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
           break
         }
       }
-      out.push(MdQuote(self.parse_blocks(quote_lines, quote_protected, level)))
+      out.push(MdQuote(self.parse_blocks(quote_lines, quote_protected, level, Map([]))))
       i = j
       continue
     }
@@ -579,6 +579,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
     if paragraph_lines.is_empty() {
       i += 1
     } else {
+      paragraph_sources[out.length()] = paragraph_lines
       out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines, source_protected=paragraph_protected)))
     }
   }
@@ -650,15 +651,18 @@ fn MdParser::parse_list(
           }
       }
     }
-    let item_blocks = self.parse_blocks(item_lines, item_protected, level + 1)
+    let paragraph_sources : Map[Int, Array[String]] = Map([])
+    let item_blocks = self.parse_blocks(item_lines, item_protected, level + 1, paragraph_sources)
     let mut runs : Array[MdRun] = []
     let rest : Array[MdBlock] = []
     let mut found = false
-    for block in item_blocks {
+    let mut selected_paragraph = -1
+    for block_index, block in item_blocks {
       match block {
         MdParagraph(value) if !found => {
           runs = value
           found = true
+          selected_paragraph = block_index
         }
         _ => rest.push(block)
       }
@@ -667,7 +671,23 @@ fn MdParser::parse_list(
     let padded_task = !item_blocks.is_empty() &&
       item_blocks[0] is MdParagraph(_) && md_task_source_boundary(marker.content) &&
       (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n"))
-    let task = joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
+    // New hard breaks must not change the legacy marker decision for formatted
+    // task-like literals. Reconstruct only this ambiguous prefix from the exact
+    // selected paragraph source, not from the list heading or another paragraph.
+    let mut legacy_task = false
+    if !padded_task && (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") || joined.has_prefix("[X]\n")) {
+      match paragraph_sources.get(selected_paragraph) {
+        Some(source) => {
+          // Decision-only parse must not duplicate images or warnings.
+          let old_runs = md_inline_runs(md_join_paragraph_lines(source, source_protected=true),
+            md_style(), self.formulas, [], self.svgs, self.sprite, [])
+          let old_text = md_runs_text(old_runs)
+          legacy_task = old_text.has_prefix("[ ] ") || old_text.has_prefix("[x] ") || old_text.has_prefix("[X] ")
+        }
+        None => ()
+      }
+    }
+    let task = legacy_task || joined.has_prefix("[ ] ") || joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") || padded_task
     if task {
       runs = if padded_task { md_trim_padded_task_marker(runs) } else { md_trim_task_marker(runs) }
