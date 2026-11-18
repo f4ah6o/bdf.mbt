@@ -76,3 +76,8 @@ Markdown の 6 ケースが pass する。
 - 独立した実Worker比較は21例で終了コード0。16例の上流テキスト完全一致と5例の明示した既存差保持を確認した。5例をparity成功には含めない。
 - 独立したMarkdown6fixture比較はbaseline modeで終了コード0だが、結果は0 PASS / 6 DIFF / 0 ERROR。旧検証の各case record（生成BDF、digest、差分数を含む）は6件すべて完全一致し、reportのgeneratedAtだけが変わった。比較器・閾値・fixture・goldenは変更していない。
 - 固定候補の独立差分レビューはAPPROVE。layout、font、canvasの変更はこの統合に含めない。元の3受け入れ条件は未達のままなので本issueはopenを維持する。公開push、mainへのmerge、npm公開、deployはこの検証に含まない。
+
+## 2026-11-18 explicit hard-break scoped correction
+
+- 新規の2space hard breakはbacktickも`<`も含まない通常段落に限定。独自HTML scannerは採用しない。いずれかを含む段落はraw前行のspace/tab末尾なら1space、それ以外はnewlineという旧joinを厳密維持（CRLFも旧挙動）。HTML互換性向上・補助Unicode解決は主張しない。
+- task marker直後のpadding境界修正は維持。angle/HTMLの既存差は固定base `287ae8b5` との比較に分離し、upstream parity成功には加算しない。親issueはopenのまま。

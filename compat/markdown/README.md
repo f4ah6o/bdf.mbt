@@ -130,8 +130,12 @@ remains `image`, unlike upstream's empty alt text.
 `6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`).
 It checks both extracted text and per-line text for CJK soft breaks, two-space
 and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. To
-preserve the prior code-span behavior, paragraphs containing a backtick retain
-the previous two-space join and do not receive the new hard-break handling.
+preserve the prior join behavior, paragraphs containing a backtick or any `<`
+retain the exact old join (raw previous line ending in space/tab joins with one
+space; otherwise with a newline, including CRLF). Only ordinary paragraphs
+without either character receive the new two-space hard-break handling.
+No HTML-tag scanner or new HTML joining behavior is introduced. Angle-containing
+paragraphs are baseline-preservation cases, not new upstream-parity successes.
 Blockquote lines also retain their existing gap: `> A  \n> B` loses the
 trailing spaces before paragraph joining and remains one line. Build
 `browser` and `native_converter_worker` for JS first. Set `BDF_CHROME_PATH`
@@ -149,3 +153,9 @@ search offsets as character-array indexes. A safe replacement must preserve
 literal private-use characters and restore text, code, URLs and other inline
 fields without interfering with existing math/SVG placeholders. This hard-break
 change does not claim to fix those Unicode paths or close the parent issue.
+
+For a separate old-join preservation check, build the immutable `287ae8b5`
+`native_converter_worker` under a localhost-served path and set
+`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional eight
+angle/HTML cases compare candidate text and line grouping to this baseline;
+upstream observations are reported separately, not counted as parity passes.

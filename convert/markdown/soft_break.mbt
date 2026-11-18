@@ -51,65 +51,12 @@ fn md_resolve_soft_breaks(runs : Array[MdRun]) -> Array[MdRun] {
 /// boundary when the source explicitly ends a line with spaces/tabs, rather
 /// than turning that explicit whitespace into an elidable source-only break.
 /// Two spaces are preserved for the inline collector only when the paragraph
-/// has no backticks; otherwise keep the old join to protect code spans.
+/// has no backticks or `<`; otherwise keep the exact old join.
 fn md_join_paragraph_lines(lines : Array[String]) -> String {
   let out = StringBuilder()
-  let mut has_backtick = false
-  for line in lines {
-    if line.contains("`") {
-      has_backtick = true
-      break
-    }
-  }
-  // Only completed, unescaped tags get the space-joining exception.
-  // An unmatched or escaped <tag remains ordinary Markdown text.
-  let html_boundaries = lines.map(_ => false)
-  let mut html_open = false
-  let mut html_quote : Char? = None
-  let pending : Array[Int] = []
-  for index, line in lines {
-    if index > 0 && html_open { pending.push(index) }
-    let chars = line.to_array()
-    let mut escaped = false
-    for i, ch in chars {
-      if html_open {
-        match html_quote {
-          Some(q) => if ch == q { html_quote = None }
-          None => if ch == '"' || ch == '\'' {
-            html_quote = Some(ch)
-          } else if ch == '>' {
-            html_open = false
-            for boundary in pending { html_boundaries[boundary] = true }
-            pending.clear()
-          }
-        }
-      } else if escaped {
-        escaped = false
-      } else if ch == '\\' {
-        escaped = true
-      } else if ch == '<' && i + 1 < chars.length() {
-        let next = chars[i + 1]
-        if (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') ||
-          next == '/' || next == '!' || next == '?' {
-          // A tag name cannot contain a backslash or arbitrary punctuation.
-          // Do not let a later > turn literal <tag\ text into HTML.
-          let mut end = i + 1
-          if chars[end] == '/' { end += 1 }
-          while end < chars.length() &&
-            ((chars[end] >= 'a' && chars[end] <= 'z') ||
-             (chars[end] >= 'A' && chars[end] <= 'Z') ||
-             (chars[end] >= '0' && chars[end] <= '9') ||
-             chars[end] == ':' || chars[end] == '-' || chars[end] == '_') {
-            end += 1
-          }
-          html_open = next == '!' || next == '?' || end == chars.length() ||
-            chars[end] == ' ' || chars[end] == '\t' || chars[end] == '\r' ||
-            chars[end] == '>' ||
-            (chars[end] == '/' && end + 1 < chars.length() && chars[end + 1] == '>')
-        }
-      }
-    }
-  }
+  // Do not invent a second Markdown/HTML scanner: ambiguous angle brackets
+  // and code spans retain the exact pre-feature paragraph join.
+  let conservative_join = lines.any(line => line.contains("`") || line.contains("<"))
   for index, line in lines {
     if index > 0 {
       let raw_previous = lines[index - 1]
@@ -118,9 +65,7 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
       } else {
         raw_previous
       }
-      out.write_string(if html_boundaries[index] && !has_backtick && previous.has_suffix("  ") {
-        " "
-      } else if !has_backtick && previous.has_suffix("  ") {
+      out.write_string(if !conservative_join && previous.has_suffix("  ") {
         "  \n"
       } else if raw_previous.has_suffix(" ") || raw_previous.has_suffix("\t") {
         " "

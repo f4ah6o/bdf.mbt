@@ -30,13 +30,15 @@ try {
   browser = await chromium.launch(options);
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/blank.html`);
-  const rows = await page.evaluate(async () => {
+  const baselineWorker = process.env.BDF_MARKDOWN_BASELINE_WORKER;
+  const rows = await page.evaluate(async (baselineWorker) => {
     const { Converter } = await import('/node_modules/@bdfkit/convert/dist/index.js');
     const { BdfDocument, BufferSource, decodeObject, decodeTextIndex, walk, NoopSink } = await import('/node_modules/@bdfkit/core/dist/index.js');
     const { bdf_create_native_converter } = await import('/_build/js/debug/build/browser/browser.js');
     const upstream = new Converter(new Worker('/node_modules/@bdfkit/convert/dist/worker.js', {type:'module'}), '/node_modules/@bdfkit/convert-all/dist/converter.wasm');
     const moon = bdf_create_native_converter('/_build/js/debug/build/native_converter_worker/native_converter_worker.js');
-    await Promise.all([upstream.ready, moon.ready]);
+    const baseline = baselineWorker ? bdf_create_native_converter(baselineWorker) : null;
+    await Promise.all([upstream.ready, moon.ready, ...(baseline ? [baseline.ready] : [])]);
     const inspect = async (converter, source) => {
       const result = await converter.convert(new TextEncoder().encode(source), {name:'case.md'});
       const doc = await BdfDocument.open(new BufferSource(result.bdf));
@@ -55,8 +57,6 @@ try {
     };
     const cases = [
       ['cjk-soft','日本\n語','日本語',['日本語']],
-      ['bare-slash-tag','Use <tag/  \r\nB > C','Use <tag/B > C',['Use <tag/','B > C']],
-      ['malformed-tag','Use <tag\\  \r\nB > C','Use <tag\\B > C',['Use <tag\\','B > C']],
       ['cjk-emphasis','日本**語**\n文章','日本語文章',['日本語文章']],
       ['two-space','日本  \n語','日本語',['日本','語']],
       ['two-space-crlf','日本  \r\n語','日本語',['日本','語']],
@@ -67,14 +67,34 @@ try {
     ];
     const rows = [];
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
+    if (baseline) {
+      const legacyCases = [
+        ['html-lf', 'A <wbr  \nclass="x">B'],
+        ['html-crlf', 'A <wbr  \r\nclass="x">B'],
+        ['html-complete', 'A <wbr>  \nB'],
+        ['escaped-angle', 'Use \\<tag  \nnext'],
+        ['unclosed-angle', 'Use <tag  \nnext'],
+        ['bare-slash-tag', 'Use <tag/  \r\nB > C'],
+        ['malformed-tag', 'Use <tag\\  \r\nB > C'],
+        ['nested-unquoted-angle', 'Use <tag  \r\nB < C > D'],
+      ];
+      for (const [name, source] of legacyCases) rows.push({name, baselineOnly:true,
+        baseline:await inspect(baseline,source), moon:await inspect(moon,source),
+        upstream:await inspect(upstream,source)});
+      baseline.terminate();
+    }
     upstream.terminate(); moon.terminate();
     return rows;
-  });
-  for (const row of rows) for (const side of ['upstream','moon']) {
+  }, baselineWorker);
+  for (const row of rows.filter(r => !r.baselineOnly)) for (const side of ['upstream','moon']) {
     assert.equal(row[side].text, row.text, `${row.name}: ${side} text`);
     assert.deepEqual(row[side].lines, row.lines, `${row.name}: ${side} lines`);
   }
-  console.log(`Fixed upstream and MoonBit: ${rows.length}/${rows.length} scoped cases passed`);
+  const scoped = rows.filter(r => !r.baselineOnly), legacy = rows.filter(r => r.baselineOnly);
+  for (const row of legacy) assert.deepEqual(row.moon, row.baseline, `${row.name}: legacy text/line grouping`);
+  console.log(`Fixed upstream and MoonBit: ${scoped.length}/${scoped.length} scoped cases passed`);
+  console.log(`Legacy baseline preservation: ${legacy.length}/${legacy.length}; not counted as upstream parity`);
+  for (const row of legacy) console.log(JSON.stringify(row));
 } finally {
   if (browser) await browser.close();
   await new Promise(ok => server.close(ok));
