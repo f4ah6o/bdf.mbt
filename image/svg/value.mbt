@@ -3,6 +3,35 @@
 // See licenses/Shibukawa-bdf.txt.
 
 ///|
+// Go unicode.IsSpace / strings.TrimSpace, deliberately not number separators.
+fn svg_go_space(code : Int32) -> Bool {
+  (code >= 0x09 && code <= 0x0D) ||
+  code == 0x20 ||
+  code == 0x85 ||
+  code == 0xA0 ||
+  code == 0x1680 ||
+  (code >= 0x2000 && code <= 0x200A) ||
+  code == 0x2028 ||
+  code == 0x2029 ||
+  code == 0x202F ||
+  code == 0x205F ||
+  code == 0x3000
+}
+
+///|
+fn svg_trim_space(input : String) -> String {
+  let mut start = 0
+  let mut end = input.length()
+  while start < end && svg_go_space(input[start].to_int()) {
+    start += 1
+  }
+  while end > start && svg_go_space(input[end - 1].to_int()) {
+    end -= 1
+  }
+  input[start:end].to_owned()
+}
+
+///|
 fn svg_number_space(c : UInt16) -> Bool {
   c == ' ' || c == ',' || c == '\t' || c == '\n' || c == '\r'
 }
@@ -98,7 +127,7 @@ pub fn parse_length(input : String, ref~ : Double, em~ : Double) -> Double? {
   if !ok {
     return None
   }
-  let unit = rest.trim().to_lower()
+  let unit = svg_trim_space(rest).to_lower()
   let factor = match unit {
     "" | "px" => 1.0
     "pt" => 96.0 / 72.0
@@ -171,7 +200,7 @@ pub fn parse_transform(input : String) -> Matrix {
     if pos == input.length() {
       break
     }
-    let name = input[start:pos].to_owned().trim().to_string()
+    let name = svg_trim_space(input[start:pos].to_owned())
     pos += 1
     let args_start = pos
     while pos < input.length() && input[pos] != ')' {
