@@ -105,7 +105,7 @@ pub fn convert(
     plot: false,
     frozen: Map([]),
     ins_layer: "",
-    by_block: 0xffffffffU,
+    by_block: if light { 0x000000ffU } else { 0xffffffffU },
     fonts,
     depth: 0,
     deferred_points: [],

@@ -72,3 +72,14 @@ test "DXF single zero-length point uses one-unit model fit" {
   assert_true((page.width-1190.5511811023623).abs()<0.001)
   assert_true((page.height-1190.5511811023623).abs()<0.001)
 }
+
+///|
+test "DXF unknown TTF names do not infer suffix decorations" {
+  for (file,family,bold,italic) in [("Customi.ttf","Customi",false,false),("Custombd.ttf","Custombd",false,false),("Ariali.ttf","Arial",false,true),("Arialbd.ttf","Arial",true,false)] {
+    let style : DxfEntity = {typ:"STYLE",kids:[],tags:[{code:3,s:file,f:0.0}]}
+    let spec = dxf_font_spec(style)
+    assert_eq(spec.family,family)
+    assert_eq(spec.bold,bold)
+    assert_eq(spec.italic,italic)
+  }
+}

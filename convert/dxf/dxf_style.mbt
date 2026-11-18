@@ -40,6 +40,7 @@ fn dxf_font_spec(style : DxfEntity) -> @cad.FontSpec {
       lower.has_suffix(".ttc") ||
       lower.has_suffix(".otf") {
       let name = lower[:lower.length() - 4].to_owned()
+      let mut known = true
       family = match name {
         "arial" => "Arial"
         "arialbd" => "Arial"
@@ -81,8 +82,9 @@ fn dxf_font_spec(style : DxfEntity) -> @cad.FontSpec {
         "malgun" => "Malgun Gothic"
         "gulim" => "Gulim"
         "batang" => "Batang"
-        _ => base[:base.length() - 4].to_owned()
+        _ => { known = false; base[:base.length() - 4].to_owned() }
       }
+      if known {
       bold = bold ||
         name.has_suffix("bd") ||
         name.has_suffix("bi") ||
@@ -90,6 +92,7 @@ fn dxf_font_spec(style : DxfEntity) -> @cad.FontSpec {
         name == "yugothb"
       italic = italic ||
         (name.has_suffix("i") && name != "yumin" && name != "msyh")
+      }
     } else if lower.has_suffix(".shx") || dxf_is_shx(lower) || lower == "" {
       italic = italic || lower.contains("italic") || lower.contains("script")
     } else {
