@@ -84,6 +84,12 @@ fn PdfGraphics::emit_annotations(
     if (flags & 2) != 0 || (flags & 32) != 0 {
       continue
     }
+    // Use the same default OCG state as page content before emitting either
+    // a link area or an appearance. OCMD/VE evaluation remains unsupported.
+    if pdf_dict_get(dict, b"OC") is Some(oc) &&
+      !pdf_oc_visible(file, self.optional_content, oc) {
+      continue
+    }
     let rect = match pdf_annotation_rect(file, dict) {
       Some(value) => value
       None => continue
