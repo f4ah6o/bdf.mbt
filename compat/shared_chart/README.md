@@ -1,0 +1,66 @@
+# Shared chart-only conformance probe
+
+This probe generates six entirely synthetic bar/line/pie PPTX/XLSX inputs.
+It compares chart object paths, bounds, paint, fonts, strings, every decoded
+instruction, and table metadata/content hashes with bdf-go
+`a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`. It does not turn a chart-only PASS
+into full-document or full-feature visual parity. No public sample originals,
+fonts, or user documents are included. The adapted upstream code is MIT licensed;
+see `UPSTREAM-LICENSE`.
+
+## Offline reproduction
+
+Use a caller-owned fresh directory and an already acquired archive whose digest
+matches `upstream.json`. The preparation step checks every regular archive file,
+rejects missing/modified/extra files and symlinks, then adds only the two local
+wrappers. Do not modify the source after verification. No network, installation,
+or global SDK configuration is performed by the scripts.
+
+```sh
+mkdir scratch-chart
+# Extract the pinned archive into scratch-chart/source by your normal trusted
+# archive workflow. ROOT below is its bdf-<commit> directory.
+python3 compat/shared_chart/prepare.py "$ARCHIVE" "$ROOT"
+# Go 1.27.0 and the locked dependencies must already be available locally.
+(cd "$ROOT" && GOPROXY=off GOWORK=off GOTOOLCHAIN=local "$GO127" build -mod=readonly -o "$OUT/chart-convert" ./cmd/chart-audit-convert)
+(cd "$ROOT" && GOPROXY=off GOWORK=off GOTOOLCHAIN=local "$GO127" build -mod=readonly -o "$OUT/chart-decode" ./cmd/chart-audit-decode)
+python3 compat/shared_chart/generate.py "$OUT/inputs"
+moon build compat/shared_chart --target js
+cp _build/js/debug/build/compat/shared_chart/shared_chart.js "$OUT/candidate.mjs"
+node compat/shared_chart/run.mjs "$OUT/candidate.mjs" "$OUT/inputs" "$OUT/candidate"
+mkdir "$OUT/oracle" "$OUT/decoded"
+for kind in bar line pie; do
+  for ext in pptx xlsx; do
+    timeout 40 "$OUT/chart-convert" "$OUT/inputs/$kind.$ext" "$OUT/oracle/$kind.$ext"
+    timeout 40 "$OUT/chart-decode" "$OUT/candidate/$kind.$ext.bdf" "$OUT/decoded/$kind.$ext"
+  done
+done
+python3 compat/shared_chart/compare.py "$OUT/oracle" "$OUT/decoded"
+```
+
+`OUT`, `ROOT`, `ARCHIVE`, and `GO127` must be absolute paths. New output
+directories/files are exclusive and existing destinations are rejected.
+Keep `run.json` (bridge and input/output digests), the source pin, the decoded
+dumps, and stdout from the comparison with the exact candidate Git commit.
+The Go wrappers use `NoSystemFonts=true` and `SystemFonts=true`, without adding
+host font directories. Font selection/embedding beyond that setup is not tested.
+
+These are trusted synthetic-input audit tools, not sandboxed general-purpose
+converters. The Node wrapper has 16 MiB input/32 MiB final-output checks; the Go
+wrapper checks a regular input of at most 32 MiB. They do not enforce aggregate
+heap or decompression limits. Apply an external memory/CPU/wall-time limit when
+running them. Do not use arbitrary hostile archives or documents.
+
+## Comparison boundaries and regressions
+
+Exactly one chart object and one table are required per generated case; missing
+objects cannot produce an empty PASS. A differing font or instruction reports a
+DIFF and nonzero exit. Full-page raster checks are separate independent evidence.
+The optional legacy XLSX axis-title drawing is deliberately outside the fixed
+Go behavior, which omits those titles. The six minimal cases have no axis titles.
+
+PPTX retains its permissive missing-URI route and its existing advanced features
+(data tables, axis titles, custom labels, explicit label positions/separators,
+leader lines and explosions) on the previous renderer. The normal-URI regression
+tests ensure that preservation is not accidentally limited to malformed inputs.
+Long rich titles needing wrapping also use the format-specific implementation.
