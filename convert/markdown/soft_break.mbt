@@ -104,7 +104,8 @@ fn md_join_paragraph_lines(lines : Array[String]) -> String {
           }
           html_open = next == '!' || next == '?' || end == chars.length() ||
             chars[end] == ' ' || chars[end] == '\t' || chars[end] == '\r' ||
-            chars[end] == '>' || chars[end] == '/'
+            chars[end] == '>' ||
+            (chars[end] == '/' && end + 1 < chars.length() && chars[end + 1] == '>')
         }
       }
     }
