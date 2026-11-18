@@ -199,3 +199,6 @@ upstream emits `*A` / `B`. The browser oracle records this three-way result
 separately and does not count it as upstream parity. Replacing the parser's
 greedy delimiter matching with a full delimiter-stack implementation is outside
 this bounded patch; the two whitespace corrections do not claim to resolve it.
+The local inline alias is selected only when the paragraph contains at least one
+actual authorized two-space LF/CRLF boundary. Soft-break-only paragraphs retain
+the original parser, even if they have no other protection flags.

@@ -386,3 +386,23 @@ test "authorized hardbreak respects emphasis delimiter whitespace" {
     }
   }
 }
+
+///|
+test "softbreak-only paragraphs keep the original inline parser" {
+  for source in ["*A\n*B", "_A\n_B", "**A\n**B", "*A\r\n*B"] {
+    let lines = source.split("\n").map(line => line.to_owned()).to_array()
+    assert_false(md_has_two_space_boundary(lines))
+    let legacy = md_inline_runs(md_join_paragraph_lines(lines, source_protected=true), md_style(), [], [], [], StringBuilder(), [])
+    match md_parse(source).blocks[0] {
+      MdParagraph(runs) => {
+        assert_eq(runs.length(), legacy.length())
+        for index, run in runs {
+          assert_eq(run.text, legacy[index].text)
+          assert_eq(run.style.italic, legacy[index].style.italic)
+          assert_eq(run.style.bold, legacy[index].style.bold)
+        }
+      }
+      _ => fail("expected paragraph")
+    }
+  }
+}

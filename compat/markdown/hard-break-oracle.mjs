@@ -70,6 +70,7 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['softbreak-only-delimiter', '*A\n*B'],
         ['protected-bare-cr', 'A  \rB < C'],
         ['formatted-literal-task', '- **[x]** B'],
         ['hidden-svg-sprite', 'A  \nB <svg style="display:none"><defs></defs></svg>'],

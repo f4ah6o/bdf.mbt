@@ -103,3 +103,15 @@ fn md_source_write(out : StringBuilder, text : String, guards : Array[Bool]) -> 
     }
   }
 }
+
+///|
+/// A scoped parser change is needed only when the join actually introduces a
+/// new two-space hardbreak, not for ordinary soft-break-only paragraphs.
+fn md_has_two_space_boundary(lines : Array[String]) -> Bool {
+  for index in 1..<lines.length() {
+    let line = lines[index - 1]
+    let end = if line.has_suffix("\r") { line[:line.length() - 1].to_owned() } else { line }
+    if end.has_suffix("  ") { return true }
+  }
+  false
+}

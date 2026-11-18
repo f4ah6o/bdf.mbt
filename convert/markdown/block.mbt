@@ -582,7 +582,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array
       i += 1
     } else {
       paragraph_sources[out.length()] = paragraph_lines
-      let promote_two_spaces = !paragraph_protected && !paragraph_lines.any(md_source_line_protected)
+      let promote_two_spaces = !paragraph_protected && !paragraph_lines.any(md_source_line_protected) && md_has_two_space_boundary(paragraph_lines)
       out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines, source_protected=paragraph_protected), promote_two_spaces~))
     }
   }
