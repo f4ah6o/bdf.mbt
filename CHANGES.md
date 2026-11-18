@@ -38,6 +38,8 @@
 
 ### Fixed
 
+- PPTX direct shape fills retain the `pct5` dot pattern (including the missing-preset default) and embedded PNG/JPEG stretch fills clipped to rectangles, rounded rectangles or ellipses. Unsupported direct modes emit omission warnings rather than a solid approximation. ([issue](issues/done/20261118-pptx-pattern-fill.md))
+
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
 

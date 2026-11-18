@@ -1,10 +1,10 @@
 # PPTX: features.pptx のパターン塗り未描画を調査する
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-18
 Updated: 2026-11-18
-Branch: research/20261118-pptx-pattern-fill
+Branch: fix/20261118-pptx-pattern-fill
 
 ## 概要
 
@@ -43,11 +43,11 @@ Branch: research/20261118-pptx-pattern-fill
 
 ## 受け入れ条件
 
-- [ ] 入力SHA・双方の実装版・表示条件・対象スライドを固定して、ドットと青黄チェッカーの差を個別に再現した記録がある。
-- [ ] 両サンプルの同一性を確認し、入力違いや配信版の違いによる場合もその根拠を記録する。
-- [ ] 該当図形の塗り定義と変換後BDFを照合し、欠落する処理段階を特定する。
-- [ ] 期待する前景/背景色・模様・位置/範囲を検査できる回帰条件があり、単色近似をパターン対応と誤認しない。
-- [ ] 根拠付きの修正方針と対象範囲を記録し、実装修正が必要なら後続課題へ引き継ぐ。
+- [x] 入力SHA・双方の実装版・表示条件・対象スライドを固定して、ドットと青黄チェッカーの差を個別に再現した記録がある。
+- [x] 両サンプルの同一性を確認し、入力違いや配信版の違いによる場合もその根拠を記録する。
+- [x] 該当図形の塗り定義と変換後BDFを照合し、欠落する処理段階を特定する。
+- [x] 期待する前景/背景色・模様・位置/範囲を検査できる回帰条件があり、単色近似をパターン対応と誤認しない。
+- [x] 根拠付きの修正方針と対象範囲を記録し、実装修正が必要なら後続課題へ引き継ぐ。
 
 ## テスト計画
 
@@ -62,8 +62,24 @@ Branch: research/20261118-pptx-pattern-fill
 
 ## 変更履歴
 
-`CHANGES.md` impact: no（調査・起票のみ。後続の利用者向け修正時は yes）
+`CHANGES.md` impact: yes（限定修正を継続実施し、Fixedに記録）。
 
 ## 注記
 
 起票時の最新remote mainは `9be8469b6a30eb50d5054f41d159a9031834a61f`（PR #94マージ済み）。同一症状の専用ローカルIssueは見つからなかった。報告内容を記録したもので、起票時に新たな表示再現・画像解析・実装修正は実施していない。
+- 2026-11-18: 原5調査条件を固定配信・入力・BDF・画素比較で満たし、限定PPTX-local修正と回帰を記録。全PPTX互換や配信更新は対象外。
+
+
+## 調査・限定修正の結果
+
+詳細・再現コマンド・配信assetの固定SHAは [PPTX pattern fill record](../../compat/pptx/pattern-fill.md) に記録した。
+
+- 両公開sampleは59,819 bytes、SHA-256 `e813bdd7cf7e896b5c4176dc5dfb53965d06197e66d3e9bfcd142826ef9cdc88` で一致。両公開ViewerをChromium 156、1400×1200、dpr1、100%でslide5表示し、欠落を再現した。配信版はasset SHAで固定し、別のnpm 0.2.1 oracleと同一視しない。
+- dotsはroundRect id3の `pattFill`（prst欠落、固定上流default pct5）、青黄checkerはellipse id4のembedded PNG `blipFill` stretchだった。両者を別機能として特定した。
+- baseline `776f1a76` のbodyにはPattern/image resourceが無く、固定上流には存在。同一rendererでの再現により変換段階の欠落と確定した。
+- 継続実装として `94819e95` に direct pct5/default と埋込PNG/JPEG stretchのrect/roundRect/ellipse clipを追加した。全preset・継承・画像効果対応ではない。unsupported direct modeは警告付き省略で単色代用しない。`rotWithShape=false/0`も明示的に対象外。
+- 3targetで216/216ずつPASS、phase15 Worker回帰PASS。独立確認でdots5,775/checker7,150 interior pixelsとtile/image RGBAが固定oracleに完全一致。既存solid/gradient領域はbaselineから不変。
+- 半透明tileはRGBA一致を確認し、共通白背景＋effect除去で合成画素も完全一致。元の背景gradient/shape shadow差は残る。offsetの22画素差もeffect除去で消えるため、全slide parityや影対応は主張しない。
+- public sample用compare/verify、XML変種・背景/effect対照生成scriptを公開可能な再現手順として追加。原本派生画像や利用者のスクリーンショットは追加していない。
+
+原5条件は調査・回帰・修正範囲の確定として完了した。当初の起票だけの範囲から、別途継続指示により限定修正まで実施したため、同じ修正内容の重複issueは作らない。未対象の一般PPTX互換性は [remaining parity](../open/20261109-parity-remaining.md) に残る。PDF tiling、全preset、shadow/gradient、全PPTX parity、配信更新・npm公開の完了を意味しない。
