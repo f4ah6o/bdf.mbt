@@ -94,7 +94,11 @@
   unwanted spaces, including across emphasis and links. Explicit whitespace,
   and hard-break nodes retain their existing handling. Inline code with trailing
   whitespace before a source newline now keeps a separating space; other
-  code-span newline normalization gaps remain.
+  code-span newline normalization gaps remain. Two-space breaks are scoped to
+  unprotected paragraphs; ambiguous link/image destinations keep the legacy
+  paragraph join, including other breaks in the same paragraph. List task
+  selection uses the first emitted paragraph consistently across nested lists
+  and HTML. Full Markdown parity remains open.
 
 - Metafile conversion corrects stock pen null/cosmetic flags and renders
   supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,
