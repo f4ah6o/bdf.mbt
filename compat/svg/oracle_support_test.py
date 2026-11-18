@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).parent))
-from oracle_support import PIN, verify_pin, pinned_source, go_environment, require_same_keys, git_environment
+from oracle_support import PIN, verify_pin, pinned_source, go_environment, require_same_keys, git_environment, materialize_pinned
 
 class OracleRules(unittest.TestCase):
     def test_wrong_head_is_rejected_without_assert(self):
@@ -55,5 +55,24 @@ class GitRules(unittest.TestCase):
             denied=subprocess.run(['git','-C',tmp,'fetch','origin'], env=git_environment(),capture_output=True)
             self.assertNotEqual(denied.returncode,0)
             self.assertIn(b'transport',denied.stderr)
+
+class TreeRules(unittest.TestCase):
+    def test_actual_export_attributes_and_replace_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out:
+            def git(*args, **kwargs): return subprocess.check_output(['git','-C',tmp,*args],**kwargs)
+            git('init','-q')
+            Path(tmp,'keep.go').write_text('original')
+            git('add','keep.go')
+            tree=git('write-tree').decode().strip()
+            oid=git('rev-parse',tree+':keep.go').decode().strip()
+            alternate=git('hash-object','-w','--stdin',input=b'substituted').decode().strip()
+            git('replace',oid,alternate)
+            Path(tmp,'.git/info/attributes').write_text('keep.go export-ignore\n')
+            with patch('oracle_support.PIN',tree): materialize_pinned(tmp,out)
+            self.assertEqual(Path(out,'keep.go').read_text(),'original')
+    def test_nonregular_and_escape_tree_entries_rejected(self):
+        for entry in [b'120000 blob 123\tlink\0', b'100644 blob 123\t../escape\0']:
+            with tempfile.TemporaryDirectory() as out, patch('subprocess.check_output', return_value=entry):
+                with self.assertRaises(ValueError): materialize_pinned('/repo',out)
 
 if __name__ == '__main__': unittest.main()

@@ -1,5 +1,6 @@
 """Shared immutable-source and offline execution rules for SVG comparisons."""
 import os
+import hashlib
 from pathlib import Path
 import subprocess
 
@@ -42,21 +43,42 @@ def require_same_keys(actual, expected):
 
 
 def materialize_pinned(upstream, directory):
-    """Export tracked regular files from the pin, never the mutable worktree."""
-    import io
-    import tarfile
-    archive = subprocess.check_output(['git', '-C', str(upstream), 'archive', PIN])
+    """Copy exact tree blobs, ignoring export attributes and replacement refs."""
     root = Path(directory).resolve()
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        for member in tar:
-            path = root / member.name
-            if not path.resolve().is_relative_to(root):
-                raise ValueError('unsafe pinned archive path')
-            if member.isdir():
-                path.mkdir(parents=True, exist_ok=True)
-            elif member.isfile():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with tar.extractfile(member) as source:
-                    path.write_bytes(source.read())
-            else:
-                raise ValueError('nonregular pinned archive member')
+    entries = subprocess.check_output(
+        ['git', '-C', str(upstream), 'ls-tree', '--full-tree', '-rz', PIN], env=git_environment())
+    records=[]
+    for entry in entries.split(b'\0'):
+        if not entry:
+            continue
+        metadata, name = entry.split(b'\t', 1)
+        mode, kind, oid = metadata.split()
+        path = root / os.fsdecode(name)
+        if kind != b'blob' or mode not in (b'100644', b'100755'):
+            raise ValueError('nonregular pinned tree member')
+        if not path.resolve().is_relative_to(root) or path == root:
+            raise ValueError('unsafe pinned tree path')
+        records.append((oid, path))
+    # One batch process, raw blob bytes: no checkout smudge or archive attributes.
+    output = subprocess.check_output(
+        ['git', '-C', str(upstream), 'cat-file', '--batch'],
+        input=b''.join(oid+b'\n' for oid,_ in records), env=git_environment())
+    offset=0
+    for oid,path in records:
+        end=output.index(b'\n',offset)
+        actual,kind,size=output[offset:end].split()
+        if actual != oid or kind != b'blob':
+            raise ValueError('pinned blob unavailable')
+        size=int(size)
+        start=end+1
+        data=output[start:start+size]
+        if len(data) != size or output[start+size:start+size+1] != b'\n':
+            raise ValueError('incomplete pinned blob')
+        digest = hashlib.sha1(b'blob '+str(size).encode()+b'\0'+data).hexdigest().encode()
+        if digest != oid:
+            raise ValueError('pinned blob hash mismatch')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        offset=start+size+1
+    if offset != len(output):
+        raise ValueError('unexpected pinned batch output')
