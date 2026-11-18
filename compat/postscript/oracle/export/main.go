@@ -8,6 +8,11 @@ import (
 )
 
 func main() {
+	if len(os.Args) < 3 || len(os.Args) > 4 || (len(os.Args) == 4 && os.Args[3] != "--gray") {
+		panic("usage: ps-audit-export INPUT.bdf NEW_OUTPUT.ps [--gray]")
+	}
+	gray := len(os.Args) == 4
+
 	r, e := bdf.OpenSingleFile(os.Args[1])
 	if e != nil {
 		panic(e)
@@ -22,7 +27,7 @@ func main() {
 		panic(e)
 	}
 	defer f.Close()
-	res, e := psbdf.Write(f, d, &psbdf.Options{NoSystemFonts: true, RasterDPI: 72})
+	res, e := psbdf.Write(f, d, &psbdf.Options{NoSystemFonts: true, RasterDPI: 72, Gray: gray})
 	if e != nil {
 		panic(e)
 	}

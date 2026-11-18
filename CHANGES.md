@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- PostScript clips opaque groups to their transformed bounds, preserves image
+  pixel order for negative source/destination sizes, and excludes omitted-only
+  text from written-font counts. Group and negative-image behavior deliberately
+  follows BDF/Canvas rather than the pinned Go exporter's signed/unclipped path.
+
+
 ### Added
 
 - Added `export/postscript` for bounded opaque BDF pages, paths, gradients,

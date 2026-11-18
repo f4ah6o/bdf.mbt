@@ -18,7 +18,7 @@ struct PsTextFace {
 ///|
 struct PsTextCache {
   faces : Map[String, PsTextFace]
-  used : Map[String, Bool]
+  mut used : Map[String, Bool]
   mut bytes : Int32
   mut glyphs : Int32
   mut commands : Int32

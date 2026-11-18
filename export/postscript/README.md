@@ -92,3 +92,17 @@ upstream numeric-rounding limitation, not an exact-oracle pass. Grayscale uses
 the fixed PostScript luma coefficients .299/.587/.114 for paints and PNG pixels.
 See [the independent probe](../../compat/postscript/README.md) and the original
 [open issue](../../issues/open/20261109-vector-psbdf.md) for scope and residuals.
+
+### Review corrections and deliberate upstream differences
+
+Opaque groups now clip to the transformed group rectangle's axis-aligned bounds
+in vector page space. The fixed Go opaque-group path does not apply that clip;
+the bounded temporary-surface interpretation follows BDF/Canvas instead. Pixel
+rounding of an actual browser offscreen surface is not emulated at every DPI.
+Negative source and destination image extents are independently normalized,
+matching Canvas growth without mirroring. Fixed Go retains signed matrices for
+those cases, so their outputs intentionally differ. Positive-extent fixtures
+remain on the exact-oracle comparison path.
+
+Omitted-only text does not increment the reported written-font count. Grayscale
+comparison is reproducible with the `--gray` flag on both published runners.

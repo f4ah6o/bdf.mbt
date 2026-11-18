@@ -36,6 +36,16 @@ python3 compat/postscript/render.py NEW_CANDIDATE.ps NEW_CANDIDATE_RENDER_DIR
 python3 compat/postscript/render.py NEW_UPSTREAM.ps NEW_UPSTREAM_RENDER_DIR
 ```
 
+For a separately named grayscale comparison, pass `--gray` to **both** exporters:
+
+```sh
+node compat/postscript/run.mjs INPUT.bdf NEW_CANDIDATE_GRAY.ps --gray
+/path/to/ps-audit-export INPUT.bdf NEW_UPSTREAM_GRAY.ps --gray
+```
+
+Render those outputs with the same `render.py` commands above; the PNG device
+stays RGB, allowing an exact comparison of the grayscale-rendered pixels.
+
 The Node bridge defaults to strict rejection. `omit` is an explicit diagnostic
 option only, never a parity pass. The Go wrapper disables system fonts and fixes
 RasterDPI=72. The renderer requires local Ghostscript and Pillow. It invokes only
