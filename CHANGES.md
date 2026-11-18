@@ -4,6 +4,11 @@
 
 ### Added
 
+- Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
+  images and embedded-font outlines. Unsupported compositing is rejected by
+  default; explicitly requested diagnostic omission returns warnings.
+  This is not full PostScript parity or raster-flattening support.
+
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;
   basic Code 93 and PDFMe compatibility behavior are unchanged.
 

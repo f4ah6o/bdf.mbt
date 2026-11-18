@@ -74,3 +74,21 @@ checks; this is not a universal hostile-input resource sandbox.
 Title/media strings encode UTF-8 bytes with PostScript escaping; arbitrary font
 names are never executable tokens. Glyph coordinates are transformed into user
 space rather than altering the CTM, preserving stroke widths.
+
+## Fixed comparison evidence
+
+The independent pinned-Go comparison uses identical synthetic BDF bytes and
+Ghostscript 10.02.1 at 72 dpi with text/graphics antialiasing 4. Opaque paths,
+gradients and PNG placement/crop have exact RGB and gray pixels. TTF, WOFF2 and
+CFF-present text retain 256, 495 and 594 differing fill pixels, respectively;
+stroke bands are exact. No tolerance was enlarged to relabel these as passes.
+Direct-fill outline controls and an oracle-assisted Type3 replacement control
+both isolate this difference to the fill font path, rather than outline/layout.
+Type3 output is a follow-up, not part of this initial outline implementation.
+
+The tiny nonzero matrix fix intentionally preserves a scale that fixed Go rounds
+to zero: its synthetic rectangle remains visible here. This is recorded as an
+upstream numeric-rounding limitation, not an exact-oracle pass. Grayscale uses
+the fixed PostScript luma coefficients .299/.587/.114 for paints and PNG pixels.
+See [the independent probe](../../compat/postscript/README.md) and the original
+[open issue](../../issues/open/20261109-vector-psbdf.md) for scope and residuals.
