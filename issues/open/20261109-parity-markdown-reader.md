@@ -3,8 +3,8 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-17
-Branch: fix/20261116-markdown-legacy-encoding
+Updated: 2026-11-18
+Branch: fix/20261118-markdown-cjk-integration
 
 ## 概要
 
@@ -68,3 +68,11 @@ Markdown の 6 ケースが pass する。
 - 対象テストはjs/wasm-gc/native各33/33成功。実Workerの21例は16例が上流の抽出テキストと一致、残る5例は上記既存差の保持を確認。固定6fixture比較は上流digest不変、0 pass / 6 diff / 0 errorのままであり、diff件数減少や全体互換の達成とは扱わない。本issueはopenを維持する。
 
 - 独立レビューで、inline code内の行末空白＋source改行は従来と変わることを確認した。`日本 \n語` と `abc \ndef` は従来の文字連結から1空白を残す上流一致の出力になる。この2件を回帰として追加し、code全般の従来維持という説明を限定した。
+
+## 2026-11-18 main統合候補の再検証
+
+- 旧PR head `f1539c90` と固定main `9be8469b` を別worktreeで統合し、検証対象を `1fa1da78` に固定した。競合はCHANGESのみで両追記を保持し、元worktreeは変更していない。
+- standard coreを使う現在のSDKで `moon test convert/markdown --target js`、`wasm-gc`、`native` が各33/33 PASS。browser/native_converter_workerのJS buildも成功した。全repoテスト成功の主張ではない。
+- 独立した実Worker比較は21例で終了コード0。16例の上流テキスト完全一致と5例の明示した既存差保持を確認した。5例をparity成功には含めない。
+- 独立したMarkdown6fixture比較はbaseline modeで終了コード0だが、結果は0 PASS / 6 DIFF / 0 ERROR。旧検証の各case record（生成BDF、digest、差分数を含む）は6件すべて完全一致し、reportのgeneratedAtだけが変わった。比較器・閾値・fixture・goldenは変更していない。
+- 固定候補の独立差分レビューはAPPROVE。layout、font、canvasの変更はこの統合に含めない。元の3受け入れ条件は未達のままなので本issueはopenを維持する。公開push、mainへのmerge、npm公開、deployはこの検証に含まない。
