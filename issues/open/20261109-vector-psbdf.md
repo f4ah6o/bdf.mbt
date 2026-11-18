@@ -1,10 +1,10 @@
 # vector/psbdf の移植: BDF から PostScript へ
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
 Updated: 2026-11-18
-Branch: feat/20261118-postscript-export
+Branch: fix/20261118-postscript-type3-fill
 
 ## 概要
 
@@ -100,3 +100,23 @@ restore 後の青 400 pixels は双方維持し GS は成功。これは候補�
 PostScript focused は 21 tests を各 3 targets で PASS。
 旧 `d012b9c1` の全体結果と修正後結果は別ログに保存し、混同しない。
 公開 probe の再生成は 7 BDF 全 byte 一致、pin mismatch/missing と既存出力先は拒否を確認。
+
+### Type3 fill follow-up (2026-11-18)
+
+Runtime `24a72141ecf256160487ac3a520500c66d4feb22` adds bounded Type3 resources
+for opaque solid fills. Stroke and non-solid fills retain outline paths.
+Independent fixed-Go/Ghostscript comparison matches all pixels in 14 successful
+PS outputs / 15 pages, covering RGB/gray, TTF/WOFF2/CFF-present, 300 distinct
+glyphs reused across two pages, and explicit fallback. Earlier fill differences
+above describe the initial implementation and are now resolved for these cases.
+Missing glyphs without fallback remain explicit errors, unlike upstream `.notdef`.
+Focused tests: 30 per target (JS, wasm-gc, native), all PASS.
+The full-demo/raster-flattening acceptance condition is still unmet; this issue
+remains open. This follow-up does not add transparency or general shaping.
+
+The same fixed runtime passed all-repository check/test/build on all three
+targets (9 commands). Tests: JS 7,292 / wasm-gc 7,204 / native 7,202, all PASS.
+`fonts` still counts unique font programs, unlike upstream's Type3-bank count:
+the 300-glyph input uses two banks but one candidate font program. This counter
+semantic difference is not a pixel mismatch. Its 193,749-byte output succeeds
+at exactly that limit and fails one byte below it.

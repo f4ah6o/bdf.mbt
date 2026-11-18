@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- PostScript opaque solid text fills use bounded Type3 fonts to match upstream
+  glyph-cache rendering, including multi-page reuse and explicit fallback.
+  Stroke and non-solid text keep outline paths; unsupported compositing and
+  raster flattening remain outside the supported subset.
+
 ### Added
 
 - Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
