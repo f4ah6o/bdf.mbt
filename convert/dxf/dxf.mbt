@@ -179,8 +179,11 @@ pub fn convert(
       )
     }
   }
-  let w = bounds.w()
-  let h = bounds.h()
+  // A single point has valid but zero-sized bounds; match the model-view
+  // one-unit fit instead of amplifying it with an epsilon divisor.
+  let degenerate = bounds.w() <= 0.0 && bounds.h() <= 0.0
+  let w = if degenerate { 1.0 } else { bounds.w() }
+  let h = if degenerate { 1.0 } else { bounds.h() }
   let model_size = 420.0 * 72.0 / 25.4
   let margin = model_size * 0.03
   let scale = (model_size - 2.0 * margin) /

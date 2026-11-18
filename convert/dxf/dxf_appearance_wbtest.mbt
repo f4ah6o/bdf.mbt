@@ -45,3 +45,30 @@ test "DXF POINT modes are strokes with explicit sizes" {
     @cad.Point::new(8.0, 18.0),
   )
 }
+
+///|
+test "DXF TEXT cap-height conversion and alignment use existing font metrics" {
+  let drawing = parse_dxf(read_tags(b"0\nSECTION\n2\nTABLES\n0\nSTYLE\n2\nStandard\n3\nArial.ttf\n40\n7\n0\nENDSEC\n0\nEOF\n"))
+  let fonts = @canvas.Fonts::new(None)
+  let output = @cad.Drawing::new()
+  let ctx : DxfCtx = {drawing:output, matrix:@canvas.Matrix::identity(), dark:true, plot:false, frozen:Map([]), ins_layer:"", by_block:0xffffffffU,fonts:fonts,depth:0,deferred_points:[]}
+  let entity : DxfEntity = {typ:"TEXT", kids:[], tags:[{code:1,s:"AB",f:0.0},{code:10,s:"",f:10.0},{code:20,s:"",f:20.0},{code:11,s:"",f:100.0},{code:21,s:"",f:200.0},{code:72,s:"",f:2.0},{code:73,s:"",f:3.0}]}
+  ctx.text(drawing,entity)
+  let spec = dxf_font_spec(dxf_style(drawing,""))
+  let (asc,desc,cap) = @cad.font_metrics(fonts,spec)
+  let em = 7.0/cap
+  let bounds = output.bounds()
+  assert_true((bounds.max.x-100.0).abs()<1.0e-9)
+  assert_true((bounds.max.y-(193.0+em*asc)).abs()<1.0e-9)
+  assert_true((bounds.min.y-(193.0-em*desc)).abs()<1.0e-9)
+  assert_true((bounds.w()-@cad.measure(fonts,spec,"AB")*em).abs()<1.0e-9)
+}
+
+///|
+test "DXF single zero-length point uses one-unit model fit" {
+  let result = convert(b"0\nSECTION\n2\nENTITIES\n0\nPOINT\n10\n10\n20\n20\n0\nENDSEC\n0\nEOF\n")
+  let document = @core.open_single(result.bdf)
+  let page = document.manifest.views[0].pages[0]
+  assert_true((page.w.to_double()-1190.5511811023623).abs()<0.001)
+  assert_true((page.h.to_double()-1190.5511811023623).abs()<0.001)
+}
