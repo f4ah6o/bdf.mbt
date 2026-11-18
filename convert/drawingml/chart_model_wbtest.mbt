@@ -89,3 +89,17 @@ test "chart simple rich subset does not silently flatten rich formatting" {
   }
   assert_false(chart_simple_rich(styled))
 }
+
+///|
+test "chart explicit advanced labels remain on format-specific legacy route" {
+  for name in ["dTable", "separator", "dLblPos", "showLeaderLines", "explosion"] {
+    let root = cr_test_node("chartSpace", "", [cr_test_node(name, "", [])])
+    assert_true(chart_needs_legacy(root))
+    assert_true(chart_needs_legacy(root, axis_titles=false))
+  }
+  let axis = cr_test_node("chartSpace", "", [
+    cr_test_node("valAx", "", [cr_test_node("title", "", [])]),
+  ])
+  assert_true(chart_needs_legacy(axis))
+  assert_false(chart_needs_legacy(axis, axis_titles=false))
+}

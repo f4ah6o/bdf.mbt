@@ -13,6 +13,10 @@ pub fn chart_child(ChartNode?, String) -> ChartNode?
 
 pub fn chart_content(ChartNode?) -> String
 
+pub fn chart_fits(ChartModel, Double, ChartRenderOptions) -> Bool raise
+
+pub fn chart_needs_legacy(ChartNode, axis_titles? : Bool) -> Bool
+
 pub fn chart_numbers(ChartNode?) -> (Array[Double], String) raise
 
 pub fn chart_path(ChartNode?, Array[String]) -> ChartNode?
@@ -85,6 +89,8 @@ pub(all) struct ChartRenderOptions {
   descent : (ChartTextStyle) -> Double
   label : (@core.ObjectBuilder, ChartTextStyle, String, Double, Double, String, String) -> Unit raise
   figure : Bool
+  axis_title_embedded : Bool
+  draw_axis_titles : Bool
   table_id : String
 }
 

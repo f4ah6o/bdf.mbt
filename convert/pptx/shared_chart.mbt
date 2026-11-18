@@ -235,25 +235,6 @@ fn pptx_emit_shared_chart(
     return false
   }
   guard @drawingml.parse_chart(root) is Some(model) else { return false }
-  let mut table_id = ""
-  if !figure {
-    if model.table() is Some(table) {
-      let mut index = 1
-      while ctx.warned.contains("shared-chart-table-" + index.to_string()) {
-        index += 1
-      }
-      table_id = "chart-" + index.to_string()
-      @drawingml.store_chart_table(
-        ctx.writer,
-        table,
-        table_id,
-        model.title(),
-        "slides",
-        ctx.link_page,
-      )
-      ctx.warned["shared-chart-table-" + index.to_string()] = true
-    }
-  }
   fn resolved(st : @drawingml.ChartTextStyle) -> @drawingml.ChartTextStyle {
     let family = match st.family {
       "+mn-lt" => pptx_shared_chart_family(ctx.pptx_package, false)
@@ -325,8 +306,33 @@ fn pptx_emit_shared_chart(
       )
     },
     figure,
-    table_id,
+    draw_axis_titles: false,
+    axis_title_embedded: false,
+    table_id: "",
   }
+  if !@drawingml.chart_fits(model, width, options) {
+    return false
+  }
+  let mut table_id = ""
+  if !figure {
+    if model.table() is Some(table) {
+      let mut index = 1
+      while ctx.warned.contains("shared-chart-table-" + index.to_string()) {
+        index += 1
+      }
+      table_id = "chart-" + index.to_string()
+      @drawingml.store_chart_table(
+        ctx.writer,
+        table,
+        table_id,
+        model.title(),
+        "slides",
+        ctx.link_page,
+      )
+      ctx.warned["shared-chart-table-" + index.to_string()] = true
+    }
+  }
+  let options = { ..options, table_id, }
   @drawingml.render_chart(model, object, x, y, width, height, options)
   for warning in model.warnings {
     if !ctx.warned.contains(warning) {
@@ -341,20 +347,5 @@ fn pptx_emit_shared_chart(
 // The older PPTX renderer supports features absent from the fixed shared Go
 // chart renderer. Keep that implementation rather than silently dropping them.
 fn pptx_chart_preserve_legacy(root : @drawingml.ChartNode) -> Bool {
-  let pending = [root]
-  while !pending.is_empty() {
-    let n = pending.pop().unwrap()
-    if n.name == "dTable" ||
-      (
-        ["catAx", "valAx", "dateAx", "serAx"].contains(n.name) &&
-        n.child("title") is Some(_)
-      ) ||
-      (n.name == "dLbl" && n.child("tx") is Some(_)) {
-      return true
-    }
-    for child in n.children {
-      pending.push(child)
-    }
-  }
-  false
+  @drawingml.chart_needs_legacy(root)
 }

@@ -674,7 +674,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   }
   let width = if width <= 0.0 { 340.0 } else { width }
   let height = if height <= 0.0 { 198.0 } else { height }
-  let shared = self.xlsx_shared_chart_model(target) catch { _ => None }
+  let shared = self.xlsx_shared_chart_model(target)
   let image = if shared is Some(_) {
     drawing.chart_parts[drawing.pictures.length()] = target
     b""

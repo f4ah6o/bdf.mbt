@@ -87,6 +87,8 @@ fn cr_test_options(
       labels.push((text, x, y, ha, va))
     },
     figure: false,
+    draw_axis_titles: false,
+    axis_title_embedded: false,
     table_id: "chart-1",
   }
 }
@@ -307,4 +309,55 @@ test "shared chart sparse line properties do not invent black bar borders" {
   assert_eq(line.width, 2.25)
   assert_eq(line.color, renderer.auto_color(0))
   assert_eq(line.dash.length(), 0)
+}
+
+///|
+test "shared chart XLSX axis titles are opt-in and preserve embedded versus chart-sheet positions" {
+  let base = cr_test_model("bar", false, "clustered")
+  fn title(text : String) -> ChartNode {
+    { name: "title", attrs: Map([]), text, children: [], }
+  }
+  let pa = cr_test_node("plotArea", "", [
+    cr_test_node("valAx", "", [title("Units axis")]),
+    cr_test_node("catAx", "", [title("Category axis")]),
+  ])
+  let model : ChartModel = { ..base, plot_area: pa, }
+  let baseline_labels = []
+  render_chart(
+    model,
+    @core.ObjectBuilder::new(),
+    0,
+    0,
+    300,
+    200,
+    cr_test_options(baseline_labels),
+  )
+  assert_false(
+    baseline_labels.any(t => t.0 == "Units axis" || t.0 == "Category axis"),
+  )
+  for embedded in [false, true] {
+    let labels = []
+    let options : ChartRenderOptions = {
+      ..cr_test_options(labels),
+      draw_axis_titles: true,
+      axis_title_embedded: embedded,
+    }
+    render_chart(model, @core.ObjectBuilder::new(), 0, 0, 300, 200, options)
+    let value = labels.filter(t => t.0 == "Units axis")[0]
+    let category = labels.filter(t => t.0 == "Category axis")[0]
+    if embedded {
+      assert_eq(value.1, 0)
+      assert_eq(value.2, 0)
+      assert_eq(value.3, "c")
+    } else {
+      assert_eq(value.1, 4)
+      assert_eq(value.2, 95)
+      assert_eq(value.3, "l")
+    }
+    assert_eq(value.4, "baseline")
+    assert_eq(category.1, 110)
+    assert_eq(category.2, 194)
+    assert_eq(category.3, "c")
+    assert_eq(category.4, "baseline")
+  }
 }

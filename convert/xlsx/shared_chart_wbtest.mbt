@@ -198,3 +198,80 @@ test "shared XLSX chartsheet paints white page before chart but embedded does no
   )
   assert_true(!(embedded_ops[0] is FillColor(_)))
 }
+
+///|
+test "shared XLSX preserves nonzero text spacing and checks XML before recursive copy" {
+  let options = xlsx_shared_chart_options(Map([]), "", None, None)
+  let object = @core.ObjectBuilder::new()
+  let style : @drawingml.ChartTextStyle = {
+    family: "Calibri",
+    size: 10,
+    weight: 400,
+    italic: false,
+    color: 0U,
+    spacing: 2,
+  }
+  (options.label)(object, style, "AB", 0, 0, "l", "t")
+  let commands = @render.compile_object(@core.decode_object(object.encode()))
+  assert_true(
+    commands.any(command => {
+      match command {
+        @render.TextStyle(_, _, _, spacing) => spacing == 2
+        _ => false
+      }
+    }),
+  )
+  let book = shared_chart_fixture_book()
+  let mut deep : XlsxDrawNode = {
+    name: "v",
+    attrs: [],
+    children: [],
+    text: "",
+  }
+  for _ in 0..<130 {
+    deep = { name: "node", attrs: [], children: [deep], text: "", }
+  }
+  assert_true(
+    try {
+      ignore(book.xlsx_shared_chart_node(deep))
+      false
+    } catch {
+      _ => true
+    },
+  )
+}
+
+///|
+test "shared XLSX chart table fixed page is absent for embedded and one for chartsheet" {
+  let book = shared_chart_fixture_book()
+  for embedded in [true, false] {
+    let writer = @core.DocumentWriter::new()
+    ignore(
+      book.xlsx_shared_chart_object(
+        "xl/charts/chart1.xml",
+        432,
+        288,
+        writer,
+        "chart-1",
+        "sheet1",
+        Map([]),
+        None,
+        None,
+        embedded~,
+      ),
+    )
+    let metadata = writer.tables[0]
+    match metadata {
+      Object(fields) =>
+        assert_eq(
+          fields.get("page"),
+          if embedded {
+            None
+          } else {
+            Some(Json::number(1))
+          },
+        )
+      _ => abort("table metadata")
+    }
+  }
+}

@@ -146,6 +146,9 @@ pub(all) struct ChartRenderOptions {
     String,
   ) -> Unit raise
   figure : Bool
+  // Opt in to preserving legacy XLSX axis-title text; false matches fixed Go.
+  axis_title_embedded : Bool
+  draw_axis_titles : Bool
   table_id : String
 }
 
@@ -633,4 +636,29 @@ fn chart_simple_rich(node : ChartNode) -> Bool {
     }
   }
   true
+}
+
+///|
+// Features the existing format-specific renderers already implement but the
+// bounded shared subset does not. Callers retain their legacy implementation.
+pub fn chart_needs_legacy(root : ChartNode, axis_titles~ : Bool = true) -> Bool {
+  let pending = [root]
+  while !pending.is_empty() {
+    let n = pending.pop().unwrap()
+    if ["dTable", "separator", "dLblPos", "showLeaderLines", "explosion"].contains(
+        n.name,
+      ) ||
+      (
+        axis_titles &&
+        ["catAx", "valAx", "dateAx", "serAx"].contains(n.name) &&
+        n.child("title") is Some(_)
+      ) ||
+      (n.name == "dLbl" && n.child("tx") is Some(_)) {
+      return true
+    }
+    for child in n.children {
+      pending.push(child)
+    }
+  }
+  false
 }

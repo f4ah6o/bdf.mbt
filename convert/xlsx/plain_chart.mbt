@@ -1973,7 +1973,31 @@ fn XlsxWorkbook::xlsx_shared_chart_node(
   self : XlsxWorkbook,
   node : XlsxDrawNode,
   parent~ : String = "",
-) -> @drawingml.ChartNode {
+) -> @drawingml.ChartNode raise {
+  let pending : Array[(XlsxDrawNode, Int)] = [(node,0)]
+  let mut count = 0
+  let mut text = 0
+  while !pending.is_empty() {
+    let (item, depth) = pending.pop().unwrap()
+    count += 1
+    text += item.text.length()
+    if depth > 128 || count > 100000 || text > 4194304 {
+      raise InvalidXlsxInput("xlsx: chart XML tree budget")
+    }
+    for child in item.children { pending.push((child,depth+1)) }
+  }
+  self.xlsx_shared_chart_copy(node, parent~, [1000000])
+}
+
+///|
+fn XlsxWorkbook::xlsx_shared_chart_copy(
+  self : XlsxWorkbook,
+  node : XlsxDrawNode,
+  parent~ : String = "",
+  budget : Array[Int],
+) -> @drawingml.ChartNode raise {
+  budget[0] -= 1
+  if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
   let attrs : Map[String, String] = Map([])
   for (key, value) in node.attrs {
     attrs[key] = value
@@ -1997,7 +2021,7 @@ fn XlsxWorkbook::xlsx_shared_chart_node(
     node.name
   }
   let mut children = node.children.map(child => {
-    self.xlsx_shared_chart_node(child, parent=node.name)
+    self.xlsx_shared_chart_copy(child, parent=node.name, budget)
   })
   if name == "numRef" || name == "strRef" {
     let cache_name = if name == "numRef" { "numCache" } else { "strCache" }
@@ -2011,6 +2035,8 @@ fn XlsxWorkbook::xlsx_shared_chart_node(
           _ => []
         }
         if !cells.is_empty() {
+          budget[0] -= cells.length() * 2 + 2
+          if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
           children = children.filter(child => child.name != cache_name)
           let points : Array[@drawingml.ChartNode] = [
             {
@@ -2060,8 +2086,11 @@ fn XlsxWorkbook::xlsx_shared_chart_model(
   part : String,
 ) -> @drawingml.ChartModel? raise {
   let bytes = self.package.read(part)
+  if bytes.length() > 8388608 { raise InvalidXlsxInput("xlsx: chart part byte limit") }
   let node = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true))
-  @drawingml.parse_chart(self.xlsx_shared_chart_node(node))
+  let root = self.xlsx_shared_chart_node(node)
+  if @drawingml.chart_needs_legacy(root, axis_titles=false) { return None }
+  @drawingml.parse_chart(root)
 }
 
 ///|
@@ -2070,6 +2099,7 @@ fn xlsx_shared_chart_options(
   table_id : String,
   font : @sfnt.Font?,
   hash : String?,
+  embedded~ : Bool = false,
 ) -> @drawingml.ChartRenderOptions {
   let measure = (style : @drawingml.ChartTextStyle, text : String) => {
     let mut width = 0.0
@@ -2107,6 +2137,8 @@ fn xlsx_shared_chart_options(
     ascent,
     descent,
     figure: false,
+    draw_axis_titles: true,
+    axis_title_embedded: embedded,
     table_id,
     label: (object, style, text, x, y, ha, va) => {
       let width = measure(style, text)
@@ -2118,9 +2150,9 @@ fn xlsx_shared_chart_options(
           ascent(style)
         } else if va == "m" {
           (ascent(style) - descent(style)) / 2.0
-        } else {
+        } else if va == "b" {
           -descent(style)
-        })
+        } else { 0 })
       let family = match font {
         Some(face) => face.info.family
         None => "\"" + style.family + "\", sans-serif"
@@ -2152,6 +2184,7 @@ fn xlsx_shared_chart_options(
       object.mark(3, "")
       object.font(index, Float::from_double(style.size))
       object.fill_color(style.color)
+      if style.spacing != 0 { object.text_style(0,0,0,Float::from_double(style.spacing)) }
       object.fill_text(
         text,
         Float::from_double(x),
@@ -2177,10 +2210,12 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
   hash : String?,
   embedded~ : Bool = false,
 ) -> @core.ObjectBuilder raise {
-  let model = match (self.xlsx_shared_chart_model(part) catch { _ => None }) {
+  let model = match self.xlsx_shared_chart_model(part) {
     Some(model) => model
     None => return self.xlsx_chart_object(part, width, height)
   }
+  let options = xlsx_shared_chart_options(theme, "", font, hash, embedded~)
+  if !@drawingml.chart_fits(model,width,options) { return self.xlsx_chart_object(part,width,height) }
   let data_id = match model.table() {
     Some(table) => {
       let registered = writer.tables.any(entry => {
@@ -2190,7 +2225,7 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
         }
       })
       if !registered {
-        xlsx_store_values_table(writer, table, table_id, model.title(), view)
+        @drawingml.store_chart_table(writer, table, table_id, model.title(), view, if embedded { 0 } else { 1 })
       }
       table_id
     }
@@ -2221,7 +2256,7 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
     0.0,
     width,
     height,
-    xlsx_shared_chart_options(theme, data_id, font, hash),
+    xlsx_shared_chart_options(theme, data_id, font, hash, embedded~),
   )
   object
 }

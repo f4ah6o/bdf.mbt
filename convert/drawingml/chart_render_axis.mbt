@@ -1,5 +1,6 @@
 // Adapted from bdf-go a5e4d7a6 DrawingML chart.go (MIT).
 // Copyright and permission notice: ../../compat/shared_chart/UPSTREAM-LICENSE.
+
 ///|
 struct CrAxis {
   lo : Double
@@ -467,5 +468,59 @@ fn ChartRenderer::axes(
         self.label(cs, text, center(i), py + ph + 3, "c", "t")
       }
     }
+  }
+  if self.opt.draw_axis_titles {
+    self.axis_titles(val_node, cat_node)
+  }
+}
+
+///|
+// XLSX opt-in compatibility only. Fixed Go drawingml does not draw these
+// titles; callers requesting exact upstream behavior leave this disabled.
+fn ChartRenderer::axis_titles(
+  self : ChartRenderer,
+  value_axis : ChartNode?,
+  category_axis : ChartNode?,
+) -> Unit raise {
+  let st : ChartTextStyle = {
+    family: self.opt.default_family,
+    size: 11,
+    weight: 400,
+    italic: false,
+    color: 0x000000ffU,
+    spacing: 0,
+  }
+  let value = match chart_child(value_axis, "title") {
+    Some(n) => n.content().trim().to_string()
+    None => ""
+  }
+  let category = match chart_child(category_axis, "title") {
+    Some(n) => n.content().trim().to_string()
+    None => ""
+  }
+  // Keep legacy XLSX chart-local positions, independent of the new shared
+  // plot's label/legend margins. This is a deliberate compatibility extension.
+  let plot_top = 40.0
+  let plot_height = (self.h - plot_top - 50).max(10)
+  let plot_width = (self.w - 60 - 140).max(10)
+  if value != "" {
+    if self.opt.axis_title_embedded {
+      self.obj.save()
+      self.obj.transform(
+        0,
+        -1,
+        1,
+        0,
+        14,
+        Float::from_double(plot_top + plot_height / 2),
+      )
+      self.label(st, value, 0, 0, "c", "baseline")
+      self.obj.restore()
+    } else {
+      self.label(st, value, 4, plot_top + plot_height / 2, "l", "baseline")
+    }
+  }
+  if category != "" {
+    self.label(st, category, 60 + plot_width / 2, self.h - 6, "c", "baseline")
   }
 }

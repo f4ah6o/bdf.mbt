@@ -296,3 +296,17 @@ fn cr_geometry(values : Array[Double]) -> Unit raise {
     }
   }
 }
+
+///|
+// Pure capability preflight for layout-dependent rich-title support. Adapters
+// call this before registering tables or writing any object instructions.
+pub fn chart_fits(model : ChartModel, width : Double, options : ChartRenderOptions) -> Bool raise {
+  if width.is_nan() || width.is_inf() || width <= 0 { return false }
+  if cr_flag(Some(model.chart), "autoTitleDeleted") { return true }
+  guard chart_path(model.chart.child("title"), ["tx", "rich"]) is Some(rich) else { return true }
+  let ch : ChartRenderer = {model,obj:@core.ObjectBuilder::new(),opt:options,w:width,h:1}
+  let st=ch.style(Some(rich),ch.base_size()*1.2,true)
+  let measured=(options.measure)(st,model.title())
+  cr_geometry([measured])
+  measured <= width*0.8-14.4+0.000001
+}
