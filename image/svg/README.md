@@ -37,7 +37,14 @@ rejected. Depth and node defaults and hard caps are 256
 and 1,048,576; positive options may lower them. Exceeding either stops parsing
 with a warning, including when a text node would exceed the node limit. This
 text-limit behavior differs from upstream, which skips that text and continues.
-Malformed XML after an SVG root returns the partial tree with a warning; before
+Namespace-URI preflight is a conservative safety check, not a second namespace
+resolver. Its failures take precedence over partial-tree recovery: it may
+reject an oversized namespace later in input even when an earlier namespace
+error (for example an undeclared prefix) would stop the namespace-aware reader.
+Depth and retained-node stops are still honored. This intentionally rejects
+some otherwise recoverable malformed inputs rather than duplicating the XML
+namespace resolver in this package.
+Malformed XML after an SVG root otherwise returns the partial tree with a warning; before
 a root it returns an error. UTF-8 errors and all inputs containing the literal
 `<!DOCTYPE` are rejected before the XML parser, including that literal inside
 comments or CDATA. This conservative rule prevents DTD and external entity
