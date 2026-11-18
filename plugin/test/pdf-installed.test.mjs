@@ -17,6 +17,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PNG } from "pngjs";
+import { assertOmissionWarnings } from "./pdf-smoke-contract.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const installed = process.env.BDF_LIBRARY_INSTALLED;
@@ -299,15 +300,15 @@ if (!installed) {
 
   test("exportPdf preserves warnings for omitted image features", async () => {
     for (const [file, expected] of [
-      ["compat/visual/fixture.bdf", ["an image is omitted"]],
-      ["compat/continuous/svg.bdf", ["an image is omitted", "a cropped image is omitted"]],
+      ["compat/visual/fixture.bdf", ["image 3e54e55ee23326d05d7b593ed8a22b01 is omitted: only JPEG images are supported", "a mask is omitted; its mask content is not drawn"]],
+      ["compat/continuous/svg.bdf", ["image 23b971c64cc6d0d1cfcd4fe5f11c4f48 is omitted: only JPEG images are supported"]],
       ["plugin/test/fixtures/pdf-warnings.bdf", ["a shadow is omitted", "an image filter is omitted"]],
     ]) {
       const bdf = new Uint8Array(await readFile(resolve(root, file)));
       const result = await exportPdf(bdf);
-      for (const warning of expected) {
-        assert.ok(result.warnings.includes(warning), `${file}: missing ${warning}: ${JSON.stringify(result.warnings)}`);
-      }
+      // Unsupported SVGs are identified by hash, once per image even when
+      // used by Image and ImageSub. The supported PNG must not be omitted.
+      assertOmissionWarnings(result.warnings, expected);
     }
   });
 
