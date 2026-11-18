@@ -1,3 +1,13 @@
+///|
+// Go strings.ToLower uses one-codepoint Unicode lowercase, not full case folding.
+fn svg_go_lower(input : String) -> String {
+  let out = StringBuilder::new()
+  for c in input.iter() {
+    out.write_char(@ucd.to_simple_lowercase(c))
+  }
+  out.to_string()
+}
+
 // SVG value parsing adapted from shibukawa/bdf image/svg/value.go at
 // a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22 (MIT).
 // See licenses/Shibukawa-bdf.txt.
@@ -127,7 +137,7 @@ pub fn parse_length(input : String, ref~ : Double, em~ : Double) -> Double? {
   if !ok {
     return None
   }
-  let unit = svg_trim_space(rest).to_lower()
+  let unit = svg_go_lower(svg_trim_space(rest))
   let factor = match unit {
     "" | "px" => 1.0
     "pt" => 96.0 / 72.0

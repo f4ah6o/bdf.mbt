@@ -20,7 +20,7 @@ fn main {
   }
   for
     input in [
-      "10px\u{00A0}", "10", "72pt", "1in", "2.54cm", "25.4mm", "6pc", "101.6q", " 3 PX ",
+      "10px\u{00A0}", "10", "10İN", "72pt", "1in", "2.54cm", "25.4mm", "6pc", "101.6q", " 3 PX ",
       "50%", "2em", "2ex", "auto", "10furlongs", "1 2",
     ] {
     out["length:" + input] = match
@@ -50,7 +50,7 @@ fn main {
   for
     input in [
       "\u{000C}red", "\u{0085}red\u{3000}", "\u{1680}red\u{2007}", "\u{2028}red\u{202F}",
-      "#f00", "#F00a", "#0080ff", "#0080ff80", "rgb(0,128,255)", "rgba(0,0,0,.5)",
+      "whİte", "#f00", "#F00a", "#0080ff", "#0080ff80", "rgb(0,128,255)", "rgba(0,0,0,.5)",
       "rgb(100% 0% 50% / 25%)", "rgb(300,-5,0)", "rgb(1e999,0,0)", "rgb(+nan,0,0)",
       "rgb(-nan,0,0)", "hsl(1e20,100%,50%)", "hsl(120,100%,50%)", "hsla(240deg 100% 50% / .5)",
       "hsl(-120,100%,50%)", "hsl(0,0%,40%)", "rebeccapurple", " ReD ", "transparent",
@@ -71,7 +71,7 @@ fn main {
   for
     input in [
       "\u{000C}fill:red !important\u{000C}", " FILL : red !important;stroke:blue;bad; A: b:c",
-      "a:; :x; a:2 !important", "color:red!important ; x:1:2",
+      "FİLL:red;ẞ:Σ;𐐀:x", "a:; :x; a:2 !important", "color:red!important ; x:1:2",
     ] {
     let pairs : Array[Json] = []
     for (k, v) in @svg.parse_declarations(input) {

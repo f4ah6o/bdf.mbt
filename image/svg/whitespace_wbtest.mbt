@@ -24,3 +24,12 @@ test "SVG value trims match Go Unicode White Space" {
   // ParseNumber intentionally uses upstream's narrower ASCII separators.
   assert_false(parse_number("\u{00A0}10").2)
 }
+
+///|
+test "SVG casing matches Go simple Unicode lowercase" {
+  assert_eq(svg_go_lower("İẞΣ𐐀"), "ißσ𐐨")
+  assert_eq(parse_length("10İN", ref=100.0, em=10.0), Some(960.0))
+  let current : Color = { r: 0.0, g: 0.0, b: 0.0, a: 1.0, }
+  assert_eq(parse_color("whİte", current~), Some({ r: 1.0, g: 1.0, b: 1.0, a: 1.0, }))
+  assert_eq(parse_declarations("FİLL:red;ẞ:Σ;𐐀:x"), [("fill", "red"), ("ß", "Σ"), ("𐐨", "x")])
+}
