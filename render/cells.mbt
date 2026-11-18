@@ -10,6 +10,14 @@ pub(all) struct CellText {
 } derive(Eq, Debug)
 
 ///|
+/// A cell value and whether it is complete, rather than reconstructed from runs.
+/// Complete values include authoritative empty strings.
+pub(all) struct CellValue {
+  cell : CellText
+  complete : Bool
+} derive(Eq, Debug)
+
+///|
 /// Inclusive bounds of a rectangular cell selection.
 pub(all) struct CellRange {
   row0 : Int32
@@ -48,11 +56,12 @@ fn is_table_cell(nodes : Array[TextNode], i : Int32, table : Int32) -> Bool {
 
 ///|
 /// Collect cells belonging to a table node, or cells outside tables for -1.
-/// Runs of duplicate cells are combined and the result is ordered by position.
-pub fn table_cells(
+/// Complete values take precedence over reconstructed runs, including empty values.
+/// Duplicate complete values retain the first value; legacy fragments are combined.
+pub fn table_cell_values(
   content : TextContent,
   table~ : Int32 = -1,
-) -> Array[CellText] {
+) -> Array[CellValue] {
   let nodes = content.nodes
   let owners : Map[Int32, Int32] = {}
   let texts : Map[Int32, StringBuilder] = {}
@@ -81,6 +90,9 @@ pub fn table_cells(
       continue
     }
     owners[run.node] = index
+    if nodes[index].data is Some(_) {
+      continue
+    }
     match texts.get(index) {
       None => {
         let builder = StringBuilder()
@@ -97,7 +109,7 @@ pub fn table_cells(
       }
     }
   }
-  let result : Array[CellText] = []
+  let result : Array[CellValue] = []
   let positions : Map[(Int32, Int32), Int32] = {}
   for i, n in nodes {
     if !is_table_cell(nodes, i, table) {
@@ -105,50 +117,76 @@ pub fn table_cells(
     }
     let row = n.row.unwrap_or(0)
     let col = n.col.unwrap_or(0)
-    let text = match texts.get(i) {
-      Some(builder) => builder.to_string()
-      None => ""
+    let complete = n.data is Some(_)
+    let text = match n.data {
+      Some(value) => value
+      None =>
+        match texts.get(i) {
+          Some(builder) => builder.to_string()
+          None => ""
+        }
+    }
+    let value : CellValue = {
+      cell: {
+        row,
+        col,
+        rows: n.rows.unwrap_or(1),
+        cols: n.cols.unwrap_or(1),
+        text,
+        scope: n.scope,
+      },
+      complete,
     }
     match positions.get((row, col)) {
-      Some(existing) =>
-        if text != "" {
-          let old = result[existing]
+      Some(existing) => {
+        let old = result[existing]
+        if complete && !old.complete {
+          result[existing] = value
+        } else if !complete && !old.complete && text != "" {
           result[existing] = {
-            ..old,
-            text: if old.text == "" {
-              text
-            } else {
-              old.text + " " + text
+            cell: {
+              ..old.cell,
+              text: if old.cell.text == "" {
+                text
+              } else {
+                old.cell.text + " " + text
+              },
             },
+            complete: false,
           }
         }
+      }
       None => {
         positions[(row, col)] = result.length()
-        result.push({
-          row,
-          col,
-          rows: n.rows.unwrap_or(1),
-          cols: n.cols.unwrap_or(1),
-          text,
-          scope: n.scope,
-        })
+        result.push(value)
       }
     }
   }
   result.sort_by((a, b) => {
-    if a.row < b.row {
+    if a.cell.row < b.cell.row {
       -1
-    } else if a.row > b.row {
+    } else if a.cell.row > b.cell.row {
       1
-    } else if a.col < b.col {
+    } else if a.cell.col < b.cell.col {
       -1
-    } else if a.col > b.col {
+    } else if a.cell.col > b.cell.col {
       1
     } else {
       0
     }
   })
   result
+}
+
+///|
+/// Collect cell text while preserving the original CellText API.
+pub fn table_cells(
+  content : TextContent,
+  table~ : Int32 = -1,
+) -> Array[CellText] {
+  [
+    for value in table_cell_values(content, table~) => value.cell
+  ]
 }
 
 ///|

@@ -38,6 +38,25 @@
 
 ### Fixed
 
+
+- Markdown source-only line breaks between East Asian characters no longer add
+  unwanted spaces, including across emphasis and links. Explicit whitespace,
+  and hard-break nodes retain their existing handling. Inline code with trailing
+  whitespace before a source newline now keeps a separating space; other
+  code-span newline normalization gaps remain.
+- Metafile conversion corrects stock pen null/cosmetic flags and renders
+  supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,
+  without spurious outlines. Unsupported bitmap-less operations warn.
+
+- DOCX page-view CJK-containing text-only justification and distributed alignment use
+  letter spacing instead of stretching glyph runs, including single/final
+  distributed lines. Positional gaps after Latin words do not widen the word.
+  Shared Canvas advance correction remains unchanged. Vertical sections, scaled/source-spaced/shadowed text, object/field
+  lines, complex character clusters and scroll-view justification retain their
+  existing behavior. PDF export now honors tracking for ordinary text, with
+  reset/save-restore isolation; fixed-cell form layout is unchanged.
+
+
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
 
@@ -311,6 +330,10 @@
 
 ### Fixed
 
+- Newly converted CSV and XLSX sheets retain full display values in cell copy
+  and Markdown export, preserving line breaks, tabs and text beyond visual
+  truncation. Existing BDF files keep the drawing-derived fallback.
+  ([issue](issues/done/20261115-sheet-cell-copy-value-fidelity.md))
 - Re-pin the XLSX compatibility oracle to a Linux ARM64 binary independently
   reproduced on Linux and macOS; historical fixture expectations remain fixed.
 

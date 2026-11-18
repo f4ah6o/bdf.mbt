@@ -142,7 +142,9 @@ The detailed issues are `20261109-xdw-hidden-text`,
 `20261109-xdw-annotation-index` and `20261109-xdw-corpus-parity`.
 `20261109-xdw-remaining-gaps` is superseded by them. Hidden-text and
 annotation indexing are integrated in main `b05cd93` (`8e968da`, `959c032`,
-`9f224fc`, `bb16d5b`); the 43-document corpus comparison remains open.
+`9f224fc`, `bb16d5b`). The corpus harness is complete under the revised
+32-acquired-input scope: six defaults pass, while 14 of 32 retain differences
+and 11 unavailable inputs are excluded. This is not full rendering fidelity.
 
 ## Targets
 
@@ -302,7 +304,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 B | `20261109-text-markdownbdf` | 1,542 | open |
 | M2 C | `20261109-thumbnail-segment` | 537 | open |
 | M2 C | `20261109-sign` | 736 | open |
-| M2 C | `20261109-encoding-htmlro` | 5,278 | open |
+| M2 C | `20261109-encoding-htmlro` | 5,278 | done |
 | M2 C | `20261109-conformance-fixture` | 1,073 | open |
 | M3 | `20261109-parity-fontset-metrics` | — | open |
 | M3 | `20261109-parity-mark-emission` | — | open |
@@ -314,21 +316,22 @@ See [the triage disposition](issue-triage-20261113.md).
 | XDW | `20261109-xdw-remaining-gaps` | — | superseded: see the three XDW issues below |
 | XDW | `20261109-xdw-hidden-text` | — | done: `8e968da`, `959c032` |
 | XDW | `20261109-xdw-annotation-index` | — | done: `8e968da`, `959c032`, `bb16d5b` |
-| XDW | `20261109-xdw-corpus-parity` | — | open: 43-document corpus validation |
+| XDW | `20261109-xdw-corpus-parity` | — | done: default6 pass; acquired32 reported (14 diffs), 11 excluded; no full-fidelity claim |
 | Local | `20261110-async-cancellation-cleanup` | — | done |
 | Local | `20261110-compiler-warning-classes` | — | done |
 | Local | `20261110-docx-page-count-sample` | — | open |
 | Local | `20261110-downstream-render-feedback` | — | done |
 | Local | `20261110-jww-text-index-sample` | — | done |
-| Local | `20261110-pages-node24-actions` | — | open |
+| Local | `20261110-pages-node24-actions` | — | done |
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
 | Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261115-moonbit-reserved-keywords` | — | done |
-| Local | `20261115-sheet-cell-copy-value-fidelity` | — | open |
+| Local | `20261115-sheet-cell-copy-value-fidelity` | — | done |
 | Follow-up | `20261118-dxf-string-tag-decoding` | — | open |
 | Follow-up | `20261118-dxf-polyface-indexed-geometry` | — | open |
 | Follow-up | `20261118-dxf-appearance-parity` | — | open |
+| Follow-up | `20261118-pptx-pattern-fill` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
@@ -343,8 +346,8 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
 | Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | done |
-| Follow-up | `20261113-bdf-cli-moonx` | — | open |
-| Follow-up | `20261113-p0-conversion-contract-v1-1` | — | open |
+| Follow-up | `20261113-bdf-cli-moonx` | — | done |
+| Follow-up | `20261113-p0-conversion-contract-v1-1` | — | done |
 | Follow-up | `20261113-shared-text-baseline` | — | open |
 | Follow-up | `20261113-upstream-performance-comparison` | — | open |
 | Follow-up | `20261116-html-reader-extraction` | — | done |
@@ -382,8 +385,10 @@ See [the triage disposition](issue-triage-20261113.md).
 - **`convert/xdw` is outside the upstream scope but inside the test suite.**
   Its remaining gaps must not be counted as upstream parity, and its fixtures
   must keep passing on `js`, `wasm-gc` and `native`. Hidden-text and
-  annotation indexing are integrated; the 43-document corpus comparison is
-  still open in `20261109-xdw-corpus-parity`.
+  annotation indexing are integrated. The corpus harness is done under the
+  revised acquired32 scope in `issues/done/20261109-xdw-corpus-parity.md`:
+  default6 pass, 14 other-document differences remain, and 11 unavailable
+  sources are excluded. Visible-index/geometry/pixel parity is not claimed.
 
 ## Local Font Access usability status (2026-11-13)
 

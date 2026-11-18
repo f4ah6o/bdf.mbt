@@ -88,15 +88,15 @@ fn emf_stock_object(index : Int64) -> GdiObject? {
     3 => Some(Brush(color_int(64, 64, 64), false, -1))
     4 => Some(Brush(0x000000ffU, false, -1))
     5 => Some(Brush(0, true, -1))
-    6 => Some(Pen(1.0, 0xffffffffU, 0, false, true))
-    7 => Some(Pen(1.0, 0x000000ffU, 0, false, true))
-    8 => Some(Pen(1.0, 0, 0, true, false))
+    6 => Some(Pen(1.0, 0xffffffffU, 0, true, false))
+    7 => Some(Pen(1.0, 0x000000ffU, 0, true, false))
+    8 => Some(Pen(1.0, 0, 0, false, true))
     10 | 11 | 16 =>
       Some(Font(12.0, 400, false, false, false, "Courier New", 0.0, 0))
     12 | 13 | 14 | 17 =>
       Some(Font(12.0, 400, false, false, false, "Arial", 0.0, 0))
     18 => Some(Brush(0xffffffffU, false, -1))
-    19 => Some(Pen(1.0, 0x000000ffU, 0, false, true))
+    19 => Some(Pen(1.0, 0x000000ffU, 0, true, false))
     _ => None
   }
 }
@@ -510,7 +510,7 @@ fn Gdi::play_emf(
         let bmi = emf_slice(record, le32(record, 84), le32(record, 88))
         let bits = emf_slice(record, le32(record, 92), le32(record, 96))
         if bmi.is_empty() {
-          self.rectangle(dx, dy, dx + dw, dy + dh)
+          self.emf_pattern_rect(dx, dy, dw, dh, le32(record, 40).to_int())
         } else {
           self.image(
             bmi,

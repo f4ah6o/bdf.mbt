@@ -282,7 +282,7 @@ fn md_inline_runs(
     @mmtypes.MarkdownOptions::gfm(),
   )
   md_collect_inlines(inlines, style, "", runs, formulas, images, svgs, sprite, warnings)
-  runs
+  md_resolve_soft_breaks(runs)
 }
 
 ///|
@@ -568,13 +568,13 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], level : Int) -
           break
         }
       }
-      paragraph_lines.push(current.trim().to_string())
+      paragraph_lines.push(current)
       i += 1
     }
     if paragraph_lines.is_empty() {
       i += 1
     } else {
-      out.push(self.paragraph(paragraph_lines.join("\n")))
+      out.push(self.paragraph(md_join_paragraph_lines(paragraph_lines)))
     }
   }
   out

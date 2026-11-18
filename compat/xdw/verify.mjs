@@ -124,10 +124,15 @@ export function verify({ corpusFile, oracleFile, candidateFile }) {
   return { status: results.every(p => p.pass) ? 'PASS' : 'FAIL', documents: docs.size, comparedPages: results.length, thresholds: t, thresholdRationale: corpus.thresholdRationale, oracle: { engine: oracle.engine, version: oracle.version, fonts: oracle.fonts, platform: oracle.platform }, candidate: { commit: candidate.commit, version: candidate.version, fonts: candidate.fonts, platform: candidate.platform, status: candidate.status, dirty: candidate.dirty }, results };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [corpusFile, oracleFile, candidateFile] = process.argv.slice(2);
-  let report;
-  try { need(corpusFile, 'usage: node compat/xdw/verify.mjs CORPUS.json [ORACLE.json CANDIDATE.json]'); report = verify({ corpusFile, oracleFile, candidateFile }); }
-  catch (error) { report = { status: 'ERROR', reason: error.message }; }
-  console.log(JSON.stringify(report, null, 2));
-  process.exitCode = report.status === 'PASS' ? 0 : report.status === 'NOT_RUN' ? 2 : 1;
+  if (process.argv.length === 2 || process.argv[2]?.startsWith('--')) {
+    const { main } = await import('../xdw-corpus/verify.mjs');
+    process.exitCode = await main(process.argv.slice(2));
+  } else {
+    const [corpusFile, oracleFile, candidateFile] = process.argv.slice(2);
+    let report;
+    try { need(corpusFile, 'usage: node compat/xdw/verify.mjs CORPUS.json [ORACLE.json CANDIDATE.json]'); report = verify({ corpusFile, oracleFile, candidateFile }); }
+    catch (error) { report = { status: 'ERROR', reason: error.message }; }
+    console.log(JSON.stringify(report, null, 2));
+    process.exitCode = report.status === 'PASS' ? 0 : report.status === 'NOT_RUN' ? 2 : 1;
+  }
 }

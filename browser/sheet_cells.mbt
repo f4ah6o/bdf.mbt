@@ -2,7 +2,7 @@
 priv struct SheetCellData {
   view : @core.View
   tiles : Array[@core.Tile]
-  cells : Map[String, Array[@render.CellText]]
+  cells : Map[String, Array[@render.CellValue]]
 }
 
 ///|
@@ -41,39 +41,48 @@ fn sheet_remember_cells(
     run.y >= 0.0 &&
     run.y < size => run
   ]
-  state.cells[key] = @render.table_cells({ ..content, runs, })
+  state.cells[key] = @render.table_cell_values({ ..content, runs, })
 }
 
 ///|
 fn sheet_all_cells(state : SheetCellData) -> Array[@render.CellText] {
-  let cells : Array[@render.CellText] = []
+  let values : Array[@render.CellValue] = []
   let positions : Map[(Int32, Int32), Int32] = Map([])
   for tile in state.tiles {
     let key = sheet_tile_key(tile.x, tile.y)
     if state.cells.get(key) is Some(part) {
-      for cell in part {
+      for value in part {
+        let cell = value.cell
         match positions.get((cell.row, cell.col)) {
           None => {
-            positions[(cell.row, cell.col)] = cells.length()
-            cells.push(cell)
+            positions[(cell.row, cell.col)] = values.length()
+            values.push(value)
           }
-          Some(index) =>
-            if cell.text != "" {
-              let previous = cells[index]
-              cells[index] = {
-                ..previous,
-                text: if previous.text == "" {
-                  cell.text
-                } else {
-                  previous.text + " " + cell.text
+          Some(index) => {
+            let previous = values[index]
+            if value.complete && !previous.complete {
+              values[index] = value
+            } else if !value.complete && !previous.complete && cell.text != "" {
+              values[index] = {
+                cell: {
+                  ..previous.cell,
+                  text: if previous.cell.text == "" {
+                    cell.text
+                  } else {
+                    previous.cell.text + " " + cell.text
+                  },
                 },
+                complete: false,
               }
             }
+          }
         }
       }
     }
   }
-  cells
+  [
+    for value in values => value.cell
+  ]
 }
 
 ///|
