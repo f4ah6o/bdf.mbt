@@ -305,7 +305,8 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 C | `20261109-thumbnail-segment` | 537 | open |
 | M2 C | `20261109-sign` | 736 | open |
 | M2 C | `20261109-encoding-htmlro` | 5,278 | done |
-| M2 C | `20261109-conformance-fixture` | 1,073 | open |
+| M2 C | `20261109-conformance-fixture` | 1,073 | done: suite artifacts/demo/3-target tests; 13 core differences tracked separately |
+| Follow-up | `20261118-core-reference-conformance-differences` | — | done: 13 policies investigated; 42 controls; original 235/13 unchanged |
 | M3 | `20261109-parity-fontset-metrics` | — | open |
 | M3 | `20261109-parity-mark-emission` | — | open |
 | M3 | `20261109-parity-chart-renderer` | — | open |
@@ -331,7 +332,6 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261118-dxf-string-tag-decoding` | — | done |
 | Follow-up | `20261118-dxf-polyface-indexed-geometry` | — | done |
 | Follow-up | `20261118-dxf-appearance-parity` | — | done |
-| Follow-up | `20261118-pptx-pattern-fill` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
 | Follow-up | `20261112-docx-character-indents` | — | done |
@@ -339,6 +339,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-docx-mark-rpr` | — | done |
 | Follow-up | `20261117-bdf-cli-readonly-wasm` | — | done |
 | Follow-up | `20261112-pdf-export-public-api` | — | done |
+| Follow-up | `20261118-pptx-pattern-fill` | — | done: investigation and scoped direct-fill correction |
 | Follow-up | `20261112-pptx-cxnsp` | — | done |
 | Follow-up | `20261112-pptx-figure-alt-text` | — | done |
 | Follow-up | `20261112-pptx-internal-shape-links` | — | done |
@@ -351,6 +352,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261113-shared-text-baseline` | — | open |
 | Follow-up | `20261113-upstream-performance-comparison` | — | open |
 | Follow-up | `20261116-html-reader-extraction` | — | done |
+| Follow-up | `20261118-site-benchmark-bdfmbt` | — | open |
 
 ## Risks
 

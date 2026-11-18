@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/compat/postscript"
+
+// Values
+pub fn report_ps(Bytes, Bool, Bool) -> String
+
+pub fn write_ps(Bytes, Bool, Bool) -> Bytes
+
+pub fn write_ps_fallback(Bytes, Bytes, Bool, Bool, Int32) -> Bytes
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

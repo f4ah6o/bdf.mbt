@@ -110,6 +110,9 @@ pub fn parse_mark(payload : String) -> Mark raise BarcodeError {
 /// Recreate the symbol and drawing options described by the mark.
 pub fn Mark::symbol(self : Mark) -> Symbol raise BarcodeError {
   let format = kind(self.kind)
+  if format == "msi" && self.level != "" {
+    raise BarcodeError("barcode: MSI supports no-checksum mode only")
+  }
   let source = encode(format, self.text, quiet=self.quiet, no_text=self.no_text)
   {
     text: source.text,
