@@ -30,7 +30,7 @@ the available width using tracking, not a stretched glyph run.
 
 This is not full DOCX or fontset parity. Word/CJK automatic spacing, line metrics,
 run highlighting, numbering/indentation, inline-image placement, field/object or
-scaled-text justification, float reflow, and scroll-view justification remain
+scaled/source-spaced-text justification, vertical-section tracking, float reflow, and scroll-view justification remain
 outside this slice. Existing rendering for unsupported lines is retained. The
 broader [fontset issue](../issues/open/20261109-parity-fontset-metrics.md) remains open.
 Canonical operation counts can increase as new TEXT_STYLE/reset and run boundaries

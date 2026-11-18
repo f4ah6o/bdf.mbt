@@ -6,7 +6,7 @@ fn docx_justify_space(text : String) -> Bool {
 ///|
 fn docx_justifiable_text(line : DocxParaLine) -> Bool {
   line.images.is_empty() && line.items.all(fn(item) {
-    (item.kind == "text" || item.kind == "bookmark") && item.scale == 1.0
+    (item.kind == "text" || item.kind == "bookmark") && item.scale == 1.0 && item.source_spacing == 0.0
   })
 }
 
@@ -16,14 +16,16 @@ fn docx_justifiable_text(line : DocxParaLine) -> Bool {
 /// after a Latin word is positional so it does not stretch the whole word.
 /// Explicitly scaled text and object/field lines retain the existing path until their geometry is ported.
 fn docx_justify_text(line : DocxParaLine, available : Double) -> Array[DocxLineItem]? {
-  if !line.justify || !docx_justifiable_text(line) { return None }
+  // Legacy ASCII word splitting also supports scaled/source-spaced runs.
   if docx_justify_ascii(line, available) is Some(items) { return Some(items) }
+  let distributed = line.align == "distribute"
+  if (!line.justify && !distributed) || !docx_justifiable_text(line) { return None }
   let items = line.items
   let mut end = items.length()
   while end > 0 && (items[end - 1].kind == "bookmark" || docx_justify_space(items[end - 1].text)) { end -= 1 }
   if end == 0 { return Some(items) }
   let from = Int::max(0, line.justify_from)
-  let extra = available - (items[end - 1].x + items[end - 1].advance - items[0].x)
+  let extra = available - (items[end - 1].x + items[end - 1].advance)
   if extra <= 0.0 { return Some(items) }
   let gaps : Array[Int] = []
   let spaces : Array[Int] = []
@@ -32,7 +34,7 @@ fn docx_justify_text(line : DocxParaLine, available : Double) -> Array[DocxLineI
     if item.kind != "text" { continue }
     if docx_justify_space(item.text) { spaces.push(i); continue }
     if i + 1 < end && items[i + 1].kind == "text" && !docx_justify_space(items[i + 1].text) &&
-      (line.distribute || docx_text_is_east_asian(item.text) || docx_text_is_east_asian(items[i + 1].text)) {
+      (distributed || docx_text_is_east_asian(item.text) || docx_text_is_east_asian(items[i + 1].text)) {
       gaps.push(i)
     }
   }
@@ -45,10 +47,10 @@ fn docx_justify_text(line : DocxParaLine, available : Double) -> Array[DocxLineI
     if i >= end && item.kind != "bookmark" { continue }
     let moved = { ..item, x: item.x + shift }
     if spaces.contains(i) {
-      result.push({ ..moved, kind: "justify-space", advance: item.advance + add })
+      result.push({ ..moved, kind: "tracking-space", advance: item.advance + add })
       shift += add
     } else if gaps.contains(i) {
-      if line.distribute || docx_text_is_east_asian(item.text) {
+      if distributed || docx_text_is_east_asian(item.text) {
         result.push({ ..moved, advance: item.advance + add, spacing: item.spacing + add })
       } else {
         result.push({ ..moved, gap_after: add })

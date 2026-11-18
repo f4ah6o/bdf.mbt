@@ -246,7 +246,8 @@ fn docx_layout_paragraph(
       color: docx_run_color(item.props),
       rise,
       scale: item.props.scale,
-      spacing: 0.0,
+      source_spacing: item.props.spacing,
+              spacing: 0.0,
       gap_after: 0.0,
       underline: item.props.underline,
       strike: (item.props.toggles & 16) != 0 ||
@@ -334,6 +335,7 @@ fn docx_layout_paragraph(
                 color: 0x000000ffU,
                 rise: 0.0,
                 scale: 1.0,
+              source_spacing: 0.0,
               spacing: 0.0,
               gap_after: 0.0,
                 underline: "",
@@ -408,6 +410,7 @@ fn docx_layout_paragraph(
               color: docx_run_color(item.props),
               rise: 0.0,
               scale: 1.0,
+              source_spacing: 0.0,
               spacing: 0.0,
               gap_after: 0.0,
               underline: "",
@@ -542,6 +545,7 @@ fn docx_layout_paragraph(
             color: 0x000000ffU,
             rise: 0.0,
             scale: 1.0,
+              source_spacing: 0.0,
               spacing: 0.0,
               gap_after: 0.0,
             underline: "",
@@ -574,6 +578,7 @@ fn docx_layout_paragraph(
             color: 0x000000ffU,
             rise: 0.0,
             scale: 1.0,
+              source_spacing: 0.0,
               spacing: 0.0,
               gap_after: 0.0,
             underline: "",
@@ -604,6 +609,7 @@ fn docx_layout_paragraph(
           color: 0x000000ffU,
           rise: 0.0,
           scale: 1.0,
+              source_spacing: 0.0,
               spacing: 0.0,
               gap_after: 0.0,
           underline: "",
@@ -636,6 +642,7 @@ fn docx_layout_paragraph(
           color: docx_run_color(item.props),
           rise: 0.0,
           scale: 1.0,
+              source_spacing: 0.0,
               spacing: 0.0,
               gap_after: 0.0,
           underline: "",
@@ -740,9 +747,8 @@ fn docx_layout_paragraph(
       border_bottom: false,
     })
   }
-  if align == "both" || align == "distribute" {
-    for index in 0..<lines.length() {
-      if index == lines.length() - 1 && (align != "distribute" || !docx_justifiable_text(lines[index])) { continue }
+  if (align == "both" || align == "distribute") && lines.length() > 1 {
+    for index in 0..<(lines.length() - 1) {
       lines[index] = {
         ..lines[index],
         justify: true,
@@ -782,7 +788,9 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         last.rise == item.rise &&
         last.scale == item.scale &&
         last.spacing == item.spacing &&
-        last.emphasis == item.emphasis &&
+        (last.spacing == 0.0 ||
+          (last.emphasis == item.emphasis && last.underline == item.underline &&
+           last.strike == item.strike && last.shadow == item.shadow && last.language == item.language)) &&
         last.gap_after == 0.0 &&
         last.shade == item.shade &&
         last.border_width == item.border_width &&
@@ -1239,6 +1247,7 @@ fn docx_emit_para_line(
   warnings : Array[String],
   doc_language : String,
   language : Ref[String],
+  text_parity~ : Bool = true,
 ) -> Unit raise {
   match line.shade {
     Some(color) => {
@@ -1281,7 +1290,7 @@ fn docx_emit_para_line(
     }
   }
   let mut source_items = line.items
-  let ascii = docx_justify_text(line, available)
+  let ascii = if text_parity { docx_justify_text(line, available) } else { docx_justify_ascii(line, available) }
   if ascii is Some(adjusted) {
     source_items = adjusted
   } else if line.justify && !line.items.is_empty() {
@@ -1327,6 +1336,7 @@ fn docx_emit_para_line(
       source_items = adjusted
     }
   }
+  let explicit_join = source_items.any(fn(item) { item.spacing != 0.0 || item.gap_after != 0.0 || item.kind == "tracking-space" })
   let runs = docx_merge_line_items(source_items)
   let mut width = 0.0
   if !runs.is_empty() {
@@ -1422,10 +1432,11 @@ fn docx_emit_para_line(
       }
     }
     object.font(index, Float::from_double(item.size))
+    if explicit_join { object.mark(@core.MARK_WRAP, "") }
     if item.spacing != 0.0 {
       object.text_style(0, 0, 0, Float::from_double(item.spacing))
     }
-    if item.shadow && item.kind != "justify-space" {
+    if item.shadow && item.kind != "justify-space" && item.kind != "tracking-space" {
       object.fill_color(0x808080ffU)
       object.fill_text(
         text,
@@ -1525,7 +1536,7 @@ fn docx_emit_para_line(
         0.6F,
       )
     }
-    if item.emphasis != "" {
+    if item.emphasis != "" && item.kind != "justify-space" && item.kind != "tracking-space" {
       let mark_size = Double::max(1.0, item.size * 0.12)
       let mut chars = 0
       for _ in text { chars += 1 }
@@ -1945,6 +1956,7 @@ priv struct DocxBookmarkPage {
 
 ///|
 priv struct DocxEmitContext {
+  text_parity : Bool
   object : @core.ObjectBuilder
   writer : @core.DocumentWriter
   docx_package : @ooxml.OoxmlPackage
@@ -2126,6 +2138,7 @@ fn docx_emit_table_lines(
             ctx.warnings,
             ctx.doc_language,
             ctx.language,
+            text_parity=ctx.text_parity,
           )
         }
       DocxCellAnchors(anchors) =>
@@ -2715,6 +2728,7 @@ fn docx_flow_emit_story(
   }
   let story_top = y
   let ctx : DocxEmitContext = {
+    text_parity: !flow.vertical,
     object,
     writer: flow.writer,
     docx_package: flow.docx_package,
@@ -2763,6 +2777,7 @@ fn docx_flow_emit_story(
       flow.warnings,
       ctx.doc_language,
       ctx.language,
+      text_parity=ctx.text_parity,
     )
     y += line.height
   }
@@ -3431,6 +3446,7 @@ fn docx_flow_emit_notes(flow : DocxFlow) -> Unit raise {
       None => flow.document.part
     }
     let ctx : DocxEmitContext = {
+    text_parity: !flow.vertical,
       object: flow.body,
       writer: flow.writer,
       docx_package: flow.docx_package,
@@ -3854,6 +3870,7 @@ fn docx_flow_emit_paragraph(
     }
   }
   let ctx : DocxEmitContext = {
+    text_parity: !flow.vertical,
     object: flow.body,
     writer: flow.writer,
     docx_package: flow.docx_package,
@@ -3920,6 +3937,7 @@ fn docx_flow_emit_paragraph(
       flow.warnings,
       ctx.doc_language,
       ctx.language,
+      text_parity=ctx.text_parity,
     )
   }
   // The floating objects of the paragraph stand beside its first line. A
@@ -4178,6 +4196,7 @@ fn docx_flow_emit_paragraph(
 ///|
 fn docx_flow_table_context(flow : DocxFlow) -> DocxEmitContext {
   {
+    text_parity: !flow.vertical,
     object: flow.body,
     writer: flow.writer,
     docx_package: flow.docx_package,

@@ -26,6 +26,7 @@ priv struct DocxLineItem {
   rise : Double
   scale : Double
   // Justification tracking; source w:spacing remains part of advance.
+  source_spacing : Double
   spacing : Double
   // Positional gap after a Latin word, never folded into glyph advance.
   gap_after : Double

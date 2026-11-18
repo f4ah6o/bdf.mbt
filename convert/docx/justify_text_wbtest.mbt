@@ -8,7 +8,7 @@ fn justify_text_line(text : String, alignment : String, width : Double) -> DocxP
 ///|
 test "DOCX distributed final line uses intercharacter spacing and no final gap" {
   let line = justify_text_line("漢字。", "distribute", 90.0)
-  assert_true(line.justify)
+  assert_false(line.justify) // final-line tracking is applied only by the new emitter path.
   let adjusted = docx_justify_text(line, 90.0).unwrap()
   assert_eq(adjusted.map(fn(i) { i.x }), [0.0, 40.0, 80.0])
   assert_eq(adjusted.map(fn(i) { i.advance }), [40.0, 40.0, 10.0])
@@ -39,7 +39,7 @@ test "DOCX justified text excludes trailing break spaces and distinguishes NBSP"
     let base = justify_text_line("漢" + space + "字" + space, "left", 100.0)
     let adjusted = docx_justify_text({ ..base, justify: true }, 100.0).unwrap()
     assert_eq(adjusted.length(), 3)
-    assert_eq(adjusted[1].kind, "justify-space")
+    assert_eq(adjusted[1].kind, "tracking-space")
     assert_eq(adjusted[2].x + adjusted[2].advance, 100.0)
   }
   assert_false(docx_justify_space("\u00a0"))
@@ -109,4 +109,94 @@ test "DOCX distributed emphasis style does not bleed into following run" {
   let runs = docx_merge_line_items(docx_justify_text(line, 100.0).unwrap())
   assert_eq(runs.map(fn(i) { i.text }), ["漢字", "漢字", "。"])
   assert_eq(runs.map(fn(i) { i.emphasis }), ["dot", "", ""])
+}
+
+///|
+fn text_parity_index(result : DocxResult) -> String raise {
+  let opened = @core.open_single(result.bdf)
+  let manifest = @core.parse_manifest(@utf8.decode(@core.single_to_split(result.bdf).manifest))
+  let out = StringBuilder()
+  for view in manifest.views {
+    if view.id == "pages" {
+      let runs = @core.decode_text_index(opened.part(view.text_index.unwrap()))
+      for i, run in runs {
+        if i > 0 && run.separator == 1 { out.write_string(" ") }
+        out.write_string(run.text)
+      }
+    }
+  }
+  out.to_string()
+}
+
+///|
+test "DOCX tracked runs preserve mixed script and original break spaces in extraction" {
+  for (alignment, text, width) in [("both", "AB漢字漢字", "2240"), ("distribute", "漢\u3000\u2009字", "3440")] {
+    let blocks = "<w:p><w:pPr><w:jc w:val=\"" + alignment + "\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"20\"/></w:rPr><w:t>" + text + "</w:t></w:r></w:p>"
+    let section = "<w:sectPr><w:pgSz w:w=\"" + width + "\" w:h=\"15840\"/><w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/></w:sectPr>"
+    assert_eq(text_parity_index(convert(docx_test_docx(blocks, section, []))), text)
+  }
+}
+
+///|
+test "DOCX distributed leading tab is not allocated twice" {
+  let walker = docx_mark_walker("<styles/>", "<body><p><pPr><jc val=\"distribute\"/></pPr><r><tab/><t>漢字</t></r></p></body>")
+  let p = walker.paragraphs[0]
+  let line = docx_layout_paragraph(p.items, p.props, 100.0, 0.0, 10.0, false).lines[0]
+  let adjusted = docx_justify_text(line, 100.0).unwrap()
+  assert_eq(adjusted[0].x, 36.0)
+  let last = adjusted[adjusted.length() - 1]
+  assert_eq(last.x + last.advance, 100.0)
+}
+
+///|
+test "DOCX scaled ASCII keeps legacy word splitting through new dispatch" {
+  let walker = docx_mark_walker("<styles/>", "<body><p><pPr><jc val=\"both\"/></pPr><r><rPr><w val=\"50\"/></rPr><t>ab cd</t></r></p></body>")
+  let p = walker.paragraphs[0]
+  let line = docx_layout_paragraph(p.items, p.props, 100.0, 0.0, 10.0, false).lines[0]
+  let runs = docx_merge_line_items(docx_justify_text({ ..line, justify: true }, 100.0).unwrap())
+  assert_eq(runs.filter(fn(i) { i.kind == "text" }).map(fn(i) { (i.text, i.advance) }), [("ab", 5.5), ("cd", 5.5)])
+}
+
+///|
+test "DOCX tracked underline and language boundaries survive merging" {
+  let walker = docx_mark_walker("<styles/>", "<body><p><pPr><jc val=\"distribute\"/></pPr><r><rPr><u val=\"single\"/></rPr><t>漢</t></r><r><t>字文</t></r></p></body>")
+  let p = walker.paragraphs[0]
+  let line = docx_layout_paragraph(p.items, p.props, 100.0, 0.0, 10.0, false).lines[0]
+  let runs = docx_merge_line_items(docx_justify_text(line, 100.0).unwrap())
+  assert_eq(runs.map(fn(i) { i.text }), ["漢", "字", "文"])
+  assert_eq(runs.map(fn(i) { i.underline }), ["single", "none", "none"])
+}
+
+///|
+test "DOCX source spaced distributed lines stay outside new tracking slice" {
+  let walker = docx_mark_walker("<styles/>", "<body><p><pPr><jc val=\"distribute\"/></pPr><r><rPr><spacing val=\"400\"/></rPr><t>漢字</t></r></p></body>")
+  let p = walker.paragraphs[0]
+  let line = docx_layout_paragraph(p.items, p.props, 100.0, 0.0, 10.0, false).lines[0]
+  assert_false(line.justify)
+  assert_true(docx_justify_text(line, 100.0) is None)
+}
+
+///|
+test "DOCX expanded tracking spaces do not draw emphasis marks" {
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"20\"/><w:em w:val=\"dot\"/></w:rPr><w:t>漢 字</w:t></w:r></w:p>"
+  let commands = docx_test_page_commands(convert(docx_test_docx(body, DOCX_TEST_SECTION, [])), "pages", 0, "body")
+  let mut marks = 0
+  for command in commands {
+    if command is @render.FillRect(_, _, _, _) { marks += 1 }
+  }
+  assert_eq(marks, 2)
+}
+
+///|
+test "DOCX vertical sections retain legacy emission without new tracking splits" {
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:r><w:t>漢字。</w:t></w:r></w:p>"
+  let section = "<w:sectPr><w:textDirection w:val=\"tbRl\"/><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\"/></w:sectPr>"
+  let result = convert(docx_test_docx(body, section, []))
+  let commands = docx_test_page_commands(result, "pages", 0, "body")
+  let mut tracking = false
+  for command in commands {
+    if command is @render.TextStyle(_, _, _, spacing) { if spacing != 0.0 { tracking = true } }
+  }
+  assert_false(tracking)
+  assert_eq(text_parity_index(result), "漢字。")
 }
