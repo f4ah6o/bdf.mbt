@@ -1,0 +1,45 @@
+{
+  "runtime_commit": "67ea8d38f76738778ae06aafe0641b269ead5159",
+  "measurement_commit": "30b75721cfb2c899da1d04129a9a8bd684c1f676",
+  "analyzer_commit": "274e463e68575409ef5081ebb27585a570f59d8e",
+  "metadata": {
+    "source": "30b75721cfb2c899da1d04129a9a8bd684c1f676",
+    "browser": "156.0.8078.4",
+    "playwright": "1.64.1",
+    "platform": "linux",
+    "hashes": {
+      "/browser.js": "544123c45e371a4bd50cb5c54fc1e42bc68a61cf3d49b701dffac0d783b7b016",
+      "/worker.js": "d86faa0e38e59f728fb7bb7aae417852ced8de1ba2e88c61dc5f17db0a8f753e",
+      "/jp.ttf": "e0a6455bb9446e25223583e1b63f8933bb48336716ef6ad82e47691d59298a7c",
+      "/latin.ttf": "6285dbe7354d5fedacd6a8c18ff210900b6996406b3baa8e66af26742246bf7a",
+      "/common.bdf": "e5c5f54646dba3af65c4ad1c6275bbd6a2e01773acdbf0e6e29b906d160547dc",
+      "/fallback.bdf": "7a9ec809864cf8987c20e4706f17eeb092388a799aa256ef284efd0c1394bb97"
+    },
+    "lock": "dccb97676eff8cdced5d7a6d6ae12289648796a10bff43bdcf402fa94bda3034",
+    "protocol": "0c154ac85a5db96bd853ddd318531d6cd04de60d7fcb7b21cab5b0b8514441e6"
+  },
+  "results": {
+    "conditions": 12,
+    "runs": 144,
+    "findings": [],
+    "maxSearchDelta": 4.8828125045474735e-05,
+    "maxInkOverflow": 1.3952059651231252,
+    "checks": {
+      "copy": 144,
+      "drag": 144,
+      "hit": 144,
+      "caret": 144,
+      "font": 144,
+      "search": 144,
+      "ink": 144,
+      "multipage": 12
+    }
+  },
+  "notes": [
+    "No runtime changes.",
+    "Multi-page selection uses DOM Range, not cross-page mouse dragging.",
+    "Application copy event tested, not OS clipboard permissions.",
+    "Public synthetic fixtures do not diagnose a private consumer.",
+    "Full repository/release suite not run; render409 tests per target passed."
+  ]
+}
