@@ -463,7 +463,7 @@ pub fn SvgStyledTree::declared(
     for raw in inline.split(";") {
       match raw.find(":") {
         Some(pos) => {
-          let key = svg_trim_space(raw[:pos].to_owned()).to_lower()
+          let key = svg_go_lower(svg_trim_space(raw[:pos].to_owned()))
           if key == name {
             let trimmed = svg_trim_space(raw[pos + 1:].to_owned())
             let value = if trimmed.has_suffix("!important") {

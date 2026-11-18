@@ -1,6 +1,7 @@
 ///|
 fn main raise {
   let cases = [
+    ("unicode-lower", "<svg><style>.İ{FİLL:whİte}</style><rect id=\"r\" class=\"İ\"/><rect id=\"s\" class=\"i\"/><rect id=\"t\" style=\"FİLL:red\"/></svg>", 4194304),
     ("unicode-space", "<svg><style> rect　{ fill: red!important }</style><rect id=\"r\" stroke=\" blue　\"/></svg>", 4194304),
     (
       "quoted-selector-comma", "<svg><style>rect[data=\",rect,\"]{fill:red}</style><rect id=\"r\"/></svg>",
