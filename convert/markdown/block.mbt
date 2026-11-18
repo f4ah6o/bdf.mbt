@@ -332,7 +332,7 @@ fn md_heading_size(level : Int) -> Double {
 }
 
 ///|
-fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Array[Bool], level : Int) -> Array[MdBlock] {
+fn MdParser::parse_blocks(self : MdParser, lines : Array[String], guards : Array[Bool], level : Int) -> Array[MdBlock] {
   let out : Array[MdBlock] = []
   let mut i = 0
   while i < lines.length() {
@@ -382,7 +382,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Ar
       while j < lines.length() {
         if md_is_quote(lines[j]) {
           quote_lines.push(md_quote_content(lines[j]))
-          quote_protected.push(protected[j])
+          quote_protected.push(guards[j])
           j += 1
         } else if lines[j].trim() == "" {
           let mut k = j + 1
@@ -391,7 +391,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Ar
           }
           if k < lines.length() && md_is_quote(lines[k]) {
             quote_lines.push("")
-            quote_protected.push(protected[j])
+            quote_protected.push(guards[j])
             j += 1
           } else {
             break
@@ -406,7 +406,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Ar
     }
     match md_list_marker(line) {
       Some(marker) => {
-        let (items, next) = self.parse_list(lines, protected, i, level, marker)
+        let (items, next) = self.parse_list(lines, guards, i, level, marker)
         for item in items {
           out.push(item)
         }
@@ -573,7 +573,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Ar
         }
       }
       paragraph_lines.push(current)
-      paragraph_protected = paragraph_protected || protected[i]
+      paragraph_protected = paragraph_protected || guards[i]
       i += 1
     }
     if paragraph_lines.is_empty() {
@@ -589,7 +589,7 @@ fn MdParser::parse_blocks(self : MdParser, lines : Array[String], protected : Ar
 fn MdParser::parse_list(
   self : MdParser,
   lines : Array[String],
-  protected : Array[Bool],
+  guards : Array[Bool],
   start : Int,
   level : Int,
   first : MdListMarker,
@@ -608,7 +608,7 @@ fn MdParser::parse_list(
     }
     let content_indent = marker.content_start
     let item_lines : Array[String] = [marker.content]
-    let item_protected : Array[Bool] = [protected[i]]
+    let item_protected : Array[Bool] = [guards[i]]
     i += 1
     while i < lines.length() {
       let current = lines[i]
@@ -631,7 +631,7 @@ fn MdParser::parse_list(
         }
         if md_indent_of(lines[j]) > base_indent {
           item_lines.push("")
-          item_protected.push(protected[i])
+          item_protected.push(guards[i])
           i += 1
           continue
         }
@@ -643,7 +643,7 @@ fn MdParser::parse_list(
         _ =>
           if md_indent_of(current) > base_indent {
             item_lines.push(md_dedent(current, content_indent))
-            item_protected.push(protected[i])
+            item_protected.push(guards[i])
             i += 1
           } else {
             break
@@ -667,7 +667,7 @@ fn MdParser::parse_list(
     let task = joined.has_prefix("[ ] ") ||
       joined.has_prefix("[x] ") ||
       joined.has_prefix("[X] ") ||
-      (md_task_source_boundary(marker.content) &&
+      (!item_blocks.is_empty() && item_blocks[0] is MdParagraph(_) && md_task_source_boundary(marker.content) &&
         (joined.has_prefix("[ ]\n") || joined.has_prefix("[x]\n") ||
          joined.has_prefix("[X]\n")))
     if task {
@@ -765,10 +765,10 @@ fn md_number_footnotes(
 }
 
 ///|
-fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[Bool], Array[(Int, String)]) {
+fn md_footnote_prepare(lines : Array[String], source_protected : Array[Bool]) -> (Array[String], Array[Bool], Array[(Int, String)]) {
   let defs : Map[String, String] = Map([])
   let kept : Array[String] = []
-  let protected : Array[Bool] = []
+  let guards : Array[Bool] = []
   let mut fenced = false
   let mut fence = ""
   let mut i = 0
@@ -777,7 +777,7 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[Bool], Ar
     let trimmed = line.trim()
     if fenced {
       kept.push(line)
-      protected.push(md_source_line_protected(line))
+      guards.push(source_protected[i])
       if trimmed.has_prefix(fence) {
         fenced = false
       }
@@ -788,13 +788,13 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[Bool], Ar
       fenced = true
       fence = trimmed[:3].to_owned()
       kept.push(line)
-      protected.push(md_source_line_protected(line))
+      guards.push(source_protected[i])
       i += 1
       continue
     }
     if md_indent_of(line) >= 4 {
       kept.push(line)
-      protected.push(md_source_line_protected(line))
+      guards.push(source_protected[i])
       i += 1
       continue
     }
@@ -837,7 +837,7 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[Bool], Ar
       None => ()
     }
     kept.push(line)
-      protected.push(md_source_line_protected(line))
+      guards.push(source_protected[i])
     i += 1
   }
   let numbers : Map[String, Int] = Map([])
@@ -856,7 +856,7 @@ fn md_footnote_prepare(lines : Array[String]) -> (Array[String], Array[Bool], Ar
       None => ()
     }
   }
-  (replaced, protected, definitions)
+  (replaced, guards, definitions)
 }
 
 ///|

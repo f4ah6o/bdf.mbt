@@ -80,8 +80,23 @@ fn md_join_paragraph_lines(lines : Array[String], source_protected? : Bool = fal
 
 ///|
 /// Capture before footnote replacement. Existing math/SVG placeholders denote
-/// conservatively protected source, not new user-visible control characters.
+/// conservatively guards source, not new user-visible control characters.
 fn md_source_line_protected(line : String) -> Bool {
   line.contains("`") || line.contains("<") ||
     line.contains("\uE000") || line.contains("\uE002")
+}
+
+///|
+/// Write unchanged source or an existing placeholder and carry output-line
+/// provenance. SVG removal marks the current line explicitly before emitting
+/// nothing; unlike control markers, this side channel cannot enter the output.
+fn md_source_write(out : StringBuilder, text : String, guards : Array[Bool]) -> Unit {
+  out.write_string(text)
+  for ch in text {
+    if ch == '\n' {
+      guards.push(false)
+    } else if ch == '<' || ch == '`' || ch == '\uE000' || ch == '\uE002' {
+      guards[guards.length() - 1] = true
+    }
+  }
 }

@@ -124,12 +124,39 @@ test "tab padded task markers retain task semantics but explicit slash does not"
 
 ///|
 test "footnote source metadata length remains aligned through skipped definitions" {
-  let (lines, flags, _) = md_footnote_prepare([
+  let source = [
     "[^removed]: <body>", "", "A", "B[^a<b]", "", "[^a<b]: note", "    continuation",
     "", "C",
-  ])
+  ]
+  let (lines, flags, _) = md_footnote_prepare(source, source.map(md_source_line_protected))
   assert_eq(lines.length(), flags.length())
   for index, line in lines {
     assert_eq(flags[index], line.contains("#fn-"))
   }
+}
+
+///|
+test "removed SVG sprite carries source protection only to its output line" {
+  for sprite in [
+    "<svg style=\"display:none\"><defs></defs></svg>",
+    "<svg style=\"display:none\">\n<defs></defs>\n</svg>",
+  ] {
+    let texts = review_paragraph_texts(md_parse("A  \nB " + sprite + "\n\nC  \nD").blocks)
+    assert_eq(texts[0], "A B")
+    assert_eq(texts[1], "C\nD")
+  }
+}
+
+///|
+test "task fallback does not borrow heading source padding for later paragraph" {
+  let doc = md_parse("- [x]  \n  ===\n\n  [x]\\\n  B")
+  match doc.blocks[0] {
+    MdListItem(_, marker, runs) => {
+      assert_eq(marker, "• ")
+      assert_eq(md_runs_text(runs), "[x]\nB")
+    }
+    _ => fail("expected list item")
+  }
+  // An empty list item has no selected paragraph and must not index its blocks.
+  ignore(md_parse("- "))
 }

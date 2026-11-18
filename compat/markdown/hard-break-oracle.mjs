@@ -69,6 +69,8 @@ try {
     for (const [name, source, text, lines] of cases) rows.push({name, text, lines, upstream:await inspect(upstream,source), moon:await inspect(moon,source)});
     if (baseline) {
       const legacyCases = [
+        ['hidden-svg-sprite', 'A  \nB <svg style="display:none"><defs></defs></svg>'],
+        ['task-after-heading', '- [x]  \n  ===\n\n  [x]\\\n  B'],
         ['footnote-angle', 'A  \nB[^a<b]\n\n[^a<b]: note'],
         ['nested-footnote-angle', '> - A  \n>   B[^a<b]\n\n[^a<b]: note'],
         ['tab-task', '- [x]\t  \n  B'],
