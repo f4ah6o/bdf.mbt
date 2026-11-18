@@ -314,3 +314,20 @@ test "DOCX trailing linked whitespace keeps text without an out-of-indent hitbox
   assert_true(links > 0)
   assert_true(text_parity_index(result).has_prefix(text))
 }
+
+///|
+test "DOCX tracked emphasis anchors follow pinned upstream cell spacing" {
+  // Upstream emit.go at a5e4d7a6 uses adv / rune-count for emphasis anchors,
+  // including justification tracking. This is not glyph-center positioning.
+  let body = "<w:p><w:pPr><w:jc w:val=\"distribute\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"20\"/><w:em w:val=\"dot\"/></w:rPr><w:t>漢字文</w:t></w:r></w:p>"
+  let section = "<w:sectPr><w:pgSz w:w=\"3240\" w:h=\"15840\"/><w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/></w:sectPr>"
+  let commands = docx_test_page_commands(convert(docx_test_docx(body, section, [])), "pages", 0, "body")
+  let anchors : Array[Double] = []
+  for command in commands {
+    if command is @render.FillRect(x, _, _, _) { anchors.push(x) }
+  }
+  assert_eq(anchors[0], 56.0)
+  assert_eq(anchors[1], 96.0)
+  // Final untracked mark retains existing square geometry, outside this slice.
+  assert_eq(anchors.length(), 3)
+}

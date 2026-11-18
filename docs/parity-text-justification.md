@@ -51,3 +51,10 @@ See [PDF tracking fixtures](../compat/pdf_tracking/README.md) for positive and
 negative spacing, reset/save-restore, transforms, stroke, alignment and grid
 regressions, plus an independent glyph-position oracle. This does not redesign
 PDF font selection, shaping or advance-based scaling.
+
+Tracked emphasis anchors deliberately follow upstream's cell-spacing calculation
+(`emit.go:647–670`), not the glyph's natural-width center. A 90 pt distributed
+`漢字文` line at 10 pt draws glyphs at x = 36, 76 and 116; upstream's first two
+emphasis anchors are x = 56 and 96. This slice retains that behavior even though
+large tracking moves anchors into the inter-glyph space. Existing square-mark
+shape, vertical position and the final untracked mark are not full emphasis parity.
