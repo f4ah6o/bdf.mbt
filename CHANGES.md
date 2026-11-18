@@ -38,6 +38,12 @@
 
 ### Fixed
 
+- DOCX page-view text-only CJK justification and distributed alignment use
+  letter spacing instead of stretching glyph runs, including single/final
+  distributed lines. Positional gaps after Latin words do not widen the word.
+  Shared Canvas advance correction remains unchanged. Scaled text, object/field
+  lines and scroll-view justification retain their existing behavior.
+
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
 

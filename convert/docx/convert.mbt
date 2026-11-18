@@ -25,6 +25,10 @@ priv struct DocxLineItem {
   color : UInt32
   rise : Double
   scale : Double
+  // Justification tracking; source w:spacing remains part of advance.
+  spacing : Double
+  // Positional gap after a Latin word, never folded into glyph advance.
+  gap_after : Double
   underline : String
   strike : Bool
   shadow : Bool

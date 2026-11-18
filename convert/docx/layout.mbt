@@ -246,6 +246,8 @@ fn docx_layout_paragraph(
       color: docx_run_color(item.props),
       rise,
       scale: item.props.scale,
+      spacing: 0.0,
+      gap_after: 0.0,
       underline: item.props.underline,
       strike: (item.props.toggles & 16) != 0 ||
         (item.props.toggles & 32) != 0,
@@ -332,6 +334,8 @@ fn docx_layout_paragraph(
                 color: 0x000000ffU,
                 rise: 0.0,
                 scale: 1.0,
+              spacing: 0.0,
+              gap_after: 0.0,
                 underline: "",
                 strike: false,
                 shadow: false,
@@ -404,6 +408,8 @@ fn docx_layout_paragraph(
               color: docx_run_color(item.props),
               rise: 0.0,
               scale: 1.0,
+              spacing: 0.0,
+              gap_after: 0.0,
               underline: "",
               strike: false,
               shadow: false,
@@ -536,6 +542,8 @@ fn docx_layout_paragraph(
             color: 0x000000ffU,
             rise: 0.0,
             scale: 1.0,
+              spacing: 0.0,
+              gap_after: 0.0,
             underline: "",
             strike: false,
             shadow: false,
@@ -566,6 +574,8 @@ fn docx_layout_paragraph(
             color: 0x000000ffU,
             rise: 0.0,
             scale: 1.0,
+              spacing: 0.0,
+              gap_after: 0.0,
             underline: "",
             strike: false,
             shadow: false,
@@ -594,6 +604,8 @@ fn docx_layout_paragraph(
           color: 0x000000ffU,
           rise: 0.0,
           scale: 1.0,
+              spacing: 0.0,
+              gap_after: 0.0,
           underline: "",
           strike: false,
           shadow: false,
@@ -624,6 +636,8 @@ fn docx_layout_paragraph(
           color: docx_run_color(item.props),
           rise: 0.0,
           scale: 1.0,
+              spacing: 0.0,
+              gap_after: 0.0,
           underline: "",
           strike: false,
           shadow: false,
@@ -726,8 +740,9 @@ fn docx_layout_paragraph(
       border_bottom: false,
     })
   }
-  if (align == "both" || align == "distribute") && lines.length() > 1 {
-    for index in 0..<(lines.length() - 1) {
+  if align == "both" || align == "distribute" {
+    for index in 0..<lines.length() {
+      if index == lines.length() - 1 && (align != "distribute" || !docx_justifiable_text(lines[index])) { continue }
       lines[index] = {
         ..lines[index],
         justify: true,
@@ -766,6 +781,9 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         last.link == item.link &&
         last.rise == item.rise &&
         last.scale == item.scale &&
+        last.spacing == item.spacing &&
+        last.emphasis == item.emphasis &&
+        last.gap_after == 0.0 &&
         last.shade == item.shade &&
         last.border_width == item.border_width &&
         last.border_color == item.border_color &&
@@ -778,6 +796,7 @@ fn docx_merge_line_items(items : Array[DocxLineItem]) -> Array[DocxLineItem] {
         ..last,
         text: last.text + item.text,
         advance: last.advance + item.advance,
+        gap_after: item.gap_after,
       }
     } else {
       merged.push(item)
@@ -1262,7 +1281,7 @@ fn docx_emit_para_line(
     }
   }
   let mut source_items = line.items
-  let ascii = docx_justify_ascii(line, available)
+  let ascii = docx_justify_text(line, available)
   if ascii is Some(adjusted) {
     source_items = adjusted
   } else if line.justify && !line.items.is_empty() {
@@ -1403,6 +1422,9 @@ fn docx_emit_para_line(
       }
     }
     object.font(index, Float::from_double(item.size))
+    if item.spacing != 0.0 {
+      object.text_style(0, 0, 0, Float::from_double(item.spacing))
+    }
     if item.shadow && item.kind != "justify-space" {
       object.fill_color(0x808080ffU)
       object.fill_text(
@@ -1421,6 +1443,7 @@ fn docx_emit_para_line(
         Float::from_double(advance),
       )
     }
+    if item.spacing != 0.0 { object.text_style(0, 0, 0, 0.0F) }
     if item.link != "" {
       let url = if item.link.has_prefix("#anchor:") {
         let name = item.link[8:].to_owned()
@@ -1504,21 +1527,23 @@ fn docx_emit_para_line(
     }
     if item.emphasis != "" {
       let mark_size = Double::max(1.0, item.size * 0.12)
-      let step = Double::max(item.size * 0.6, 3.0)
+      let mut chars = 0
+      for _ in text { chars += 1 }
+      let step = if item.spacing != 0.0 && chars > 0 { advance / chars.to_double() } else { Double::max(item.size * 0.6, 3.0) }
       let mark_y = if item.emphasis == "underDot" ||
         item.emphasis == "comma" {
         top + baseline + 2.0 - item.rise
       } else {
         top + 1.0 - item.rise
       }
-      let mut count = (advance / step).to_int()
+      let mut count = if item.spacing != 0.0 { chars } else { (advance / step).to_int() }
       if count > 1000 {
         count = 1000
       }
       object.fill_color(item.color)
       for index in 0..<count {
         object.fill_rect(
-          Float::from_double(draw_x + step * index.to_double()),
+          Float::from_double(draw_x + step * (index.to_double() + (if item.spacing != 0.0 { 0.5 } else { 0.0 }))),
           Float::from_double(mark_y),
           Float::from_double(mark_size),
           Float::from_double(mark_size),
