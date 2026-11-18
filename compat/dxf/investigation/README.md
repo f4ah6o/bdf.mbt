@@ -70,3 +70,7 @@ is mandatory. The 16-input, 16 MiB-input and 4096-pixel-page checks are not a
 memory/output safety guarantee: the file is read before its size check, complete
 objects and JSON/BDF copies are retained, and page.evaluate has no internal
 deadline. Do not expose the loopback server or use this as a production service.
+
+`DXF_AUDIT_LIGHT=1` is an optional diagnostic adapter for light-background tests.
+It sends both upstream `background=light` and candidate `light=true` options.
+With no flag, the previous default conversion path is unchanged.

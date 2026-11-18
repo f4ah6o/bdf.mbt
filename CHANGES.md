@@ -41,14 +41,12 @@
 
 ### Fixed
 
-
-
-
 - Markdown source-only line breaks between East Asian characters no longer add
   unwanted spaces, including across emphasis and links. Explicit whitespace,
   and hard-break nodes retain their existing handling. Inline code with trailing
   whitespace before a source newline now keeps a separating space; other
   code-span newline normalization gaps remain.
+
 - Metafile conversion corrects stock pen null/cosmetic flags and renders
   supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,
   without spurious outlines. Unsupported bitmap-less operations warn.
@@ -61,6 +59,12 @@
   existing behavior. PDF export now honors tracking for ordinary text, with
   reset/save-restore isolation; fixed-cell form layout is unchanged.
 
+- DXF TEXT resolves STYLE font families and cap-height-based size/anchors locally,
+  without changing shared font metrics. Model backgrounds and ACI palettes now
+  follow the fixed reference; POINT uses PDMODE/PDSIZE strokes, including isolated
+  point fitting. Unknown font names retain their explicit decoration flags.
+  Full MTEXT formatting, SHX outlines and general CAD fidelity remain separate.
+  See [DXF appearance](issues/done/20261118-dxf-appearance-parity.md).
 
 - DXF polyface meshes now draw edges from signed face indices instead of
   connecting face-record coordinates to the origin. Triangles, quads and hidden
@@ -68,13 +72,11 @@
   Ordinary polylines and separate DXF appearance gaps are unchanged.
   ([issue](issues/done/20261118-dxf-polyface-indexed-geometry.md))
 
-
 - ASCII DXF string tags now remove the CRLF line terminator without trimming
   meaningful spaces, and decode single-pass `\U+XXXX` / `\u+XXXX` Unicode escapes.
   Malformed escapes remain literal; isolated surrogate escapes become U+FFFD.
   Legacy multibyte interchange escapes and binary DXF decoding are unchanged.
   ([issue](issues/done/20261118-dxf-string-tag-decoding.md))
-
 
 - PPTX percentage paragraph spacing uses the first line for spacing before and
   the last line for spacing after, avoiding oversized gaps with mixed text sizes.
@@ -822,7 +824,6 @@
 
 ### Deprecated
 
-
 ### Removed
 
 - The `test:visual` aggregate no longer requires the dropped-format suites.
@@ -830,7 +831,6 @@
   run by hand.
 
 ### Security
-
 
 ### Migration
 
