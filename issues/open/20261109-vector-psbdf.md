@@ -91,7 +91,7 @@ restore 後の青 400 pixels は双方維持し GS は成功。これは候補�
 公開可能な自作 generator / 固定 source・font hash / 再現手順は
 [`compat/postscript`](../../compat/postscript/README.md)。
 入力の font bytes は固定上流の OFL notices とともにローカルで利用し、再配布物には加えない。
-原 issue は full fixture / raster flattening と Type3 fill の残件があるため open を維持する。
+初版時点では full fixture / raster flattening と Type3 fill が残件だった。Type3 fill は下記の後続実装で対応し、現在は full fixture / raster flattening の未達により open を維持する。
 
 ### 固定 runtime 検証
 
@@ -120,3 +120,7 @@ targets (9 commands). Tests: JS 7,292 / wasm-gc 7,204 / native 7,202, all PASS.
 the 300-glyph input uses two banks but one candidate font program. This counter
 semantic difference is not a pixel mismatch. Its 193,749-byte output succeeds
 at exactly that limit and fails one byte below it.
+
+## 2026-11-18 統合後の状態
+
+PR #113 / #115 は main に統合済み。opaque solid text の Type3 fill、拡大時の advance 精度、公開 output Limit の契約を含む。一般 compositing / raster flattening は未対応。group bounds と負画像寸法は固定 Go の挙動を保持しており、Canvas と異なる既知限界は package README に明記している。既知限界を解消済みとは扱わない。

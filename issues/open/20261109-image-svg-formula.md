@@ -1,9 +1,9 @@
 # image/svg と image/formula の移植
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-18
 Branch: feat/20261109-image-svg-formula
 
 ## 概要
@@ -12,7 +12,7 @@ Branch: feat/20261109-image-svg-formula
 
 ## 背景
 
-`convert/image/svg.mbt` は SVG のサイズとメタデータを読む。`image/svg` は SVG をラスタライズする層。`image/formula` は数式を描く層で、`convert/markdown` の数式は現在テキストに線形化している。
+`convert/image/svg.mbt` は SVG のサイズとメタデータを読む。固定上流の `image/svg` は SVG の値・要素木・stylesheet を読む層で、単独のラスタライザーではない。`image/formula` は数式を描く層で、`convert/markdown` の数式は現在テキストに線形化している。
 
 ## 問題
 
@@ -86,3 +86,7 @@ descendant selector、限定 cascade、inline style / presentation 属性、matc
 と警告を追加。既存 `parse_tree` の公開型は変更せず、描画や外部取得へ接続しない。
 属性 selector・疑似クラス・完全 CSS・継承・DTD 等は未対応。処理量上限による
 stylesheet 不適用を明記し、formula と画像出力も未達のため open のままとする。
+
+## 2026-11-18 現状と元条件の区別
+
+PR #111 / #112 / #114 の限定 reader は main に統合済み。値解析・UTF-8 要素木・embedded stylesheet の読み取りは存在するが、画像パーツ化と formula は未実装。原提案にあった上流 package の責務説明は上で訂正した。画像出力を要求する元の受け入れ条件を、reader 実装だけで満たしたとは扱わず open を維持する。
