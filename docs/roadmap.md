@@ -328,6 +328,9 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
 | Local | `20261115-moonbit-reserved-keywords` | — | done |
 | Local | `20261115-sheet-cell-copy-value-fidelity` | — | done |
+| Follow-up | `20261118-dxf-string-tag-decoding` | — | open |
+| Follow-up | `20261118-dxf-polyface-indexed-geometry` | — | open |
+| Follow-up | `20261118-dxf-appearance-parity` | — | open |
 | Follow-up | `20261118-pptx-pattern-fill` | — | open |
 
 | Follow-up | `20261112-docx-alternate-content` | — | done |
@@ -342,7 +345,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261112-selection-clipboard-api` | — | done |
 | Follow-up | `20261112-xlsx-fixture-size` | — | done |
 | Follow-up | `20261112-xlsx-font-metrics` | — | open |
-| Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | open |
+| Follow-up | `20261113-dxf-megasoft-parity-investigation` | — | done |
 | Follow-up | `20261113-bdf-cli-moonx` | — | done |
 | Follow-up | `20261113-p0-conversion-contract-v1-1` | — | done |
 | Follow-up | `20261113-shared-text-baseline` | — | open |
