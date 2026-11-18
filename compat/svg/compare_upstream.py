@@ -2,9 +2,10 @@
 """Compare the SVG value subset against exact upstream a5e4d7a6.
 
 Usage: python3 compat/svg/compare_upstream.py /path/to/shibukawa-bdf [js|wasm-gc|native]
-The upstream checkout must be clean at the pinned commit. Go compiles copies of
+The upstream HEAD must match the pinned commit. Go compiles Git-object copies of
 three upstream standard-library-only files and its declaration function in a
-fresh temporary directory. No network, external entities or fetches occur.
+fresh temporary directory, ignoring worktree edits and ambient Go overlays.
+Cached Go/MoonBit dependencies are required; --frozen disables MoonBit sync.
 """
 import json
 import math
@@ -13,28 +14,26 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from oracle_support import verify_pin, pinned_source, go_environment, require_same_keys
 
 root = Path(__file__).resolve().parents[2]
 upstream = Path(sys.argv[1]).resolve()
 target = sys.argv[2] if len(sys.argv) > 2 else 'js'
-sha = subprocess.check_output(['git', '-C', str(upstream), 'rev-parse', 'HEAD'], text=True).strip()
-assert sha == 'a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22', sha
-for name in ['value.go', 'color.go', 'colornames.go', 'css.go']:
-    assert not subprocess.check_output(['git', '-C', str(upstream), 'status', '--porcelain', '--', 'image/svg/'+name], text=True), name
+verify_pin(upstream)
 with tempfile.TemporaryDirectory(prefix='svg-oracle-') as tmp:
     directory = Path(tmp)
     (directory/'go.mod').write_text('module svg_oracle\n\ngo 1.26\n')
     for name in ['value.go', 'color.go', 'colornames.go']:
-        source = (upstream/'image/svg'/name).read_text()
+        source = pinned_source(upstream, 'image/svg/'+name)
         (directory/name).write_text(source.replace('package svg', 'package main', 1))
-    css = (upstream/'image/svg/css.go').read_text()
+    css = pinned_source(upstream, 'image/svg/css.go')
     decls = css[css.index('func parseDecls('):css.index('// Declared returns')]
     (directory/'css_decls.go').write_text('package main\nimport "strings"\n'+decls)
     (directory/'main.go').write_text((root/'compat/svg/upstream_oracle.go').read_text())
-    env = {**os.environ, 'GOTOOLCHAIN': 'local', 'GOPROXY': 'off'}
+    env = go_environment()
     expected = json.loads(subprocess.check_output(['go', 'run', '.'], cwd=directory, env=env, text=True))
-actual = json.loads(subprocess.check_output(['moon', 'run', 'compat/svg/probe', '--target', target], cwd=root, text=True))
-assert actual.keys() == expected.keys(), (actual.keys()-expected.keys(), expected.keys()-actual.keys())
+actual = json.loads(subprocess.check_output(['moon', 'run', 'compat/svg/probe', '--target', target, '--frozen'], cwd=root, text=True))
+require_same_keys(actual, expected)
 def equal(a, b):
     if isinstance(a, bool) or isinstance(b, bool): return a == b and type(a) == type(b)
     if isinstance(a, (int,float)) and isinstance(b, (int,float)): return math.isclose(a,b,rel_tol=1e-12,abs_tol=1e-12)

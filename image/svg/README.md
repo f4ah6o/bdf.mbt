@@ -46,8 +46,10 @@ input and output but are not a claim of full SVG or CSS conformance.
 
 `compat/svg/compare_upstream.py` compares the implemented subset with the
 actual fixed upstream Go functions using temporary copies of their source and
-no network. The checkout is validated at the exact commit; a different or
-modified upstream source is rejected. See that script for invocation.
+no network. The HEAD is checked explicitly even under Python optimization; source bytes
+come from that immutable Git commit, never the mutable worktree. Ambient Go
+workspace/overlay settings are disabled. Go and MoonBit dependencies must be
+cached beforehand; `--frozen` prevents MoonBit dependency synchronization. See that script for invocation.
 
 `compat/svg/compare_tree_upstream.py` compares tree names, attributes, child
 order, parent indices, first IDs, text and warning counts against the fixed Go
