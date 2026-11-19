@@ -217,7 +217,7 @@ fn write_table_header_separator(
 ///|
 // Drop unused cell marks before the positioned cells are merged. Empty runs
 // and authoritative empty values still count as cell content.
-fn page_table_content(
+fn populated_table_cells(
   content : @render.TextContent,
   image_containers : Map[Int32, Bool],
 ) -> @render.TextContent {
@@ -852,7 +852,7 @@ fn view_blocks(
           continue
         }
       }
-      let content = page_table_content(
+      let content = populated_table_cells(
         markdown_without_running(extracted, layer_index, drop),
         image_containers,
       )

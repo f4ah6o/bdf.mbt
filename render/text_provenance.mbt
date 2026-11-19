@@ -48,3 +48,22 @@ pub fn extract_text_with_media_origins(
   )
   (content, origins, image_containers)
 }
+
+///|
+/// Extract text and the semantic containers that own images, using a budget
+/// shared by the caller across related objects. No figure paths are collected.
+pub fn extract_text_with_image_containers(
+  object : @core.ObjectResources,
+  resolve : (String) -> @core.ObjectResources? raise,
+  budget : TextExtractionBudget,
+) -> (TextContent, Map[Int32, Bool]) raise {
+  let image_containers : Map[Int32, Bool] = Map([])
+  let (content, _) = extract_text_internal(
+    object,
+    resolve,
+    budget,
+    false,
+    image_containers=Some(image_containers),
+  )
+  (content, image_containers)
+}

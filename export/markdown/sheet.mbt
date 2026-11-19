@@ -123,13 +123,16 @@ fn markdown_sheet_blocks(
   let positions : Map[(Int32, Int32), Int32] = Map([])
   let complete_positions : Map[(Int32, Int32), Bool] = Map([])
   let other : Array[String] = []
+  let mut has_table = false
   let budget = @render.TextExtractionBudget::new()
   for tile in tiles {
     let resources = match resolve(tile.object) {
       Some(value) => value
       None => raise SheetTileReadError(tile.object)
     }
-    let content = @render.extract_text_with_budget(resources, resolve, budget)
+    let (content, image_containers) = @render.extract_text_with_image_containers(
+      resources, resolve, budget,
+    )
     let kept : Array[@render.TextRun] = []
     for run in content.runs {
       if run.x >= 0.0 && run.x < size && run.y >= 0.0 && run.y < size {
@@ -190,8 +193,13 @@ fn markdown_sheet_blocks(
         unscoped.push(run)
       }
     }
-    if !unscoped.is_empty() {
-      let outside = { ..clipped, runs: unscoped, }
+    if !unscoped.is_empty() || clipped.nodes.any(node => node.kind == "table") {
+      let outside = populated_table_cells(
+        { ..clipped, runs: unscoped, }, image_containers,
+      )
+      has_table = has_table || outside.nodes.any(node =>
+        node.kind == "cell" && node.row is Some(_) && node.col is Some(_) &&
+        node.parent >= 0 && outside.nodes[node.parent].kind == "table")
       for block in content_blocks(outside, options) {
         other.push(block)
       }
@@ -200,6 +208,7 @@ fn markdown_sheet_blocks(
   match markdown_sheet_grid(cells) {
     None if !cells.is_empty() =>
       raise MarkdownError("sheet table exceeds output limits")
+    None if has_table && !other.is_empty() => Some(other)
     None => None
     Some(table) => Some([table, ..other])
   }

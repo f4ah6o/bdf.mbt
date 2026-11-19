@@ -37,6 +37,8 @@ pub fn extract_text_with_budget(@core.ObjectResources, (String) -> @core.ObjectR
 
 pub fn extract_text_with_figure_origins(@core.ObjectResources, (String) -> @core.ObjectResources? raise, matrix? : (Double, Double, Double, Double, Double, Double)) -> (TextContent, Array[FigureOrigin]) raise
 
+pub fn extract_text_with_image_containers(@core.ObjectResources, (String) -> @core.ObjectResources? raise, TextExtractionBudget) -> (TextContent, Map[Int32, Bool]) raise
+
 pub fn extract_text_with_media_origins(@core.ObjectResources, (String) -> @core.ObjectResources? raise) -> (TextContent, Array[FigureOrigin], Map[Int32, Bool]) raise
 
 pub fn initial_channel() -> ChannelState

@@ -180,3 +180,104 @@ test "page table keeps cells with images when image output is disabled" {
     assert_true(result.warnings.is_empty())
   }
 }
+
+///|
+fn table_structure_fixture(view : String, first : String) -> Bytes raise {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  if view == "hybrid" {
+    body.mark(@core.MARK_CELL, "A9")
+    body.fill_text("Outer grid", 10, 12, 30)
+    body.mark(@core.MARK_END, "")
+  }
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  match first {
+    "empty figure" => {
+      body.mark(@core.MARK_FIGURE, "")
+      body.mark(@core.MARK_END, "")
+    }
+    "child text" => {
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Nested header", 10, 22, 25)
+    }
+    "empty run" => body.fill_text("", 10, 22, 0)
+    "complete" => body.cell_value("Complete header")
+    "image" => {
+      let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+      let image = body.add_image(hash)
+      body.image(image, 10, 22, 0, 0)
+    }
+    _ => ()
+  }
+  body.mark(@core.MARK_CELL, "A2 col")
+  body.fill_text("Actual", 10, 32, 25)
+  body.mark(@core.MARK_CELL, "B2 col")
+  body.fill_text("Second", 55, 32, 25)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.mark(@core.MARK_FIGURE, "")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_CELL, "A2 col")
+  body.fill_text("Second table", 10, 50, 30)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  if view == "page" {
+    return figure_alt_document(writer, [object])
+  }
+  writer.add_view(Json::object({
+    "id": Json::string("sheet"),
+    "kind": Json::string("sheet"),
+    "tile": Json::number(100),
+    "tiles": Json::object({ "0,0": Json::string(object), }),
+  }))
+  writer.write_single()
+}
+
+///|
+test "explicit tables have the same header rules on pages and sheets" {
+  for view in ["page", "sheet", "hybrid"] {
+    for first in ["empty mark", "empty figure", "child text", "empty run", "complete", "image"] {
+      let result = write_bytes(
+        table_structure_fixture(view, first),
+        { ..MarkdownOptions::new(), images: "none", },
+      )
+      let grid = if view == "hybrid" { "| |\n|---|\n| Outer grid |\n\n" } else { "" }
+      let first_table = match first {
+        "child text" => "| Nested header |  |\n|---|---|\n| Actual | Second |"
+        "empty run" | "image" => "|  |  |\n|---|---|\n| Actual | Second |"
+        "complete" => "| Complete header |  |\n|---|---|\n| Actual | Second |"
+        _ => "| Actual | Second |\n|---|---|"
+      }
+      assert_eq(
+        result.markdown,
+        grid + first_table + "\n\n| Second table |\n|---|\n",
+        msg=view + " / " + first,
+      )
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}
+
+///|
+test "sheet renders complete explicit TABLE values without a sheet grid or runs" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.mark(@core.MARK_CELL, "A2 col")
+  body.cell_value("Header")
+  body.mark(@core.MARK_CELL, "A3")
+  body.cell_value("")
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  writer.add_view(Json::object({
+    "id": Json::string("sheet"),
+    "kind": Json::string("sheet"),
+    "tile": Json::number(100),
+    "tiles": Json::object({ "0,0": Json::string(object), }),
+  }))
+  let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+  assert_eq(result.markdown, "| Header |\n|---|\n|  |\n")
+}
