@@ -35,6 +35,7 @@ test "scientific and fractional displays" {
       ("# ?/8", 1.375, "1 3/8"),
       ("# ?/?", 1.99, "2 "),
       ("?/8", 1.25, "10/8"),
+      ("00/8", 1.25, "10/8"),
       ("?/?", 0.1, "1/9"),
     ] {
     let parsed = xlsx_parse_number_format(code, xlsx_default_palette())
