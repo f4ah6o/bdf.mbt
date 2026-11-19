@@ -8,6 +8,16 @@
   an incorrect white rectangle. Ordinary page clears and Save/Restore behavior
   remain unchanged; this does not implement group compositing or soft masks.
 
+- PPTX first-line height and baseline account for resolved text-bullet ascent
+  and descent. Leading break-created empty lines retain the larger of bullet
+  and paragraph-end metrics. Image-bullet layout and bullet-style selection
+  remain unchanged.
+
+- PDF optional-content membership dictionaries support AnyOn, AllOn, AnyOff,
+  and AllOff for registered indirect groups in named marked content and
+  annotations. Unsupported members and non-null visibility expressions remain
+  visible; this does not add XObject visibility or full optional-content parity.
+
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
   Complete values and the first nonempty value retain their precedence.
@@ -42,6 +52,10 @@
 
 
 ### Added
+
+- Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
+  or MoonBit values. The raw entry point rejects duplicate property names.
+  ([issue](issues/open/20261109-sign.md))
 
 - Separate upstream, fresh-process and browser benchmark groups; add generated Office fixtures and native conversion; the macOS power harness fails closed until sample coverage and domains can be proven.
 
