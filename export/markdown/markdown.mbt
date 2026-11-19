@@ -459,10 +459,21 @@ fn render_node(
           continue
         }
         let runs = text_index.runs_for(child, include_empty=true)
+        let mut trailing_cr = false
         for index, run in runs {
+          // A CR and LF in adjacent runs still represent one break, even
+          // across a style or link boundary. A run separator breaks the pair.
+          let text = if trailing_cr && run.separator == 0 && run.text.has_prefix("\n") {
+            run.text[1:].to_owned()
+          } else {
+            run.text
+          }
+          if run.separator != 0 || run.text != "" {
+            trailing_cr = run.text.has_suffix("\r")
+          }
           // Captions are inline text. Normalize line breaks before rendering
           // spans so the original characters cannot start a Markdown block.
-          let text = markdown_code_text(run.text)
+          let text = markdown_code_text(text)
           let (_, _, mono) = markdown_font_style(run)
           let text = if !mono && (text.contains("!") || text.contains("&")) {
             markdown_cell_literal_entities(text)

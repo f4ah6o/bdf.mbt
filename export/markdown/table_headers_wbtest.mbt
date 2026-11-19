@@ -852,3 +852,52 @@ test "table captions keep line break and tab syntax literal" {
     )
   }
 }
+
+///|
+test "a CRLF split across caption runs is one literal space" {
+  for (first_text, second_text, first_code, second_code, link_mode, expected) in [
+    ("Left\r", "\nRight", true, true, 0, "`Left Right`"),
+    ("Left\r\nRight", "", true, true, 0, "`Left Right`"),
+    ("Left\r", "\nRight", true, true, 1, "[`Left Right`](<https://example.com/a)b>)"),
+    ("Left\r", "\nRight", false, false, 0, "Left Right"),
+    ("Left\r", "\nRight", true, false, 2, "[`Left`](<https://example.com/a)b>) Right"),
+    ("Left\r", "\nRight", false, true, 2, "[Left](<https://example.com/a)b>) `Right`"),
+    ("Left\r", "\nRight", false, true, 3, "Left [`Right`](<https://example.com/a)b>)"),
+    ("Left\r", "\n\nRight", true, true, 0, "`Left  Right`"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    let font = body.add_font({
+      hash: None,
+      family: "Courier New",
+      weight: 400,
+      style: 0,
+    })
+    body.mark(@core.MARK_TABLE, "")
+    body.font(if first_code { font } else { 0 }, 10)
+    body.fill_text(first_text, 20, 34, 26)
+    if link_mode == 1 {
+      body.link(19, 24, 120, 16, "https://example.com/a)b")
+    } else if link_mode == 2 {
+      body.link(19, 24, 25, 16, "https://example.com/a)b")
+    }
+    if second_text != "" {
+      body.mark(@core.MARK_WRAP, "")
+      body.font(if second_code { font } else { 0 }, 10)
+      body.fill_text(second_text, 46, 34, 30)
+      if link_mode == 3 {
+        body.link(45, 24, 40, 16, "https://example.com/a)b")
+      }
+    }
+    body.font(0, 10)
+    body.mark(@core.MARK_CELL, "A1 col")
+    body.fill_text("Cell value", 20, 70, 55)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(result.markdown, expected + "\n\n| Cell value |\n|---|\n")
+  }
+}
