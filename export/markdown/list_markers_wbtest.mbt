@@ -579,3 +579,37 @@ test "list items preserve a literal bang and adjacent same-label links" {
     )
   }
 }
+
+///|
+test "a singly quoted list keeps literal bangs and distinct link destinations" {
+  for (kind, marker, prefix) in [
+    ("ordered", "8.", "> 1. 8. "),
+    ("bullet", "☑", "> - ☑ "),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_PARAGRAPH, "quote")
+    body.fill_text("Introduction", 18, 24, 63)
+    body.mark(@core.MARK_LIST, kind + " quote")
+    body.mark(@core.MARK_LIST_ITEM, "")
+    body.fill_text(marker, 18, 65, 12)
+    body.mark(@core.MARK_LINE, "")
+    body.fill_text("!", 42, 65, 6)
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same", 53, 65, 27)
+    body.link(52, 55, 28, 18, "https://example.com/a)b%7Cc")
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same", 100, 65, 27)
+    body.link(99, 55, 29, 18, "https://example.com/b\\(c?q=&copy;")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 18, 124, 33)
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+    assert_eq(
+      result.markdown,
+      "> Introduction\n>\n" + prefix +
+      "&#33;[Same](<https://example.com/a)b%7Cc>)[Same](<https://example.com/b%5C(c?q=&amp;copy;>)\n\nAfter\n",
+    )
+  }
+}

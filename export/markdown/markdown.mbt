@@ -468,7 +468,8 @@ fn render_node(
       for child in text_index.children(index) {
         if content.nodes[child].kind == "item" {
           let runs = text_index.runs_for(child, include_empty=true)
-          let plain_item = !in_cell && node.parent == -1 && node.quote == 0 &&
+          let inline_scope = node.quote == 0 || (node.quote == 1 && !node.code)
+          let plain_item = !in_cell && node.parent == -1 && inline_scope &&
             text_index.children(child).all(part =>
               plain_list_paragraph(content.nodes[part]),
             )
