@@ -1376,6 +1376,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   shape_texts : Array[Array[@sheet.GridShapeTextLine]],
   chart_models : Map[Int32, @drawingml.ChartModel],
   picture_placements : Map[Int32, @sheet.GridPicturePlacement],
+  image_reference_only_pictures : Array[Int32],
   chart_options : @drawingml.ChartRenderOptions,
 ) -> (
   Array[@sheet.GridLink],
@@ -1722,6 +1723,9 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
                 }
                 for index, box in extended.picture_placements {
                   picture_placements[offset + index] = box
+                }
+                for index in extended.image_reference_only_pictures {
+                  image_reference_only_pictures.push(offset + index)
                 }
                 for picture in extended.pictures {
                   pictures.push(picture)
@@ -2497,6 +2501,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_texts : Array[Array[@sheet.GridShapeTextLine]] = []
   let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
   let picture_placements : Map[Int32, @sheet.GridPicturePlacement] = Map([])
+  let image_reference_only_pictures : Array[Int32] = []
   let chart_options = xlsx_shared_chart_options(
     xlsx_shared_chart_theme(theme_colors),
     "",
@@ -2530,6 +2535,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     shape_texts,
     chart_models,
     picture_placements,
+    image_reference_only_pictures,
     chart_options,
   )
   let shape_objects : Map[Int32, Bytes] = Map([])
@@ -4033,6 +4039,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       pictures~,
       hidden_pictures~,
       picture_placements~,
+      image_reference_only_pictures~,
       shape_fills~,
       shape_strokes~,
       shape_no_fills~,
