@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown keeps carriage returns inside related table preview cells.
+  CSV attachments preserve the original values.
+
 - BDF-to-Markdown keeps nonbreaking spaces between words when prose crosses
   an emphasis or link boundary.
 
