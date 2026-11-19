@@ -451,6 +451,7 @@ fn render_node(
         text_index.runs_for(index, include_empty=true),
         options,
         protect_links=ordinary_prose || quoted_prose,
+        preserve_nonbreaking_space=ordinary_prose || quoted_prose,
       )
       if text != "" {
         blocks.push(markdown_escape_start(text, tab_markers=ordinary_prose))
@@ -941,6 +942,7 @@ fn guess_blocks(
       options,
       heading=level is Some(_),
       protect_links~,
+      preserve_nonbreaking_space=protect_links && level is None,
     )
     let paragraph_break = paragraph_open && line_y - last_y > last_height * 1.8
     if prose_preserved is Some(check) && check.val {

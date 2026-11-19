@@ -39,12 +39,28 @@ fn markdown_font_style(run : @render.TextRun) -> (Bool, Bool, Bool) {
 
 ///|
 // Unicode White_Space, as used by Go strings.TrimSpace.
+let markdown_prose_whitespace : String =
+  "\u{0009}\u{000A}\u{000B}\u{000C}\u{000D}\u{0020}\u{0085}\u{00A0}\u{1680}" +
+  "\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}" +
+  "\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}"
+
+///|
 fn markdown_trim_prose(text : String) -> StringView {
-  text.trim(
-    chars="\u{0009}\u{000A}\u{000B}\u{000C}\u{000D}\u{0020}\u{0085}\u{00A0}\u{1680}" +
-      "\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}" +
-      "\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}",
-  )
+  text.trim(chars=markdown_prose_whitespace)
+}
+
+///|
+fn markdown_span_space(text : StringView, legacy : StringView) -> StringView {
+  if !text.contains("\u{00A0}") && !text.contains("\u{202F}") {
+    return legacy
+  }
+  let space = StringBuilder()
+  for ch in text {
+    if ch == ' ' || ch == '\u{00A0}' || ch == '\u{202F}' {
+      space.write_char(ch)
+    }
+  }
+  space.to_string()[:]
 }
 
 ///|
@@ -83,6 +99,7 @@ priv struct MarkdownInlineWriter {
   output : StringBuilder
   protect_links : Bool
   destinations_already_escaped : Bool
+  preserve_nonbreaking_space : Bool
   mut pending_bang : Bool
 }
 
@@ -145,9 +162,25 @@ fn markdown_flush_span(
     output.append(raw[:])
     return false
   }
-  output.append(raw[:leading])
+  let (prefix, suffix) = if emphasis && output.preserve_nonbreaking_space &&
+    (raw.contains("\u{00A0}") || raw.contains("\u{202F}")) {
+    // Move no-break spaces outside Markdown syntax. A whitespace-only
+    // segment has one boundary and must emit its text only once.
+    let start = raw.length() - raw.trim_start(chars=markdown_prose_whitespace).length()
+    let end = raw.trim_end(chars=markdown_prose_whitespace).length()
+    let prefix = markdown_span_space(raw[:start], raw[:leading])
+    let suffix = if core.is_empty() {
+      ""[:]
+    } else {
+      markdown_span_space(raw[end:], raw[raw.length() - trailing:])
+    }
+    (prefix, suffix)
+  } else {
+    (raw[:leading], raw[raw.length() - trailing:])
+  }
+  output.append(prefix)
   // An empty style boundary can leave a preceding code delimiter adjacent.
-  let code = mono && (url != "" || leading > 0 || !follows_code)
+  let code = mono && (url != "" || !prefix.is_empty() || !follows_code)
   if core != "" {
     let styled = if code {
       markdown_code_span(markdown_code_text(core.to_owned()))
@@ -170,11 +203,11 @@ fn markdown_flush_span(
       output.append(link[:], link=true)
     }
   }
-  output.append(raw[raw.length() - trailing:])
+  output.append(suffix)
   if core == "" {
-    follows_code && leading == 0 && trailing == 0
+    follows_code && prefix.is_empty() && suffix.is_empty()
   } else {
-    code && url == "" && trailing == 0
+    code && url == "" && suffix.is_empty()
   }
 }
 
@@ -259,11 +292,13 @@ fn markdown_inline(
   trim_output~ : Bool = true,
   escape_table_destination~ : Bool = false,
   protect_links~ : Bool = false,
+  preserve_nonbreaking_space~ : Bool = false,
 ) -> String {
   let output : MarkdownInlineWriter = {
     output: StringBuilder(),
     protect_links,
     destinations_already_escaped: escape_table_destination,
+    preserve_nonbreaking_space,
     pending_bang: false,
   }
   let segment = StringBuilder()

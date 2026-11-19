@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown keeps nonbreaking spaces between words when prose crosses
+  an emphasis or link boundary.
+
 - BDF-to-Markdown preserves link destinations and literal exclamation marks
   in paragraphs inside a single block quote.
 
