@@ -29,6 +29,17 @@ test "scientific and fractional displays" {
     }
   }
   assert_eq(output.to_string(), "1 1/2")
+  for
+    (code, value, expected) in [
+      ("# ?/8", 1.375, "1 3/8"),
+      ("# ?/?", 1.99, "2 "),
+      ("?/8", 1.25, "10/8"),
+    ] {
+    let parsed = xlsx_parse_number_format(code, xlsx_default_palette())
+    let formatted = xlsx_format_number(parsed, value, false)
+    assert_eq(formatted.text(), expected)
+    assert_eq(formatted.general, false)
+  }
   // Accepted by upstream a5e4d7a6; this does not assert Excel format validity.
   for
     (code, expected) in [
