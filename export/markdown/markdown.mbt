@@ -270,7 +270,7 @@ fn render_node(
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index), options, heading=true)
       if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
@@ -555,9 +555,10 @@ fn guess_blocks(
     for index in line_start..<line_end {
       line_runs.push(runs[index])
     }
-    let text = markdown_inline(content, line_runs, options)
+    let level = heading_level_for(line_size, dominant)
+    let text = markdown_inline(content, line_runs, options, heading=level is Some(_))
     if text != "" {
-      match heading_level_for(line_size, dominant) {
+      match level {
         Some(level) => {
           if paragraph_open {
             blocks.push(markdown_escape_start(paragraph.to_string()))

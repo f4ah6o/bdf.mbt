@@ -26,12 +26,37 @@ fn markdown_run_link(
 }
 
 ///|
-fn markdown_flush_link(
+fn markdown_font_emphasis(run : @render.TextRun) -> (Bool, Bool) {
+  guard run.font is Some(font) else { return (false, false) }
+  let bold = font.weight >= 600
+  let italic = font.style != 0
+  if bold || italic {
+    // Upstream gives monospaced runs code styling instead of emphasis.
+    let family = font.family.to_lower()
+    for
+      name in [
+        "monospace", "courier", "mono", "consolas", "menlo", "source code", "fira code",
+        "cascadia",
+      ] {
+      if family.contains(name) {
+        return (false, false)
+      }
+    }
+  }
+  (bold, italic)
+}
+
+///|
+fn markdown_flush_span(
   output : StringBuilder,
   raw : String,
-  url : String,
+  style : (String, Bool, Bool),
+  heading : Bool,
 ) -> Unit {
-  if url == "" {
+  let (url, bold, italic) = style
+  let markers = (if bold && !heading { "**" } else { "" }) +
+    (if italic { "*" } else { "" })
+  if url == "" && markers == "" {
     output.write_string(markdown_escape(raw))
     return
   }
@@ -43,7 +68,12 @@ fn markdown_flush_link(
   let leading = raw.length() - raw.trim_start().length()
   let trailing = raw.length() - raw.trim_end().length()
   output.write_string(raw[:leading].to_owned())
-  output.write_string("[" + markdown_escape(core) + "](" + url + ")")
+  let styled = markers + markdown_escape(core) + markers
+  if url == "" {
+    output.write_string(styled)
+  } else {
+    output.write_string("[" + styled + "](" + url + ")")
+  }
   if trailing > 0 {
     output.write_string(raw[raw.length() - trailing:].to_owned())
   }
@@ -55,12 +85,19 @@ fn markdown_inline(
   runs : Array[@render.TextRun],
   options : MarkdownOptions,
   preserve_newlines~ : Bool = false,
+  emphasis~ : Bool = true,
+  heading~ : Bool = false,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
-  let mut current = ""
+  let mut current = ("", false, false)
   for index, run in runs {
-    let url = markdown_run_link(content, run, options)
+    let (bold, italic) = if emphasis {
+      markdown_font_emphasis(run)
+    } else {
+      (false, false)
+    }
+    let style = (markdown_run_link(content, run, options), bold, italic)
     let separator = if index == 0 || run.separator == 0 {
       ""
     } else if preserve_newlines && run.separator == 2 {
@@ -68,14 +105,14 @@ fn markdown_inline(
     } else {
       " "
     }
-    if index > 0 && current != url {
-      markdown_flush_link(output, segment.to_string(), current)
+    if index > 0 && current != style {
+      markdown_flush_span(output, segment.to_string(), current, heading)
       segment.reset()
       output.write_string(separator)
     } else {
       segment.write_string(separator)
     }
-    current = url
+    current = style
     segment.write_string(
       if preserve_newlines {
         run.text
@@ -84,6 +121,6 @@ fn markdown_inline(
       },
     )
   }
-  markdown_flush_link(output, segment.to_string(), current)
+  markdown_flush_span(output, segment.to_string(), current, heading)
   output.to_string().trim().to_string()
 }
