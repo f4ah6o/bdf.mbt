@@ -135,9 +135,26 @@ pub fn Value::table_text(value : Value) -> String {
 }
 
 ///|
+/// Text presentation for bounded Parquet table exports.
+pub(all) enum TablePresentation {
+  Standard
+  MarkdownUtc
+}
+
+///|
 /// Decode a related table and write UTF-8 CSV with one header row.
 /// The caller supplies the remaining attachment byte budget.
 pub fn decode_csv(
+  data : Bytes,
+  max_bytes~ : Int32,
+) -> (Bytes, Array[String]) raise {
+  TablePresentation::Standard.decode_csv(data, max_bytes~)
+}
+
+///|
+/// Decode a related table as CSV using the selected timestamp presentation.
+pub fn TablePresentation::decode_csv(
+  self : TablePresentation,
   data : Bytes,
   max_bytes~ : Int32,
 ) -> (Bytes, Array[String]) raise {
@@ -147,7 +164,7 @@ pub fn decode_csv(
   if data.length() > 67108864 {
     raise InvalidTable("Parquet input exceeds 64 MiB")
   }
-  let (table, warnings) = parquet_decode(data, csv=true)
+  let (table, warnings) = parquet_decode(data, csv=true, presentation=self)
   let out = @buffer.new()
   for index, column in table.columns {
     if index > 0 {
@@ -179,8 +196,18 @@ pub fn decode_table_prefix(
   data : Bytes,
   rows : Int32,
 ) -> (Table, Array[String]) raise {
+  TablePresentation::Standard.decode_table_prefix(data, rows)
+}
+
+///|
+/// Read a bounded preview using the same presentation as decode_csv.
+pub fn TablePresentation::decode_table_prefix(
+  self : TablePresentation,
+  data : Bytes,
+  rows : Int32,
+) -> (Table, Array[String]) raise {
   if data.length() > 67108864 {
     raise InvalidTable("Parquet input exceeds 64 MiB")
   }
-  parquet_decode(data, prefix_rows=Some(Int32::max(0, rows)))
+  parquet_decode(data, prefix_rows=Some(Int32::max(0, rows)), presentation=self)
 }
