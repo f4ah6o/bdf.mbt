@@ -231,6 +231,7 @@ pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
 fn chart_cached_numbers(
   node : ChartNode?,
   scatter_x~ : Bool = false,
+  area_gradient_y~ : Bool = false,
 ) -> (Array[Double], String, Bool) raise {
   let cache = match chart_child(node, "numRef") {
     Some(ref) => ref.child("numCache")
@@ -247,11 +248,8 @@ fn chart_cached_numbers(
       ) catch {
         _ => 0.0 / 0.0
       }
-      if out[i].is_inf() {
-        raise DrawingmlInvalid("chart numeric value bound")
-      }
-      if out[i].abs() > 1000000000000.0 {
-        if scatter_x {
+      if out[i].is_inf() || out[i].abs() > 1000000000000.0 {
+        if area_gradient_y || (scatter_x && !out[i].is_inf()) {
           outside_shared_range = true
         } else {
           raise DrawingmlInvalid("chart numeric value bound")
@@ -318,6 +316,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let mut nodes = 0
   let mut text_bytes = 0
   let mut has_gradient = false
+  let mut has_area_gradient = false
   let mut has_bar_group_fill = false
   while !pending.is_empty() {
     let (node, depth, title_path, fill_path) = pending.pop().unwrap()
@@ -340,11 +339,14 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     if node.name == "gradFill" {
       let gradient = match fill_path {
         "gradient" => chart_gradient(node)
-        "backgroundGradient" => chart_background_gradient(node)
+        "backgroundGradient" | "areaGradient" => chart_srgb_gradient(node)
         _ => None
       }
       guard gradient is Some(_) else { return None }
       has_gradient = true
+      if fill_path == "areaGradient" {
+        has_area_gradient = true
+      }
     }
     if fill_path == "backgroundStyle" &&
       node.child("gradFill") is Some(_) &&
@@ -358,10 +360,11 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
         return None
       }
     }
-    if fill_path == "barSeries" {
+    if fill_path == "barSeries" || fill_path == "areaSeries" {
       let styles = node.children_named("spPr")
+      let scoped_child = if fill_path == "barSeries" { "effectDag" } else { "gradFill" }
       if styles.length() > 1 &&
-        styles.any(style => style.child("effectDag") is Some(_)) {
+        styles.any(style => style.child(scoped_child) is Some(_)) {
         return None
       }
     }
@@ -377,7 +380,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       node.child("grpFill") is Some(_) {
       has_bar_group_fill = true
     }
-    if fill_path is ("barSeriesStyle" | "barStyle") &&
+    if fill_path is ("barSeriesStyle" | "barStyle" | "areaSeriesStyle") &&
       node.child("gradFill") is Some(_) {
       let choices = node.children.filter(child => {
         ["gradFill", "solidFill", "noFill", "grpFill"].contains(child.name)
@@ -402,11 +405,25 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   }
   guard root.child("chart") is Some(chart) else { return None }
   guard chart.child("plotArea") is Some(plot_area) else { return None }
+  if has_area_gradient {
+    // A gradient area can enter the shared route only as a single 2D plot.
+    // Reject other structures before interpreting their series values.
+    guard root.children_named("chart").length() == 1 &&
+      chart.children_named("plotArea").length() == 1 &&
+      plot_area.children.filter(node => node.name.has_suffix("Chart")) is [plot] &&
+      plot.name == "areaChart" &&
+      !plot.children_named("ser").any(series =>
+        chart_path(Some(series), ["spPr", "grpFill"]) is Some(_),
+      ) else {
+      return None
+    }
+  }
   let plots : Array[ChartPlot] = []
   let warnings : Array[String] = []
   let mut nseries = 0
   let mut total_points = 0
   let mut scatter_x_requires_legacy = false
+  let mut area_y_requires_legacy = false
   for node in plot_area.children {
     if !node.name.has_suffix("Chart") {
       continue
@@ -450,8 +467,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let scatter = kind == "scatter"
       let x_node = sn.child("xVal")
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
-      let (vals, format) = chart_numbers(
+      let (vals, format, area_y_out_of_range) = chart_cached_numbers(
         sn.child(if scatter { "yVal" } else { "val" }),
+        area_gradient_y=has_area_gradient,
       )
       let (x_values, _, outside_shared_range) = if scatter {
         chart_cached_numbers(x_node, scatter_x=true)
@@ -460,6 +478,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       }
       scatter_x_requires_legacy = scatter_x_requires_legacy ||
         outside_shared_range
+      area_y_requires_legacy = area_y_requires_legacy || area_y_out_of_range
       let point_count = cats.length() + vals.length() + x_values.length()
       if point_count > 1048576 - total_points {
         raise DrawingmlInvalid("chart aggregate points limit")
@@ -518,7 +537,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   // renderer once all series have passed validation.
   // Bound the number of paint resources and their stops. Solid charts keep
   // their previous budget, and the series are validated before any fallback.
-  if scatter_x_requires_legacy ||
+  // Area gradients previously used the format-specific paths for these
+  // values. Keep their numeric bounds and choose fallback after validation.
+  if scatter_x_requires_legacy || area_y_requires_legacy ||
     (has_gradient && (has_bar_group_fill || total_points > 4096)) {
     return None
   }
@@ -878,6 +899,15 @@ pub fn chart_needs_legacy(
 fn ChartModel::has_bar_shadow_dag(self : ChartModel) -> Bool {
   self.plots.any(plot => {
     plot.series.any(series => chart_child(series.sp_pr, "effectDag") is Some(_))
+  })
+}
+
+///|
+fn ChartModel::has_area_series_gradient(self : ChartModel) -> Bool {
+  self.plots.length() == 1 &&
+  self.plots[0].node.name == "areaChart" &&
+  self.plots[0].series.any(series => {
+    chart_child(series.sp_pr, "gradFill") is Some(_)
   })
 }
 

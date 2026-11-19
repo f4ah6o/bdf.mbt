@@ -592,8 +592,9 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
   }
   assert_true(parse_chart(chart("barChart", gradient, "1")) is Some(_))
   assert_true(parse_chart(chart("bar3DChart", gradient, "1")) is Some(_))
-  assert_true(parse_chart(chart("areaChart", gradient, "1")) is None)
+  assert_true(parse_chart(chart("lineChart", gradient, "1")) is None)
   assert_true(parse_chart(chart("barChart", gradient, "4097")) is None)
+  assert_true(parse_chart(chart("areaChart", gradient, "4097")) is None)
   let office = {
     ..node("gradFill", [stops, angle, node("tileRect", [])]),
     attrs: Map([("rotWithShape", "0")]),
@@ -998,4 +999,150 @@ test "rotated chart titles must fit the chart and remain clear of its plot and l
   assert_false(chart_fits(inner_plot("0.83", false), 432, options, height=288))
   assert_true(chart_fits(inner_plot("0.86", false), 432, options, height=288))
   assert_true(chart_fits(inner_plot("0.83", true), 432, options, height=288))
+}
+
+///|
+test "area series gradients render bounded paint and retain empty plot fallback" {
+  fn node(name : String, children : Array[ChartNode]) -> ChartNode {
+    cr_test_node(name, "", children)
+  }
+  fn stop(pos : String, color : ChartNode) -> ChartNode {
+    { ..node("gs", [color]), attrs: Map([("pos", pos)]), }
+  }
+  fn chart(kind : String, style : ChartNode, value : String) -> ChartNode {
+    let point = {
+      ..node("pt", [{ ..node("v", []), text: value, }]),
+      attrs: Map([("idx", "0")]),
+    }
+    let cache = node("numLit", [
+      cr_test_node("ptCount", "2", []),
+      point,
+      { ..point, attrs: Map([("idx", "1")]), },
+    ])
+    let series = node("ser", [style, node("val", [cache])])
+    node("chartSpace", [
+      node("chart", [
+        cr_test_node("autoTitleDeleted", "1", []),
+        node("plotArea", [node(kind, [series])]),
+      ]),
+    ])
+  }
+  let rgb = cr_test_node("srgbClr", "4472C4", [])
+  let red = cr_test_node("srgbClr", "ED7D31", [])
+  let stops = node("gsLst", [stop("0", rgb), stop("100000", red)])
+  let gradient = node("gradFill", [stops, node("lin", [])])
+  let model = parse_chart(chart("areaChart", node("spPr", [gradient]), "2")).unwrap()
+  assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
+  assert_false(chart_fits(model, 432, cr_test_options([]), height=10))
+  let object = @core.ObjectBuilder::new()
+  render_chart(model, object, 0, 0, 432, 288, cr_test_options([]))
+  let paints = @core.decode_object_resources(object.encode()).paints
+  assert_eq(paints.length(), 1)
+  let plot = model.plots[0]
+  let series = plot.series[0]
+  let layout = node("layout", [
+    node("manualLayout", [
+      cr_test_node("layoutTarget", "inner", []),
+      cr_test_node("x", "0.5", []),
+      cr_test_node("y", "0.19", []),
+      cr_test_node("w", "0.00000003", []),
+      cr_test_node("h", "0.65", []),
+    ]),
+  ])
+  let collapsed = {
+    ..model,
+    plots: [
+      {
+        ..plot,
+        series: [
+          { ..series, vals: [2.0, 0.0, 0.0], },
+          { ..series, vals: [0.0, 0.0, 0.0], sp_pr: None, },
+        ],
+      },
+    ],
+    plot_area: node("plotArea", [layout]),
+  }
+  assert_false(chart_fits(collapsed, 432, cr_test_options([]), height=288))
+  for raw in ["Inf", "-Inf", "1000000000001", "-1000000000001"] {
+    assert_true(
+      parse_chart(chart("areaChart", node("spPr", [gradient]), raw)) is None,
+    )
+    let ordinary = Ok(parse_chart(chart("areaChart", node("spPr", []), raw))) catch {
+      error => Err(error)
+    }
+    assert_true(ordinary is Err(DrawingmlInvalid("chart numeric value bound")))
+  }
+  for grouping in ["standard", "stacked", "percentStacked"] {
+    let other = { ..series, vals: [2.0, 0.0, -3.0], sp_pr: None, }
+    let negative = { ..series, vals: [-2.0, 0.0, 3.0], }
+    let zero = { ..series, vals: [0.0, 0.0, 0.0], }
+    let model = {
+      ..model,
+      plots: [{ ..plot, grouping, series: [negative, other], }],
+    }
+    assert_eq(
+      chart_fits(model, 432, cr_test_options([]), height=288),
+      grouping != "percentStacked",
+    )
+    let positive = {
+      ..model,
+      plots: [
+        {
+          ..plot,
+          grouping,
+          series: [
+            { ..series, vals: [2.0, 0.0, 3.0], },
+            { ..other, vals: [3.0, 0.0, 1.0], },
+          ],
+        },
+      ],
+    }
+    assert_true(chart_fits(positive, 432, cr_test_options([]), height=288))
+    let flat = {
+      ..model,
+      plots: [{ ..plot, grouping, series: [zero, other], }],
+    }
+    assert_false(chart_fits(flat, 432, cr_test_options([]), height=288))
+  }
+  for kind in ["lineChart", "area3DChart"] {
+    assert_true(parse_chart(chart(kind, node("spPr", [gradient]), "2")) is None)
+  }
+  let area_root = chart("areaChart", node("spPr", [gradient]), "2")
+  let area_chart = area_root.child("chart").unwrap()
+  let area = area_chart.child("plotArea").unwrap().children[0]
+  for
+    kind in [
+      "lineChart", "barChart", "areaChart", "area3DChart", "pieChart", "unknownChart",
+    ] {
+    for raw in ["Inf", "1000000000001"] {
+      let other = chart(kind, node("spPr", []), raw)
+        .child("chart")
+        .unwrap()
+        .child("plotArea")
+        .unwrap().children[0]
+      for plots in [[area, other], [other, area]] {
+        let root = node("chartSpace", [node("chart", [node("plotArea", plots)])])
+        assert_true(parse_chart(root) is None)
+      }
+    }
+  }
+  let themed = node("gradFill", [
+    node("gsLst", [stop("0", cr_test_node("schemeClr", "accent1", []))]),
+    node("lin", []),
+  ])
+  assert_true(
+    parse_chart(chart("areaChart", node("spPr", [themed]), "2")) is None,
+  )
+  assert_true(
+    parse_chart(
+      chart("areaChart", node("spPr", [gradient, node("pattFill", [])]), "2"),
+    )
+    is None,
+  )
+  assert_true(
+    parse_chart(
+      chart("areaChart", node("spPr", [gradient, node("blipFill", [])]), "2"),
+    )
+    is None,
+  )
 }

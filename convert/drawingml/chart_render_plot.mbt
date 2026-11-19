@@ -149,13 +149,32 @@ fn ChartRenderer::bars(
 }
 
 ///|
+fn chart_area_has_visible_span(
+  pts : Array[(Double, Double, Double)],
+  base : Double,
+) -> Bool {
+  let baseline = Float::from_double(base)
+  for i in 1..<pts.length() {
+    let (left_x, left_y, _) = pts[i - 1]
+    let (right_x, right_y, _) = pts[i]
+    // Test width and height on the same interval at BDF path precision.
+    if Float::from_double(left_x) != Float::from_double(right_x) &&
+      (Float::from_double(left_y) != baseline || Float::from_double(right_y) != baseline) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 fn ChartRenderer::lines(
   self : ChartRenderer,
   p : ChartPlot,
   center : (Int32) -> Double,
   vpos : (Double) -> Double,
   axis : CrAxis,
-) -> Unit raise {
+  paint~ : Bool = true,
+) -> Bool raise {
   let mut n = 0
   for se in p.series {
     n = n.max(se.vals.length())
@@ -172,7 +191,7 @@ fn ChartRenderer::lines(
   let stacked = p.grouping == "stacked" || p.grouping == "percentStacked"
   let base = vpos(axis.lo.max(0.0.min(axis.hi)))
   let mut previous_top : Array[(Double, Double, Double)] = []
-  for se in p.series {
+  for series_index, se in p.series {
     let pts : Array[(Double, Double, Double)] = []
     for i, value in se.vals {
       if value.is_nan() || value.is_inf() {
@@ -187,6 +206,34 @@ fn ChartRenderer::lines(
         v = acc[i]
       }
       pts.push((center(i), vpos(v), v))
+    }
+    let gradient = if p.kind == "area" {
+      chart_child(se.sp_pr, "gradFill").bind(chart_srgb_gradient)
+    } else {
+      None
+    }
+    if !paint {
+      if !(base >= 0 && base <= self.h) ||
+        !pts.all(point => {
+          point.0 >= 0 && point.0 <= self.w && point.1 >= 0 && point.1 <= self.h
+        }) {
+        return false
+      }
+      if series_index == 0 {
+        // Worksheet SVG draws the first area series. Check that its fill
+        // survives layout and the coordinate conversion used by the path.
+        let visible = match gradient {
+          // The fixed Go paint uses a 1pt box. A transparent stop can
+          // cover the whole area outside that box through gradient padding.
+          Some(gradient) => gradient.stops.all(stop => (stop.color & 255) != 0)
+          None =>
+            self.series_fill(p, se, -1) is Some(color) && (color & 255U) != 0
+        }
+        if !visible || !chart_area_has_visible_span(pts, base) {
+          return false
+        }
+      }
+      continue
     }
     if pts.length() == 0 {
       continue
@@ -207,7 +254,10 @@ fn ChartRenderer::lines(
       }
       path.close()
       self.obj.save()
-      if self.series_fill(p, se, -1) is Some(color) {
+      if gradient is Some(gradient) {
+        self.set_gradient_fill(gradient, 1.0, 1.0)
+        self.obj.fill_path(path.add(self.obj), 0)
+      } else if self.series_fill(p, se, -1) is Some(color) {
         self.obj.fill_color(color)
         self.obj.fill_path(path.add(self.obj), 0)
       }
@@ -239,6 +289,7 @@ fn ChartRenderer::lines(
       self.data_label(p, se, i, q.2, q.0, q.1 - 4, q.0 + 4, q.1)
     }
   }
+  !paint && !p.series.is_empty()
 }
 
 ///|
