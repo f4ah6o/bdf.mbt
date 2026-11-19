@@ -9,18 +9,24 @@ fn figure_path_key(path : Array[Int32]) -> String {
 }
 
 ///|
-// Only exact, unique origins of standalone root figures may move an image.
-// No coordinates, text-run ordinals, hashes, or figure-array offsets are identities.
-fn ordered_figure_blocks(
+priv struct RelatedFigureOrder {
+  image_nodes : Array[Int32]
+  visible : Array[Bool]
+  occupied : Array[Bool]
+  associated : Array[Bool]
+}
+
+///|
+// Only exact, unique figure-command origins may move an image. Coordinates,
+// text-run ordinals, hashes and figure-array offsets are not identities.
+fn figure_image_nodes(
   content : @render.TextContent,
   origins : Array[@render.FigureOrigin],
   images : Array[ImagePlacement],
-  markdown : Array[String],
-  options : MarkdownOptions,
-  related~ : RelatedCsv? = None,
-) -> Array[String] {
-  let roots : Map[String, Int32] = {}
-  let ambiguous : Map[String, Bool] = {}
+  nested : Bool,
+) -> Array[Int32] {
+  let roots : Map[String, Int32] = Map([])
+  let ambiguous : Map[String, Bool] = Map([])
   for origin in origins {
     let key = figure_path_key(origin.path)
     if roots.contains(key) {
@@ -28,47 +34,112 @@ fn ordered_figure_blocks(
     }
     roots[key] = origin.node
   }
-  let grouped : Map[Int32, Array[String]] = Map([])
-  let moved : Map[Int32, Bool] = Map([])
-  let image_roots : Array[(Int32, Int32)] = []
-  let matched_images : Map[Int32, Bool] = Map([])
-  for index, image in images {
+  images.map(image => {
     if image.origin is Some(path) {
       let key = figure_path_key(path)
       if !ambiguous.contains(key) &&
-        roots.get(key) is Some(node_index) &&
-        content.nodes.get(node_index) is Some(node) &&
+        roots.get(key) is Some(index) &&
+        content.nodes.get(index) is Some(node) &&
         node.kind == "figure" &&
-        node.parent == -1 {
-        image_roots.push((node_index, index))
-        matched_images[node_index] = true
+        (nested || node.parent == -1) {
+        return index
+      }
+    }
+    -1
+  })
+}
+
+///|
+fn related_figure_order(
+  content : @render.TextContent,
+  origins : Array[@render.FigureOrigin],
+  images : Array[ImagePlacement],
+  related : RelatedCsv,
+) -> RelatedFigureOrder? {
+  if !content.nodes.any(node => {
+      node.kind == "figure" &&
+      node.data is Some(id) &&
+      related.tables.contains(id)
+    }) {
+    return None
+  }
+  let scopes = Array::make(content.nodes.length(), false)
+  let visible = Array::make(content.nodes.length(), false)
+  let show_children = Array::make(content.nodes.length(), false)
+  for index, node in content.nodes {
+    if node.kind == "figure" {
+      if node.parent == -1 {
+        scopes[index] = true
+        visible[index] = true
+      } else if scopes[node.parent] {
+        scopes[index] = true
+        visible[index] = show_children[node.parent]
+      }
+      show_children[index] = visible[index] &&
+        node.alt.unwrap_or("").trim() == ""
+    }
+  }
+  let image_nodes = figure_image_nodes(content, origins, images, true)
+  let matched : Map[Int32, Bool] = Map([])
+  for index, node in image_nodes {
+    if node >= 0 && scopes[node] {
+      matched[node] = true
+    } else {
+      image_nodes[index] = -1
+    }
+  }
+  let occupied = related_figure_occupancy(content, matched)
+  let associated = Array::make(content.nodes.length(), false)
+  let mut any = false
+  for index = content.nodes.length() - 1; index >= 0; index = index - 1 {
+    if scopes[index] && occupied[index] {
+      let node = content.nodes[index]
+      if node.data is Some(id) && related.tables.contains(id) {
+        associated[index] = true
+        any = true
+      }
+      if associated[index] && node.parent >= 0 {
+        associated[node.parent] = true
       }
     }
   }
-  let occupied = if related is Some(_) {
-    related_figure_occupancy(content, matched_images)
+  if any {
+    Some({ image_nodes, visible, occupied, associated, })
   } else {
-    []
+    None
   }
-  let mut with_related = false
-  if related is Some(csv) {
-    for index, node in content.nodes {
-      if node.parent == -1 &&
-        node.kind == "figure" &&
-        occupied[index] &&
-        node.data is Some(id) &&
-        csv.tables.contains(id) {
-        with_related = true
-        break
-      }
-    }
+}
+
+///|
+fn ordered_figure_blocks(
+  content : @render.TextContent,
+  origins : Array[@render.FigureOrigin],
+  images : Array[ImagePlacement],
+  markdown : Array[String],
+  options : MarkdownOptions,
+  related~ : RelatedCsv? = None,
+  figure_order~ : RelatedFigureOrder? = None,
+) -> Array[String] {
+  let grouped : Map[Int32, Array[String]] = Map([])
+  let moved : Map[Int32, Bool] = Map([])
+  let emitted_alt : Map[Int32, Bool] = Map([])
+  let image_nodes = match figure_order {
+    Some(order) => order.image_nodes
+    None => figure_image_nodes(content, origins, images, false)
   }
   // Preserve content_blocks' legacy guess-text fallback when structured output
   // is empty but text exists (for example, text inside a figure).
   let structured = structured_blocks(content, options)
   let can_order = !structured.is_empty() || content.runs.is_empty()
-  for (node_index, index) in image_roots {
-    if with_related ||
+  for index, node_index in image_nodes {
+    if node_index < 0 {
+      continue
+    }
+    if figure_order is Some(order) && !order.visible[node_index] {
+      moved[index] = true
+      continue
+    }
+    if figure_order is Some(_) ||
       (
         can_order &&
         node_children(content.nodes, node_index).is_empty() &&
@@ -76,10 +147,10 @@ fn ordered_figure_blocks(
       ) {
       let entries = grouped.get(node_index).unwrap_or([])
       let mut entry = markdown[index]
-      if with_related && entry != "" {
+      if figure_order is Some(_) && entry != "" {
         let prefix = "![" + image_alt(images[index].alt) + "]"
         if entry.has_prefix(prefix) {
-          let alt = if entries.any(existing => existing != "") {
+          let alt = if emitted_alt.contains(node_index) {
             ""
           } else {
             markdown_escape(
@@ -87,6 +158,7 @@ fn ordered_figure_blocks(
             )
           }
           entry = "![" + alt + "]" + entry[prefix.length():].to_owned()
+          emitted_alt[node_index] = true
         }
       }
       entries.push(entry)
@@ -94,10 +166,10 @@ fn ordered_figure_blocks(
       moved[index] = true
     }
   }
-  if with_related && related is Some(csv) {
-    related_figure_blocks(csv, content, occupied, grouped, options, can_order)
+  if figure_order is Some(order) && related is Some(csv) {
+    related_figure_blocks(csv, content, order, grouped, options, can_order)
   }
-  let blocks = if moved.is_empty() && !with_related {
+  let blocks = if moved.is_empty() && figure_order is None {
     content_blocks(content, options)
   } else {
     structured_blocks(content, options, figures=grouped)

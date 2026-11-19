@@ -161,13 +161,20 @@ fn RelatedCsv::sheet_links(
 ///|
 fn append_figure_text(
   content : @render.TextContent,
-  index : Int32,
+  root : Int32,
+  children : Map[Int32, Array[Int32]],
   options : MarkdownOptions,
   blocks : Array[String],
 ) -> Unit {
-  for child in node_children(content.nodes, index) {
-    for block in render_node(content, child, options) {
-      blocks.push(block)
+  let pending = [root]
+  while pending.pop() is Some(index) {
+    if content.nodes[index].kind == "figure" {
+      let group = children.get(index).unwrap_or([])
+      for child = group.length() - 1; child >= 0; child = child - 1 {
+        pending.push(group[child])
+      }
+    } else {
+      blocks.append(render_node(content, index, options))
     }
   }
 }
@@ -203,36 +210,61 @@ fn related_figure_occupancy(
 fn related_figure_blocks(
   related : RelatedCsv,
   content : @render.TextContent,
-  occupied : Array[Bool],
+  order : RelatedFigureOrder,
   grouped : Map[Int32, Array[String]],
   options : MarkdownOptions,
   can_order : Bool,
 ) -> Unit {
+  let children : Map[Int32, Array[Int32]] = Map([])
   for index, node in content.nodes {
-    if node.parent != -1 || node.kind != "figure" || !occupied[index] {
+    if node.parent >= 0 && content.nodes[node.parent].kind == "figure" {
+      let group = children.get(node.parent).unwrap_or([])
+      group.push(index)
+      children[node.parent] = group
+    }
+  }
+  for root, node in content.nodes {
+    if node.parent != -1 || node.kind != "figure" || !order.occupied[root] {
       continue
     }
-    let id = node.data.unwrap_or("")
-    let entries = grouped.get(index).unwrap_or([])
-    let alt = node.alt.unwrap_or("").trim().to_string()
-    let has_image = entries.any(entry => entry != "")
-    if alt == "" {
-      append_figure_text(content, index, options, entries)
-    } else if !has_image {
-      if !can_order && !related.tables.contains(id) {
-        // A sibling's attachment must not discard legacy guessed figure prose.
-        append_figure_text(content, index, options, entries)
+    let entries : Array[String] = []
+    let pending : Array[(Int32, Bool)] = [(root, false)]
+    while pending.pop() is Some((index, after_children)) {
+      let current = content.nodes[index]
+      if current.kind != "figure" {
+        entries.append(render_node(content, index, options))
+        continue
       }
-      if !entries.any(entry => entry != "") {
-        entries.push("*" + markdown_escape(alt) + "*")
+      if after_children {
+        let link = related.link(current.data.unwrap_or(""))
+        if link != "" {
+          entries.push(link)
+        }
+        continue
+      }
+      if !order.occupied[index] {
+        continue
+      }
+      let images = grouped.get(index).unwrap_or([])
+      entries.append(images)
+      pending.push((index, true))
+      let alt = current.alt.unwrap_or("").trim().to_string()
+      if alt == "" {
+        let group = children.get(index).unwrap_or([])
+        for child = group.length() - 1; child >= 0; child = child - 1 {
+          pending.push((group[child], false))
+        }
+      } else if !images.any(entry => entry != "") {
+        let before = entries.length()
+        if index == root && !can_order && !order.associated[index] {
+          // A sibling's attachment must not discard legacy guessed figure prose.
+          append_figure_text(content, index, children, options, entries)
+        }
+        if entries.length() == before {
+          entries.push("*" + markdown_escape(alt) + "*")
+        }
       }
     }
-    let link = related.link(id)
-    if link != "" {
-      entries.push(link)
-    }
-    if !entries.is_empty() {
-      grouped[index] = entries
-    }
+    grouped[root] = entries
   }
 }

@@ -247,3 +247,64 @@ test "files DATA places image and CSV together before later prose" {
     assert_eq(result.files.length(), if images == "zip" { 2 } else { 1 })
   }
 }
+
+///|
+test "files DATA keeps drawn text through multiple unrelated FIGURE ancestors" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let body = markdown_code_object()
+  for _ in 0..<3 {
+    body.mark(@core.MARK_FIGURE, "")
+  }
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Unrelated drawn prose", 10, 20, 45)
+  for _ in 0..<3 {
+    body.mark(@core.MARK_END, "")
+  }
+  csv_data_figure(body, "data", "Related")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), {
+    ..MarkdownOptions::new(),
+    tables: "files",
+  })
+  assert_eq(
+    result.markdown,
+    "Unrelated drawn prose\n\n*Related*\n\n[Data \\[set\\]: 5 rows × 1 columns](data.csv)\n",
+  )
+}
+
+///|
+test "files DATA keeps nested images in order and hides them behind outer alt" {
+  for outer_alt in ["", "Outer alt"] {
+    let writer = @core.DocumentWriter::new()
+    let part = csv_related_part(writer)
+    writer.add_table(csv_table_entry("data", part, "test", 1))
+    let image_hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+    let body = markdown_code_object()
+    let image = body.add_image(image_hash)
+    body.mark(@core.MARK_FIGURE, outer_alt)
+    body.mark(@core.MARK_FIGURE, "Child alt")
+    body.image(image, 15, 30, 20, 20)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_END, "")
+    csv_data_figure(body, "data", "Related")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), {
+      ..MarkdownOptions::new(),
+      tables: "files",
+    })
+    let first = if outer_alt == "" {
+      "![Child alt](images/" + image_hash[:16].to_owned() + ".png)"
+    } else {
+      "*Outer alt*"
+    }
+    assert_eq(
+      result.markdown,
+      first +
+      "\n\n*Related*\n\n[Data \\[set\\]: 5 rows × 1 columns](data.csv)\n",
+    )
+    assert_eq(result.images, if outer_alt == "" { 1 } else { 0 })
+    assert_eq(result.files.length(), if outer_alt == "" { 2 } else { 1 })
+  }
+}
