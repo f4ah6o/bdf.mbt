@@ -2,12 +2,63 @@
 
 ## Unreleased
 
+### Fixed
+
+- PPTX first-line height and baseline account for resolved text-bullet ascent
+  and descent. Leading break-created empty lines retain the larger of bullet
+  and paragraph-end metrics. Image-bullet layout and bullet-style selection
+  remain unchanged.
+
+- PDF optional-content membership dictionaries support AnyOn, AllOn, AnyOff,
+  and AllOff for registered indirect groups in named marked content and
+  annotations. Unsupported members and non-null visibility expressions remain
+  visible; this does not add XObject visibility or full optional-content parity.
+
+- BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
+  when an earlier clipped tile contributed only an incomplete empty placeholder.
+  Complete values and the first nonempty value retain their precedence.
+
+- XLSX unwrapped, unrotated numeric formats preserve non-drawing `_` gaps
+  and the first `*` fill glyph with ordinary left/right/center alignment,
+  including merged cells. Cell copy values remain unchanged. Wrapped,
+  rotated, justified/distributed/fill alignment and text-section formats
+  remain outside this bounded support.
+
+- PDF export preserves supplementary Unicode characters in Title, Author,
+  and link text strings using UTF-16BE surrogate pairs, instead of replacing
+  them with U+FFFD. Existing ASCII and BMP serialization stays unchanged.
+
+- PDF import omits link areas and annotation appearances belonging to
+  registered indirect optional-content groups disabled by the default layer
+  configuration. Existing flags and annotation coordinates are preserved;
+  membership dictionaries and visibility expressions remain outside this fix.
+
+- Magnified PostScript Type3 text retains full placement precision instead of
+  collapsing small advances. Type3 resource exhaustion uses the public output
+  byte `Limit` error, consistent with page-body exhaustion.
+
+- PostScript opaque solid text fills use bounded Type3 fonts to match upstream
+  glyph-cache rendering, including multi-page reuse and explicit fallback.
+  Stroke and non-solid text keep outline paths; unsupported compositing and
+  raster flattening remain outside the supported subset.
+
+- PostScript excludes omitted-only text from written-font counts. Opaque group
+  bounds and negative image extents retain pinned Go behavior, with known Canvas
+  differences documented and protected by compatibility regressions.
+
+
 ### Added
 
 - PPTX and XLSX share a bounded BDF chart renderer for supported bar, line and
   pie charts. Supported worksheet charts use BDF child objects instead of SVG;
   unsupported features retain their previous format-specific paths.
 
+- Separate upstream, fresh-process and browser benchmark groups; add generated Office fixtures and native conversion; the macOS power harness fails closed until sample coverage and domains can be proven.
+
+- Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
+  images and embedded-font outlines. Unsupported compositing is rejected by
+  default; explicitly requested diagnostic omission returns warnings.
+  This is not full PostScript parity or raster-flattening support.
 - `conformance` exposes a pinned 248-case reference suite, typed observations,
   explicit callback I/O and a safe new-directory Node adapter with readback.
   Current-reader differences remain separate from reference expectations.
@@ -52,11 +103,17 @@
 
 ### Fixed
 
+- PPTX direct shape fills retain the `pct5` dot pattern (including the missing-preset default) and embedded PNG/JPEG stretch fills clipped to rectangles, rounded rectangles or ellipses. Unsupported direct modes emit omission warnings rather than a solid approximation. ([issue](issues/done/20261118-pptx-pattern-fill.md))
+
 - Markdown source-only line breaks between East Asian characters no longer add
   unwanted spaces, including across emphasis and links. Explicit whitespace,
   and hard-break nodes retain their existing handling. Inline code with trailing
   whitespace before a source newline now keeps a separating space; other
-  code-span newline normalization gaps remain.
+  code-span newline normalization gaps remain. Two-space breaks are scoped to
+  unprotected paragraphs; ambiguous link/image destinations keep the legacy
+  paragraph join, including other breaks in the same paragraph. List task
+  selection uses the first emitted paragraph consistently across nested lists
+  and HTML. Full Markdown parity remains open.
 
 - Metafile conversion corrects stock pen null/cosmetic flags and renders
   supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,

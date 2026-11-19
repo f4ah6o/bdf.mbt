@@ -79,6 +79,6 @@ Branch: feat/20261118-conformance-fixture
 
 原受入の suite 出力・文書返却・3 target tests を満たしたため完了とする。
 元の対象外である他実装全体への適合性保証は主張しない。
-既存 core の 13 差は [独立した互換性判断課題](../open/20261118-core-reference-conformance-differences.md)で継続し、検査を弱めたり全 248 一致と表示したりしない。
+既存 core の 13 差は [独立した互換性判断課題](20261118-core-reference-conformance-differences.md)で継続し、検査を弱めたり全 248 一致と表示したりしない。
 上流の任意 testdata directory 自動走査は移植せず、呼出側が明示期待値を指定する `with_case` として境界を分離した。
 全 demo container bytes の Go 一致、公開デプロイ・npm リリースは受入に含めない。

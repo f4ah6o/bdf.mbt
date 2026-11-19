@@ -23,3 +23,8 @@ The independently executed fixed Go suite has 248 cases. The current observer ma
 These are not equivalent suite verdicts: expectedopenok/readerror != actualopenerror. Both ultimately deny badpartbytes, but do not count conformancePASS or rewrite golden. Int32 bounds also a documented implementation limit, not merely validationtiming.
 
 Source anchors: core/manifest.mbt required_array/checked_size and parse_manifest_internal; core/container.mbt open_single eager ranges/unencryptedguard; core/encrypted.mbt existing encrypted adapter; core/object.mbt trailingbytes check. No other observation discrepancy found among248. This records current-reader differences, not successful cross-implementation conformance.
+
+
+The follow-up [minimized policy investigation](minimal/README.md) isolates all
+thirteen cases with 42 synthetic controls and records the retain decisions.
+It does not remove these differences or modify the original reference score.

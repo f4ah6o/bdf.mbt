@@ -63,3 +63,17 @@ XLSX の 7 ケースが pass する。
 - 同一の既定フォント条件で Report 3 / Wide 6 / Fit 1 / Areas 2 / Used 2 ページ。
   MPLUSを明示した上流単体テストの Wide 9 ページとはフォント条件が異なる。
 - 数値書式ラン分割は今回の対象外で未解決。XLSX全ケースの完了とは扱わず、このIssueはopenを維持する。
+
+### 2026-11-18: bounded numeric format runs
+
+- Numeric unwrapped/unrotated general/left/right/center/centerContinuous now
+  sends text/gap/fill pieces through an opt-in shared-sheet contract. Gaps emit
+  no glyphs; only the first fill expands using its actual character. Whitespace
+  fill reserves advance without search glyphs. CELL complete values and the
+  print region sink remain separate from drawing runs.
+- Synthetic regression coverage includes internal/trailing gaps, alignment,
+  first-fill selection, merged cells, narrow room, display normalization,
+  copy values and print-region output. Absent/None contract retains old bytes.
+- Wrapped/rotated numbers, justify/distributed/fill alignment, text-section
+  formats, and complete upstream render parity remain unfinished. This issue
+  stays open. The pinned Go formatter oracle is not a full render oracle.

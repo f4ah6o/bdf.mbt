@@ -38,7 +38,7 @@ await new Promise((done, fail) => {
 const base = "http://127.0.0.1:" + server.address().port;
 
 const HARNESS = `<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><title>local fonts</title></head>
+<html lang="ja"><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>local fonts</title></head>
 <body><main>
 <section id="local-fonts" aria-labelledby="local-fonts-title">
 <h2 id="local-fonts-title">ローカルフォント</h2>

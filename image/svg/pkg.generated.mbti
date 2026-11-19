@@ -1,0 +1,82 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/image/svg"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const MAX_SVG_EQUALS : Int32 = 1024
+
+pub const MAX_SVG_INPUT_BYTES : Int32 = 8_388_608
+
+pub const MAX_SVG_NAMESPACE_URI_UNITS : Int32 = 4096
+
+pub const MAX_SVG_REFERENCES : Int32 = 4096
+
+pub fn identity() -> Matrix
+
+pub fn parse_color(String, current~ : Color) -> Color?
+
+pub fn parse_declarations(String) -> Array[(String, String)]
+
+pub fn parse_length(String, ref~ : Double, em~ : Double) -> Double?
+
+pub fn parse_number(String) -> (Double, String, Bool)
+
+pub fn parse_numbers(String) -> Array[Double]
+
+pub fn parse_styled_tree(Bytes, max_depth? : Int32, max_nodes? : Int32, max_style_matches? : Int32) -> SvgStyledTree raise SvgTreeError
+
+pub fn parse_transform(String) -> Matrix
+
+pub fn parse_tree(Bytes, max_depth? : Int32, max_nodes? : Int32) -> SvgTree raise SvgTreeError
+
+// Errors
+pub suberror SvgTreeError {
+  SvgTreeInvalid(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Color {
+  r : Double
+  g : Double
+  b : Double
+  a : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Matrix {
+  a : Double
+  b : Double
+  c : Double
+  d : Double
+  e : Double
+  f : Double
+}
+pub fn Matrix::mul(Self, Self) -> Self
+
+pub(all) struct SvgNode {
+  name : String
+  attributes : Map[String, String]
+  children : Array[Int32]
+  parent : Int32?
+  text : String
+}
+
+pub(all) struct SvgStyledTree {
+  tree : SvgTree
+  sheets : Array[Map[String, String]?]
+}
+pub fn SvgStyledTree::declared(Self, Int32, String) -> String?
+
+pub(all) struct SvgTree {
+  nodes : Array[SvgNode]
+  ids : Map[String, Int32]
+  warnings : Array[String]
+}
+
+// Type aliases
+
+// Traits

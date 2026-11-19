@@ -410,12 +410,21 @@ fn pptx_layout_paragraph(
   terminal_asc? : Double = 14.0,
   terminal_desc? : Double = 0.0,
 ) -> PptxParagraphLayout {
-  let bullet_width = if bullet_text == "" {
-    0.0
-  } else {
-    pptx_measure_text(
-      fonts, bullet_family, "", bullet_weight, bullet_style, bullet_size, bullet_text,
+  let mut bullet_width = 0.0
+  let mut bullet_asc = 0.0
+  let mut bullet_desc = 0.0
+  for character in bullet_text {
+    let metrics = pptx_font_metrics(
+      fonts, bullet_family, "", bullet_weight, bullet_style, bullet_size,
+      character.to_int(),
     )
+    bullet_width += metrics.advance
+    // Upstream retains the final glyph's resolved face for bullet metrics.
+    // Image bullets keep their existing, separate layout behavior.
+    if bullet_blip == "" {
+      bullet_asc = metrics.asc
+      bullet_desc = metrics.desc
+    }
   }
   let mut first_start = Double::max(props.mar_l + props.indent, 0.0)
   let bullet_x = first_start
@@ -479,10 +488,14 @@ fn pptx_layout_paragraph(
       asc = Double::max(asc, item.asc)
       desc = Double::max(desc, item.desc)
     }
-    // Break-created empty lines use the paragraph end run, not a fixed height.
+    if first {
+      asc = Double::max(asc, bullet_asc)
+      desc = Double::max(desc, bullet_desc)
+    }
+    // Break-created empty lines retain both bullet and paragraph-end metrics.
     if items.is_empty() && (hard || after_hard) {
-      asc = terminal_asc
-      desc = terminal_desc
+      asc = Double::max(asc, terminal_asc)
+      desc = Double::max(desc, terminal_desc)
     }
     let natural = asc + desc
     let height = if props.ln_pts > 0.0 {

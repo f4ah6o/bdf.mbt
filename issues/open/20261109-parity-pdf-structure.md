@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-09
+Updated: 2026-11-18
 Branch: fix/20261109-parity-pdf-structure
 
 ## 概要
@@ -68,3 +68,19 @@ JPX の残差（別 Issue）。
 - 埋め込みが許可された NoSubset font は全 glyph を保持し、実出力時に警告する。同一警告を重複させない。
 - 短い OS/2 table と reserved bit を含む permission の組合せも固定上流の判定に合わせる。
 - PUA/multi-character Unicode、StructTree、段落 MARK は別の未完課題であり、weasyprint-webfonts の全差分解消とは扱わない。
+
+## 部分実装: annotation OCG visibility (2026-11-18)
+
+- 登録済み indirect OCG が既定 configuration で OFF のとき、その注釈の link 領域と appearance を出力しない。既存 PDF-local visibility state/helper を再利用する。
+- ON／未指定の表示、Hidden／NoView flags、通常リンク、本文描画と unbalanced content transform の注釈座標補正を回帰テストする。
+- 同一 OCG を ON/OFF の両方へ列挙する競合 configuration、OCMD／VE、未登録・direct OCG の完全対応、StructTree／フォーム再構成は含めない。PDF 全パリティは未達のため本 Issue は open を維持する。
+
+
+## 2026-11-18: OCMD membership の限定対応
+
+- `optional_content.mbt` に AnyOn / AllOn / AnyOff / AllOff を追加。直接・間接 OCMD、named property と `/OC` wrapper を経由する本文、および既存 gate を使う Link / appearance が対象。
+- 対応範囲は `/OCProperties` が辞書で存在し、解析後の OCMD に `/VE` がなく、全メンバーが登録済み間接 OCG の場合。P 欠落・不明は AnyOn、空・欠落 membership は表示する。D 欠落時は既存の ON default を維持。
+- 非 null VE、直接・未登録・解決不能・非辞書メンバー、nested OCMD、参照チェーン・cycle は全体を表示したままにする。membership を再帰評価しない。既存 parser は辞書の null entry を除去するため `/VE null` は欠落と同等で policy 評価になる。parser 自体は変更しない。
+- 既存 OCG map 構築・ON/OFF 競合時の優先順、ActualText stack、annotation flags/座標は変更しない。XObject の OC gate、VE evaluator、direct/unregistered OCG、完全な構造・フォームパリティは未対応のまま。
+- 根拠: 公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `converter/pdf/optional.go`。正常 membership の60条件を原文実行 oracle（最小 dereference stub、full renderer ではない）と照合する。異常入力の保守的 fallback は upstream との意図的な差である。
+- 検証: 修正前は専用2テストが失敗、既存707テストは成功。truth table、本文の nested BDC 復帰、Link/AP・flags/座標、不変 byte controls、default、非対応入力の停止を専用回帰テストで扱う。JS / wasm-gc / native は各713/713成功。独立レビューは別途確定する。full-repository / corpus / pixel parity は未実行。元 issue は open を維持する。

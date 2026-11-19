@@ -519,7 +519,7 @@ fn md_extract_block_svgs(
 /// Scan one line for svg elements. An element that fits on the line is
 /// replaced with a placeholder; a sprite sheet is left out after its
 /// definitions are remembered.
-fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder) -> String {
+fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder, guards : Array[Bool]) -> String {
   let out = StringBuilder()
   let chars = line.to_array()
   let mut i = 0
@@ -530,12 +530,12 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
       while i + ticks < chars.length() && chars[i + ticks] == '\u0060' {
         ticks += 1
       }
-      out.write_string(String::from_array(chars[i:i + ticks]))
+      md_source_write(out, String::from_array(chars[i:i + ticks]), guards)
       i += ticks
       let close = String::from_array(chars[i:]).find("\u0060".repeat(ticks))
       match close {
         Some(index) => {
-          out.write_string(String::from_array(chars[i:i + index + ticks]))
+          md_source_write(out, String::from_array(chars[i:i + index + ticks]), guards)
           i += index + ticks
         }
         None => ()
@@ -543,8 +543,8 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
       continue
     }
     if c == '\\' && i + 1 < chars.length() {
-      out.write_char(c)
-      out.write_char(chars[i + 1])
+      md_source_write(out, (c).to_string(), guards)
+      md_source_write(out, (chars[i + 1]).to_string(), guards)
       i += 2
       continue
     }
@@ -555,7 +555,7 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
         chars[after] == '>' ||
         chars[after] == '/'
       if !boundary {
-        out.write_char(c)
+        md_source_write(out, (c).to_string(), guards)
         i += 1
         continue
       }
@@ -564,7 +564,7 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
         None => -1
       }
       if open_end < 0 {
-        out.write_string(String::from_array(chars[i:]))
+        md_source_write(out, String::from_array(chars[i:]), guards)
         break
       }
       let close_start = match String::from_array(chars[open_end + 1:]).to_lower().find("</svg") {
@@ -572,7 +572,7 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
         None => -1
       }
       if close_start < 0 {
-        out.write_string(String::from_array(chars[i:]))
+        md_source_write(out, String::from_array(chars[i:]), guards)
         break
       }
       let close_end = match String::from_array(chars[close_start:]).find(">") {
@@ -580,12 +580,13 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
         None => -1
       }
       if close_end < 0 {
-        out.write_string(String::from_array(chars[i:]))
+        md_source_write(out, String::from_array(chars[i:]), guards)
         break
       }
       let markup = String::from_array(chars[i:close_end + 1])
       if md_svg_is_sprite(markup) {
         sprite.write_string(md_svg_body(markup))
+        guards[guards.length() - 1] = true
       } else {
         let open_tag = String::from_array(chars[i:open_end + 1])
         let (width, height, fill) = md_svg_size(open_tag)
@@ -597,12 +598,12 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
           height,
           fill,
         })
-        out.write_string(md_svg_placeholder(index))
+        md_source_write(out, md_svg_placeholder(index), guards)
       }
       i = close_end + 1
       continue
     }
-    out.write_char(c)
+    md_source_write(out, (c).to_string(), guards)
     i += 1
   }
   out.to_string()
@@ -612,7 +613,7 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
 /// Replace the svg elements that fit on a line with placeholders, before
 /// the inline Markdown parser sees their markup. The contents of code
 /// fences and code spans are left alone.
-fn md_parse_svg_before(text : String, svgs : Array[MdSvg], sprite : StringBuilder) -> String {
+fn md_parse_svg_before(text : String, svgs : Array[MdSvg], sprite : StringBuilder, guards : Array[Bool]) -> String {
   let out = StringBuilder()
   let lines = text.split("\n").to_array()
   let mut i = 0
@@ -622,8 +623,8 @@ fn md_parse_svg_before(text : String, svgs : Array[MdSvg], sprite : StringBuilde
     let line = lines[i].to_owned()
     let trimmed = line.trim()
     if fenced {
-      out.write_string(line)
-      out.write_char('\n')
+      md_source_write(out, line, guards)
+      md_source_write(out, ('\n').to_string(), guards)
       if trimmed.has_prefix(fence) {
         fenced = false
       }
@@ -633,14 +634,14 @@ fn md_parse_svg_before(text : String, svgs : Array[MdSvg], sprite : StringBuilde
     if trimmed.has_prefix("\u0060\u0060\u0060") || trimmed.has_prefix("~~~") {
       fenced = true
       fence = trimmed[:3].to_owned()
-      out.write_string(line)
-      out.write_char('\n')
+      md_source_write(out, line, guards)
+      md_source_write(out, ('\n').to_string(), guards)
       i += 1
       continue
     }
     if md_indent_of(line) >= 4 {
-      out.write_string(line)
-      out.write_char('\n')
+      md_source_write(out, line, guards)
+      md_source_write(out, ('\n').to_string(), guards)
       i += 1
       continue
     }
@@ -652,8 +653,8 @@ fn md_parse_svg_before(text : String, svgs : Array[MdSvg], sprite : StringBuilde
         consumed += 1
       }
     }
-    out.write_string(md_inline_svg_line(markup, svgs, sprite))
-    out.write_char('\n')
+    out.write_string(md_inline_svg_line(markup, svgs, sprite, guards))
+    md_source_write(out, ('\n').to_string(), guards)
     i = consumed
   }
   out.to_string()

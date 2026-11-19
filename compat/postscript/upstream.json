@@ -1,0 +1,28 @@
+{
+  "commit": "a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22",
+  "archive_sha256": "796a660a8941b3c31ad90c289033e7c8279922c38a72816f0b6a51a6da93ea60",
+  "license_sha256": "f841b48a04d578790861f0ca1831f8edd2daba4007f9b09da251cfd4478f3438",
+  "go_mod_sha256": "df745365b6f6d5a2dc031f590bd81bae24f15ea6e3e7707d45f663886dfce478",
+  "go_sum_sha256": "d7d507b5f1e7504f1fd7cac645ec2c01076fda2d46c5e370441a41b1c8a8160a",
+  "psbdf_sources": {
+    "vector/psbdf/text.go": "3bc16b803dff52ea261d1f3ae84d950e002fc766e1ce3cbd8ac3712da790d07b",
+    "vector/psbdf/geom.go": "9ec3c7f55f9b4c99f41014e217acc91f28222de977d811e41c932b3be1ee6ecc",
+    "vector/psbdf/psbdf_test.go": "d63195d00443a10a90e4fbd9f63d1ffe715004c54c2a5b25e45ef6325d780731",
+    "vector/psbdf/image.go": "cbf8f8a8f7b2f2ffaa7306e3a3f9d6d9e1e657828a7d04c12a7fd8d8e5d6aa53",
+    "vector/psbdf/paint.go": "45b4c905a37bc6495d3c2e61e7f169ce16867854d96c205132d1e26bdc370e59",
+    "vector/psbdf/fuzz_test.go": "f84cec5557a6b32a2da8e5965a15cf8c3590563e8a1b984e1abaef0a8bef0902",
+    "vector/psbdf/psbdf.go": "054983da1b6405bd08a2b126961d7ddd784859045cdbf87bce83789358f2a3cc",
+    "vector/psbdf/content.go": "c833d0d3169f80e0e27ea41374eb8a8f0c6eb1cc5afee84b9cd60d324a690fe3"
+  },
+  "no_system_fonts": true,
+  "raster_dpi": 72,
+  "scope": "Source pins only; generated binaries are built locally. Fonts remain in the pinned source with their OFL notices.",
+  "fonts": {
+    "converter/pptx/testdata/fonts/MPLUS1p-Regular-subset.ttf": "bc7bca835d915e0a670ff00866010ac7acf7af42ba14f7bee0764650dfb3b8cf",
+    "converter/pptx/testdata/fonts/OFL.txt": "da15da6b1496d4de18f97e2ad1b722ef8a1c121149c2c93b2cf7eac6ac27b35c",
+    "internal/sfnt/testdata/STIXTwoMath-cff-subset.otf": "2edd5345d5756f8d5ddfb86af9a2fd3059e97cb0ae085bf44ed0a03ada0c2e9b",
+    "internal/sfnt/testdata/OFL.txt": "0c8825913b60d858aacdb33c4ca6660a7d64b0d6464702efbb19313f5765861a",
+    "converter/font/testdata/stix.woff2": "cd81b06100806d075923d1f7ccf3a090cd7cc24344c80237c6a659a46152a071",
+    "converter/font/testdata/OFL.txt": "0c8825913b60d858aacdb33c4ca6660a7d64b0d6464702efbb19313f5765861a"
+  }
+}
