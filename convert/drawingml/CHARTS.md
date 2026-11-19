@@ -33,9 +33,10 @@ path. Data tables and custom point labels retain that path.
 Chart titles support wrapping, styled runs and multiple paragraphs for printable
 ASCII text. Supported styles include alignment, line breaks, text insets,
 Latin family, size, bold, italic, spacing and solid fills. The rich-title path
-is limited to 16,384 characters and 16,384 nodes per title. Complex formatting
-and title blocks that leave insufficient room for an automatic plot retain
-format-specific rendering. Embedded XLSX preflights with the actual anchor
+is limited to 16,384 characters and 16,384 nodes per title. Each rendered line
+must fit its text box, and the title must fit the chart even when the plot has a
+manual layout. Complex formatting and title blocks that leave insufficient
+room for an automatic plot retain format-specific rendering. Embedded XLSX preflights with the actual anchor
 dimensions and font before skipping SVG. Previously supported simple non-ASCII
 titles still use the existing single-line layout.
 

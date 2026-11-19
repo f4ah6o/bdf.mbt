@@ -173,6 +173,9 @@ fn ChartRenderer::rich_title_lines(
         for char in chart_content(item.child("t")) {
           let width = (self.opt.measure)(style, char.to_string())
           cr_geometry([width, style.size, style.spacing])
+          if width < 0 {
+            raise DrawingmlInvalid("chart title has negative text advance")
+          }
           current.push({ char, style, width, })
           has_text = true
         }
@@ -218,6 +221,9 @@ fn ChartRenderer::rich_title_lines(
         if start == end {
           asc = (self.opt.ascent)(end_style) * end_style.size
           desc = (self.opt.descent)(end_style) * end_style.size
+        }
+        if visible_width > width + 0.000001 {
+          raise DrawingmlInvalid("chart title line exceeds its text box")
         }
         let offset : Double = match align {
           "l" => 0

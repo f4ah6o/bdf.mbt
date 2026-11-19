@@ -335,10 +335,15 @@ pub fn chart_fits(
     let (lines, title_height) = ch.rich_title_lines(rich) catch {
       _ => return false
     }
+    if lines.is_empty() {
+      return true
+    }
+    // The title starts 7 points below the chart top even with manual plots.
+    if 7.0 + title_height > height + 0.000001 {
+      return false
+    }
     let manual = chart_path(Some(model.plot_area), ["layout", "manualLayout"])
-    if lines.is_empty() ||
-      !model.has_drawable_plot() ||
-      chart_child(manual, "w") is Some(_) {
+    if !model.has_drawable_plot() || chart_child(manual, "w") is Some(_) {
       return true
     }
     // Leave room for the usual top/bottom plot padding and an axis label

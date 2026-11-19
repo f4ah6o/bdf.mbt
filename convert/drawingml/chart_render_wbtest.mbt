@@ -329,6 +329,64 @@ test "shared chart rich title uses upstream insets and needs room for the plot" 
 }
 
 ///|
+test "chart title preflight rejects overflows with automatic and manual plots" {
+  let base = cr_test_model("bar", false, "clustered")
+  let options : ChartRenderOptions = {
+    ..cr_test_options([]),
+    measure: (_, text) => 10.0 * text.length().to_double(),
+  }
+  fn model(texts : Array[String], wrap : String, manual : Bool) -> ChartModel {
+    let body : ChartNode = {
+      ..cr_test_node("bodyPr", "", []),
+      attrs: Map([("wrap", wrap)]),
+    }
+    let paragraphs = texts.map(text => {
+      let t : ChartNode = { ..cr_test_node("t", "", []), text, }
+      cr_test_node("p", "", [cr_test_node("r", "", [t])])
+    })
+    let rich = cr_test_node("rich", "", [body, ..paragraphs])
+    let title = cr_test_node("title", "", [cr_test_node("tx", "", [rich])])
+    let plot_area = if manual {
+      let layout = cr_test_node("layout", "", [
+        cr_test_node("manualLayout", "", [cr_test_node("w", "0.8", [])]),
+      ])
+      { ..base.plot_area, children: [layout, ..base.plot_area.children], }
+    } else {
+      base.plot_area
+    }
+    { ..base, chart: cr_test_node("chart", "", [title, plot_area]), plot_area, }
+  }
+  for manual in [false, true] {
+    let exact = model(["1234"], "none", manual)
+    assert_true(chart_fits(exact, 68, options, height=200))
+    assert_false(chart_fits(exact, 67.99, options, height=200))
+    let long = "Unit revenue by period Unit revenue by period Unit revenue by period"
+    assert_false(
+      chart_fits(model(["Q1", long], "none", manual), 432, options, height=288),
+    )
+    assert_true(
+      chart_fits(
+        model(["Q1", long], "square", manual),
+        432,
+        options,
+        height=288,
+      ),
+    )
+    assert_false(
+      chart_fits(
+        model(Array::make(50, "Units"), "square", manual),
+        432,
+        options,
+        height=288,
+      ),
+    )
+  }
+  let exact_manual = model(["1234"], "none", true)
+  assert_true(chart_fits(exact_manual, 68, options, height=26.2))
+  assert_false(chart_fits(exact_manual, 68, options, height=26.19))
+}
+
+///|
 test "shared chart sparse line properties do not invent black bar borders" {
   let model = cr_test_model("bar", false, "clustered")
   let renderer = {
