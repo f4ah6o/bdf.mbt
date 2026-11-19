@@ -17,6 +17,7 @@ PUBLIC_PROFILES = ("default", "keep-running", "internal-links", "images-none", "
 RELATED_PROFILES = ("default", "tables-files", "tables-none")
 FIXTURES = ("basic", "codecs", "duckdb", "encodings", "geo", "legacy", "nested", "types", "variant")
 BOUNDARIES = (99, 100, 101)
+PREVIEW_LINE_ENDINGS = (("\r",), ("\r\n",), ("\r", "\r\n", "\n"))
 
 
 def load_csv(raw):
@@ -264,6 +265,9 @@ def edit_csv(result, old, new):
 
 
 def validate_mutations(actual, validate_results):
+    actual = {key: {**result, "markdown": normalize_markdown_newlines(result["markdown"])}
+              for key, result in actual.items()}
+
     def reject(case, expected_error=None):
         try:
             validate_results(case)
@@ -354,6 +358,25 @@ def validate_mutations(actual, validate_results):
     assert validate_results(binary_case(complete)) == []
 
 
+def validate_suite(actual, validate_results):
+    gaps = validate_results(actual)
+    validate_mutations(actual, validate_results)
+    return gaps
+
+
+def validate_line_endings(actual, validate_results, gaps):
+    for endings in PREVIEW_LINE_ENDINGS:
+        changed = deepcopy(actual)
+        for (kind, _, profile), result in changed.items():
+            if kind not in ("associated", "boundary") or profile != "default":
+                continue
+            lines = normalize_markdown_newlines(result["markdown"]).split("\n")
+            result["markdown"] = "".join(
+                line + endings[index % len(endings)] for index, line in enumerate(lines[:-1])
+            ) + lines[-1]
+        assert validate_suite(changed, validate_results) == gaps, endings
+
+
 def invoke(command, cwd=None, env=None, stdin=None, timeout=30):
     return subprocess.run(command, cwd=cwd, env=env, input=stdin, check=True,
                           stdout=subprocess.PIPE, text=True, timeout=timeout).stdout
@@ -408,8 +431,8 @@ def run(args, scratch):
     def validate_results(results):
         return validate(results, sources, go_outputs, gfm_shapes)
 
-    gaps = validate_results(actual)
-    validate_mutations(actual, validate_results)
+    gaps = validate_suite(actual, validate_results)
+    validate_line_endings(actual, validate_results, gaps)
     return len(actual), gaps
 
 
@@ -428,6 +451,7 @@ def main():
     with TemporaryDirectory(prefix="bdf-related-data-") as scratch:
         cases, gaps = run(args, Path(scratch))
     print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 26,
+                      "line_ending_controls": len(PREVIEW_LINE_ENDINGS),
                       "lossless_binary": "FAIL" if gaps else "PASS", "known_fidelity_gaps": gaps},
                      ensure_ascii=False, indent=2))
     return 1 if args.strict_binary and gaps else 0

@@ -120,7 +120,9 @@ python3 compat/markdown/related-data-test.py /path/to/verified/upstream \
 Use `--candidate /path/to/export-audit.mjs` to reuse an audit build with the
 identical product runtime, or to compare a local candidate. The regular run
 checks 54 public conditions, 27 related conditions, nine boundary conditions
-and twenty-six mutation controls. It compares headers and row counts against the
+and twenty-six mutation controls. Three further controls rerun the complete
+validation, including mutation preparation, with CR, CRLF, and mixed line
+endings in the previews. It compares headers and row counts against the
 source table manifest, and representative logical values against the pinned
 input values. Every CSV cell is checked against the source generator or the
 full Parquet decoder projection, accounting for the explicit UTC and number
