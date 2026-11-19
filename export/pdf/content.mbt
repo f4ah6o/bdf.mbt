@@ -191,17 +191,88 @@ fn path_of(
 }
 
 ///|
+// Pinned vector/internal/export/pen.go uses Canvas sweep semantics.
+fn pdf_ellipse_sweep(start : Double, end : Double, ccw : Bool) -> Double {
+  let tau = 2.0 * @math.PI
+  let span = if ccw { start - end } else { end - start }
+  let wrapped = span % tau
+  let sweep = if span >= tau {
+    tau
+  } else if wrapped < 0.0 {
+    wrapped + tau
+  } else {
+    wrapped
+  }
+  if ccw {
+    -sweep
+  } else {
+    sweep
+  }
+}
+
+///|
+fn pdf_arc_point(
+  out : StringBuilder,
+  x : Double,
+  y : Double,
+  op : String,
+) -> Unit {
+  out.write_string(pdf_decimal_operand(x))
+  out.write_char(' ')
+  out.write_string(pdf_decimal_operand(y))
+  out.write_string(op)
+}
+
+///|
 fn path_ops(path : @core.Path) -> String {
   let out = StringBuilder()
   let a = path.coordinates
+  let has_ellipse = path.verbs.iter().any(verb => verb == b'\x06')
   let mut i = 0
   let mut cx = 0.0
   let mut cy = 0.0
   let mut sx = 0.0
   let mut sy = 0.0
+  let mut has_point = false
+  let mut has_segment = false
+  let mut closed = false
   for verb in path.verbs {
-    match verb.to_int() {
+    let command = verb.to_int()
+    if has_ellipse && !has_point {
+      // Establish the implicit subpath origin before the first segment.
+      // In the pinned pen a leading line only moves, while curves start
+      // at their first control point and ArcTo starts at its first point.
+      match command {
+        1 | 2 | 3 | 7 => {
+          if command == 7 && a[i + 4] < 0.0 {
+            i += 5
+            continue
+          }
+          cx = a[i]
+          cy = a[i + 1]
+          sx = cx
+          sy = cy
+          has_point = true
+          pdf_arc_point(out, cx, cy, " m\n")
+          if command == 1 {
+            i += 2
+            continue
+          }
+          if command == 7 {
+            pdf_arc_point(out, cx, cy, " l\n")
+            has_segment = true
+            i += 5
+            continue
+          }
+        }
+        _ => ()
+      }
+    }
+    match command {
       0 => {
+        has_point = true
+        has_segment = false
+        closed = false
         cx = a[i]
         cy = a[i + 1]
         sx = cx
@@ -210,12 +281,18 @@ fn path_ops(path : @core.Path) -> String {
         i += 2
       }
       1 => {
+        has_point = true
+        has_segment = true
+        closed = false
         cx = a[i]
         cy = a[i + 1]
         out.write_string(num(cx) + " " + num(cy) + " l\n")
         i += 2
       }
       2 => {
+        has_point = true
+        has_segment = true
+        closed = false
         let qx = a[i]
         let qy = a[i + 1]
         let x = a[i + 2]
@@ -243,6 +320,9 @@ fn path_ops(path : @core.Path) -> String {
         i += 4
       }
       3 => {
+        has_point = true
+        has_segment = true
+        closed = false
         out.write_string(
           num(a[i]) +
           " " +
@@ -262,9 +342,14 @@ fn path_ops(path : @core.Path) -> String {
         i += 6
       }
       4 => {
+        if has_ellipse && !has_segment {
+          continue
+        }
         out.write_string("h\n")
         cx = sx
         cy = sy
+        closed = has_point
+        has_segment = false
       }
       5 => {
         let x = a[i]
@@ -276,79 +361,88 @@ fn path_ops(path : @core.Path) -> String {
         )
         cx = x
         cy = y
+        if has_ellipse {
+          sx = x
+          sy = y
+        }
+        has_point = true
+        has_segment = false
+        closed = true
         i += 4
       }
       6 => {
-        let cx0 = a[i]
-        let cy0 = a[i + 1]
-        let rx = a[i + 2].abs()
-        let ry = a[i + 3].abs()
-        let k = 0.5522847498307936
-        out.write_string(num(cx0 + rx) + " " + num(cy0) + " m\n")
-        out.write_string(
-          num(cx0 + rx) +
-          " " +
-          num(cy0 + k * ry) +
-          " " +
-          num(cx0 + k * rx) +
-          " " +
-          num(cy0 + ry) +
-          " " +
-          num(cx0) +
-          " " +
-          num(cy0 + ry) +
-          " c\n",
-        )
-        out.write_string(
-          num(cx0 - k * rx) +
-          " " +
-          num(cy0 + ry) +
-          " " +
-          num(cx0 - rx) +
-          " " +
-          num(cy0 + k * ry) +
-          " " +
-          num(cx0 - rx) +
-          " " +
-          num(cy0) +
-          " c\n",
-        )
-        out.write_string(
-          num(cx0 - rx) +
-          " " +
-          num(cy0 - k * ry) +
-          " " +
-          num(cx0 - k * rx) +
-          " " +
-          num(cy0 - ry) +
-          " " +
-          num(cx0) +
-          " " +
-          num(cy0 - ry) +
-          " c\n",
-        )
-        out.write_string(
-          num(cx0 + k * rx) +
-          " " +
-          num(cy0 - ry) +
-          " " +
-          num(cx0 + rx) +
-          " " +
-          num(cy0 - k * ry) +
-          " " +
-          num(cx0 + rx) +
-          " " +
-          num(cy0) +
-          " c\n",
-        )
-        out.write_string("h\n")
-        cx = cx0 + rx
-        cy = cy0
-        sx = cx
-        sy = cy
+        // Match the pinned pen's treatment of malformed ellipse operands.
+        let arg = fn(offset : Int32) {
+          let value = a[i + offset]
+          if value.is_nan() || value.is_inf() {
+            0.0
+          } else {
+            value
+          }
+        }
+        let ex = arg(0)
+        let ey = arg(1)
+        let rx = arg(2)
+        let ry = arg(3)
+        let rotation = arg(4)
+        let start = arg(5)
+        let sweep = pdf_ellipse_sweep(start, arg(6), arg(7) != 0.0)
         i += 8
+        if rx < 0.0 || ry < 0.0 {
+          continue
+        }
+        let sin = @math.sin(rotation)
+        let cos = @math.cos(rotation)
+        let point = fn(u : Double, v : Double) {
+          let x = rx * u
+          let y = ry * v
+          (ex + x * cos - y * sin, ey + x * sin + y * cos)
+        }
+        let (ax, ay) = point(@math.cos(start), @math.sin(start))
+        if has_point {
+          if closed {
+            pdf_arc_point(out, cx, cy, " m\n")
+          }
+          pdf_arc_point(out, ax, ay, " l\n")
+        } else {
+          pdf_arc_point(out, ax, ay, " m\n")
+          sx = ax
+          sy = ay
+          has_point = true
+        }
+        closed = false
+        has_segment = true
+        if sweep == 0.0 || rx == 0.0 || ry == 0.0 {
+          let end = start + sweep
+          let (x, y) = point(@math.cos(end), @math.sin(end))
+          pdf_arc_point(out, x, y, " l\n")
+          cx = x
+          cy = y
+          continue
+        }
+        let segments = (sweep.abs() / (@math.PI / 2.0)).ceil().to_int()
+        let step = sweep / segments.to_double()
+        let k = 4.0 / 3.0 * @math.tan(step / 4.0)
+        let mut angle = start
+        for _ in 0..<segments {
+          let next = angle + step
+          let (s0, c0) = (@math.sin(angle), @math.cos(angle))
+          let (s1, c1) = (@math.sin(next), @math.cos(next))
+          let (u, v) = point(c0 - k * s0, s0 + k * c0)
+          let (w, z) = point(c1 + k * s1, s1 - k * c1)
+          let (x, y) = point(c1, s1)
+          pdf_arc_point(out, u, v, " ")
+          pdf_arc_point(out, w, z, " ")
+          pdf_arc_point(out, x, y, " c\n")
+          cx = x
+          cy = y
+          angle = next
+        }
       }
       7 => {
+        has_point = true
+        has_segment = true
+        closed = false
         let x = a[i + 2]
         let y = a[i + 3]
         out.write_string(num(x) + " " + num(y) + " l\n")
@@ -366,6 +460,13 @@ fn path_ops(path : @core.Path) -> String {
         )
         cx = x
         cy = y
+        if has_ellipse {
+          sx = x
+          sy = y
+        }
+        has_point = true
+        has_segment = false
+        closed = true
         i += 5
       }
       _ => ()
@@ -574,6 +675,11 @@ fn tracking_operand(value : Double) -> String {
   if !pdf_finite([value]) || value.abs() > 1000000.0 {
     return "0"
   }
+  pdf_decimal_operand(value)
+}
+
+///|
+fn pdf_decimal_operand(value : Double) -> String {
   let raw = num(value)
   if !raw.contains("e") && !raw.contains("E") {
     return raw
