@@ -31,8 +31,8 @@ fn markdown_font_style(run : @render.TextRun) -> (Bool, Bool, Bool) {
   let family = font.family.to_lower()
   // Match the pinned Go exporter, including names in a CSS family list.
   let mono = [
-    "monospace", "courier", "mono", "consolas", "menlo", "source code",
-    "fira code", "cascadia",
+    "monospace", "courier", "mono", "consolas", "menlo", "source code", "fira code",
+    "cascadia",
   ].any(name => family.contains(name))
   (font.weight >= 600, font.style != 0, mono)
 }
@@ -48,20 +48,52 @@ fn markdown_trim_prose(text : String) -> StringView {
 }
 
 ///|
+fn markdown_code_text(text : String) -> String {
+  text
+  .replace_all(old="\r\n", new=" ")
+  .replace_all(old="\r", new=" ")
+  .replace_all(old="\n", new=" ")
+}
+
+///|
+fn markdown_code_span(body : String) -> String {
+  let mut longest = 0
+  let mut run = 0
+  for character in body {
+    if character == '`' {
+      run += 1
+      longest = Int32::max(longest, run)
+    } else {
+      run = 0
+    }
+  }
+  let delimiter = "`".repeat(longest + 1)
+  // Keep edge backticks separate from the delimiter. CommonMark removes
+  // one surrounding space from a nonblank code value.
+  let padding = if body.has_prefix("`") || body.has_suffix("`") {
+    " "
+  } else {
+    ""
+  }
+  delimiter + padding + body + padding + delimiter
+}
+
+///|
 fn markdown_flush_span(
   output : StringBuilder,
   raw : String,
   style : (String, Bool, Bool, Bool),
   heading : Bool,
   emphasis : Bool,
-) -> Unit {
+  follows_code : Bool,
+) -> Bool {
   if raw == "" {
-    return
+    return follows_code
   }
   let (url, bold, italic, mono) = style
   if !emphasis && url == "" {
     output.write_string(markdown_escape(raw))
-    return
+    return false
   }
   let (core, leading, trailing) = if emphasis {
     // The span core trims Unicode whitespace, while the original ASCII
@@ -80,13 +112,16 @@ fn markdown_flush_span(
   }
   if !emphasis && core == "" {
     output.write_string(raw)
-    return
+    return false
   }
   output.write_stringview(raw[:leading])
+  // An empty style boundary can leave a preceding code delimiter adjacent.
+  let code = mono && (url != "" || leading > 0 || !follows_code)
   if core != "" {
-    let styled = if mono {
-      // Go doubles literal backticks within the inline code span.
-      "`" + core.to_owned().replace_all(old="`", new="``") + "`"
+    let styled = if code {
+      markdown_code_span(markdown_code_text(core.to_owned()))
+    } else if mono {
+      markdown_escape(markdown_code_text(core.to_owned()))
     } else {
       let markers = (if bold && !heading { "**" } else { "" }) +
         (if italic { "*" } else { "" })
@@ -99,6 +134,11 @@ fn markdown_flush_span(
     }
   }
   output.write_stringview(raw[raw.length() - trailing:])
+  if core == "" {
+    follows_code && leading == 0 && trailing == 0
+  } else {
+    code && url == "" && trailing == 0
+  }
 }
 
 ///|
@@ -113,6 +153,8 @@ fn markdown_inline(
   let output = StringBuilder()
   let segment = StringBuilder()
   let mut current = ("", false, false, false)
+  let mut follows_code = false
+  let mut segment_ends_space = false
   for index, run in runs {
     let (bold, italic, mono) = if emphasis {
       markdown_font_style(run)
@@ -127,29 +169,57 @@ fn markdown_inline(
     } else {
       " "
     }
-    if index > 0 && current != style {
-      markdown_flush_span(
+    let (previous_url, _, _, previous_mono) = current
+    let (url, _, _, _) = style
+    let merge_code = previous_mono &&
+      mono &&
+      previous_url == "" &&
+      url == "" &&
+      separator == "" &&
+      !segment_ends_space &&
+      !run.text.has_prefix(" ")
+    if index > 0 && current != style && !merge_code {
+      follows_code = markdown_flush_span(
         output,
         segment.to_string(),
         current,
         heading,
         emphasis,
+        follows_code,
       )
       segment.reset()
+      segment_ends_space = false
       output.write_string(separator)
+      if separator != "" {
+        follows_code = false
+      }
     } else {
       segment.write_string(separator)
+      if separator != "" {
+        segment_ends_space = separator == " "
+      }
     }
     current = style
-    segment.write_string(
-      if preserve_newlines {
-        run.text
-      } else {
-        run.text.replace(old="\n", new=" ")
-      },
-    )
+    let text = if preserve_newlines || mono {
+      run.text
+    } else {
+      run.text.replace(old="\n", new=" ")
+    }
+    segment.write_string(text)
+    if text != "" {
+      segment_ends_space = text.has_suffix(" ")
+    }
   }
-  markdown_flush_span(output, segment.to_string(), current, heading, emphasis)
+  ignore(
+    markdown_flush_span(
+      output,
+      segment.to_string(),
+      current,
+      heading,
+      emphasis,
+      follows_code,
+    ),
+  )
   let text = output.to_string()
   (if emphasis { markdown_trim_prose(text) } else { text.trim() }).to_owned()
 }
