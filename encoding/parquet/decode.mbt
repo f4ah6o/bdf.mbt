@@ -1120,7 +1120,8 @@ fn parquet_decode_column(
         raise Failure("parquet: CSV table exceeds page decode limits")
       }
       let stored = meta.codec == 0 || (header.typ == 3 && !header.compressed_values)
-      if stored && header.compressed != header.uncompressed {
+      if (header.compressed == 0 && header.uncompressed != 0) ||
+        (stored && header.compressed != header.uncompressed) {
         raise Failure("parquet: CSV page size does not match its header")
       }
       if header.typ == 3 &&

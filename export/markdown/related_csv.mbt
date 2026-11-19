@@ -281,13 +281,20 @@ fn RelatedTables::sheet_links(
 ///|
 fn append_figure_text(
   content : @render.TextContent,
-  index : Int32,
+  root : Int32,
+  children : Map[Int32, Array[Int32]],
   options : MarkdownOptions,
   blocks : Array[String],
 ) -> Unit {
-  for child in node_children(content.nodes, index) {
-    for block in render_node(content, child, options) {
-      blocks.push(block)
+  let pending = [root]
+  while pending.pop() is Some(index) {
+    if content.nodes[index].kind == "figure" {
+      let group = children.get(index).unwrap_or([])
+      for child = group.length() - 1; child >= 0; child = child - 1 {
+        pending.push(group[child])
+      }
+    } else {
+      blocks.append(render_node(content, index, options))
     }
   }
 }
@@ -320,35 +327,10 @@ fn related_figure_occupancy(
 }
 
 ///|
-fn related_figure_chains(
-  related : RelatedTables,
-  content : @render.TextContent,
-  occupied : Array[Bool],
-) -> Array[Bool] {
-  let associated = Array::make(content.nodes.length(), false)
-  for index = content.nodes.length() - 1; index >= 0; index = index - 1 {
-    let node = content.nodes[index]
-    if node.kind != "figure" || !occupied[index] {
-      continue
-    }
-    if node.data is Some(id) && related.tables.contains(id) {
-      associated[index] = true
-    }
-    if associated[index] &&
-      node.parent >= 0 &&
-      content.nodes[node.parent].kind == "figure" {
-      associated[node.parent] = true
-    }
-  }
-  associated
-}
-
-///|
 fn related_figure_blocks(
   related : RelatedTables,
   content : @render.TextContent,
-  occupied : Array[Bool],
-  associated : Array[Bool],
+  order : RelatedFigureOrder,
   grouped : Map[Int32, Array[String]],
   options : MarkdownOptions,
   can_order : Bool,
@@ -362,10 +344,10 @@ fn related_figure_blocks(
     }
   }
   for root, node in content.nodes {
-    if node.parent != -1 || node.kind != "figure" || !occupied[root] {
+    if node.parent != -1 || node.kind != "figure" || !order.occupied[root] {
       continue
     }
-    let entries = grouped.get(root).unwrap_or([])
+    let entries : Array[String] = []
     let pending : Array[(Int32, Bool)] = [(root, false)]
     while pending.pop() is Some((index, after_children)) {
       let current = content.nodes[index]
@@ -377,9 +359,11 @@ fn related_figure_blocks(
         entries.append(related.blocks(current.data.unwrap_or("")))
         continue
       }
-      if !occupied[index] {
+      if !order.occupied[index] {
         continue
       }
+      let images = grouped.get(index).unwrap_or([])
+      entries.append(images)
       pending.push((index, true))
       let alt = current.alt.unwrap_or("").trim().to_string()
       if alt == "" {
@@ -387,18 +371,17 @@ fn related_figure_blocks(
         for child = group.length() - 1; child >= 0; child = child - 1 {
           pending.push((group[child], false))
         }
-      } else if index != root || !entries.any(entry => entry != "") {
-        if index == root && !can_order && !associated[index] {
+      } else if !images.any(entry => entry != "") {
+        let before = entries.length()
+        if index == root && !can_order && !order.associated[index] {
           // A sibling's attachment must not discard legacy guessed figure prose.
-          append_figure_text(content, index, options, entries)
+          append_figure_text(content, index, children, options, entries)
         }
-        if index != root || !entries.any(entry => entry != "") {
+        if entries.length() == before {
           entries.push("*" + markdown_escape(alt) + "*")
         }
       }
     }
-    if !entries.is_empty() {
-      grouped[root] = entries
-    }
+    grouped[root] = entries
   }
 }

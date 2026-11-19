@@ -128,3 +128,41 @@ test "Parquet prefix keeps the first page and skips a malformed later page" {
   }
   assert_eq(failure, "parquet: CSV page size does not match its header")
 }
+
+///|
+test "CSV rejects a nonempty page declaration without a compressed payload" {
+  let table : Table = {
+    columns: [{ name: "Value", kind: IntegerColumn, }],
+    rows: [[IntegerValue(7L)]],
+  }
+  let parquet = encode(table)
+  let (_, columns, _, _, _, _) = parquet_footer(parquet)
+  let meta = { ..columns[0], codec: 1, }
+  let reader : ParquetCompact = {
+    data: parquet,
+    pos: meta.data_offset.to_int(),
+    last: 0,
+  }
+  for field in [1, 2] {
+    let (actual, _) = reader.field()
+    assert_eq(actual, field)
+    ignore(reader.zigzag())
+  }
+  let (field, _) = reader.field()
+  assert_eq(field, 3)
+  let offset = reader.pos
+  let size = reader.zigzag()
+  assert_true(size > 0L && size < 64L)
+  let bytes = parquet.to_array()
+  bytes[offset] = b'\x00'
+  let damaged = Bytes::from_array(bytes)
+  let failure = try {
+    ignore(parquet_decode_column(damaged, meta, csv_budget=Some(Ref(128))))
+    ""
+  } catch {
+    Failure(message) => message
+    _ => ""
+  }
+  assert_eq(failure, "parquet: CSV page size does not match its header")
+  assert_true(parquet_decode_column(damaged, meta).values.is_empty())
+}
