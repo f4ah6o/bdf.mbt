@@ -4,6 +4,8 @@
 /// text piece, preserving a preceding gap and avoiding a second integer
 /// when the format already has an integer placeholder.
 test "decimal-only formats retain integer digits at the decimal point" {
+  // A finite input survives overflow in the decimal rounding intermediate.
+  assert_eq(xlsx_round_away(1.0e308, 1), 1.0e308)
   let cases : Array[(String, Double, Array[(Int32, String)])] = [
     (".00", 12.5, [(0, "12"), (0, ".50")]),
     (".00", -12.5, [(0, "-12"), (0, ".50")]),
