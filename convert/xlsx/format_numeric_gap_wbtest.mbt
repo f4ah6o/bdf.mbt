@@ -52,6 +52,16 @@ test "numeric placeholder markers preserve gap and text pieces" {
     assert_eq(pieces[i].kind, expected.0)
     assert_eq(pieces[i].text, expected.1)
   }
+  // A literal before the slash must not stop the numerator scan.
+  let fractional = xlsx_parse_number_format("# ? /?", xlsx_default_palette())
+  let (pieces, general) = xlsx_format_numeric(fractional[0], 0.5)
+  assert_eq(general, false)
+  assert_eq(pieces.length(), 2)
+  for (i, expected) in [(0, (1, " ")), (1, (0, "1 /2"))] {
+    assert_eq(pieces[i].kind, expected.0)
+    assert_eq(pieces[i].text, expected.1)
+  }
+
 }
 
 ///|
