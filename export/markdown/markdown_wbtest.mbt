@@ -106,3 +106,49 @@ test "markdown writes images as zip files or data urls" {
   assert_eq(embed.files.length(), 0)
   assert_true(embed.markdown.contains("data:image/png;base64,"))
 }
+
+///|
+test "Markdown headings without a usable level default to level one" {
+  let writer = @core.DocumentWriter::new()
+  let builder = @core.ObjectBuilder::new()
+  let font = builder.add_font({
+    hash: None,
+    family: "sans-serif",
+    weight: 400,
+    style: 0,
+  })
+  builder.font(font, 10)
+  let headings = [
+    ("", "Missing"),
+    ("zero", "Non-numeric"),
+    ("0", "Zero"),
+    ("7", "Too large"),
+    ("2", "Explicit 2"),
+    ("6", "Explicit 6"),
+    ("3 extra", "Explicit 3"),
+  ]
+  for index, heading in headings {
+    let (payload, text) = heading
+    builder.mark(6, payload)
+    builder.fill_text(text, 20, 90 + Float::from_int(index) * 20, 100)
+    builder.mark(11, "")
+  }
+  builder.mark(0, "")
+  builder.fill_text("Body", 20, 250, 40)
+  builder.mark(11, "")
+  let object = writer.add_part("obj", builder.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "# Missing\n\n# Non-numeric\n\n# Zero\n\n# Too large\n\n" +
+    "## Explicit 2\n\n###### Explicit 6\n\n### Explicit 3\n\nBody\n",
+  )
+  assert_true(result.files.is_empty())
+  assert_true(result.warnings.is_empty())
+  assert_eq(result.views, 1)
+  assert_eq(result.images, 0)
+  assert_eq(result.tables, 0)
+}

@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown export uses level one for a marked heading without a usable
+  level. Explicit levels 1 through 6 are preserved.
+
 - Empty BDF-to-Markdown exports now end with one newline. Metadata-only
   exports end immediately after the closing front-matter line.
 
