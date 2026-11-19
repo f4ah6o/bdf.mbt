@@ -323,3 +323,32 @@ test "files DATA places image and CSV together before later prose" {
     assert_eq(result.files.length(), if images == "zip" { 2 } else { 1 })
   }
 }
+
+///|
+test "inline overflow keeps preview when CSV budget is exhausted" {
+  let writer = @core.DocumentWriter::new()
+  let table : @parquet.Table = {
+    columns: [{ name: "Value", kind: IntegerColumn, }],
+    rows: [
+      for index in 0..<101 => [IntegerValue(index.to_int64())]
+    ],
+  }
+  let part = writer.add_part("table", @parquet.encode(table))
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let files : Array[MarkdownFile] = []
+  let warnings : Array[String] = []
+  let state = RelatedTables::new(
+    @core.open_single(writer.write_single()),
+    files,
+    warnings,
+    false,
+  )
+  state.remaining = 0
+  let blocks = state.blocks("data")
+  assert_eq(blocks.length(), 2)
+  assert_true(blocks[0].has_suffix("| 99 |"))
+  assert_eq(blocks[1], "(100 of 5 rows)")
+  assert_true(files.is_empty())
+  assert_eq(warnings, ["table data: CSV output exceeds the byte limit"])
+  assert_eq(state.count, 1)
+}

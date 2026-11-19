@@ -112,6 +112,7 @@ fn csv_number(value : Double) -> String {
 }
 
 ///|
+/// Format a table value as text, preserving numbers and UTC dates.
 pub fn Value::table_text(value : Value) -> String {
   match value {
     Null => ""
@@ -174,9 +175,12 @@ pub fn decode_csv(
 ///|
 /// Read at most the first `rows` rows, with the same resource limits as CSV
 /// export. The last required page is decoded once; later pages are skipped.
-pub fn decode_table_prefix(data : Bytes, rows : Int) -> (Table, Array[String]) raise {
+pub fn decode_table_prefix(
+  data : Bytes,
+  rows : Int32,
+) -> (Table, Array[String]) raise {
   if data.length() > 67108864 {
     raise InvalidTable("Parquet input exceeds 64 MiB")
   }
-  parquet_decode(data, prefix_rows=Some(Int::max(0, rows)))
+  parquet_decode(data, prefix_rows=Some(Int32::max(0, rows)))
 }

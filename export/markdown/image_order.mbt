@@ -50,17 +50,15 @@ fn ordered_figure_blocks(
   } else {
     []
   }
+  let associated = match related {
+    Some(csv) => related_figure_chains(csv, content, occupied)
+    None => []
+  }
   let mut with_related = false
-  if related is Some(csv) {
-    for index, node in content.nodes {
-      if node.parent == -1 &&
-        node.kind == "figure" &&
-        occupied[index] &&
-        node.data is Some(id) &&
-        csv.tables.contains(id) {
-        with_related = true
-        break
-      }
+  for index in 0..<associated.length() {
+    if associated[index] && content.nodes[index].parent == -1 {
+      with_related = true
+      break
     }
   }
   // Preserve content_blocks' legacy guess-text fallback when structured output
@@ -95,7 +93,9 @@ fn ordered_figure_blocks(
     }
   }
   if with_related && related is Some(csv) {
-    related_figure_blocks(csv, content, occupied, grouped, options, can_order)
+    related_figure_blocks(
+      csv, content, occupied, associated, grouped, options, can_order,
+    )
   }
   let blocks = if moved.is_empty() && !with_related {
     content_blocks(content, options)
