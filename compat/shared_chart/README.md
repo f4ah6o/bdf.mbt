@@ -71,3 +71,21 @@ PPTX retains its permissive missing-URI route and its existing advanced features
 leader lines and explosions) on the previous renderer. The normal-URI regression
 tests ensure that preservation is not accidentally limited to malformed inputs.
 Long rich titles needing wrapping also use the format-specific implementation.
+
+## Scatter X numeric boundary
+
+Build the JS bridge on the tested candidate and on the pre-scatter product
+base `3f29696c467fe4fa9fc30285c517af47ad14dcd8`, then copy those modules
+to `CANDIDATE` and `LEGACY` as separate `.mjs` files. Use the generated
+directory from the main probe as `OUT/inputs`.
+
+```sh
+python3 compat/shared_chart/generate_scatter_bounds.py "$OUT/inputs" "$OUT/bounds"
+node compat/shared_chart/scatter_bounds.mjs "$CANDIDATE" "$LEGACY" "$OUT/bounds" "$OUT/bounds-output"
+```
+
+All three routes exercise exactly 1e12, one above it and a Unix millisecond
+value. The first stays shared and the other two reproduce the prior converter
+bytes for each route. This fallback check is separate from strict chart parity.
+Run the fixed Go oracle on the same inputs to inspect reference drawing and
+table differences.

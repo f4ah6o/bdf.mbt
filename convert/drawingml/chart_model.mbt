@@ -218,7 +218,20 @@ pub fn chart_strings(node : ChartNode?) -> Array[String] raise {
 }
 
 ///|
+priv suberror ScatterXRangeError {
+  ScatterXOutsideSharedRange
+}
+
+///|
 pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
+  chart_cached_numbers(node)
+}
+
+///|
+fn chart_cached_numbers(
+  node : ChartNode?,
+  scatter_x~ : Bool = false,
+) -> (Array[Double], String) raise {
   let cache = match chart_child(node, "numRef") {
     Some(ref) => ref.child("numCache")
     None => chart_child(node, "numLit")
@@ -233,7 +246,13 @@ pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
       ) catch {
         _ => 0.0 / 0.0
       }
-      if !out[i].is_nan() && (out[i].is_inf() || out[i].abs() > 1000000000000.0) {
+      if out[i].is_inf() {
+        raise DrawingmlInvalid("chart numeric value bound")
+      }
+      if out[i].abs() > 1000000000000.0 {
+        if scatter_x {
+          raise ScatterXOutsideSharedRange
+        }
         raise DrawingmlInvalid("chart numeric value bound")
       }
     }
@@ -314,7 +333,16 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let x_node = sn.child("xVal")
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
       let (vals, format) = chart_numbers(sn.child(if scatter { "yVal" } else { "val" }))
-      let (x_values, _) = if scatter { chart_numbers(x_node) } else { ([], "") }
+      let (x_values, _) = if scatter {
+        chart_cached_numbers(x_node, scatter_x=true) catch {
+          // A finite X value can be valid input for a format-specific renderer
+          // even when it exceeds the shared renderer's numeric budget.
+          ScatterXOutsideSharedRange => return None
+          error => raise error
+        }
+      } else {
+        ([], "")
+      }
       let point_count = cats.length() + vals.length() + x_values.length()
       if point_count > 1048576 - total_points {
         raise DrawingmlInvalid("chart aggregate points limit")

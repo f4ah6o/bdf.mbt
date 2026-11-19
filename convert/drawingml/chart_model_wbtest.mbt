@@ -190,3 +190,35 @@ test "mixed chart with categorical first and later scatter keeps legacy routing"
   ]))
   assert_true(model is None)
 }
+
+///|
+test "scatter switches to legacy only for finite X outside the shared range" {
+  fn parse(x : String, y : String) -> ChartModel? raise {
+    let series = cr_test_node("ser", "", [
+      { ..cm_cache(x), name: "xVal", },
+      { ..cm_cache(y), name: "yVal", },
+    ])
+    parse_chart(cr_test_node("chartSpace", "", [
+      cr_test_node("chart", "", [
+        cr_test_node("plotArea", "", [cr_test_node("scatterChart", "", [series])]),
+      ]),
+    ]))
+  }
+  for x in ["1000000000000", "-1000000000000"] {
+    assert_true(parse(x, "2") is Some(_))
+  }
+  for x in ["1000000000001", "-1000000000001", "1700000000000"] {
+    assert_true(parse(x, "2") is None)
+  }
+  for (x, y) in [("Infinity", "2"), ("3", "1000000000001")] {
+    assert_true(
+      try {
+        ignore(parse(x, y))
+        false
+      } catch {
+        DrawingmlInvalid("chart numeric value bound") => true
+        _ => false
+      },
+    )
+  }
+}

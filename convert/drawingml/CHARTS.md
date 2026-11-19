@@ -40,7 +40,9 @@ width is detected before writing and uses the legacy format-specific path.
 Parsing caps each and aggregate cache at 1,048,576 entries, series at 256,
 plots at 16, XML at 100,000 nodes/depth 128 and text at 4 MiB. Numeric values
 must be finite and have absolute value at most 1e12; rendering also validates
-finite coordinates and valid axes. These bounds are not a general XML sandbox.
+finite coordinates and valid axes. A scatter chart with finite X outside this
+range uses the existing format-specific converter. Nonfinite data and the
+existing Y/data/cache limits keep their validation behavior.
 
 `sheet.draw_sized_grid_no_fonts` accepts optional `shape_objects`, keyed by
 picture index. The empty default preserves the image path. Child objects are
