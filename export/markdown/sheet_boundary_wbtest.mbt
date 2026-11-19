@@ -54,7 +54,7 @@ test "markdown clipped empty tile cell cannot hide a later visible value" {
       markdown_boundary_fixture(x, y, next_x, next_y),
       MarkdownOptions::new(),
     )
-    assert_eq(result.markdown, "|  |\n| --- |\n| second |\n")
+    assert_eq(result.markdown, "| |\n|---|\n| second |\n")
   }
 }
 

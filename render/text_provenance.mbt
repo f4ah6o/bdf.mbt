@@ -27,3 +27,43 @@ pub fn extract_text_with_figure_origins(
   )
   (content, origins)
 }
+
+///|
+/// Extract text and figure provenance, plus the semantic container indices
+/// that own an image. Root images have no index. This includes zero-area
+/// images and excludes soft masks.
+pub fn extract_text_with_media_origins(
+  object : @core.ObjectResources,
+  resolve : (String) -> @core.ObjectResources? raise,
+) -> (TextContent, Array[FigureOrigin], Map[Int32, Bool]) raise {
+  let origins : Array[FigureOrigin] = []
+  let image_containers : Map[Int32, Bool] = Map([])
+  let (content, _) = extract_text_internal(
+    object,
+    resolve,
+    TextExtractionBudget::new(),
+    false,
+    figure_origins=Some(origins),
+    image_containers=Some(image_containers),
+  )
+  (content, origins, image_containers)
+}
+
+///|
+/// Extract text and the semantic containers that own images, using a budget
+/// shared by the caller across related objects. No figure paths are collected.
+pub fn extract_text_with_image_containers(
+  object : @core.ObjectResources,
+  resolve : (String) -> @core.ObjectResources? raise,
+  budget : TextExtractionBudget,
+) -> (TextContent, Map[Int32, Bool]) raise {
+  let image_containers : Map[Int32, Bool] = Map([])
+  let (content, _) = extract_text_internal(
+    object,
+    resolve,
+    budget,
+    false,
+    image_containers=Some(image_containers),
+  )
+  (content, image_containers)
+}

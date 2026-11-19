@@ -177,6 +177,6 @@ test "markdown escapes literal table cell syntax" {
   let result = write_bytes(writer.write_single(), MarkdownOptions::new())
   assert_eq(
     result.markdown,
-    "| Name\\|Unit | Value |\n| --- | --- |\n| a\\*b | \\<x\\> |\n",
+    "| Name\\|Unit | Value |\n|---|---|\n| a\\*b | \\<x\\> |\n",
   )
 }
