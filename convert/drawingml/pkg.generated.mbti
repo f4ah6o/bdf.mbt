@@ -13,7 +13,7 @@ pub fn chart_child(ChartNode?, String) -> ChartNode?
 
 pub fn chart_content(ChartNode?) -> String
 
-pub fn chart_fits(ChartModel, Double, ChartRenderOptions, height? : Double) -> Bool raise
+pub fn chart_fits(ChartModel, Double, ChartRenderOptions, height? : Double, origin? : (Double, Double)) -> Bool raise
 
 pub fn chart_needs_legacy(ChartNode, axis_titles? : Bool, leader_lines? : Bool, data_tables? : Bool) -> Bool
 

@@ -231,7 +231,7 @@ pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
 fn chart_cached_numbers(
   node : ChartNode?,
   scatter_x~ : Bool = false,
-  area_gradient_y~ : Bool = false,
+  fallback_y~ : Bool = false,
 ) -> (Array[Double], String, Bool) raise {
   let cache = match chart_child(node, "numRef") {
     Some(ref) => ref.child("numCache")
@@ -249,7 +249,7 @@ fn chart_cached_numbers(
         _ => 0.0 / 0.0
       }
       if out[i].is_inf() || out[i].abs() > 1000000000000.0 {
-        if area_gradient_y || (scatter_x && !out[i].is_inf()) {
+        if fallback_y || (scatter_x && !out[i].is_inf()) {
           outside_shared_range = true
         } else {
           raise DrawingmlInvalid("chart numeric value bound")
@@ -279,6 +279,11 @@ fn chart_supported_bar_shadow_dag(dag : ChartNode) -> Bool {
   } else {
     effect
   }
+  chart_supported_bar_outer_shadow(shadow)
+}
+
+///|
+fn chart_supported_bar_outer_shadow(shadow : ChartNode) -> Bool {
   guard shadow.name == "outerShdw" &&
     shadow.attrs.length() == 3 &&
     shadow.text.is_empty() &&
@@ -317,6 +322,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let mut text_bytes = 0
   let mut has_gradient = false
   let mut has_area_gradient = false
+  let mut has_shadow_list = false
   let mut has_bar_group_fill = false
   while !pending.is_empty() {
     let (node, depth, title_path, fill_path) = pending.pop().unwrap()
@@ -332,9 +338,15 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
           fill_path != "barSeriesEffect" ||
           !chart_supported_bar_shadow_dag(node)
         )
-      ) ||
-      (node.name == "effectLst" && !node.children.is_empty()) {
+      ) {
       return None // Unsupported semantics retain the caller's existing route.
+    }
+    if node.name == "effectLst" && !node.children.is_empty() {
+      guard fill_path == "barSeriesShadowList" &&
+        node.attrs.is_empty() && node.text.is_empty() &&
+        node.children is [shadow] &&
+        chart_supported_bar_outer_shadow(shadow) else { return None }
+      has_shadow_list = true
     }
     if node.name == "gradFill" {
       let gradient = match fill_path {
@@ -362,19 +374,25 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     }
     if fill_path == "barSeries" || fill_path == "areaSeries" {
       let styles = node.children_named("spPr")
-      let scoped_child = if fill_path == "barSeries" { "effectDag" } else { "gradFill" }
-      if styles.length() > 1 &&
-        styles.any(style => style.child(scoped_child) is Some(_)) {
+      if styles.length() > 1 && styles.any(style => {
+        if fill_path == "barSeries" {
+          style.child("effectDag") is Some(_) || chart_has_nonempty_effect_list(Some(style))
+        } else {
+          style.child("gradFill") is Some(_)
+        }
+      }) {
         return None
       }
     }
-    if fill_path == "barSeriesStyle" &&
-      node.child("effectDag") is Some(_) &&
-      (
-        node.children_named("effectDag").length() > 1 ||
-        node.child("effectLst") is Some(_)
-      ) {
-      return None
+    if fill_path == "barSeriesStyle" {
+      let shadow_lists = node.children_named("effectLst")
+      let shadow_dags = node.children_named("effectDag")
+      if (!shadow_dags.is_empty() &&
+        (shadow_dags.length() > 1 || !shadow_lists.is_empty())) ||
+        (shadow_lists.length() > 1 &&
+          shadow_lists.any(list => !list.children.is_empty())) {
+        return None
+      }
     }
     if fill_path is ("barSeriesStyle" | "barStyle") &&
       node.child("grpFill") is Some(_) {
@@ -405,16 +423,17 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   }
   guard root.child("chart") is Some(chart) else { return None }
   guard chart.child("plotArea") is Some(plot_area) else { return None }
-  if has_area_gradient {
-    // A gradient area can enter the shared route only as a single 2D plot.
+  let requires_single_plot = has_area_gradient || has_shadow_list
+  if requires_single_plot {
     // Reject other structures before interpreting their series values.
+    let kind = if has_area_gradient { "areaChart" } else { "barChart" }
     guard root.children_named("chart").length() == 1 &&
       chart.children_named("plotArea").length() == 1 &&
       plot_area.children.filter(node => node.name.has_suffix("Chart")) is [plot] &&
-      plot.name == "areaChart" &&
-      !plot.children_named("ser").any(series =>
+      plot.name == kind &&
+      (!has_area_gradient || !plot.children_named("ser").any(series =>
         chart_path(Some(series), ["spPr", "grpFill"]) is Some(_),
-      ) else {
+      )) else {
       return None
     }
   }
@@ -423,7 +442,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let mut nseries = 0
   let mut total_points = 0
   let mut scatter_x_requires_legacy = false
-  let mut area_y_requires_legacy = false
+  let mut y_requires_legacy = false
   for node in plot_area.children {
     if !node.name.has_suffix("Chart") {
       continue
@@ -467,9 +486,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let scatter = kind == "scatter"
       let x_node = sn.child("xVal")
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
-      let (vals, format, area_y_out_of_range) = chart_cached_numbers(
+      let (vals, format, y_out_of_range) = chart_cached_numbers(
         sn.child(if scatter { "yVal" } else { "val" }),
-        area_gradient_y=has_area_gradient,
+        fallback_y=requires_single_plot,
       )
       let (x_values, _, outside_shared_range) = if scatter {
         chart_cached_numbers(x_node, scatter_x=true)
@@ -478,7 +497,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       }
       scatter_x_requires_legacy = scatter_x_requires_legacy ||
         outside_shared_range
-      area_y_requires_legacy = area_y_requires_legacy || area_y_out_of_range
+      y_requires_legacy = y_requires_legacy || y_out_of_range
       let point_count = cats.length() + vals.length() + x_values.length()
       if point_count > 1048576 - total_points {
         raise DrawingmlInvalid("chart aggregate points limit")
@@ -537,9 +556,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   // renderer once all series have passed validation.
   // Bound the number of paint resources and their stops. Solid charts keep
   // their previous budget, and the series are validated before any fallback.
-  // Area gradients previously used the format-specific paths for these
-  // values. Keep their numeric bounds and choose fallback after validation.
-  if scatter_x_requires_legacy || area_y_requires_legacy ||
+  // The newly shared area gradients and bar shadow lists still use the
+  // format-specific paths for out-of-bounds values, after validation.
+  if scatter_x_requires_legacy || y_requires_legacy ||
     (has_gradient && (has_bar_group_fill || total_points > 4096)) {
     return None
   }
@@ -896,9 +915,20 @@ pub fn chart_needs_legacy(
 }
 
 ///|
-fn ChartModel::has_bar_shadow_dag(self : ChartModel) -> Bool {
+fn chart_has_nonempty_effect_list(style : ChartNode?) -> Bool {
+  chart_child(style, "effectLst") is Some(list) && !list.children.is_empty()
+}
+
+///|
+fn ChartModel::has_bar_series_shadow(
+  self : ChartModel,
+  list_only~ : Bool = false,
+) -> Bool {
   self.plots.any(plot => {
-    plot.series.any(series => chart_child(series.sp_pr, "effectDag") is Some(_))
+    plot.series.any(series => {
+      chart_has_nonempty_effect_list(series.sp_pr) ||
+      (!list_only && chart_child(series.sp_pr, "effectDag") is Some(_))
+    })
   })
 }
 

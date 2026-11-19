@@ -102,21 +102,30 @@ fn ChartRenderer::legend(
       }
       self.label(st, e.text, x + key * 2 + 4, cy, "l", "m")
     } else {
-      self.obj.save()
+      if !self.validate_only {
+        self.obj.save()
+      }
       if e.gradient is Some(gradient) {
         self.set_gradient_fill(gradient, key, key)
-      } else if e.fill is Some(c) {
+      } else if e.fill is Some(c) && !self.validate_only {
         self.obj.fill_color(c)
       }
       if e.gradient is Some(_) || e.fill is Some(_) {
-        self.obj.fill_rect(
-          Float::from_double(x),
-          Float::from_double(cy - key / 2),
-          Float::from_double(key),
-          Float::from_double(key),
-        )
+        let key_top = cy - key / 2
+        if self.validate_only {
+          cr_geometry([x, key_top, key])
+        } else {
+          self.obj.fill_rect(
+            Float::from_double(x),
+            Float::from_double(key_top),
+            Float::from_double(key),
+            Float::from_double(key),
+          )
+        }
       }
-      self.obj.restore()
+      if !self.validate_only {
+        self.obj.restore()
+      }
       self.label(st, e.text, x + key + 4, cy, "l", "m")
     }
   }

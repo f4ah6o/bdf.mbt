@@ -345,7 +345,7 @@ fn pptx_emit_shared_chart(
     axis_title_embedded: false,
     table_id: "",
   }
-  if !@drawingml.chart_fits(model, width, options, height~) {
+  if !@drawingml.chart_fits(model, width, options, height~, origin=(x, y)) {
     return false
   }
   let mut table_id = ""

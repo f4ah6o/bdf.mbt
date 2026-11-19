@@ -451,6 +451,9 @@ fn ChartRenderer::draw_rich_title(
     !self.rotated_title_fits(rotation, lines, top, height) {
     raise DrawingmlInvalid("rotated chart title does not fit")
   }
+  if self.validate_only {
+    return height
+  }
   let obj = self.obj
   obj.save()
   if rotation is Some(rotation) {

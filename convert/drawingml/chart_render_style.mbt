@@ -329,6 +329,9 @@ fn ChartRenderer::series_line(
 ///|
 fn ChartRenderer::set_line(self : ChartRenderer, line : CrLine) -> Unit raise {
   cr_geometry([line.width, line.miter])
+  if self.validate_only {
+    return
+  }
   self.obj.line(
     Float::from_double(line.width),
     line.cap,
@@ -351,11 +354,16 @@ fn ChartRenderer::stroke(
   y1 : Double,
 ) -> Unit raise {
   if line is Some(l) {
-    self.obj.save()
-    self.set_line(l)
     let path = CrPath::new()
     path.move(x0, y0)
     path.line(x1, y1)
+    if self.validate_only {
+      self.set_line(l)
+      path.validate()
+      return
+    }
+    self.obj.save()
+    self.set_line(l)
     self.obj.stroke_path(path.add(self.obj))
     self.obj.restore()
   }
@@ -391,6 +399,15 @@ fn ChartRenderer::rect(
   gradient~ : ChartGradient? = None,
 ) -> Unit raise {
   cr_geometry([x, y, w, h])
+  if self.validate_only {
+    if gradient is Some(g) {
+      self.set_gradient_fill(g, w, h)
+    }
+    if line is Some(l) {
+      self.set_line(l)
+    }
+    return
+  }
   self.obj.save()
   self.obj.translate(Float::from_double(x), Float::from_double(y))
   let path = CrPath::new()
