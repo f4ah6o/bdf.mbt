@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown export restores fenced code blocks from explicit code marks on
+  top-level paragraphs, retaining indentation and literal backticks.
+
 - PDF export skips CLEAR_RECT inside groups with a warning instead of painting
   an incorrect white rectangle. Ordinary page clears and Save/Restore behavior
   remain unchanged; this does not implement group compositing or soft masks.
