@@ -670,10 +670,10 @@ fn view_blocks(
         continue
       }
       let resources = @core.decode_object_resources(document.part(layer.object)) catch {
-        _ => {
-          warnings.push("text layer could not be read")
-          continue
-        }
+        _ =>
+          raise MarkdownError(
+            "markdownbdf: object " + layer.object + " missing or invalid",
+          )
       }
       let (extracted, origins) = @render.extract_text_with_figure_origins(
         resources, resolve,

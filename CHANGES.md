@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown export reports a missing or unreadable selected page layer
+  as an error. The viewer clears its Markdown preview and download link when
+  switching documents or when an export fails.
+
 - Empty BDF-to-Markdown exports now end with one newline. Metadata-only
   exports end immediately after the closing front-matter line.
 
