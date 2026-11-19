@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-10
+Updated: 2026-11-18
 Branch: fix/20261109-parity-mark-emission
 
 ## 概要
@@ -96,3 +96,9 @@ text body 高さから最初の段落の before と最後の after を除外し�
 
 before の百分率基準を先頭行、after を末尾行の natural height に揃え、段落最大行高による過大な間隔を修正する。
 固定pt間隔・外側間隔除外・font metrics・line-height・table配置は変更しない。全体parity完了ではなくopen維持。
+
+## 部分実装: PPTX first-line text-bullet metrics (2026-11-18)
+
+- 既存の解決済み text bullet の face/size を先頭行 ascent/descent に含める。先頭の明示改行で作られる空行では paragraph-end metrics との最大値を保持する。
+- 大きな buSzPts/buSzPct、先頭改行、固定/割合行間、top/center/bottom anchors、title/list を合成 PPTX で検証。先頭行以外と画像 bullet は従来経路を維持する。今回の fallback 合成入力では no/small/default bullet の bytes 不変を確認したが、異なる解決済み face の metrics が本文より大きい場合まで不変とは保証しない。
+- buFont選択、buSzPtsのfontScale、bullet指定の継承selector、画像bulletの改善、全フォント/全パリティは対象外。描画位置の変更は意図したもので、MARK契約の変更ではない。本Issueはopenを維持する。
