@@ -5,7 +5,7 @@ bar, line, pie, area, 3D area and doughnut in PPTX and embedded XLSX, plus
 area and doughnut on XLSX chart sheets and mixed area/doughnut plots in
 both formats. Scatter cases exercise numeric and text X, missing-cache
 worksheet references, fixed Go aliases, mixed axes, and unsupported-plot
-warnings. Linear gradient fixtures check bar geometry, legend paints and
+warnings. Linear and radial gradient fixtures check bar geometry, legend paints and
 point overrides in all three chart routes. Title fixtures cover wrapped runs, styling, explicit breaks, multiple
 paragraphs, insets, Han wrapping, mixed Han/ASCII font runs and rotation. Axis-title and pie leader-flag fixtures cover PPTX,
 embedded XLSX and chart sheets. The probe compares chart object paths,

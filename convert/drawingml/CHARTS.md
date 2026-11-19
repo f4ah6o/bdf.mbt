@@ -65,11 +65,14 @@ An unusable image reference leaves the frame anchor in place. Frames without a
 preview report the upstream unsupported-frame warning and keep their extent.
 ChartEx series themselves have no fixed Go drawing implementation.
 
-The shared renderer paints bounded linear gradients on bar and column series
-and individual points, including corresponding series legend keys. It accepts
-2–16 ordered sRGB stops, with up to 4,096 chart data entries. Other gradient
-positions, radial fills, picture and pattern fills, and nonempty effect lists
-retain the prior routes.
+The shared renderer paints bounded linear and radial gradients on bar and
+column series and individual points, including the series legend keys. Radial
+paths support circle, rectangle and shape with percentage insets. As in fixed
+Go, rectangle and shape use a radial approximation. Office's default
+`rotWithShape` and empty `tileRect` markers are accepted for radial fills.
+The shared path accepts 2–16 ordered sRGB stops and up to 4,096 chart data
+entries. Other gradient positions, picture and pattern fills, and nonempty
+effect lists use their format-specific routes.
 
 ## Resource and integration boundaries
 
