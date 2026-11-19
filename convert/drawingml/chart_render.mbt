@@ -135,15 +135,15 @@ pub fn render_chart(
   object.translate(Float::from_double(x), Float::from_double(y))
   ch.box(model.root.child("spPr"), 0, 0, width, height)
   let mut top = 7.0
-  let mut bottom = height - 7
-  let mut left = 7.0
-  let mut right = width - 7
   if !cr_flag(Some(model.chart), "autoTitleDeleted") {
     let title = model.chart.child("title")
     let automatic = title is None &&
       model.plots.length() == 1 &&
       model.plots[0].series.length() == 1
-    if title is Some(_) || automatic {
+    if chart_path(title, ["tx", "rich"]) is Some(rich) &&
+      chart_supported_rich_title(rich) {
+      top += ch.draw_rich_title(rich, top)
+    } else if title is Some(_) || automatic {
       let text = if title is Some(_) &&
         chart_child(title, "tx") is None &&
         !automatic &&
@@ -182,39 +182,50 @@ pub fn render_chart(
       }
     }
   }
-  if model.chart.child("legend") is Some(lg) && model.plots.length() > 0 {
-    let bounds = ch.legend(lg, top, bottom, left, right)
-    top = bounds.0
-    bottom = bounds.1
-    left = bounds.2
-    right = bounds.3
-  }
-  if model.plots.length() > 0 {
-    let mut px = left
-    let mut py = top
-    let mut pw = right - left
-    let mut ph = bottom - top
-    let mut inner = false
-    let manual = chart_path(Some(model.plot_area), ["layout", "manualLayout"])
-    if chart_child(manual, "w") is Some(_) {
-      px = cr_value(manual, "x", 0) * width
-      py = cr_value(manual, "y", 0) * height
-      pw = cr_value(manual, "w", 1) * width
-      ph = cr_value(manual, "h", 1) * height
-      inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
-        "inner"
-    }
-    let kind = model.plots[0].kind
-    if kind == "pie" || kind == "doughnut" {
-      ch.box(model.plot_area.child("spPr"), px, py, pw, ph)
-      ch.pie(model.plots[0], px, py, pw, ph)
-    } else {
-      ch.axes(px, py, pw, ph, inner)
-    }
-  }
+  ignore(ch.chart_plot(top, paint=true))
   object.restore()
   if !options.figure {
     object.mark(@core.MARK_END, "")
+  }
+}
+
+///|
+// Both rendering and rich-title preflight use the same plot placement.
+// Preflight applies the legend and axes layout without emitting commands.
+fn ChartRenderer::chart_plot(
+  self : ChartRenderer,
+  top : Double,
+  paint~ : Bool,
+) -> Bool raise {
+  guard self.model.plots.get(0) is Some(first) else { return false }
+  let (top, bottom, left, right) = match self.model.chart.child("legend") {
+    Some(legend) => self.legend(legend, top, self.h - 7, 7, self.w - 7, paint~)
+    None => (top, self.h - 7, 7, self.w - 7)
+  }
+  let mut px = left
+  let mut py = top
+  let mut pw = right - left
+  let mut ph = bottom - top
+  let mut inner = false
+  let plot_area = self.model.plot_area
+  let manual = chart_path(Some(plot_area), ["layout", "manualLayout"])
+  if chart_child(manual, "w") is Some(_) {
+    px = cr_value(manual, "x", 0) * self.w
+    py = cr_value(manual, "y", 0) * self.h
+    pw = cr_value(manual, "w", 1) * self.w
+    ph = cr_value(manual, "h", 1) * self.h
+    inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
+      "inner"
+  }
+  if first.kind == "pie" || first.kind == "doughnut" {
+    if !paint {
+      return pw > 0 && ph > 0
+    }
+    self.box(plot_area.child("spPr"), px, py, pw, ph)
+    self.pie(first, px, py, pw, ph)
+    true
+  } else {
+    self.axes(px, py, pw, ph, inner, paint~)
   }
 }
 
@@ -301,11 +312,47 @@ fn cr_geometry(values : Array[Double]) -> Unit raise {
 ///|
 // Pure capability preflight for layout-dependent rich-title support. Adapters
 // call this before registering tables or writing any object instructions.
-pub fn chart_fits(model : ChartModel, width : Double, options : ChartRenderOptions) -> Bool raise {
-  if width.is_nan() || width.is_inf() || width <= 0 { return false }
-  if cr_flag(Some(model.chart), "autoTitleDeleted") { return true }
-  guard chart_path(model.chart.child("title"), ["tx", "rich"]) is Some(rich) else { return true }
-  let ch : ChartRenderer = {model,obj:@core.ObjectBuilder::new(),opt:options,w:width,h:1}
+pub fn chart_fits(
+  model : ChartModel,
+  width : Double,
+  options : ChartRenderOptions,
+  height~ : Double = 1000000000.0,
+) -> Bool raise {
+  if width.is_nan() ||
+    width.is_inf() ||
+    width <= 0 ||
+    height.is_nan() ||
+    height.is_inf() ||
+    height <= 0 {
+    return false
+  }
+  if cr_flag(Some(model.chart), "autoTitleDeleted") {
+    return true
+  }
+  guard chart_path(model.chart.child("title"), ["tx", "rich"]) is Some(rich) else {
+    return true
+  }
+  let ch : ChartRenderer = {
+    model,
+    obj: @core.ObjectBuilder::new(),
+    opt: options,
+    w: width,
+    h: height,
+  }
+  if chart_supported_rich_title(rich) {
+    let (lines, title_height) = ch.rich_title_lines(rich) catch {
+      _ => return false
+    }
+    if lines.is_empty() {
+      return true
+    }
+    // The title starts 7 points below the chart top even with manual plots.
+    if 7.0 + title_height > height + 0.000001 {
+      return false
+    }
+    return !model.has_drawable_plot() ||
+      ch.chart_plot(7.0 + title_height, paint=false)
+  }
   let st=ch.style(Some(rich),ch.base_size()*1.2,true)
   let measured=(options.measure)(st,model.title())
   cr_geometry([measured])

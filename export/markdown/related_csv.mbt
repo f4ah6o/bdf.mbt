@@ -3,7 +3,7 @@ priv struct RelatedTables {
   document : @core.Document
   files_only : Bool
   previews : Map[String, (String, Bool)?]
-  mut preview_remaining : Int
+  mut preview_remaining : Int32
   tables : Map[String, @core.Table]
   links : Map[String, String]
   names : Map[String, Bool]
@@ -105,7 +105,10 @@ fn RelatedTables::read_data(
 }
 
 ///|
-fn RelatedTables::write_file(self : RelatedTables, table : @core.Table) -> String {
+fn RelatedTables::write_file(
+  self : RelatedTables,
+  table : @core.Table,
+) -> String {
   let prefix = "table " + table.id + ": "
   if self.remaining <= 0 {
     self.warnings.push(prefix + "CSV output exceeds the byte limit")
@@ -163,9 +166,10 @@ const INLINE_TABLE_ROWS = 100
 
 ///|
 fn related_table_cell(cell : String) -> String {
-  markdown_escape(cell).replace_all(old="\r\n", new="<br>")
-    .replace_all(old="\n", new="<br>")
-    .replace_all(old="\r", new="<br>")
+  markdown_escape(cell)
+  .replace_all(old="\r\n", new="<br>")
+  .replace_all(old="\n", new="<br>")
+  .replace_all(old="\r", new="<br>")
 }
 
 ///|
@@ -175,7 +179,10 @@ fn RelatedTables::read_preview(
 ) -> (String, Bool)? {
   let prefix = "table " + table.id + ": "
   guard self.read_data(table) is Some(data) else { return None }
-  let (decoded, warnings) = @parquet.decode_table_prefix(data, INLINE_TABLE_ROWS + 1) catch {
+  let (decoded, warnings) = @parquet.decode_table_prefix(
+    data,
+    INLINE_TABLE_ROWS + 1,
+  ) catch {
     @parquet.InvalidTable(message) | Failure(message) => {
       self.warnings.push(prefix + message)
       return None
@@ -195,11 +202,18 @@ fn RelatedTables::read_preview(
   let names = decoded.columns.map(column => related_table_cell(column.name))
   out.write_string("| " + names.join(" | ") + " |\n")
   write_table_header_separator(out, names.length())
-  for index in 0..<Int::min(INLINE_TABLE_ROWS, decoded.rows.length()) {
-    let row = decoded.rows[index].map(value => related_table_cell(value.table_text()))
+  for index in 0..<Int32::min(INLINE_TABLE_ROWS, decoded.rows.length()) {
+    let row = decoded.rows[index].map(value => {
+      related_table_cell(value.table_text())
+    })
     out.write_string("| " + row.join(" | ") + " |\n")
   }
-  Some((out.to_string().trim_end(chars="\n").to_string(), decoded.rows.length() > INLINE_TABLE_ROWS))
+  Some(
+    (
+      out.to_string().trim_end(chars="\n").to_string(),
+      decoded.rows.length() > INLINE_TABLE_ROWS,
+    ),
+  )
 }
 
 ///|
@@ -253,21 +267,26 @@ fn RelatedTables::sheet_links(
 }
 
 ///|
+fn append_figure_text(
+  content : @render.TextContent,
+  index : Int32,
+  options : MarkdownOptions,
+  blocks : Array[String],
+) -> Unit {
+  for child in node_children(content.nodes, index) {
+    for block in render_node(content, child, options) {
+      blocks.push(block)
+    }
+  }
+}
+
+///|
 // Go prunes figures that have no runs, images, or alternative text before
 // consulting MARK DATA. A drawing bound or a DATA mark alone is insufficient.
-fn related_figure_blocks(
-  related : RelatedTables,
+fn related_figure_occupancy(
   content : @render.TextContent,
   matched_images : Map[Int32, Bool],
-  grouped : Map[Int32, Array[String]],
-  options : MarkdownOptions,
-) -> Bool {
-  let mut has_related = false
-  if !content.nodes.any(node => {
-      node.parent == -1 && node.kind == "figure" && node.data is Some(_)
-    }) {
-    return false
-  }
+) -> Array[Bool] {
   let occupied = Array::make(content.nodes.length(), false)
   for run in content.runs {
     if run.node >= 0 {
@@ -277,6 +296,7 @@ fn related_figure_blocks(
   for index = content.nodes.length() - 1; index >= 0; index = index - 1 {
     let node = content.nodes[index]
     if occupied[index] ||
+      matched_images.contains(index) ||
       (node.kind == "figure" && node.alt.unwrap_or("") != "") {
       occupied[index] = true
       if node.parent >= 0 {
@@ -284,33 +304,42 @@ fn related_figure_blocks(
       }
     }
   }
+  occupied
+}
+
+///|
+fn related_figure_blocks(
+  related : RelatedTables,
+  content : @render.TextContent,
+  occupied : Array[Bool],
+  grouped : Map[Int32, Array[String]],
+  options : MarkdownOptions,
+  can_order : Bool,
+) -> Unit {
   for index, node in content.nodes {
-    if node.parent == -1 &&
-      node.kind == "figure" &&
-      node.data is Some(id) &&
-      id != "" &&
-      (occupied[index] || matched_images.contains(index)) {
-      let blocks = grouped.get(index).unwrap_or([])
-      let alt = node.alt.unwrap_or("").trim().to_string()
-      if alt != "" {
-        if !blocks.any(block => block != "") {
-          blocks.push("*" + markdown_escape(alt) + "*")
-        }
-      } else {
-        for child in node_children(content.nodes, index) {
-          for block in render_node(content, child, options) {
-            blocks.push(block)
-          }
-        }
+    if node.parent != -1 || node.kind != "figure" || !occupied[index] {
+      continue
+    }
+    let id = node.data.unwrap_or("")
+    let entries = grouped.get(index).unwrap_or([])
+    let alt = node.alt.unwrap_or("").trim().to_string()
+    let has_image = entries.any(entry => entry != "")
+    if alt == "" {
+      append_figure_text(content, index, options, entries)
+    } else if !has_image {
+      if !can_order && !related.tables.contains(id) {
+        // A sibling's attachment must not discard legacy guessed figure prose.
+        append_figure_text(content, index, options, entries)
       }
-      for block in related.blocks(id) {
-        blocks.push(block)
-      }
-      if !blocks.is_empty() {
-        grouped[index] = blocks
-        has_related = true
+      if !entries.any(entry => entry != "") {
+        entries.push("*" + markdown_escape(alt) + "*")
       }
     }
+    for block in related.blocks(id) {
+      entries.push(block)
+    }
+    if !entries.is_empty() {
+      grouped[index] = entries
+    }
   }
-  has_related
 }

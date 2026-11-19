@@ -2089,8 +2089,52 @@ fn XlsxWorkbook::xlsx_shared_chart_model(
   if bytes.length() > 8388608 { raise InvalidXlsxInput("xlsx: chart part byte limit") }
   let node = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true))
   let root = self.xlsx_shared_chart_node(node)
-  if @drawingml.chart_needs_legacy(root, axis_titles=false) { return None }
-  @drawingml.parse_chart(root)
+  if @drawingml.chart_needs_legacy(root, axis_titles=false, leader_lines=false) {
+    return None
+  }
+  guard @drawingml.parse_chart(root) is Some(model) else { return None }
+  if !model.has_drawable_plot() &&
+    @drawingml.chart_needs_legacy(root, axis_titles=false) {
+    return None
+  }
+  Some(model)
+}
+
+///|
+fn xlsx_shared_chart_font(
+  object : @core.ObjectBuilder,
+  style : @drawingml.ChartTextStyle,
+  font : @sfnt.Font?,
+  hash : String?,
+) -> Int32 {
+  let family = match font {
+    Some(face) => face.info.family
+    None => "\"" + style.family + "\", sans-serif"
+  }
+  let entry : @core.Font = {
+    hash,
+    family,
+    weight: style.weight,
+    style: if style.italic {
+      1
+    } else {
+      0
+    },
+  }
+  let mut index = -1
+  for i, existing in object.fonts {
+    if existing.hash == entry.hash &&
+      existing.family == entry.family &&
+      existing.weight == entry.weight &&
+      existing.style == entry.style {
+      index = i
+      break
+    }
+  }
+  if index < 0 {
+    index = object.add_font(entry)
+  }
+  index
 }
 
 ///|
@@ -2099,7 +2143,6 @@ fn xlsx_shared_chart_options(
   table_id : String,
   font : @sfnt.Font?,
   hash : String?,
-  embedded~ : Bool = false,
 ) -> @drawingml.ChartRenderOptions {
   let measure = (style : @drawingml.ChartTextStyle, text : String) => {
     let mut width = 0.0
@@ -2136,9 +2179,18 @@ fn xlsx_shared_chart_options(
     measure,
     ascent,
     descent,
+    title_runs: (object, style, text) => {
+      [
+        (
+          xlsx_shared_chart_font(object, style, font, hash),
+          text,
+          measure(style, text),
+        ),
+      ]
+    },
     figure: false,
-    draw_axis_titles: true,
-    axis_title_embedded: embedded,
+    draw_axis_titles: false,
+    axis_title_embedded: false,
     table_id,
     label: (object, style, text, x, y, ha, va) => {
       let width = measure(style, text)
@@ -2153,33 +2205,7 @@ fn xlsx_shared_chart_options(
         } else if va == "b" {
           -descent(style)
         } else { 0 })
-      let family = match font {
-        Some(face) => face.info.family
-        None => "\"" + style.family + "\", sans-serif"
-      }
-      let entry : @core.Font = {
-        hash,
-        family,
-        weight: style.weight,
-        style: if style.italic {
-          1
-        } else {
-          0
-        },
-      }
-      let mut index = -1
-      for i, existing in object.fonts {
-        if existing.hash == entry.hash &&
-          existing.family == entry.family &&
-          existing.weight == entry.weight &&
-          existing.style == entry.style {
-          index = i
-          break
-        }
-      }
-      if index < 0 {
-        index = object.add_font(entry)
-      }
+      let index = xlsx_shared_chart_font(object, style, font, hash)
       object.save()
       object.mark(3, "")
       object.font(index, Float::from_double(style.size))
@@ -2228,8 +2254,8 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
     None => return self.xlsx_chart_object(part, width, height)
   }
   xlsx_record_chart_warnings(model, report_warnings)
-  let options = xlsx_shared_chart_options(theme, "", font, hash, embedded~)
-  if !@drawingml.chart_fits(model, width, options) {
+  let options = xlsx_shared_chart_options(theme, "", font, hash)
+  if !@drawingml.chart_fits(model, width, options, height~) {
     return self.xlsx_chart_object(part, width, height)
   }
   xlsx_render_shared_chart_object(

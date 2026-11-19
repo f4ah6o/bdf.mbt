@@ -188,7 +188,9 @@ test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
     let table : @parquet.Table = {
       columns: [{ name: "Value | label", kind: StringColumn, }],
       rows: [
-        for index in 0..<count => [StringValue("row-" + index.to_string() + "\nnext\r\nlast")]
+        for index in 0..<count => {
+          [StringValue("row-" + index.to_string() + "\nnext\r\nlast")]
+        }
       ],
     }
     let part = writer.add_part("table", @parquet.encode(table))
@@ -199,7 +201,10 @@ test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
     let hash = writer.add_part("obj", body.encode())
     let input = figure_alt_document(writer, [hash])
     for mode in ["", "inline"] {
-      let result = write_bytes(input, { ..MarkdownOptions::new(), tables: mode, })
+      let result = write_bytes(input, {
+        ..MarkdownOptions::new(),
+        tables: mode,
+      })
       assert_true(result.markdown.contains("| Value \\| label |\n|---|"))
       assert_false(result.markdown.contains("row-100"))
       if count > 0 {
@@ -209,7 +214,9 @@ test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
       assert_eq(result.files.length(), if count > 100 { 1 } else { 0 })
       if count > 100 {
         assert_eq(result.files[0].name, "data.csv")
-        assert_true(@utf8.decode(result.files[0].bytes).contains("row-100\nnext\r\nlast"))
+        assert_true(
+          @utf8.decode(result.files[0].bytes).contains("row-100\nnext\r\nlast"),
+        )
         assert_eq(result.markdown.split("](data.csv)").to_array().length(), 3)
       }
       assert_true(result.warnings.is_empty())
@@ -235,7 +242,11 @@ test "nested related FIGURE uses outer content unless its alt hides it" {
     let input = figure_alt_document(writer, [hash])
     let result = write_bytes(input, MarkdownOptions::new())
     if outer_alt == "" {
-      assert_true(result.markdown.has_prefix("Outer text\n\n*Inner figure*\n\n| Value |\n"))
+      assert_true(
+        result.markdown.has_prefix(
+          "Outer text\n\n*Inner figure*\n\n| Value |\n",
+        ),
+      )
       assert_eq(result.tables, 1)
     } else {
       assert_eq(result.markdown, "*Outer alt*\n\nAfter\n")
@@ -243,5 +254,72 @@ test "nested related FIGURE uses outer content unless its alt hides it" {
     }
     assert_true(result.files.is_empty())
     assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "files DATA leaves unrelated drawn figure prose in place" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let body = markdown_code_object()
+  body.mark(@core.MARK_FIGURE, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Unrelated drawn prose", 10, 20, 45)
+  body.mark(@core.MARK_END, "")
+  csv_data_figure(body, "data", "Related")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), {
+    ..MarkdownOptions::new(),
+    tables: "files",
+  })
+  assert_eq(
+    result.markdown,
+    "Unrelated drawn prose\n\n*Related*\n\n[Data \\[set\\]: 5 rows × 1 columns](data.csv)\n",
+  )
+}
+
+///|
+test "files DATA places image and CSV together before later prose" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let image_hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+  let body = markdown_code_object()
+  let image = body.add_image(image_hash)
+  body.mark(@core.MARK_FIGURE, "Chart alt")
+  body.mark(@core.MARK_DATA, "data")
+  body.image(image, 10, 10, 30, 30)
+  body.image(image, 40, 10, 30, 30)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Chart labels", 12, 44, 30)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Following paragraph", 16, 60, 45)
+  let object = writer.add_part("obj", body.encode())
+  let input = figure_alt_document(writer, [object])
+  let link = "[Data \\[set\\]: 5 rows × 1 columns](data.csv)"
+  for images in ["zip", "embed", "none"] {
+    let result = write_bytes(input, {
+      ..MarkdownOptions::new(),
+      tables: "files",
+      images,
+    })
+    let path = match images {
+      "zip" => "images/" + image_hash[:16].to_owned() + ".png"
+      "embed" => "data:image/png;base64,iVBORw0KGgo="
+      _ => ""
+    }
+    let figure = if path == "" {
+      "*Chart alt*"
+    } else {
+      "![Chart alt](" + path + ")\n\n![](" + path + ")"
+    }
+    assert_eq(
+      result.markdown,
+      figure + "\n\n" + link + "\n\nFollowing paragraph\n",
+    )
+    assert_eq(result.tables, 1)
+    assert_eq(result.files.length(), if images == "zip" { 2 } else { 1 })
   }
 }

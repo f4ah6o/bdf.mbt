@@ -5,7 +5,9 @@ bar, line, pie, area, 3D area and doughnut in PPTX and embedded XLSX, plus
 area and doughnut on XLSX chart sheets and mixed area/doughnut plots in
 both formats. Scatter cases exercise numeric and text X, missing-cache
 worksheet references, fixed Go aliases, mixed axes, and unsupported-plot
-warnings. The probe compares chart object paths,
+warnings. Title fixtures cover wrapped runs, styling, explicit breaks, multiple
+paragraphs and insets. Axis-title and pie leader-flag fixtures cover PPTX,
+embedded XLSX and chart sheets. The probe compares chart object paths,
 bounds, paint, fonts, strings, every decoded instruction and table
 metadata/content hashes and chart warnings with bdf-go
 `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`. It does not turn a chart-only PASS
@@ -63,14 +65,13 @@ instruction, chart warning or unexpected image part reports a DIFF and nonzero
 exit. The run manifest retains all candidate warnings. The chart comparison
 excludes the existing PPTX fallback-font advisory, which belongs to the
 full-document check. Full-page raster checks are separate independent evidence.
-The optional legacy XLSX axis-title drawing is deliberately outside the fixed
-Go behavior, which omits those titles. These synthetic cases have no axis titles.
-
-PPTX retains its permissive missing-URI route and its existing advanced features
-(data tables, axis titles, custom labels, explicit label positions/separators,
-leader lines and explosions) on the previous renderer. The normal-URI regression
-tests ensure that preservation is not accidentally limited to malformed inputs.
-Long rich titles needing wrapping also use the format-specific implementation.
+The fixed Go renderer omits axis titles and pie leader-line strokes. The
+supported-axis and pie fixtures require the underlying plot, data labels and
+chart table to match. The existing format-specific paths still cover features
+such as data tables, custom point labels, explicit positions, separators, styled
+leader lines and explosions, and titles outside the supported layout. Normal-URI
+regressions exercise those paths. Embedded XLSX retains SVG when the shared
+title layout cannot fit.
 
 ## Scatter X numeric boundary
 

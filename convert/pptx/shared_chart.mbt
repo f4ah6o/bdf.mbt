@@ -86,6 +86,60 @@ fn pptx_shared_chart_measure(
 }
 
 ///|
+fn pptx_shared_chart_runs(
+  ctx : PptxFontContext,
+  object : @core.ObjectBuilder,
+  st : @drawingml.ChartTextStyle,
+  text : String,
+) -> Array[(Int32, String, Double)] raise {
+  let runs : Array[(Int32, String, Double)] = []
+  let run = StringBuilder()
+  let mut advance = 0.0
+  let mut current : PptxFontMetrics? = None
+  fn flush() -> Unit raise {
+    if current is Some(metrics) && !run.is_empty() {
+      let value = run.to_string()
+      let font = pptx_font_ref(
+        ctx,
+        object,
+        metrics.face,
+        metrics.choice,
+        metrics.record_family,
+        metrics.record_weight,
+        metrics.record_style,
+        value,
+      )
+      runs.push((font, value, advance))
+      advance = 0
+      run.reset()
+    }
+  }
+  for ch in text {
+    let metrics = pptx_font_metrics(
+      ctx,
+      st.family,
+      "",
+      st.weight,
+      if st.italic {
+        1
+      } else {
+        0
+      },
+      st.size,
+      ch.to_int(),
+    )
+    if current is Some(previous) && previous.face != metrics.face {
+      flush()
+    }
+    current = Some(metrics)
+    run.write_char(ch)
+    advance += metrics.advance + st.spacing
+  }
+  flush()
+  runs
+}
+
+///|
 fn pptx_shared_chart_label(
   ctx : PptxFontContext,
   object : @core.ObjectBuilder,
@@ -129,62 +183,20 @@ fn pptx_shared_chart_label(
   object.save()
   object.mark(@core.MARK_BOX, "")
   let visible = text.trim_end(chars=" \t\u{3000}").to_owned()
-  if visible != "" {
-    let mut cursor = left
-    let run = StringBuilder()
-    let mut advance = 0.0
-    let mut current : PptxFontMetrics? = None
-    fn flush() -> Unit raise {
-      if current is Some(metrics) && !run.is_empty() {
-        let value = run.to_string()
-        let font = pptx_font_ref(
-          ctx,
-          object,
-          metrics.face,
-          metrics.choice,
-          metrics.record_family,
-          metrics.record_weight,
-          metrics.record_style,
-          value,
-        )
-        object.font(font, Float::from_double(st.size))
-        object.fill_color(st.color)
-        if st.spacing != 0 {
-          object.text_style(0, 0, 0, Float::from_double(st.spacing))
-        }
-        object.fill_text(
-          value,
-          Float::from_double(cursor),
-          Float::from_double(baseline),
-          Float::from_double(advance),
-        )
-        cursor += advance
-        advance = 0
-        run.reset()
-      }
+  let mut cursor = left
+  for (font, run, advance) in pptx_shared_chart_runs(ctx, object, st, visible) {
+    object.font(font, Float::from_double(st.size))
+    object.fill_color(st.color)
+    if st.spacing != 0 {
+      object.text_style(0, 0, 0, Float::from_double(st.spacing))
     }
-    for ch in visible {
-      let metrics = pptx_font_metrics(
-        ctx,
-        st.family,
-        "",
-        st.weight,
-        if st.italic {
-          1
-        } else {
-          0
-        },
-        st.size,
-        ch.to_int(),
-      )
-      if current is Some(previous) && previous.face != metrics.face {
-        flush()
-      }
-      current = Some(metrics)
-      run.write_char(ch)
-      advance += metrics.advance + st.spacing
-    }
-    flush()
+    object.fill_text(
+      run,
+      Float::from_double(cursor),
+      Float::from_double(baseline),
+      Float::from_double(advance),
+    )
+    cursor += advance
   }
   object.restore()
 }
@@ -231,10 +243,13 @@ fn pptx_emit_shared_chart(
     pptx_parse_xml(@utf8.decode_lossy(data[:], ignore_bom=true)),
     0,
   )
-  if pptx_chart_preserve_legacy(root) {
+  if @drawingml.chart_needs_legacy(root, axis_titles=false, leader_lines=false) {
     return false
   }
   guard @drawingml.parse_chart(root) is Some(model) else { return false }
+  if !model.has_drawable_plot() && @drawingml.chart_needs_legacy(root) {
+    return false
+  }
   fn resolved(st : @drawingml.ChartTextStyle) -> @drawingml.ChartTextStyle {
     let family = match st.family {
       "+mn-lt" => pptx_shared_chart_family(ctx.pptx_package, false)
@@ -305,12 +320,15 @@ fn pptx_emit_shared_chart(
         va,
       )
     },
+    title_runs: fn(obj, st, text) {
+      pptx_shared_chart_runs(ctx.font_ctx, obj, resolved(st), text)
+    },
     figure,
     draw_axis_titles: false,
     axis_title_embedded: false,
     table_id: "",
   }
-  if !@drawingml.chart_fits(model, width, options) {
+  if !@drawingml.chart_fits(model, width, options, height~) {
     return false
   }
   let mut table_id = ""
@@ -341,11 +359,4 @@ fn pptx_emit_shared_chart(
     }
   }
   true
-}
-
-///|
-// The older PPTX renderer supports features absent from the fixed shared Go
-// chart renderer. Keep that implementation rather than silently dropping them.
-fn pptx_chart_preserve_legacy(root : @drawingml.ChartNode) -> Bool {
-  @drawingml.chart_needs_legacy(root)
 }

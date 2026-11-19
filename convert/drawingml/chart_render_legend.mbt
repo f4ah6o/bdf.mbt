@@ -16,6 +16,7 @@ fn ChartRenderer::legend(
   initial_bottom : Double,
   initial_left : Double,
   initial_right : Double,
+  paint~ : Bool,
 ) -> (Double, Double, Double, Double) raise {
   let entries : Array[CrLegend] = []
   for p in self.model.plots {
@@ -81,6 +82,9 @@ fn ChartRenderer::legend(
     }
   }
   fn draw(e : CrLegend, x : Double, y : Double) -> Unit raise {
+    if !paint {
+      return
+    }
     let cy = y + lh / 2
     if e.line is Some(_) || e.marker {
       self.stroke(e.line, x, cy, x + key * 2, cy)

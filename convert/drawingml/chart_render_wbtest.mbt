@@ -87,6 +87,7 @@ fn cr_test_options(
     label: (_obj, _style, text, x, y, ha, va) => {
       labels.push((text, x, y, ha, va))
     },
+    title_runs: (_, _, _) => [],
     figure: false,
     draw_axis_titles: false,
     axis_title_embedded: false,
@@ -288,7 +289,7 @@ test "shared chart rejects invalid ranges and nonfinite output before BDF serial
 }
 
 ///|
-test "shared chart simple rich title preserves upstream insets and rejects wrapping" {
+test "shared chart rich title uses upstream insets and needs room for the plot" {
   let base = cr_test_model("bar", false, "clustered")
   let text : ChartNode = {
     name: "t",
@@ -310,37 +311,79 @@ test "shared chart simple rich title preserves upstream insets and rejects wrapp
     chart,
     root: cr_test_node("chartSpace", "", [chart]),
   }
-  let labels = []
-  render_chart(
+  let options = cr_test_options([])
+  let renderer : ChartRenderer = {
     model,
-    @core.ObjectBuilder::new(),
-    0,
-    0,
-    300,
-    200,
-    cr_test_options(labels),
-  )
-  let emitted = labels.filter(label => label.0 == "Units")[0]
-  assert_eq(emitted.1, 150)
-  assert_eq(emitted.2, 10.6)
-  assert_eq(emitted.3, "c")
-  assert_eq(emitted.4, "t")
-  let rejected = try {
-    render_chart(
-      model,
-      @core.ObjectBuilder::new(),
-      0,
-      0,
-      20,
-      200,
-      cr_test_options([]),
-    )
-    false
-  } catch {
-    DrawingmlInvalid(_) => true
-    _ => false
+    obj: @core.ObjectBuilder::new(),
+    opt: options,
+    w: 300,
+    h: 200,
   }
-  assert_true(rejected)
+  let (lines, height) = renderer.rich_title_lines(rich)
+  assert_eq(lines.length(), 1)
+  assert_true((lines[0].baseline + 7 - 20.2).abs() < 0.000001)
+  assert_true((height - 19.2).abs() < 0.000001)
+  assert_true(chart_fits(model, 300, options, height=200))
+  assert_false(chart_fits(model, 20, options, height=35))
+  assert_false(chart_fits(model, 10, options, height=200))
+}
+
+///|
+test "chart title preflight rejects overflows with automatic and manual plots" {
+  let base = cr_test_model("bar", false, "clustered")
+  let options : ChartRenderOptions = {
+    ..cr_test_options([]),
+    measure: (_, text) => 10.0 * text.length().to_double(),
+  }
+  fn model(texts : Array[String], wrap : String, manual : Bool) -> ChartModel {
+    let body : ChartNode = {
+      ..cr_test_node("bodyPr", "", []),
+      attrs: Map([("wrap", wrap)]),
+    }
+    let paragraphs = texts.map(text => {
+      let t : ChartNode = { ..cr_test_node("t", "", []), text, }
+      cr_test_node("p", "", [cr_test_node("r", "", [t])])
+    })
+    let rich = cr_test_node("rich", "", [body, ..paragraphs])
+    let title = cr_test_node("title", "", [cr_test_node("tx", "", [rich])])
+    let plot_area = if manual {
+      let layout = cr_test_node("layout", "", [
+        cr_test_node("manualLayout", "", [cr_test_node("w", "0.8", [])]),
+      ])
+      { ..base.plot_area, children: [layout, ..base.plot_area.children], }
+    } else {
+      base.plot_area
+    }
+    { ..base, chart: cr_test_node("chart", "", [title, plot_area]), plot_area, }
+  }
+  for manual in [false, true] {
+    let exact = model(["1234"], "none", manual)
+    assert_true(chart_fits(exact, 68, options, height=200))
+    assert_false(chart_fits(exact, 67.99, options, height=200))
+    let long = "Unit revenue by period Unit revenue by period Unit revenue by period"
+    assert_false(
+      chart_fits(model(["Q1", long], "none", manual), 432, options, height=288),
+    )
+    assert_true(
+      chart_fits(
+        model(["Q1", long], "square", manual),
+        432,
+        options,
+        height=288,
+      ),
+    )
+    assert_false(
+      chart_fits(
+        model(Array::make(50, "Units"), "square", manual),
+        432,
+        options,
+        height=288,
+      ),
+    )
+  }
+  let exact_manual = model(["1234"], "none", true)
+  assert_true(chart_fits(exact_manual, 68, options, height=26.2))
+  assert_false(chart_fits(exact_manual, 68, options, height=26.19))
 }
 
 ///|
@@ -412,5 +455,78 @@ test "shared chart XLSX axis titles are opt-in and preserve embedded versus char
     assert_eq(category.2, 194)
     assert_eq(category.3, "c")
     assert_eq(category.4, "baseline")
+  }
+}
+
+///|
+test "rich title preflight uses the same legend, axes and manual plot layout as drawing" {
+  let base = cr_test_model("bar", false, "clustered")
+  let p = cr_test_node("p", "", [
+    cr_test_node("r", "", [
+      { ..cr_test_node("rPr", "", []), attrs: Map([("b", "0")]), },
+      { ..cr_test_node("t", "", []), text: "Q1", },
+    ]),
+  ])
+  let rich = cr_test_node("rich", "", [p, p, p])
+  let title = cr_test_node("title", "", [cr_test_node("tx", "", [rich])])
+  fn check(
+    legend_pos : String,
+    width : Double,
+    height : Double,
+    overlay : Bool,
+    axis : String,
+    manual : Bool,
+    expected : Bool,
+  ) -> Unit raise {
+    let legend = cr_test_node("legend", "", [
+      cr_test_node("legendPos", legend_pos, []),
+      cr_test_node("overlay", if overlay { "1" } else { "0" }, []),
+    ])
+    let nodes = base.plot_area.children.map(node => {
+      if node.name == axis {
+        {
+          ..node,
+          children: [..node.children, cr_test_node("tickLblPos", "none", [])],
+        }
+      } else {
+        node
+      }
+    })
+    if manual {
+      nodes.push(
+        cr_test_node("layout", "", [
+          cr_test_node("manualLayout", "", [
+            cr_test_node("w", "0.8", []),
+            cr_test_node("h", "0.5", []),
+          ]),
+        ]),
+      )
+    }
+    let area = { ..base.plot_area, children: nodes, }
+    let model : ChartModel = {
+      ..base,
+      chart: cr_test_node("chart", "", [title, legend, area]),
+      plot_area: area,
+    }
+    let labels = []
+    let options = cr_test_options(labels)
+    assert_eq(chart_fits(model, width, options, height~), expected)
+    assert_true(labels.is_empty())
+    let object = @core.ObjectBuilder::new()
+    render_chart(model, object, 0, 0, width, height, options)
+    let paths = @core.decode_object_with_paths(object.encode()).paths
+    assert_eq(!paths.is_empty(), expected)
+  }
+  for pos in ["t", "b"] {
+    check(pos, 432, 80, false, "", false, false)
+    check(pos, 432, 80, true, "", false, true)
+    check(pos, 432, 80, false, "catAx", false, true)
+    check(pos, 432, 80, false, "", true, true)
+  }
+  for pos in ["l", "r", "tr"] {
+    check(pos, 432, 80, false, "", false, true)
+    check(pos, 70, 120, false, "", false, false)
+    check(pos, 70, 120, true, "", false, true)
+    check(pos, 70, 120, false, "valAx", false, true)
   }
 }
