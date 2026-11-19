@@ -3,8 +3,46 @@
 struct XlsxDrawNode {
   name : String
   attrs : Array[(String, String)]
+  has_noncanonical_chart_names : Bool
   children : Array[XlsxDrawNode]
   mut text : String
+}
+
+///|
+// The new zero-explosion route requires unambiguous raw XML attributes.
+// Keep the legacy projections for all charts that already used them.
+fn xlsx_pie_has_noncanonical_names(element : @xml.NamespaceElement) -> Bool {
+  if element.name.local_name == "explosion" ||
+    element.name.local_name == "firstSliceAng" {
+    let namespace = element.name.namespace_uri.unwrap_or("")
+    if namespace != "http://schemas.openxmlformats.org/drawingml/2006/chart" &&
+      namespace != "http://purl.oclc.org/ooxml/drawingml/chart" {
+      return true
+    }
+  }
+  element.attributes.any(attr => {
+    if attr.name.prefix is None {
+      return false
+    }
+    // These metadata names are never read as unqualified chart properties.
+    let uri = attr.name.namespace_uri.unwrap_or("")
+    let name = attr.name.local_name
+    let metadata = (
+        name == "space" && uri == "http://www.w3.org/XML/1998/namespace"
+      ) ||
+      (
+        name == "id" &&
+        (
+          uri ==
+          "http://schemas.openxmlformats.org/officeDocument/2006/relationships" ||
+          uri == "http://purl.oclc.org/ooxml/officeDocument/relationships"
+        )
+      )
+    !metadata ||
+    element.attributes.any(other => {
+      other.name.local_name == name && other.name.prefix is None
+    })
+  })
 }
 
 ///|
@@ -23,6 +61,7 @@ fn xlsx_draw_parse(source : String) -> XlsxDrawNode raise {
         let node : XlsxDrawNode = {
           name: element.name.local_name,
           attrs,
+          has_noncanonical_chart_names: xlsx_pie_has_noncanonical_names(element),
           children: [],
           text: "",
         }
@@ -39,10 +78,7 @@ fn xlsx_draw_parse(source : String) -> XlsxDrawNode raise {
         if !stack.is_empty() {
           stack[stack.length() - 1].text = stack[stack.length() - 1].text + text
         }
-      End(_) =>
-        if !stack.is_empty() {
-          let _ = stack.pop()
-        }
+      End(_) => if !stack.is_empty() { let _ = stack.pop() }
       Eof => break
       _ => ()
     }
@@ -1438,5 +1474,11 @@ fn xlsx_omml_inline(node : XlsxDrawNode) -> (String, Int32) {
 
 ///|
 fn placeholder_node() -> XlsxDrawNode {
-  { name: "", attrs: [], children: [], text: "", }
+  {
+    name: "",
+    attrs: [],
+    has_noncanonical_chart_names: false,
+    children: [],
+    text: "",
+  }
 }

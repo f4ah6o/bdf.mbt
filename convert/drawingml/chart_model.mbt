@@ -424,6 +424,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   guard root.child("chart") is Some(chart) else { return None }
   guard chart.child("plotArea") is Some(plot_area) else { return None }
   let requires_single_plot = has_area_gradient || has_shadow_list
+  let fallback_y = requires_single_plot || chart_zero_pie_explosions(root) > 0
   if requires_single_plot {
     // Reject other structures before interpreting their series values.
     let kind = if has_area_gradient { "areaChart" } else { "barChart" }
@@ -488,7 +489,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
       let (vals, format, y_out_of_range) = chart_cached_numbers(
         sn.child(if scatter { "yVal" } else { "val" }),
-        fallback_y=requires_single_plot,
+        fallback_y~,
       )
       let (x_values, _, outside_shared_range) = if scatter {
         chart_cached_numbers(x_node, scatter_x=true)
@@ -878,6 +879,92 @@ fn chart_simple_rich(node : ChartNode) -> Bool {
 }
 
 ///|
+// Fixed Go draws a standard pie without exploding its slices. The
+// format-specific renderers agree when the first series explicitly uses 0.
+fn chart_zero_pie_explosions(root : ChartNode) -> Int32 {
+  guard root.name == "chartSpace" &&
+    root.children_named("chart") is [chart] &&
+    chart.children_named("plotArea") is [area] &&
+    area.children.filter(child => child.name.has_suffix("Chart")) is [plot] &&
+    plot.name == "pieChart" &&
+    plot.children_named("ser").get(0) is Some(series) else {
+    return 0
+  }
+  let points = series.children_named("dPt")
+  if !points.any(point => point.child("explosion") is Some(_)) {
+    return 0
+  }
+  let angles = plot.children_named("firstSliceAng")
+  if angles.length() > 1 {
+    return 0
+  }
+  if angles.get(0) is Some(angle) {
+    if angle.attrs.length() != 1 ||
+      !angle.children.is_empty() ||
+      !angle.text.is_empty() {
+      return 0
+    }
+    let degrees = @string.parse_double(angle.attr("val")) catch {
+      _ => return 0
+    }
+    if !(degrees >= 0 && degrees <= 360) {
+      return 0
+    }
+  }
+  let indices : Map[Int32, Bool] = Map([])
+  let zero_points : Map[Int32, Bool] = Map([])
+  for point in points {
+    guard point.children_named("idx") is [index_node] else { return 0 }
+    let index = chart_int(Some(index_node), "val", -1)
+    if index < 0 || index >= 1048576 || indices.contains(index) {
+      return 0
+    }
+    indices[index] = true
+    let explosions = point.children_named("explosion")
+    if explosions.is_empty() {
+      continue
+    }
+    guard explosions is [explosion] &&
+      explosion.attrs.length() == 1 &&
+      explosion.attr("val") == "0" &&
+      explosion.text.is_empty() &&
+      explosion.children.is_empty() else {
+      return 0
+    }
+    zero_points[index] = true
+  }
+  let value = series.child("val")
+  let cache = match chart_child(value, "numRef") {
+    Some(reference) => reference.child("numCache")
+    None => chart_child(value, "numLit")
+  }
+  guard cache is Some(cache) else { return 0 }
+  let matched : Map[Int32, Bool] = Map([])
+  for pt in cache.children_named("pt") {
+    let index = chart_int(Some(pt), "idx", -1)
+    if zero_points.contains(index) {
+      let number = @string.parse_double(
+        chart_content(pt.child("v")).trim().to_owned(),
+      ) catch {
+        _ => return 0
+      }
+      if matched.contains(index) ||
+        number.is_nan() ||
+        number <= 0 ||
+        number > 1000000000000.0 {
+        return 0
+      }
+      matched[index] = true
+    }
+  }
+  if matched.length() == zero_points.length() {
+    matched.length()
+  } else {
+    0
+  }
+}
+
+///|
 // Features the existing format-specific renderers already implement but the
 // bounded shared subset does not. Callers retain their legacy implementation.
 pub fn chart_needs_legacy(
@@ -889,9 +976,22 @@ pub fn chart_needs_legacy(
   let pending = [root]
   let mut has_leader_flag = false
   let mut has_leader_style = false
+  let mut allowed_explosions = None
   while !pending.is_empty() {
     let n = pending.pop().unwrap()
-    if ["separator", "dLblPos", "explosion"].contains(n.name) ||
+    if n.name == "explosion" {
+      // The walk includes every structurally validated pie point. An
+      // extra explosion anywhere else still forces the legacy route.
+      let remaining = match allowed_explosions {
+        Some(count) => count
+        None => chart_zero_pie_explosions(root)
+      }
+      if remaining <= 0 {
+        return true
+      }
+      allowed_explosions = Some(remaining - 1)
+    }
+    if ["separator", "dLblPos"].contains(n.name) ||
       (data_tables && n.name == "dTable") ||
       (
         axis_titles &&

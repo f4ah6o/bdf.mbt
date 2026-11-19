@@ -1977,16 +1977,18 @@ fn XlsxWorkbook::xlsx_shared_chart_node(
   let pending : Array[(XlsxDrawNode, Int)] = [(node,0)]
   let mut count = 0
   let mut text = 0
+  let mut allow_explosion = true
   while !pending.is_empty() {
     let (item, depth) = pending.pop().unwrap()
     count += 1
     text += item.text.length()
+    allow_explosion = allow_explosion && !item.has_noncanonical_chart_names
     if depth > 128 || count > 100000 || text > 4194304 {
       raise InvalidXlsxInput("xlsx: chart XML tree budget")
     }
     for child in item.children { pending.push((child,depth+1)) }
   }
-  self.xlsx_shared_chart_copy(node, parent~, [1000000])
+  self.xlsx_shared_chart_copy(node, parent~, [1000000], allow_explosion)
 }
 
 ///|
@@ -1995,12 +1997,16 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
   node : XlsxDrawNode,
   parent~ : String = "",
   budget : Array[Int],
+  allow_explosion : Bool,
 ) -> @drawingml.ChartNode raise {
   budget[0] -= 1
   if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
   let attrs : Map[String, String] = Map([])
-  for (key, value) in node.attrs {
-    attrs[key] = value
+  // Leave the original attribute order and lookup intact for legacy XLSX.
+  if node.name != "explosion" || allow_explosion {
+    for (key, value) in node.attrs {
+      attrs[key] = value
+    }
   }
   let name = if node.name == "numRef" &&
     (parent == "cat" || parent == "xVal") &&
@@ -2021,7 +2027,7 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
     node.name
   }
   let mut children = node.children.map(child => {
-    self.xlsx_shared_chart_copy(child, parent=node.name, budget)
+    self.xlsx_shared_chart_copy(child, parent=node.name, budget, allow_explosion)
   })
   if name == "numRef" || name == "strRef" {
     let cache_name = if name == "numRef" { "numCache" } else { "strCache" }

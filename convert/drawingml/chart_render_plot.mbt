@@ -461,6 +461,11 @@ fn ChartRenderer::pie(
   let se = p.series[0]
   let mut total = 0.0
   for v in se.vals {
+    // The legacy pie includes negative values in its total and sweep.
+    // Moving that input to the positive-only shared pie changes the slices.
+    if self.validate_only && v < 0 {
+      raise DrawingmlInvalid("chart pie has negative values")
+    }
     if !v.is_nan() && !v.is_inf() && v > 0 {
       total += v
     }
@@ -471,6 +476,17 @@ fn ChartRenderer::pie(
   let radius = w.min(h) / 2 * 0.95
   let cx = x + w / 2
   let cy = y + h / 2
+  if self.validate_only &&
+    (
+      cx - radius < 0 ||
+      cy - radius < 0 ||
+      cx + radius > self.w ||
+      cy + radius > self.h ||
+      Float::from_double(cx - radius) == Float::from_double(cx + radius) ||
+      Float::from_double(cy - radius) == Float::from_double(cy + radius)
+    ) {
+    raise DrawingmlInvalid("chart pie does not fit")
+  }
   let mut angle = (p.first_ang - 90) * @math.PI / 180
   let varied : ChartPlot = { ..p, vary: true, kind: "", series: [se], }
   for i, v in se.vals {
@@ -478,13 +494,19 @@ fn ChartRenderer::pie(
       continue
     }
     let sweep = v / total * 2 * @math.PI
+    let end = angle + sweep
+    // BDF stores ellipse angles as Float32. An equal pair encodes no arc.
+    if self.validate_only &&
+      Float::from_double(end) <= Float::from_double(angle) {
+      raise DrawingmlInvalid("chart pie slice collapses at stored precision")
+    }
     let path = CrPath::new()
     if p.hole > 0 {
-      path.ellipse(cx, cy, radius, angle, angle + sweep, false)
-      path.ellipse(cx, cy, radius * p.hole, angle + sweep, angle, true)
+      path.ellipse(cx, cy, radius, angle, end, false)
+      path.ellipse(cx, cy, radius * p.hole, end, angle, true)
     } else {
       path.move(cx, cy)
-      path.ellipse(cx, cy, radius, angle, angle + sweep, false)
+      path.ellipse(cx, cy, radius, angle, end, false)
     }
     path.close()
     let fill = self.series_fill(varied, se, i)
@@ -501,17 +523,27 @@ fn ChartRenderer::pie(
         dash: [],
       })
     }
-    let ref = path.add(self.obj)
-    self.obj.save()
-    if fill is Some(c) {
-      self.obj.fill_color(c)
-      self.obj.fill_path(ref, 0)
+    if self.validate_only {
+      guard fill is Some(color) && (color & 255U) != 0 else {
+        raise DrawingmlInvalid("chart pie fill is not visible")
+      }
+      path.validate()
+      if line is Some(l) {
+        self.set_line(l)
+      }
+    } else {
+      let ref = path.add(self.obj)
+      self.obj.save()
+      if fill is Some(c) {
+        self.obj.fill_color(c)
+        self.obj.fill_path(ref, 0)
+      }
+      if line is Some(l) {
+        self.set_line(l)
+        self.obj.stroke_path(ref)
+      }
+      self.obj.restore()
     }
-    if line is Some(l) {
-      self.set_line(l)
-      self.obj.stroke_path(ref)
-    }
-    self.obj.restore()
     let lr = if p.hole > 0 { radius * (1 + p.hole) / 2 } else { radius * 0.65 }
     let mid = angle + sweep / 2
     self.pie_label(
@@ -523,7 +555,7 @@ fn ChartRenderer::pie(
       cx + lr * @math.cos(mid),
       cy + lr * @math.sin(mid),
     )
-    angle += sweep
+    angle = end
   }
 }
 

@@ -38,23 +38,84 @@ fn pptx_shared_chart_family(
 }
 
 ///|
+// The new zero-explosion route requires unambiguous raw XML attributes.
+// Keep the legacy projections for all charts that already used them.
+fn pptx_pie_has_noncanonical_names(element : @xml.NamespaceElement) -> Bool {
+  if element.name.local_name == "explosion" ||
+    element.name.local_name == "firstSliceAng" {
+    let namespace = element.name.namespace_uri.unwrap_or("")
+    if namespace != "http://schemas.openxmlformats.org/drawingml/2006/chart" &&
+      namespace != "http://purl.oclc.org/ooxml/drawingml/chart" {
+      return true
+    }
+  }
+  element.attributes.any(attr => {
+    if attr.name.prefix is None {
+      return false
+    }
+    // These metadata names are never read as unqualified chart properties.
+    let uri = attr.name.namespace_uri.unwrap_or("")
+    let name = attr.name.local_name
+    let metadata = (
+        name == "space" && uri == "http://www.w3.org/XML/1998/namespace"
+      ) ||
+      (
+        name == "id" &&
+        (
+          uri ==
+          "http://schemas.openxmlformats.org/officeDocument/2006/relationships" ||
+          uri == "http://purl.oclc.org/ooxml/officeDocument/relationships"
+        )
+      )
+    !metadata ||
+    element.attributes.any(other => {
+      other.name.local_name == name && other.name.prefix is None
+    })
+  })
+}
+
+///|
 fn pptx_shared_chart_node(
   node : PptxXmlNode,
   depth : Int32,
 ) -> @drawingml.ChartNode raise {
+  // The raw tree retains prefixes until the eligibility scan has finished.
+  let pending = [node]
+  let mut allow_explosion = true
+  while pending.pop() is Some(current) {
+    if pptx_pie_has_noncanonical_names(current.element) {
+      allow_explosion = false
+      break
+    }
+    for child in current.children {
+      pending.push(child)
+    }
+  }
+  pptx_shared_chart_copy(node, depth, allow_explosion)
+}
+
+///|
+fn pptx_shared_chart_copy(
+  node : PptxXmlNode,
+  depth : Int32,
+  allow_explosion : Bool,
+) -> @drawingml.ChartNode raise {
   if depth > 128 {
     raise PptxInvalid("chart XML depth limit")
   }
+  let name = node.element.name.local_name
   let attrs : Map[String, String] = Map([])
-  for a in node.element.attributes {
-    attrs[a.name.local_name] = a.value
+  if name != "explosion" || allow_explosion {
+    for a in node.element.attributes {
+      attrs[a.name.local_name] = a.value
+    }
   }
   {
-    name: node.element.name.local_name,
+    name,
     attrs,
     text: node.text.to_string(),
     children: node.children.map(child => {
-      pptx_shared_chart_node(child, depth + 1)
+      pptx_shared_chart_copy(child, depth + 1, allow_explosion)
     }),
   }
 }

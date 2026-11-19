@@ -207,7 +207,10 @@ fn ChartRenderer::draw_chart(
       }
     }
   }
-  ignore(ch.chart_plot(top, paint=true))
+  let plot_drawn = ch.chart_plot(top, paint=true)
+  if validate_only && !plot_drawn {
+    raise DrawingmlInvalid("chart plot does not fit")
+  }
   if !validate_only {
     object.restore()
     if !options.figure {
@@ -255,8 +258,13 @@ fn ChartRenderer::chart_plot(
     return false
   }
   if first.kind == "pie" || first.kind == "doughnut" {
-    if !paint {
-      return pw > 0 && ph > 0
+    if !paint || self.validate_only {
+      if !(pw > 0 && ph > 0) {
+        return false
+      }
+      if !paint {
+        return true
+      }
     }
     self.box(plot_area.child("spPr"), px, py, pw, ph)
     self.pie(first, px, py, pw, ph)
@@ -361,10 +369,13 @@ pub fn chart_fits(
   height~ : Double = 1000000000.0,
   origin~ : (Double, Double) = (0, 0),
 ) -> Bool raise {
-  if model.has_bar_series_shadow(list_only=true) {
-    // Keep the legacy route when the shared layout would lose visible bars
-    // or any branch of the drawing fails validation.
-    return shadow_list_chart_fits(model, width, options, height, origin) catch {
+  let zero_pie = chart_zero_pie_explosions(model.root) > 0
+  if zero_pie && !model.has_drawable_plot() {
+    return false
+  }
+  if model.has_bar_series_shadow(list_only=true) || zero_pie {
+    // These subsets previously used the format-specific drawing path.
+    return chart_drawing_fits(model, width, options, height, origin) catch {
       _ => false
     }
   }
@@ -372,7 +383,7 @@ pub fn chart_fits(
 }
 
 ///|
-fn shadow_list_chart_fits(
+fn chart_drawing_fits(
   model : ChartModel,
   width : Double,
   options : ChartRenderOptions,
