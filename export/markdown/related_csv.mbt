@@ -169,9 +169,7 @@ const INLINE_TABLE_ROWS = 100
 
 ///|
 fn related_table_cell(cell : String) -> String {
-  markdown_escape(cell)
-  .replace_all(old="\r\n", new="<br>")
-  .replace_all(old="\n", new="<br>")
+  markdown_cell_newlines(markdown_escape(cell)).replace_all(old="\n", new="<br>")
 }
 
 ///|
