@@ -6,6 +6,10 @@ pub fn convert_pptx(Bytes) -> Bytes
 
 pub fn convert_xlsx(Bytes) -> Bytes
 
+pub fn warnings_pptx(Bytes) -> String
+
+pub fn warnings_xlsx(Bytes) -> String
+
 // Errors
 
 // Types and methods

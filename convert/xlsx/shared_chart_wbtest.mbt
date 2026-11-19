@@ -72,7 +72,7 @@ test "shared XLSX chart renders BDF marks text fonts and keeps unsupported legac
     assert_eq(model.table().unwrap().rows.length(), 2)
   }
   let root = xlsx_draw_parse(
-    "<chartSpace><chart><plotArea><scatterChart/></plotArea></chart></chartSpace>",
+    "<chartSpace><chart><plotArea><waterfallChart/></plotArea></chart></chartSpace>",
   )
   assert_true(@drawingml.parse_chart(book.xlsx_shared_chart_node(root)) is None)
 }
