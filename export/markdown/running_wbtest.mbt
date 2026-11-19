@@ -165,12 +165,17 @@ test "markdown removes a single page number even without a repeated header" {
 
 ///|
 test "page number wrappers allow Go ASCII whitespace before Arabic numerals" {
-  for label in ["[\t3]", "(-\t4 / 12)", "[\u{000C}3]", "[\r\n3]"] {
+  for
+    label in [
+      "[\t3]", "(-\t4 / 12)", "[\u{000C}3]", "[\r\n3]", "[\t3頁]", "[\t3頁\t/9]",
+      "[\t3 of 9ページ]",
+    ] {
     assert_true(markdown_is_page_number(label), msg=label)
   }
   for
     label in [
-      "[\tiv]", "[\tPage 3]", "[\u{000B}3]", "[\u{00A0}3]", "[\u{2003}3]",
+      "[\tiv]", "[\tPage 3]", "[\u{000B}3]", "[\u{00A0}3]", "[\u{2003}3]", "[\t3頁\t]",
+      "[\t3 of 9ページ\t]", "[3頁\t]", "[\t3頁\u{00A0}/9]",
     ] {
     assert_false(markdown_is_page_number(label), msg=label)
   }
@@ -178,7 +183,14 @@ test "page number wrappers allow Go ASCII whitespace before Arabic numerals" {
 
 ///|
 test "wrapped tab page numbers stay outside ordinary body and scroll filtering" {
-  for label in ["[\t3]", "(-\t4 / 12)"] {
+  for
+    (label, is_number) in [
+      ("[\t3]", true),
+      ("(-\t4 / 12)", true),
+      ("[\t3頁\t/9]", true),
+      ("[\t3頁\t]", false),
+      ("[\t3 of 9ページ\t]", false),
+    ] {
     for (kind, margin) in [("fixed", true), ("fixed", false), ("scroll", true)] {
       let writer = @core.DocumentWriter::new()
       let body = markdown_code_object()
@@ -208,7 +220,11 @@ test "wrapped tab page numbers stay outside ordinary body and scroll filtering" 
       )
       let input = writer.write_single()
       let kept = markdown_escape(label) + "\n\nBody text\n"
-      let default = if kind == "fixed" && margin { "Body text\n" } else { kept }
+      let default = if kind == "fixed" && margin && is_number {
+        "Body text\n"
+      } else {
+        kept
+      }
       assert_eq(write_bytes(input, MarkdownOptions::new()).markdown, default)
       assert_eq(
         write_bytes(input, { ..MarkdownOptions::new(), keep_running: true, }).markdown,
