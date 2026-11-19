@@ -28,6 +28,7 @@ fn xlsx_print_store_view(
   regions : XlsxPrintRegions,
   sink : @sheet.GridRegionSink,
   children : Array[(Int32, Int32, Bytes)],
+  chart_objects : Map[Int32, Bytes],
   id : String,
   title : String,
   no_text_index : Bool,
@@ -43,6 +44,16 @@ fn xlsx_print_store_view(
   for (_, _, bytes) in children {
     let hash = writer.add_part("obj", bytes)
     objects[hash] = @core.decode_object_resources(bytes)
+  }
+  if !no_text_index {
+    // The print children include placement wrappers. Their chart bodies are
+    // already registered by drawing, but are not in the print children array.
+    for _, bytes in chart_objects {
+      let hash = @core.sha256_hex(bytes).unsafe_substring(start=0, end=32)
+      if !objects.contains(hash) {
+        objects[hash] = @core.decode_object_resources(bytes)
+      }
+    }
   }
   let layers : Array[XlsxPrintLayer] = []
   for layer in sink.output {
