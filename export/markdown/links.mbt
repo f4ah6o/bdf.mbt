@@ -26,24 +26,15 @@ fn markdown_run_link(
 }
 
 ///|
-fn markdown_font_emphasis(run : @render.TextRun) -> (Bool, Bool) {
-  guard run.font is Some(font) else { return (false, false) }
-  let bold = font.weight >= 600
-  let italic = font.style != 0
-  if bold || italic {
-    // Upstream gives monospaced runs code styling instead of emphasis.
-    let family = font.family.to_lower()
-    for
-      name in [
-        "monospace", "courier", "mono", "consolas", "menlo", "source code", "fira code",
-        "cascadia",
-      ] {
-      if family.contains(name) {
-        return (false, false)
-      }
-    }
-  }
-  (bold, italic)
+fn markdown_font_style(run : @render.TextRun) -> (Bool, Bool, Bool) {
+  guard run.font is Some(font) else { return (false, false, false) }
+  let family = font.family.to_lower()
+  // Match the pinned Go exporter, including names in a CSS family list.
+  let mono = [
+    "monospace", "courier", "mono", "consolas", "menlo", "source code",
+    "fira code", "cascadia",
+  ].any(name => family.contains(name))
+  (font.weight >= 600, font.style != 0, mono)
 }
 
 ///|
@@ -60,14 +51,14 @@ fn markdown_trim_prose(text : String) -> StringView {
 fn markdown_flush_span(
   output : StringBuilder,
   raw : String,
-  style : (String, Bool, Bool),
+  style : (String, Bool, Bool, Bool),
   heading : Bool,
   emphasis : Bool,
 ) -> Unit {
   if raw == "" {
     return
   }
-  let (url, bold, italic) = style
+  let (url, bold, italic, mono) = style
   if !emphasis && url == "" {
     output.write_string(markdown_escape(raw))
     return
@@ -93,9 +84,14 @@ fn markdown_flush_span(
   }
   output.write_stringview(raw[:leading])
   if core != "" {
-    let markers = (if bold && !heading { "**" } else { "" }) +
-      (if italic { "*" } else { "" })
-    let styled = markers + markdown_escape(core.to_owned()) + markers
+    let styled = if mono {
+      // Go doubles literal backticks within the inline code span.
+      "`" + core.to_owned().replace_all(old="`", new="``") + "`"
+    } else {
+      let markers = (if bold && !heading { "**" } else { "" }) +
+        (if italic { "*" } else { "" })
+      markers + markdown_escape(core.to_owned()) + markers
+    }
     if url == "" {
       output.write_string(styled)
     } else {
@@ -116,14 +112,14 @@ fn markdown_inline(
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
-  let mut current = ("", false, false)
+  let mut current = ("", false, false, false)
   for index, run in runs {
-    let (bold, italic) = if emphasis {
-      markdown_font_emphasis(run)
+    let (bold, italic, mono) = if emphasis {
+      markdown_font_style(run)
     } else {
-      (false, false)
+      (false, false, false)
     }
-    let style = (markdown_run_link(content, run, options), bold, italic)
+    let style = (markdown_run_link(content, run, options), bold, italic, mono)
     let separator = if index == 0 || run.separator == 0 {
       ""
     } else if preserve_newlines && run.separator == 2 {
