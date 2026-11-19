@@ -44,17 +44,13 @@ fn markdown_cell_link_fragment(
   runs : Array[@render.TextRun],
   options : MarkdownOptions,
   preserve_value~ : Bool,
-  escape_table_destination~ : Bool = false,
 ) -> String? {
   guard runs.any(run => markdown_run_link(content, run, options) != "") else {
     return None
   }
-  let display = if (preserve_value || escape_table_destination) &&
-    runs.any(run => {
-      run.text.contains("\r") ||
-      run.text.contains("&") ||
-      run.text.contains("!")
-    }) {
+  let display = if runs.any(run => {
+    run.text.contains("\r") || run.text.contains("&") || run.text.contains("!")
+  }) {
     markdown_complete_cell_runs(runs)
   } else {
     runs
@@ -67,7 +63,7 @@ fn markdown_cell_link_fragment(
       preserve_newlines=true,
       emphasis=false,
       trim_output=!preserve_value,
-      escape_table_destination~,
+      escape_table_destination=true,
     ),
   )
 }
@@ -175,7 +171,6 @@ fn markdown_table_links(
       runs,
       options,
       preserve_value=check_complete,
-      escape_table_destination=table >= 0,
     )
     let linked = fragment is Some(_)
     let text = if check_complete || !linked {
@@ -198,7 +193,14 @@ fn markdown_table_links(
         )
     }
     if check_complete && (text != "" || value != "") {
-      let label = markdown_drawn_cell_label(text, linked~)
+      // A worksheet's complete value is also checked against the clipped
+      // drawing in sheet.mbt. Keep the existing link when only the outer
+      // whitespace is trimmed by the Markdown renderer.
+      let label = if table < 0 {
+        Some(text)
+      } else {
+        markdown_drawn_cell_label(text, linked~)
+      }
       match drawn.get(pos) {
         Some(labels) => labels.push(label)
         None => drawn[pos] = [label]
