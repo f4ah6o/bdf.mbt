@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- Sheet-only XLSX output repeats tiled ChartEx preview images within their
+  clips. Print and combined output preserve the existing preview drawing.
+
 - Worksheet views include the declared extent of embedded XLSX charts with
   absolute or one-cell anchors.
 

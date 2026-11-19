@@ -458,3 +458,42 @@ test "XLSX embedded chart with dTable still draws the native chart and stores it
   )
   assert_true(runs.any(run => run.text == "Revenue"))
 }
+
+
+///|
+test "XLSX ChartEx tiles a sheet preview and preserves the print image" {
+  let bytes = fixture_workbook(
+    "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",
+  )
+  for mode in ["", "sheet", "print", "both"] {
+    let result = convert_plain_no_fonts(bytes, views=mode)
+    assert_true(result.warnings.is_empty())
+    let doc = @core.open_single(result.bdf)
+    let images = doc.manifest.parts.filter(part => part.kind == "img")
+    assert_eq(images.map(part => part.hash), ["78957d5f5b355504e7080d469fe1bf10"])
+    let mut found = false
+    for part in doc.manifest.parts {
+      if part.kind != "obj" {
+        continue
+      }
+      let object = @core.decode_object(doc.part(part.hash))
+      if object.images.is_empty() {
+        continue
+      }
+      let commands = @render.compile_object(object)
+      let paints = @core.decode_object_resources(doc.part(part.hash)).paints
+      if mode == "print" || mode == "both" {
+        assert_true(commands.any(cmd => cmd is @render.Image(_, 0, 0, 72, 72)))
+        assert_true(paints.is_empty())
+      } else {
+        assert_true(paints is [@core.Pattern(0, 0, [0.75, 0, 0, 0.75, 0, 0])])
+        assert_true(commands.any(cmd => cmd is @render.FillPaint(0)))
+        assert_true(commands.any(cmd => cmd is @render.FillRect(-1, -1, 74, 74)))
+        assert_false(commands.any(cmd => cmd is @render.Image(_, _, _, _, _)))
+      }
+      assert_true(commands.any(cmd => cmd is @render.Alpha(0.5)))
+      found = true
+    }
+    assert_true(found)
+  }
+}

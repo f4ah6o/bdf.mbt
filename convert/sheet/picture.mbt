@@ -46,6 +46,24 @@ pub(all) struct GridPicturePlacement {
 }
 
 ///|
+/// Repeat settings for a sheet-only ChartEx preview. Offsets are BDF points.
+pub(all) struct GridChartExTile {
+  scale_x : Double
+  scale_y : Double
+  offset_x : Double
+  offset_y : Double
+  alignment : String
+}
+
+///|
+fn GridChartExTile::valid(self : GridChartExTile) -> Bool {
+  [self.scale_x, self.scale_y, self.offset_x, self.offset_y].all(value => {
+    value.abs() <= 1000000000000.0
+  }) &&
+  ["tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br"].contains(self.alignment)
+}
+
+///|
 fn grid_picture_box_valid(box : (Double, Double, Double, Double)) -> Bool {
   let (x, y, w, h) = box
   w > 0 &&
@@ -112,6 +130,7 @@ fn GridDrawContext::paint_picture(
   shape_object~ : Bytes? = None,
   placement~ : GridPicturePlacement? = None,
   image_reference_only~ : Bool = false,
+  chart_ex_tile~ : GridChartExTile? = None,
 ) -> Int32 raise {
   if picture.kind < 0 ||
     picture.kind > 2 ||
@@ -854,8 +873,34 @@ fn GridDrawContext::paint_picture(
     if picture.alpha is Some(alpha) {
       object.alpha(alpha)
     }
-    // An empty source crop retains the image resource and graphics state.
-    if !image_reference_only {
+    if chart_ex_tile is Some(tile) {
+      let tw = picture.image_width * 0.75 * tile.scale_x
+      let th = picture.image_height * 0.75 * tile.scale_y
+      // Match Go: its right-aligned branch also includes "ctr".
+      let offset_x = tile.offset_x +
+        (if tile.alignment.contains("r") {
+          draw_width - tw
+        } else if tile.alignment == "t" || tile.alignment == "b" {
+          (draw_width - tw) / 2.0
+        } else {
+          0.0
+        })
+      let offset_y = tile.offset_y +
+        (if tile.alignment.has_prefix("b") {
+          draw_height - th
+        } else if ["l", "r", "ctr"].contains(tile.alignment) {
+          (draw_height - th) / 2.0
+        } else {
+          0.0
+        })
+      object.fill_paint(object.add_paint(@core.Pattern(image_index, 0, [
+        0.75 * tile.scale_x, 0.0, 0.0, 0.75 * tile.scale_y, offset_x, offset_y,
+      ])))
+      // The active preview clip, rather than the fill rectangle, sets its edge.
+      object.fill_rect(
+        -1, -1, Float::from_double(draw_width + 2), Float::from_double(draw_height + 2),
+      )
+    } else if !image_reference_only {
       let dx = picture.fill_left * draw_width
       let dy = picture.fill_top * draw_height
       let dw = draw_width * (1.0 - picture.fill_left - picture.fill_right)

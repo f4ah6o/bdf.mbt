@@ -1377,7 +1377,9 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   chart_models : Map[Int32, @drawingml.ChartModel],
   picture_placements : Map[Int32, @sheet.GridPicturePlacement],
   image_reference_only_pictures : Array[Int32],
+  chart_ex_tiles : Map[Int32, @sheet.GridChartExTile],
   chart_options : @drawingml.ChartRenderOptions,
+  enable_chart_ex_tiles : Bool,
 ) -> (
   Array[@sheet.GridLink],
   Bool,
@@ -1715,6 +1717,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
             match
               self.xlsx_plain_drawing(
                 target, theme_colors, theme_alphas, table_events, chart_options,
+                enable_chart_ex_tiles~,
               ) {
               Some(extended) => {
                 let offset = pictures.length()
@@ -1726,6 +1729,9 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
                 }
                 for index in extended.image_reference_only_pictures {
                   image_reference_only_pictures.push(offset + index)
+                }
+                for index, tile in extended.chart_ex_tiles {
+                  chart_ex_tiles[offset + index] = tile
                 }
                 for picture in extended.pictures {
                   pictures.push(picture)
@@ -2502,6 +2508,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
   let picture_placements : Map[Int32, @sheet.GridPicturePlacement] = Map([])
   let image_reference_only_pictures : Array[Int32] = []
+  let chart_ex_tiles : Map[Int32, @sheet.GridChartExTile] = Map([])
   let chart_options = xlsx_shared_chart_options(
     xlsx_shared_chart_theme(theme_colors),
     "",
@@ -2536,7 +2543,9 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     chart_models,
     picture_placements,
     image_reference_only_pictures,
+    chart_ex_tiles,
     chart_options,
+    print_request is None,
   )
   let shape_objects : Map[Int32, Bytes] = Map([])
   for index, picture in pictures {
@@ -4040,6 +4049,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       hidden_pictures~,
       picture_placements~,
       image_reference_only_pictures~,
+      chart_ex_tiles~,
       shape_fills~,
       shape_strokes~,
       shape_no_fills~,
