@@ -332,3 +332,51 @@ test "explicit table complete values keep every newline inside the cell" {
     }
   }
 }
+
+///|
+test "positioned table heading links keep literal text and full destinations" {
+  for (address, complete) in [
+    ("A2", None),
+    ("A2", Some("!Same | labelSame")),
+    ("XFE2", None),
+    ("XFE2", Some("!Same | labelSame")),
+    ("A2", Some("Authoritative")),
+    ("A2", Some("")),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    body.fill_text("Head", 20, 30, 32)
+    body.mark(@core.MARK_CELL, address)
+    if complete is Some(value) {
+      body.cell_value(value)
+    }
+    body.mark(@core.MARK_HEADING, "2")
+    body.fill_text("!", 20, 61, 5)
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same | label", 26, 61, 60)
+    body.link(25, 52, 60, 15, "https://example.com/a)b|c")
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same", 100, 61, 30)
+    body.link(99, 52, 30, 15, "https://example.com/a\\(b?q=&copy;")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 101, 40)
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+    let expected = match complete {
+      Some(value) if value != "!Same | labelSame" => value
+      _ =>
+        "&#33;[Same \\| label](<https://example.com/a)b%7Cc>)[Same](<https://example.com/a%5C(b?q=&amp;copy;>)"
+    }
+    let table = if address == "A2" {
+      "| Head |\n|---|\n| " + expected + " |"
+    } else {
+      "| Cell | Value |\n|---|---|\n| R1C1 | Head |\n| R2C16385 | " + expected + " |"
+    }
+    assert_eq(result.markdown, table + "\n\nAfter\n")
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
+}
