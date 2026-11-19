@@ -142,6 +142,41 @@ fn markdown_flush_span(
 }
 
 ///|
+fn markdown_table_destination(destination : String) -> String {
+  let out = StringBuilder()
+  let hex = "0123456789ABCDEF"
+  let mut enclose = false
+  for character in destination {
+    let code = character.to_int()
+    if code <= 0x20 ||
+      code == 0x7F ||
+      character == '|' ||
+      character == '\\' ||
+      character == '<' ||
+      character == '>' {
+      let high = code / 16
+      let low = code % 16
+      out.write_char('%')
+      out.write_stringview(hex[high:high + 1])
+      out.write_stringview(hex[low:low + 1])
+    } else if character == '&' {
+      // CommonMark unescapes entities in destinations once.
+      out.write_string("&amp;")
+    } else {
+      // Angled destinations can contain literal (reserved) parentheses.
+      enclose = enclose || character == '(' || character == ')'
+      out.write_char(character)
+    }
+  }
+  let url = out.to_string()
+  if enclose {
+    "<" + url + ">"
+  } else {
+    url
+  }
+}
+
+///|
 fn markdown_inline(
   content : @render.TextContent,
   runs : Array[@render.TextRun],
@@ -150,6 +185,7 @@ fn markdown_inline(
   emphasis~ : Bool = true,
   heading~ : Bool = false,
   trim_output~ : Bool = true,
+  escape_table_destination~ : Bool = false,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
@@ -162,7 +198,13 @@ fn markdown_inline(
     } else {
       (false, false, false)
     }
-    let style = (markdown_run_link(content, run, options), bold, italic, mono)
+    let destination = markdown_run_link(content, run, options)
+    let url = if escape_table_destination {
+      markdown_table_destination(destination)
+    } else {
+      destination
+    }
+    let style = (url, bold, italic, mono)
     let separator = if index == 0 || run.separator == 0 {
       ""
     } else if preserve_newlines && run.separator == 2 {
