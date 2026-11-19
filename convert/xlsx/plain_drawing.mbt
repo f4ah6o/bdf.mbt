@@ -143,6 +143,7 @@ struct XlsxPlainDrawing {
   adjustments : Array[Int64?]
   extra_adjustments : Array[Map[String, Int64]]
   texts : Array[Array[@sheet.GridShapeTextLine]]
+  chart_models : Map[Int32, @drawingml.ChartModel]
 }
 
 ///|
@@ -152,6 +153,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
   theme_colors : Map[Int32, XlsxRgb],
   theme_alphas : Map[Int32, Double],
   events : Array[(String, String)],
+  chart_options : @drawingml.ChartRenderOptions,
 ) -> XlsxPlainDrawing? raise {
   let bytes = self.package.read(part) catch { _ => return None }
   let source = @utf8.decode_lossy(bytes[:], ignore_bom=true)
@@ -173,11 +175,14 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     adjustments: [],
     extra_adjustments: [],
     texts: [],
+    chart_models: Map([]),
   }
   for child in root.children {
     if child.name == "oneCellAnchor" || child.name == "twoCellAnchor" ||
       child.name == "absoluteAnchor" {
-      self.xlsx_draw_anchor(part, child, theme_colors, theme_alphas, drawing, events) catch {
+      self.xlsx_draw_anchor(
+        part, child, theme_colors, theme_alphas, drawing, events, chart_options,
+      ) catch {
         _ => ()
       }
     } else if child.name == "AlternateContent" {
@@ -188,7 +193,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
               anchor.name == "twoCellAnchor" ||
               anchor.name == "absoluteAnchor" {
               self.xlsx_draw_anchor(
-                part, anchor, theme_colors, theme_alphas, drawing, events,
+                part, anchor, theme_colors, theme_alphas, drawing, events, chart_options,
               ) catch {
                 _ => ()
               }
@@ -235,6 +240,7 @@ fn XlsxWorkbook::xlsx_draw_anchor(
   theme_alphas : Map[Int32, Double],
   drawing : XlsxPlainDrawing,
   events : Array[(String, String)],
+  chart_options : @drawingml.ChartRenderOptions,
 ) -> Unit raise {
   let kind = match anchor.name {
     "twoCellAnchor" => 0
@@ -314,7 +320,7 @@ fn XlsxWorkbook::xlsx_draw_anchor(
       self.xlsx_draw_chart_frame(
         part, child, kind, from_row, from_column, to_row, to_column,
         from_x_offset, from_y_offset, to_x_offset, to_y_offset, x, y, width, height,
-        drawing,
+        drawing, chart_options,
       )
     }
   }
@@ -644,6 +650,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   width : Double,
   height : Double,
   drawing : XlsxPlainDrawing,
+  chart_options : @drawingml.ChartRenderOptions,
 ) -> Unit raise {
   let graphic = match xlsx_draw_child(frame, "graphic") {
     Some(value) => value
@@ -672,17 +679,53 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   }
   let width = if width <= 0.0 { 340.0 } else { width }
   let height = if height <= 0.0 { 198.0 } else { height }
-  let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
+  // Suppress the legacy SVG only when the shared layout can use this width
+  // and the same font metrics as the renderer.
+  let shared = self.xlsx_shared_chart_model(target).filter(chart => {
+    @drawingml.chart_fits(chart, width, chart_options) catch { _ => false }
+  })
+  let image = match shared {
+    Some(model) => {
+      drawing.chart_models[drawing.pictures.length()] = model
+      b""
+    }
+    None => {
+      let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
+      @utf8.encode(svg)
+    }
+  }
   drawing.pictures.push({
-    kind, from_row, from_column, to_row, to_column,
-    from_x_offset, from_y_offset, to_x_offset, to_y_offset,
-    x, y, width, height, description: "Chart",
-    image: @utf8.encode(svg), alpha: None,
-    fill_left: 0.0, fill_top: 0.0, fill_right: 0.0, fill_bottom: 0.0,
-    crop_left: 0.0, crop_top: 0.0, crop_right: 0.0, crop_bottom: 0.0,
-    image_width: width, image_height: height,
-    flip_horizontal: false, flip_vertical: false, rotation: 0,
-    frame_width: 0.0, frame_height: 0.0,
+    kind,
+    from_row,
+    from_column,
+    to_row,
+    to_column,
+    from_x_offset,
+    from_y_offset,
+    to_x_offset,
+    to_y_offset,
+    x,
+    y,
+    width,
+    height,
+    description: if shared is Some(_) { "" } else { "Chart" },
+    image,
+    alpha: None,
+    fill_left: 0.0,
+    fill_top: 0.0,
+    fill_right: 0.0,
+    fill_bottom: 0.0,
+    crop_left: 0.0,
+    crop_top: 0.0,
+    crop_right: 0.0,
+    crop_bottom: 0.0,
+    image_width: width,
+    image_height: height,
+    flip_horizontal: false,
+    flip_vertical: false,
+    rotation: 0,
+    frame_width: 0.0,
+    frame_height: 0.0,
   })
   drawing.hidden.push(false)
   drawing.fills.push(None)
@@ -692,7 +735,13 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   drawing.geometries.push("rect")
   drawing.adjustments.push(None)
   drawing.extra_adjustments.push(Map([]))
-  drawing.texts.push(self.xlsx_chart_labels(target))
+  drawing.texts.push(
+    if shared is Some(_) {
+      []
+    } else {
+      self.xlsx_chart_labels(target)
+    },
+  )
 }
 
 ///|

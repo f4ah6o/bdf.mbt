@@ -50,31 +50,27 @@ fn xlsx_chart_clean_ref(formula : String) -> String {
 fn XlsxWorkbook::xlsx_chart_cells(
   self : XlsxWorkbook,
   formula : String,
+  shared~ : Bool = false,
 ) -> Array[(String, Double)] raise {
   let text = formula.trim().to_owned()
-  let mut sheet_name = ""
-  let mut rest = ""
-  if text.has_prefix("'") {
-    let tail = text.unsafe_substring(start=1, end=text.length())
-    match tail.find("'") {
-      Some(offset) => {
-        let end = offset + 1
-        sheet_name = text.unsafe_substring(start=1, end=end)
-        if end + 1 < text.length() && text[end + 1] == '!' {
-          rest = text.unsafe_substring(start=end + 2, end=text.length())
-        }
-      }
-      None => return []
-    }
-  } else {
-    match text.find("!") {
-      Some(index) => {
-        sheet_name = text.unsafe_substring(start=0, end=index)
-        rest = text.unsafe_substring(start=index + 1, end=text.length())
-      }
-      None => return []
+  let mut separator = -1
+  for i in 0..<text.length() {
+    if text[i] == '!' {
+      separator = i
     }
   }
+  if separator < 0 {
+    return []
+  }
+  let mut sheet_name = text.unsafe_substring(start=0, end=separator)
+  if sheet_name.has_prefix("'") &&
+    sheet_name.has_suffix("'") &&
+    sheet_name.length() >= 2 {
+    sheet_name = sheet_name
+      .unsafe_substring(start=1, end=sheet_name.length() - 1)
+      .replace(old="''", new="'")
+  }
+  let rest = text.unsafe_substring(start=separator + 1, end=text.length())
   let mut part = ""
   for sheet_ref in self.sheets {
     if sheet_ref.name == sheet_name {
@@ -89,29 +85,53 @@ fn XlsxWorkbook::xlsx_chart_cells(
     Some(value) => value
     None => return []
   }
+  // Chart caches are bounded even when a reference names a whole column.
+  let count = (range.row_end - range.row_start + 1L) *
+    (range.column_end - range.column_start + 1).to_int64()
+  if count <= 0L || count > 100000L {
+    return []
+  }
   let cells = self.read_sheet_cells(part) catch { _ => return [] }
+  let styles = if shared { Some(self.styles()) } else { None }
   let texts : Map[Int64, String] = Map([])
   let numbers : Map[Int64, Double] = Map([])
   for row in cells.rows {
     for cell in row.cells {
       let key = row.index.to_int64() * 16384L + cell.column.to_int64()
-      let text = match cell.kind {
-        1 => xlsx_chart_number(cell.number)
-        2 => cell.text
-        3 => if cell.number != 0.0 { "TRUE" } else { "FALSE" }
-        _ => cell.text
-      }
-      let number = if cell.kind == 1 {
-        cell.number
+      let text = if styles is Some(styles) {
+        styles
+        .format_cell(cell, self.date1904, "")
+        .map(value => value.text())
+        .unwrap_or("")
       } else {
-        @string.parse_double(cell.text) catch { _ => 0.0 }
+        match cell.kind {
+          1 => xlsx_chart_number(cell.number)
+          2 => cell.text
+          3 => if cell.number != 0.0 { "TRUE" } else { "FALSE" }
+          _ => cell.text
+        }
+      }
+      let number = if cell.kind == 1 || (shared && cell.kind == 3) {
+        cell.number
+      } else if shared {
+        0.0 / 0.0
+      } else {
+        @string.parse_double(cell.text) catch {
+          _ => 0.0
+        }
       }
       texts[key] = text
       numbers[key] = number
     }
   }
   let keys : Array[Int64] = []
-  if range.column_start == range.column_end {
+  if shared {
+    for row in range.row_start..<=range.row_end {
+      for column in range.column_start..<=range.column_end {
+        keys.push(row * 16384L + column.to_int64())
+      }
+    }
+  } else if range.column_start == range.column_end {
     for row in range.row_start..<=range.row_end {
       keys.push(row * 16384L + range.column_start.to_int64())
     }
@@ -123,7 +143,10 @@ fn XlsxWorkbook::xlsx_chart_cells(
   let result : Array[(String, Double)] = []
   for key in keys {
     result.push(
-      (texts.get(key).unwrap_or(""), numbers.get(key).unwrap_or(0.0)),
+      (
+        texts.get(key).unwrap_or(""),
+        numbers.get(key).unwrap_or(if shared { 0.0 / 0.0 } else { 0.0 }),
+      ),
     )
   }
   result
@@ -522,7 +545,7 @@ fn XlsxWorkbook::xlsx_chart_model(
 ///|
 fn xlsx_chart_data_label(
   model : XlsxChartModel,
-  index : Int,
+  index : Int32,
   value : Double,
 ) -> String {
   let parts : Array[String] = []
@@ -1941,4 +1964,358 @@ fn XlsxWorkbook::xlsx_chart_object(
     )
   }
   object
+}
+
+///|
+// Preserve supplied caches. Only missing caches are materialized from workbook
+// cells, so stale/external formula references cannot erase valid chart data.
+fn XlsxWorkbook::xlsx_shared_chart_node(
+  self : XlsxWorkbook,
+  node : XlsxDrawNode,
+  parent~ : String = "",
+) -> @drawingml.ChartNode raise {
+  let pending : Array[(XlsxDrawNode, Int)] = [(node,0)]
+  let mut count = 0
+  let mut text = 0
+  while !pending.is_empty() {
+    let (item, depth) = pending.pop().unwrap()
+    count += 1
+    text += item.text.length()
+    if depth > 128 || count > 100000 || text > 4194304 {
+      raise InvalidXlsxInput("xlsx: chart XML tree budget")
+    }
+    for child in item.children { pending.push((child,depth+1)) }
+  }
+  self.xlsx_shared_chart_copy(node, parent~, [1000000])
+}
+
+///|
+fn XlsxWorkbook::xlsx_shared_chart_copy(
+  self : XlsxWorkbook,
+  node : XlsxDrawNode,
+  parent~ : String = "",
+  budget : Array[Int],
+) -> @drawingml.ChartNode raise {
+  budget[0] -= 1
+  if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
+  let attrs : Map[String, String] = Map([])
+  for (key, value) in node.attrs {
+    attrs[key] = value
+  }
+  let name = if node.name == "numRef" &&
+    (parent == "cat" || parent == "xVal") &&
+    xlsx_draw_child(node, "numCache") is None {
+    let values = match xlsx_draw_child(node, "f") {
+      Some(formula) =>
+        self.xlsx_chart_cells(formula.text, shared=true) catch {
+          _ => []
+        }
+      None => []
+    }
+    if !values.is_empty() && values.all(cell => cell.1.is_nan()) {
+      "strRef"
+    } else {
+      node.name
+    }
+  } else {
+    node.name
+  }
+  let mut children = node.children.map(child => {
+    self.xlsx_shared_chart_copy(child, parent=node.name, budget)
+  })
+  if name == "numRef" || name == "strRef" {
+    let cache_name = if name == "numRef" { "numCache" } else { "strCache" }
+    let populated = match xlsx_draw_child(node, cache_name) {
+      Some(cache) => cache.children.any(child => child.name == "pt")
+      None => false
+    }
+    if !populated {
+      if xlsx_draw_child(node, "f") is Some(formula) {
+        let cells = self.xlsx_chart_cells(formula.text, shared=true) catch {
+          _ => []
+        }
+        if !cells.is_empty() {
+          budget[0] -= cells.length() * 2 + 2
+          if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
+          children = children.filter(child => child.name != cache_name)
+          let points : Array[@drawingml.ChartNode] = [
+            {
+              name: "ptCount",
+              attrs: { "val": cells.length().to_string() },
+              text: "",
+              children: [],
+            },
+          ]
+          for index, cell in cells {
+            if name == "numRef" && cell.1.is_nan() {
+              continue
+            }
+            if name == "strRef" && cell.0 == "" {
+              continue
+            }
+            let value = if name == "numRef" {
+              xlsx_chart_number(cell.1)
+            } else {
+              cell.0
+            }
+            points.push({
+              name: "pt",
+              attrs: { "idx": index.to_string() },
+              text: "",
+              children: [
+                { name: "v", attrs: Map([]), text: value, children: [], },
+              ],
+            })
+          }
+          children.push({
+            name: cache_name,
+            attrs: Map([]),
+            text: "",
+            children: points,
+          })
+        }
+      }
+    }
+  }
+  { name, attrs, text: node.text, children, }
+}
+
+///|
+fn XlsxWorkbook::xlsx_shared_chart_model(
+  self : XlsxWorkbook,
+  part : String,
+) -> @drawingml.ChartModel? raise {
+  let bytes = self.package.read(part)
+  if bytes.length() > 8388608 { raise InvalidXlsxInput("xlsx: chart part byte limit") }
+  let node = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true))
+  let root = self.xlsx_shared_chart_node(node)
+  if @drawingml.chart_needs_legacy(root, axis_titles=false) { return None }
+  @drawingml.parse_chart(root)
+}
+
+///|
+fn xlsx_shared_chart_options(
+  theme : Map[String, UInt32],
+  table_id : String,
+  font : @sfnt.Font?,
+  hash : String?,
+  embedded~ : Bool = false,
+) -> @drawingml.ChartRenderOptions {
+  let measure = (style : @drawingml.ChartTextStyle, text : String) => {
+    let mut width = 0.0
+    for ch in text {
+      width += match font {
+        Some(face) =>
+          match face.glyph(ch.to_int()) {
+            Some(glyph) => face.advance(glyph) * style.size
+            None =>
+              @sheet.sized_fallback_advance(ch, style.weight >= 700, style.size)
+          }
+        None =>
+          @sheet.sized_fallback_advance(ch, style.weight >= 700, style.size)
+      }
+      width += style.spacing
+    }
+    width
+  }
+  let ascent = (_style : @drawingml.ChartTextStyle) => {
+    match font {
+      Some(face) => face.metrics.ascent
+      None => 0.9
+    }
+  }
+  let descent = (_style : @drawingml.ChartTextStyle) => {
+    match font {
+      Some(face) => face.metrics.descent
+      None => 0.25
+    }
+  }
+  {
+    theme,
+    default_family: "Calibri",
+    measure,
+    ascent,
+    descent,
+    figure: false,
+    draw_axis_titles: true,
+    axis_title_embedded: embedded,
+    table_id,
+    label: (object, style, text, x, y, ha, va) => {
+      let width = measure(style, text)
+      let x = x -
+        (if ha == "c" { width / 2.0 } else if ha == "r" { width } else { 0.0 })
+      let y = y +
+        style.size *
+        (if va == "t" {
+          ascent(style)
+        } else if va == "m" {
+          (ascent(style) - descent(style)) / 2.0
+        } else if va == "b" {
+          -descent(style)
+        } else { 0 })
+      let family = match font {
+        Some(face) => face.info.family
+        None => "\"" + style.family + "\", sans-serif"
+      }
+      let entry : @core.Font = {
+        hash,
+        family,
+        weight: style.weight,
+        style: if style.italic {
+          1
+        } else {
+          0
+        },
+      }
+      let mut index = -1
+      for i, existing in object.fonts {
+        if existing.hash == entry.hash &&
+          existing.family == entry.family &&
+          existing.weight == entry.weight &&
+          existing.style == entry.style {
+          index = i
+          break
+        }
+      }
+      if index < 0 {
+        index = object.add_font(entry)
+      }
+      object.save()
+      object.mark(3, "")
+      object.font(index, Float::from_double(style.size))
+      object.fill_color(style.color)
+      if style.spacing != 0 { object.text_style(0,0,0,Float::from_double(style.spacing)) }
+      object.fill_text(
+        text,
+        Float::from_double(x),
+        Float::from_double(y),
+        Float::from_double(width),
+      )
+      object.restore()
+    },
+  }
+}
+
+///|
+fn XlsxWorkbook::xlsx_shared_chart_object(
+  self : XlsxWorkbook,
+  part : String,
+  width : Double,
+  height : Double,
+  writer : @core.DocumentWriter,
+  table_id : String,
+  view : String,
+  theme : Map[String, UInt32],
+  font : @sfnt.Font?,
+  hash : String?,
+  embedded~ : Bool = false,
+) -> @core.ObjectBuilder raise {
+  let model = match self.xlsx_shared_chart_model(part) {
+    Some(model) => model
+    None => return self.xlsx_chart_object(part, width, height)
+  }
+  let options = xlsx_shared_chart_options(theme, "", font, hash, embedded~)
+  if !@drawingml.chart_fits(model, width, options) {
+    return self.xlsx_chart_object(part, width, height)
+  }
+  xlsx_render_shared_chart_object(
+    model, width, height, writer, table_id, view, options, embedded~,
+  )
+}
+
+///|
+fn xlsx_render_shared_chart_object(
+  model : @drawingml.ChartModel,
+  width : Double,
+  height : Double,
+  writer : @core.DocumentWriter,
+  table_id : String,
+  view : String,
+  options : @drawingml.ChartRenderOptions,
+  embedded~ : Bool,
+) -> @core.ObjectBuilder raise {
+  let data_id = match model.table() {
+    Some(table) => {
+      let registered = writer.tables.any(entry => {
+        match entry {
+          Object(fields) => fields.get("id") == Some(Json::string(table_id))
+          _ => false
+        }
+      })
+      if !registered {
+        @drawingml.store_chart_table(writer, table, table_id, model.title(), view, if embedded { 0 } else { 1 })
+      }
+      table_id
+    }
+    None => ""
+  }
+  let object = @core.ObjectBuilder::new()
+  let margin = if embedded {
+    Double::max(width, height) * 0.5 + 8.0
+  } else {
+    0.0
+  }
+  object.set_bbox(
+    Float::from_double(-margin),
+    Float::from_double(-margin),
+    Float::from_double(width + 2.0 * margin),
+    Float::from_double(height + 2.0 * margin),
+  )
+  // Pinned converter/xlsx/drawing.go chart-sheet wrapper paints the page
+  // before DrawAnchored; embedded worksheet charts have no page background.
+  if !embedded {
+    object.fill_color(0xffffffffU)
+    object.fill_rect(0.0F, 0.0F, Float::from_double(width), Float::from_double(height))
+  }
+  @drawingml.render_chart(
+    model,
+    object,
+    0.0,
+    0.0,
+    width,
+    height,
+    { ..options, table_id: data_id },
+  )
+  object
+}
+
+///|
+fn xlsx_shared_chart_theme(colors : Map[Int32, XlsxRgb]) -> Map[String, UInt32] {
+  let result : Map[String, UInt32] = Map([])
+  for
+    index, name in [
+      "lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5",
+      "accent6", "hlink", "folHlink",
+    ] {
+    if colors.get(index) is Some(color) {
+      result[name] = color.rgba()
+    }
+  }
+  for
+    (alias, base) in [
+      ("bg1", "lt1"),
+      ("bg2", "lt2"),
+      ("tx1", "dk1"),
+      ("tx2", "dk2"),
+    ] {
+    if result.get(base) is Some(color) {
+      result[alias] = color
+    }
+  }
+  result
+}
+
+///|
+fn xlsx_next_chart_table_id(writer : @core.DocumentWriter) -> String {
+  let mut count = 0
+  for entry in writer.tables {
+    if entry is Object(fields) {
+      if fields.get("id") is Some(String(id)) {
+        if id.has_prefix("chart-") {
+          count += 1
+        }
+      }
+    }
+  }
+  "chart-" + (count + 1).to_string()
 }
