@@ -1,0 +1,12 @@
+{
+  "test/parquet/gen.py": "349d1021477f9c3377a9b37bc5021690fcdbc4f8fc3d323983c7462d8e7e8662",
+  "converter/parquet/testdata/basic.parquet": "6544edd3460eba45c4caac584a4a37bacc69eb2f596181ac32457cb1da77dfb5",
+  "converter/parquet/testdata/codecs.parquet": "124f61711d2f5307e43dfccebd87e532d3cc2fe936bea98381c8937f184f6a56",
+  "converter/parquet/testdata/duckdb.parquet": "016b2d5be471f4df59362fd67f35e57612b107b2134e536d50fd591396ad3e99",
+  "converter/parquet/testdata/encodings.parquet": "bbbfb15940907addd5d8eabd8441d7ccbf76bb2eb52a9f1ca540361c8bc6a5ef",
+  "converter/parquet/testdata/geo.parquet": "6be5ad5025a7bb08c23cf11b6399a290c2c180ae82800714a0bba22318295ca3",
+  "converter/parquet/testdata/legacy.parquet": "f071e40f0699fa8c8d994b84d0d94e0ead46ffdc46216ce29bb34778dc6d125b",
+  "converter/parquet/testdata/nested.parquet": "3b642efb30ba4c8bd1c3a87d8d096140d2cbc68e4b1cc2efa8afd5407d44c831",
+  "converter/parquet/testdata/types.parquet": "68b489a2580ec01e1da0cfe4742044a5c87dfab6f875d40bee7a9ed88d6c3d2a",
+  "converter/parquet/testdata/variant.parquet": "c7acab823e17dae21d9c937fe43487a48fd0c7fb40eabc521a922fbe3c32f615"
+}
