@@ -95,6 +95,44 @@ suberror SheetTileReadError {
 }
 
 ///|
+// The new gridless table path may only replace the index when its other
+// content has an owning Markdown block. In particular, sheet rendering
+// does not project drawn FIGURE text into a block alongside a TABLE.
+fn sheet_table_text_is_covered(content : @render.TextContent) -> Bool {
+  let covered = Array::make(content.nodes.length(), false)
+  for index, node in content.nodes {
+    if node.parent == -1 {
+      covered[index] = match node.kind {
+        "paragraph" | "heading" | "table" | "list" => true
+        _ => false
+      }
+    } else if node.parent >= 0 && node.parent < index && covered[node.parent] {
+      covered[index] = match content.nodes[node.parent].kind {
+        "table" => node.kind == "caption" || node.kind == "cell"
+        "list" => node.kind == "item"
+        _ => node.kind != "figure"
+      }
+    }
+  }
+  content.runs.all(run => run.text.is_empty() || covered.get(run.node) == Some(true))
+}
+
+///|
+// An index can carry text the drawing path does not expose. Preserve the
+// legacy selection when the recorded sequence cannot be verified exactly.
+fn sheet_index_matches_drawing(
+  document : @core.Document,
+  index : String?,
+  drawn : Array[@core.IndexRun],
+) -> Bool {
+  guard index is Some(hash) else { return true }
+  let cached = @core.decode_text_index(document.part(hash)) catch {
+    _ => return false
+  }
+  cached == drawn
+}
+
+///|
 fn markdown_sheet_blocks(
   document : @core.Document,
   view : @core.View,
@@ -126,6 +164,8 @@ fn markdown_sheet_blocks(
   let track_list_edges = tiles.length() > 1
   let mut previous_tile_list : (Int, MarkdownListEdge)? = None
   let mut has_positioned_table = false
+  let mut table_text_covered = true
+  let drawn_index : Array[@core.IndexRun] = []
   let table_rendered = Ref::new(false)
   let budget = @render.TextExtractionBudget::new()
   for tile in tiles {
@@ -214,13 +254,30 @@ fn markdown_sheet_blocks(
         other, tile_blocks, list_edges, previous_tile_list,
       )
     }
+    if table_text_covered && cells.is_empty() && !has_positioned_table {
+      table_text_covered = sheet_table_text_is_covered(clipped)
+      if table_text_covered && view.text_index is Some(_) {
+        for i, run in kept {
+          drawn_index.push({
+            a: tile.x,
+            b: tile.y,
+            ordinal: run.ordinal,
+            separator: if i == 0 { 2 } else { run.separator },
+            text: run.text,
+          })
+        }
+      }
+    }
+    if !table_text_covered || !cells.is_empty() || has_positioned_table {
+      drawn_index.clear()
+    }
   }
   match markdown_sheet_grid(cells) {
     None if !cells.is_empty() =>
       raise MarkdownError("sheet table exceeds output limits")
-    // A rendered explicit table owns its cells even without sheet grid
-    // coordinates. A caption or empty table alone keeps the index fallback.
-    None if (has_positioned_table || table_rendered.val) && !other.is_empty() =>
+    None if has_positioned_table && !other.is_empty() => Some(other)
+    None if table_rendered.val && table_text_covered &&
+      sheet_index_matches_drawing(document, view.text_index, drawn_index) =>
       Some(other)
     None => None
     Some(table) => Some([table, ..other])

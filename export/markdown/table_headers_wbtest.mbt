@@ -948,3 +948,91 @@ test "gridless sheet keeps rendered unpositioned table values and links" {
     assert_eq(result.tables, 0)
   }
 }
+
+///|
+test "gridless sheet keeps cached text when its drawing does not account for the index" {
+  let expected_runs : Array[@core.IndexRun] = [
+    { a: 0, b: 0, ordinal: 0, separator: 2, text: "Read | more" },
+    { a: 1, b: 0, ordinal: 0, separator: 2, text: "Same note" },
+    { a: 2, b: 0, ordinal: 0, separator: 2, text: "Same note" },
+  ]
+  for (kind, runs) in [
+    ("match", expected_runs),
+    ("extra", [..expected_runs, { a: 3, b: 0, ordinal: 0, separator: 2, text: "Index-only text" }]),
+    ("repeat at another tile", [expected_runs[0], expected_runs[1], { ..expected_runs[2], a: 3 }]),
+    ("repeat at another ordinal", [expected_runs[0], expected_runs[1], { ..expected_runs[2], ordinal: 4 }]),
+    ("different line boundary", [expected_runs[0], expected_runs[1], { ..expected_runs[2], separator: 1 }]),
+    ("significant whitespace", [expected_runs[0], expected_runs[1], { ..expected_runs[2], text: "Same  note" }]),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let table = markdown_code_object()
+    table.mark(@core.MARK_TABLE, "")
+    table.mark(@core.MARK_CELL, "")
+    table.fill_text("Read | more", 20, 45, 60)
+    table.link(20, 35, 60, 20, "https://example.com/table")
+    table.mark(@core.MARK_END, "")
+    let table_hash = writer.add_part("obj", table.encode())
+    let body = markdown_code_object()
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Same note", 10, 35, 40)
+    let body_hash = writer.add_part("obj", body.encode())
+    let text_index = writer.add_part("idx", @core.encode_text_index(runs))
+    writer.add_view(Json::object({
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+      "tiles": Json::object({
+        "0,0": Json::string(table_hash),
+        "1,0": Json::string(body_hash),
+        "2,0": Json::string(body_hash),
+      }),
+      "textIndex": Json::string(text_index),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    let expected = if kind == "match" {
+      "| |\n|---|\n| [Read \\| more](https://example.com/table) |\n\nSame note\n\nSame note\n"
+    } else {
+      @core.index_plain_text(runs) + "\n"
+    }
+    assert_eq(result.markdown, expected, msg=kind)
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "gridless sheet retains text that the explicit table path cannot render" {
+  for cached in [false, true] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_FIGURE, "")
+    body.fill_text("Drawing before", 10, 20, 60)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Cell", 10, 45, 20)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_FIGURE, "")
+    body.fill_text("Drawing after", 10, 70, 60)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let view : Map[String, Json] = {
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }
+    if cached {
+      let runs : Array[@core.IndexRun] = [
+        for ordinal, text in ["Drawing before", "Cell", "Drawing after"] =>
+          { a: 0, b: 0, ordinal, separator: 2, text }
+      ]
+      view["textIndex"] = Json::string(
+        writer.add_part("idx", @core.encode_text_index(runs)),
+      )
+    }
+    writer.add_view(Json::object(view))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(result.markdown, "Drawing before\nCell\nDrawing after\n")
+    assert_true(result.warnings.is_empty())
+  }
+}
