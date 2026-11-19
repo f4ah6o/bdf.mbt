@@ -380,3 +380,47 @@ test "positioned table heading links keep literal text and full destinations" {
     assert_true(result.warnings.is_empty())
   }
 }
+
+///|
+test "positioned ordinary and mixed table cells keep links and reading order" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.fill_text("Plain", 20, 30, 34)
+  body.mark(@core.MARK_CELL, "B1 col")
+  body.fill_text("Mixed", 140, 30, 34)
+  body.mark(@core.MARK_CELL, "A2")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("!", 20, 63, 5)
+  body.mark(@core.MARK_WRAP, "")
+  body.fill_text("Same", 30, 63, 35)
+  body.link(29, 54, 35, 16, "https://example.com/a)b|c")
+  body.mark(@core.MARK_WRAP, "")
+  body.fill_text("Same", 76, 63, 35)
+  body.link(75, 54, 35, 16, "https://example.com/a\\(b?q=&copy;")
+  body.mark(@core.MARK_CELL, "B2")
+  body.mark(@core.MARK_HEADING, "2")
+  body.fill_text("Title", 140, 63, 45)
+  body.link(139, 54, 45, 16, "../title)")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("1. Step | detail", 140, 79, 65)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("• Next", 140, 95, 45)
+  body.mark(@core.MARK_CELL, "A3")
+  body.fill_text("1. Alpha\r\n- Beta\rGamma\n# Delta", 20, 115, 80)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("After", 20, 145, 30)
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| Plain | Mixed |\n|---|---|\n" +
+    "| &#33;[Same](<https://example.com/a)b%7Cc>)[Same](<https://example.com/a%5C(b?q=&amp;copy;>)" +
+    " | [Title](<../title)>)<br>1. Step \\| detail<br>• Next |\n" +
+    "| 1. Alpha<br>- Beta<br>Gamma<br># Delta |  |\n\nAfter\n",
+  )
+  assert_true(result.files.is_empty())
+  assert_true(result.warnings.is_empty())
+}

@@ -101,11 +101,7 @@ fn markdown_format_cell_value(
         },
       )
   }
-  if preserve_value {
-    markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
-  } else {
-    inline.replace(old="\n", new="<br>")
-  }
+  markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
 }
 
 ///|
@@ -174,18 +170,12 @@ fn markdown_table_links(
     let pos = (node.row.unwrap(), node.col.unwrap())
     let runs = node_runs.get(index).unwrap_or([])
     let check_complete = complete_values.contains(pos)
-    // Headings rendered inside an explicit table are cell text. Use the
-    // same escaping as the unpositioned table path without changing other
-    // positioned cells or worksheet grid cells.
-    let heading_cell = table >= 0 && runs.all(run =>
-      content.nodes.get(run.node) is Some({ kind: "heading", .. }),
-    )
     let fragment = markdown_cell_link_fragment(
       content,
       runs,
       options,
       preserve_value=check_complete,
-      escape_table_destination=heading_cell,
+      escape_table_destination=table >= 0,
     )
     let linked = fragment is Some(_)
     let text = if check_complete || !linked {
