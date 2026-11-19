@@ -228,7 +228,8 @@ fn ChartRenderer::axes(
   initial_w : Double,
   initial_h : Double,
   inner : Bool,
-) -> Unit raise {
+  paint~ : Bool,
+) -> Bool raise {
   let plots = self.model.plots
   let first = plots[0]
   let horizontal = first.kind == "bar" && first.horizontal
@@ -395,7 +396,10 @@ fn ChartRenderer::axes(
     }
   }
   if pw <= 0 || ph <= 0 {
-    return
+    return false
+  }
+  if !paint {
+    return true
   }
   self.box(pa.child("spPr"), px, py, pw, ph)
   fn vpos(v : Double) -> Double {
@@ -538,6 +542,7 @@ fn ChartRenderer::axes(
   if self.opt.draw_axis_titles {
     self.axis_titles(val_node, cat_node)
   }
+  true
 }
 
 ///|

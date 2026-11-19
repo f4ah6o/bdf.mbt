@@ -135,9 +135,6 @@ pub fn render_chart(
   object.translate(Float::from_double(x), Float::from_double(y))
   ch.box(model.root.child("spPr"), 0, 0, width, height)
   let mut top = 7.0
-  let mut bottom = height - 7
-  let mut left = 7.0
-  let mut right = width - 7
   if !cr_flag(Some(model.chart), "autoTitleDeleted") {
     let title = model.chart.child("title")
     let automatic = title is None &&
@@ -185,39 +182,50 @@ pub fn render_chart(
       }
     }
   }
-  if model.chart.child("legend") is Some(lg) && model.plots.length() > 0 {
-    let bounds = ch.legend(lg, top, bottom, left, right)
-    top = bounds.0
-    bottom = bounds.1
-    left = bounds.2
-    right = bounds.3
-  }
-  if model.plots.length() > 0 {
-    let mut px = left
-    let mut py = top
-    let mut pw = right - left
-    let mut ph = bottom - top
-    let mut inner = false
-    let manual = chart_path(Some(model.plot_area), ["layout", "manualLayout"])
-    if chart_child(manual, "w") is Some(_) {
-      px = cr_value(manual, "x", 0) * width
-      py = cr_value(manual, "y", 0) * height
-      pw = cr_value(manual, "w", 1) * width
-      ph = cr_value(manual, "h", 1) * height
-      inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
-        "inner"
-    }
-    let kind = model.plots[0].kind
-    if kind == "pie" || kind == "doughnut" {
-      ch.box(model.plot_area.child("spPr"), px, py, pw, ph)
-      ch.pie(model.plots[0], px, py, pw, ph)
-    } else {
-      ch.axes(px, py, pw, ph, inner)
-    }
-  }
+  ignore(ch.chart_plot(top, paint=true))
   object.restore()
   if !options.figure {
     object.mark(@core.MARK_END, "")
+  }
+}
+
+///|
+// Both rendering and rich-title preflight use the same plot placement.
+// Preflight applies the legend and axes layout without emitting commands.
+fn ChartRenderer::chart_plot(
+  self : ChartRenderer,
+  top : Double,
+  paint~ : Bool,
+) -> Bool raise {
+  guard self.model.plots.get(0) is Some(first) else { return false }
+  let (top, bottom, left, right) = match self.model.chart.child("legend") {
+    Some(legend) => self.legend(legend, top, self.h - 7, 7, self.w - 7, paint~)
+    None => (top, self.h - 7, 7, self.w - 7)
+  }
+  let mut px = left
+  let mut py = top
+  let mut pw = right - left
+  let mut ph = bottom - top
+  let mut inner = false
+  let plot_area = self.model.plot_area
+  let manual = chart_path(Some(plot_area), ["layout", "manualLayout"])
+  if chart_child(manual, "w") is Some(_) {
+    px = cr_value(manual, "x", 0) * self.w
+    py = cr_value(manual, "y", 0) * self.h
+    pw = cr_value(manual, "w", 1) * self.w
+    ph = cr_value(manual, "h", 1) * self.h
+    inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
+      "inner"
+  }
+  if first.kind == "pie" || first.kind == "doughnut" {
+    if !paint {
+      return pw > 0 && ph > 0
+    }
+    self.box(plot_area.child("spPr"), px, py, pw, ph)
+    self.pie(first, px, py, pw, ph)
+    true
+  } else {
+    self.axes(px, py, pw, ph, inner, paint~)
   }
 }
 
@@ -342,17 +350,8 @@ pub fn chart_fits(
     if 7.0 + title_height > height + 0.000001 {
       return false
     }
-    let manual = chart_path(Some(model.plot_area), ["layout", "manualLayout"])
-    if !model.has_drawable_plot() || chart_child(manual, "w") is Some(_) {
-      return true
-    }
-    // Leave room for the usual top/bottom plot padding and an axis label
-    // line. Falling back retains plot output in shallow drawing anchors.
-    let axis_line = match model.plots[0].kind {
-      "pie" | "doughnut" => 0.0
-      _ => ch.line_height(ch.style(None, ch.base_size(), false)) + 4
-    }
-    return title_height + 14 + axis_line < height
+    return !model.has_drawable_plot() ||
+      ch.chart_plot(7.0 + title_height, paint=false)
   }
   let st=ch.style(Some(rich),ch.base_size()*1.2,true)
   let measured=(options.measure)(st,model.title())
