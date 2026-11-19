@@ -318,13 +318,16 @@ fn render_node(
   content : @render.TextContent,
   index : Int32,
   options : MarkdownOptions,
+  in_cell~ : Bool = false,
 ) -> Array[String] {
   let blocks : Array[String] = []
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
       let text = markdown_inline(content, runs_for(content, index, include_empty=true), options, heading=true)
-      if text != "" {
+      if text != "" && in_cell {
+        blocks.push("**" + text + "**")
+      } else if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
           _ => 1
@@ -381,7 +384,7 @@ fn render_node(
         blocks.push(markdown_escape_start(text))
       } else {
         for child in node_children(content.nodes, index) {
-          for block in render_node(content, child, options) {
+          for block in render_node(content, child, options, in_cell~) {
             blocks.push(block)
           }
         }

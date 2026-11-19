@@ -294,6 +294,7 @@ fn append_figure_text(
   children : Map[Int32, Array[Int32]],
   options : MarkdownOptions,
   blocks : Array[String],
+  in_cell~ : Bool = false,
 ) -> Unit {
   let pending = [root]
   while pending.pop() is Some(index) {
@@ -303,7 +304,7 @@ fn append_figure_text(
         pending.push(group[child])
       }
     } else {
-      blocks.append(render_node(content, index, options))
+      blocks.append(render_node(content, index, options, in_cell~))
     }
   }
 }
@@ -359,7 +360,7 @@ fn related_figure_blocks(
     while pending.pop() is Some((index, after_children)) {
       let current = content.nodes[index]
       if current.kind != "figure" {
-        entries.append(render_node(content, index, options))
+        entries.append(render_node(content, index, options, in_cell=in_list))
         continue
       }
       if after_children {
@@ -384,7 +385,14 @@ fn related_figure_blocks(
         let before = entries.length()
         if index == root && !can_order && !order.associated[index] {
           // A sibling's attachment must not discard legacy guessed figure prose.
-          append_figure_text(content, index, children, options, entries)
+          append_figure_text(
+            content,
+            index,
+            children,
+            options,
+            entries,
+            in_cell=in_list,
+          )
         }
         if entries.length() == before {
           entries.push("*" + markdown_escape(alt) + "*")

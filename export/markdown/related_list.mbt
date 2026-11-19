@@ -34,7 +34,7 @@ fn render_related_list(
   let mut number = 0
   for index in children.get(root).unwrap_or([]) {
     if content.nodes[index].kind != "item" {
-      items.append(render_node(content, index, options))
+      items.append(render_node(content, index, options, in_cell=true))
       continue
     }
     let item = children.get(index).unwrap_or([])
@@ -71,7 +71,7 @@ fn render_related_list(
       let parts = if content.nodes[child].kind == "figure" {
         render_figure(child, true)
       } else {
-        render_node(content, child, options)
+        render_node(content, child, options, in_cell=true)
       }
       for part in parts {
         render_list_fragment(out, part, indent)
