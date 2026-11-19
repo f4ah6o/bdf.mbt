@@ -241,6 +241,7 @@ test "shared chart labels use bounded numeric formats and explicit style" {
     opt: cr_test_options([]),
     w: 300,
     h: 200,
+    validate_only: false,
   }
   assert_eq(renderer.auto_color(0), 0x4472c4ffU)
   assert_eq(renderer.auto_color(6), cr_lum(0x4472c4ffU, 0.6, 0))
@@ -319,6 +320,7 @@ test "shared chart rich title uses upstream insets and needs room for the plot" 
     opt: options,
     w: 300,
     h: 200,
+    validate_only: false,
   }
   let (lines, height) = renderer.rich_title_lines(rich)
   assert_eq(lines.length(), 1)
@@ -396,6 +398,7 @@ test "shared chart sparse line properties do not invent black bar borders" {
     opt: cr_test_options([]),
     w: 300,
     h: 200,
+    validate_only: false,
   }
   let sparse = cr_test_node("ln", "", [cr_test_node("prstDash", "dash", [])])
   let sp = cr_test_node("spPr", "", [sparse])
@@ -545,6 +548,7 @@ test "Han chart title keeps closing punctuation and wraps without adding a space
     obj: @core.ObjectBuilder::new(),
     w: 68,
     h: 200,
+    validate_only: false,
   }
   fn rich(text : String) -> ChartNode {
     cr_test_node("rich", "", [
@@ -779,6 +783,60 @@ test "shared chart admits only the supported bar series shadow forms" {
     ).unwrap()
     assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
   }
+  for (key, value, shown, fits) in [
+    ("sz", "100000000000", true, true),
+    ("sz", "100000000001", true, false),
+    ("spc", "100000000000", true, true),
+    ("spc", "100000000001", true, false),
+    ("sz", "100000000001", false, true),
+  ] {
+    let properties = {
+      ..node("defRPr", []),
+      attrs: Map([(key, value)]),
+    }
+    let labels = node("dLbls", [
+      cr_test_node("showVal", if shown { "1" } else { "0" }, []),
+      node("txPr", [node("p", [node("pPr", [properties])])]),
+    ])
+    let model = parse_chart(
+      chart("barChart", [node("spPr", [list]), labels], []),
+    ).unwrap()
+    assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
+  }
+  assert_true(
+    chart_fits(list_model, 432, cr_test_options([]), height=288, origin=(1.0e9, 0)),
+  )
+  assert_false(
+    chart_fits(list_model, 432, cr_test_options([]), height=288, origin=(1.0e9 + 1, 0)),
+  )
+  let rendered_labels : Array[(String, Double, Double, String, String)] = []
+  let validator : ChartRenderer = {
+    model: list_model,
+    obj: @core.ObjectBuilder::new(),
+    opt: cr_test_options(rendered_labels),
+    w: 432,
+    h: 288,
+    validate_only: true,
+  }
+  let style = validator.style(None, 10, false)
+  validator.label(style, "visible", 1.0e9, -1.0e9, "c", "t")
+  validator.label(style, "", 1.0e9 + 1, 0, "c", "t")
+  let outside = Ok(validator.label(style, "visible", 1.0e9 + 1, 0, "c", "t")) catch {
+    e => Err(e)
+  }
+  assert_true(outside is Err(_))
+  assert_true(rendered_labels.is_empty())
+  let radial : ChartGradient = {
+    geometry: Radial(0, 0, 1, 1),
+    stops: [{ offset: 0, color: 0, }, { offset: 1, color: 0, }],
+  }
+  validator.rect(None, None, 0, 0, 1.0e9, 0, gradient=Some(radial))
+  let outside = Ok(
+    validator.rect(None, None, 0, 0, 1.0e9, 1.0e9, gradient=Some(radial)),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(outside is Err(_))
   let list_without_fill = parse_chart(
     chart("barChart", [node("spPr", [list, node("noFill", [])])], []),
   ).unwrap()

@@ -9,6 +9,7 @@ struct ChartRenderer {
   opt : ChartRenderOptions
   w : Double
   h : Double
+  validate_only : Bool
 }
 
 ///|
@@ -100,9 +101,11 @@ fn ChartRenderer::label(
   ha : String,
   va : String,
 ) -> Unit raise {
-  cr_geometry([x, y, st.size, st.spacing])
   if text != "" {
-    (self.opt.label)(self.obj, st, text, x, y, ha, va)
+    cr_geometry([x, y, st.size, st.spacing])
+    if !self.validate_only {
+      (self.opt.label)(self.obj, st, text, x, y, ha, va)
+    }
   }
 }
 
@@ -116,6 +119,24 @@ pub fn render_chart(
   height : Double,
   options : ChartRenderOptions,
 ) -> Unit raise {
+  let ch = {
+    model,
+    obj: object,
+    opt: options,
+    w: width,
+    h: height,
+    validate_only: false,
+  }
+  ch.draw_chart(x, y)
+}
+
+///|
+fn ChartRenderer::draw_chart(
+  ch : ChartRenderer,
+  x : Double,
+  y : Double,
+) -> Unit raise {
+  let { model, obj: object, opt: options, w: width, h: height, validate_only, } = ch
   for v in [x, y, width, height] {
     if v.is_nan() || v.is_inf() || v.abs() > 1000000000 {
       raise DrawingmlInvalid("chart geometry out of range")
@@ -124,15 +145,19 @@ pub fn render_chart(
   if width <= 0 || height <= 0 {
     return
   }
-  let ch = { model, obj: object, opt: options, w: width, h: height, }
   if !options.figure {
-    object.mark(@core.MARK_FIGURE, model.describe(options.table_id == ""))
-    if options.table_id != "" {
-      object.mark(@core.MARK_DATA, options.table_id)
+    let description = model.describe(options.table_id == "")
+    if !validate_only {
+      object.mark(@core.MARK_FIGURE, description)
+      if options.table_id != "" {
+        object.mark(@core.MARK_DATA, options.table_id)
+      }
     }
   }
-  object.save()
-  object.translate(Float::from_double(x), Float::from_double(y))
+  if !validate_only {
+    object.save()
+    object.translate(Float::from_double(x), Float::from_double(y))
+  }
   ch.box(model.root.child("spPr"), 0, 0, width, height)
   let mut top = 7.0
   if !cr_flag(Some(model.chart), "autoTitleDeleted") {
@@ -183,9 +208,11 @@ pub fn render_chart(
     }
   }
   ignore(ch.chart_plot(top, paint=true))
-  object.restore()
-  if !options.figure {
-    object.mark(@core.MARK_END, "")
+  if !validate_only {
+    object.restore()
+    if !options.figure {
+      object.mark(@core.MARK_END, "")
+    }
   }
 }
 
@@ -300,8 +327,13 @@ fn CrPath::ellipse(
 }
 
 ///|
-fn CrPath::add(self : CrPath, obj : @core.ObjectBuilder) -> Int32 raise {
+fn CrPath::validate(self : CrPath) -> Unit raise {
   cr_geometry(self.coords)
+}
+
+///|
+fn CrPath::add(self : CrPath, obj : @core.ObjectBuilder) -> Int32 raise {
+  self.validate()
   obj.add_path(
     @core.Inline({
       verbs: Bytes::from_array(self.verbs),
@@ -327,12 +359,41 @@ pub fn chart_fits(
   width : Double,
   options : ChartRenderOptions,
   height~ : Double = 1000000000.0,
+  origin~ : (Double, Double) = (0, 0),
 ) -> Bool raise {
   if model.has_bar_series_shadow(list_only=true) {
-    // These inputs previously used the format-specific renderer.
-    return chart_layout_fits(model, width, options, height) catch { _ => false }
+    // Keep the legacy route when the shared layout would lose visible bars
+    // or any branch of the drawing fails validation.
+    return shadow_list_chart_fits(model, width, options, height, origin) catch {
+      _ => false
+    }
   }
   chart_layout_fits(model, width, options, height)
+}
+
+///|
+fn shadow_list_chart_fits(
+  model : ChartModel,
+  width : Double,
+  options : ChartRenderOptions,
+  height : Double,
+  origin : (Double, Double),
+) -> Bool raise {
+  if !chart_layout_fits(model, width, options, height) {
+    return false
+  }
+  let ch : ChartRenderer = {
+    model,
+    obj: @core.ObjectBuilder::new(),
+    opt: options,
+    w: width,
+    h: height,
+    validate_only: true,
+  }
+  // Walk the actual drawing branches without allocating paths or
+  // registering fonts, text, or other resources in the caller's object.
+  ch.draw_chart(origin.0, origin.1)
+  true
 }
 
 ///|
@@ -364,14 +425,11 @@ fn chart_layout_fits(
     opt: options,
     w: width,
     h: height,
+    validate_only: true,
   }
   if (check_plot && !model.has_drawable_plot()) ||
     (check_shadow_plot && !chart_shadow_bar_fills_visible(model)) {
     return false
-  }
-  if model.has_bar_series_shadow(list_only=true) &&
-    ch.box_line(model.root.child("spPr")) is Some(line) {
-    line.validate()
   }
   if title_deleted {
     return ch.chart_plot(7.0, paint=false)

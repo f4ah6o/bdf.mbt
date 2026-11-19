@@ -327,13 +327,11 @@ fn ChartRenderer::series_line(
 }
 
 ///|
-fn CrLine::validate(self : CrLine) -> Unit raise {
-  cr_geometry([self.width, self.miter])
-}
-
-///|
 fn ChartRenderer::set_line(self : ChartRenderer, line : CrLine) -> Unit raise {
-  line.validate()
+  cr_geometry([line.width, line.miter])
+  if self.validate_only {
+    return
+  }
   self.obj.line(
     Float::from_double(line.width),
     line.cap,
@@ -356,19 +354,19 @@ fn ChartRenderer::stroke(
   y1 : Double,
 ) -> Unit raise {
   if line is Some(l) {
-    self.obj.save()
-    self.set_line(l)
     let path = CrPath::new()
     path.move(x0, y0)
     path.line(x1, y1)
+    if self.validate_only {
+      self.set_line(l)
+      path.validate()
+      return
+    }
+    self.obj.save()
+    self.set_line(l)
     self.obj.stroke_path(path.add(self.obj))
     self.obj.restore()
   }
-}
-
-///|
-fn ChartRenderer::box_line(self : ChartRenderer, sp : ChartNode?) -> CrLine? {
-  self.line_style(chart_child(sp, "ln"), None)
 }
 
 ///|
@@ -381,7 +379,7 @@ fn ChartRenderer::box(
   h : Double,
 ) -> Unit raise {
   let fill = self.fill(sp, None)
-  let line = self.box_line(sp)
+  let line = self.line_style(chart_child(sp, "ln"), None)
   let gradient = chart_child(sp, "gradFill").bind(chart_srgb_gradient)
   if fill is None && line is None && gradient is None {
     return
@@ -401,6 +399,15 @@ fn ChartRenderer::rect(
   gradient~ : ChartGradient? = None,
 ) -> Unit raise {
   cr_geometry([x, y, w, h])
+  if self.validate_only {
+    if gradient is Some(g) {
+      self.set_gradient_fill(g, w, h)
+    }
+    if line is Some(l) {
+      self.set_line(l)
+    }
+    return
+  }
   self.obj.save()
   self.obj.translate(Float::from_double(x), Float::from_double(y))
   let path = CrPath::new()

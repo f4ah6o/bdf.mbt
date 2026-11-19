@@ -362,7 +362,9 @@ fn ChartRenderer::set_gradient_fill(
   height : Double,
 ) -> Unit raise {
   if gradient.stops is [stop] {
-    self.obj.fill_color(stop.color.reinterpret_as_uint())
+    if !self.validate_only {
+      self.obj.fill_color(stop.color.reinterpret_as_uint())
+    }
     return
   }
   let (kind, coordinates) = match gradient.geometry {
@@ -379,7 +381,9 @@ fn ChartRenderer::set_gradient_fill(
     }
   }
   cr_geometry(coordinates)
-  self.obj.fill_paint(
-    self.obj.add_paint(@core.Gradient(kind, coordinates, gradient.stops)),
-  )
+  if !self.validate_only {
+    self.obj.fill_paint(
+      self.obj.add_paint(@core.Gradient(kind, coordinates, gradient.stops)),
+    )
+  }
 }
