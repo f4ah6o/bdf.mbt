@@ -1087,18 +1087,22 @@ fn parquet_decode_column(
         header.compressed > data.length() - next {
         raise Failure("parquet: CSV table exceeds page decode limits")
       }
-      if header.compressed > 0 && header.uncompressed == 0 {
-        raise Failure("parquet: CSV table has an invalid page size")
-      }
       budget.val -= header.uncompressed
     }
     if header.compressed <= 0 { break }
+    // A valid compressed page can decode to zero bytes. Keep the codec
+    // bound small in CSV mode instead of using its default for zero.
+    let page_size = if csv_budget is Some(_) {
+      Int::max(1, header.uncompressed)
+    } else {
+      header.uncompressed
+    }
     let body_start = next
     let body_end = Int::min(body_start + header.compressed, data.length())
     let raw = data[body_start:body_end].to_owned()
     offset = body_end.to_int64()
     if header.typ == 2 {
-      let body = parquet_decompress(raw, meta.codec, header.uncompressed) catch {
+      let body = parquet_decompress(raw, meta.codec, page_size) catch {
         Failure(message) => raise Failure(message)
         _ => raise Failure("parquet: page decompression failed")
       }
@@ -1141,15 +1145,16 @@ fn parquet_decode_column(
           for _ in 0..<header.num_values { defs.push(0) }
         }
         let codec_data = raw[def_end:].to_owned()
-        if csv_budget is Some(_) && header.compressed_values &&
-          !codec_data.is_empty() && header.uncompressed <= def_end {
+        let value_size = header.uncompressed - def_end
+        if csv_budget is Some(_) && value_size < 0 {
           raise Failure("parquet: CSV table has an invalid page size")
         }
+        let value_size = if csv_budget is Some(_) { Int::max(1, value_size) } else { value_size }
         value_data = if header.compressed_values {
           parquet_decompress(
             codec_data,
             meta.codec,
-            header.uncompressed - header.rep_length - header.def_length,
+            value_size,
           ) catch {
             Failure(message) => raise Failure(message)
             _ => raise Failure("parquet: page decompression failed")
@@ -1158,7 +1163,7 @@ fn parquet_decode_column(
           codec_data
         }
       } else {
-        let body = parquet_decompress(raw, meta.codec, header.uncompressed) catch {
+        let body = parquet_decompress(raw, meta.codec, page_size) catch {
           Failure(message) => raise Failure(message)
           _ => raise Failure("parquet: page decompression failed")
         }

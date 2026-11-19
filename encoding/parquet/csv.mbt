@@ -45,7 +45,7 @@ fn csv_write_field(
     csv_write_bytes(out, b"\"", limit)
     csv_write_bytes(
       out,
-      @utf8.encode(field.replace(old="\"", new="\"\"")),
+      @utf8.encode(field.replace_all(old="\"", new="\"\"")),
       limit,
     )
     csv_write_bytes(out, b"\"", limit)

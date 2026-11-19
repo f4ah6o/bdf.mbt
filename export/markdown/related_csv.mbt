@@ -115,9 +115,9 @@ fn RelatedCsv::write_file(self : RelatedCsv, table : @core.Table) -> String {
   self.count += 1
   let title = if table.title == "" { table.id } else { table.title }
   let title = title
-    .replace(old="\r\n", new=" ")
-    .replace(old="\r", new=" ")
-    .replace(old="\n", new=" ")
+    .replace_all(old="\r\n", new=" ")
+    .replace_all(old="\r", new=" ")
+    .replace_all(old="\n", new=" ")
   "[" +
   markdown_escape(title) +
   ": " +

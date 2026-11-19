@@ -16,3 +16,16 @@ test "CSV output limit counts encoded UTF-8 bytes" {
   }
   assert_eq(failure, "CSV output exceeds the byte limit")
 }
+
+///|
+test "CSV quotes every quotation mark and preserves line endings" {
+  let table : Table = {
+    columns: [{ name: "a\"b\"c", kind: StringColumn, }],
+    rows: [[StringValue("one \"two\"\r\nthree")]],
+  }
+  let (csv, _) = decode_csv(encode(table), max_bytes=256)
+  assert_eq(
+    csv,
+    @utf8.encode("\"a\"\"b\"\"c\"\n\"one \"\"two\"\"\r\nthree\"\n"),
+  )
+}
