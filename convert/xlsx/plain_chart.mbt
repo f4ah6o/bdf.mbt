@@ -2151,6 +2151,61 @@ fn xlsx_shared_chart_font(
 }
 
 ///|
+fn xlsx_chart_label_geometry(
+  style : @drawingml.ChartTextStyle,
+  width : Double,
+  ascent : Double,
+  descent : Double,
+  x : Double,
+  y : Double,
+  ha : String,
+  va : String,
+) -> (Double, Double) {
+  let left = x -
+    (if ha == "c" { width / 2.0 } else if ha == "r" { width } else { 0.0 })
+  let baseline = y + style.size *
+    (if va == "t" {
+      ascent
+    } else if va == "m" {
+      (ascent - descent) / 2.0
+    } else if va == "b" {
+      -descent
+    } else {
+      0.0
+    })
+  (left, baseline)
+}
+
+///|
+fn xlsx_chart_label_fits_frame(
+  style : @drawingml.ChartTextStyle,
+  text : String,
+  x : Double,
+  y : Double,
+  ha : String,
+  va : String,
+  width : Double,
+  height : Double,
+  options : @drawingml.ChartRenderOptions,
+) -> Bool {
+  let advance = (options.measure)(style, text)
+  let ascent = (options.ascent)(style)
+  let descent = (options.descent)(style)
+  let (left, baseline) = xlsx_chart_label_geometry(
+    style, advance, ascent, descent,
+    x, y, ha, va,
+  )
+  let left = Float::from_double(left).to_double()
+  let baseline = Float::from_double(baseline).to_double()
+  let advance = Float::from_double(advance).to_double()
+  // Use the entire emitted line box. Its left edge is also the worksheet
+  // text index origin, so a line that merely intersects the frame can be lost.
+  advance > 0 && left >= 0 && left + advance <= width &&
+    baseline - style.size * ascent >= 0 &&
+    baseline + style.size * descent <= height
+}
+
+///|
 fn xlsx_shared_chart_options(
   theme : Map[String, UInt32],
   table_id : String,
@@ -2208,17 +2263,9 @@ fn xlsx_shared_chart_options(
     table_id,
     label: (object, style, text, x, y, ha, va) => {
       let width = measure(style, text)
-      let x = x -
-        (if ha == "c" { width / 2.0 } else if ha == "r" { width } else { 0.0 })
-      let y = y +
-        style.size *
-        (if va == "t" {
-          ascent(style)
-        } else if va == "m" {
-          (ascent(style) - descent(style)) / 2.0
-        } else if va == "b" {
-          -descent(style)
-        } else { 0 })
+      let (x, y) = xlsx_chart_label_geometry(
+        style, width, ascent(style), descent(style), x, y, ha, va,
+      )
       let index = xlsx_shared_chart_font(object, style, font, hash)
       object.save()
       object.mark(3, "")
@@ -2287,6 +2334,7 @@ fn xlsx_render_shared_chart_object(
   view : String,
   options : @drawingml.ChartRenderOptions,
   embedded~ : Bool,
+  restore_label_size~ : Bool = false,
 ) -> @core.ObjectBuilder raise {
   let data_id = match model.table() {
     Some(table) => {
@@ -2321,6 +2369,29 @@ fn xlsx_render_shared_chart_object(
     object.fill_color(0xffffffffU)
     object.fill_rect(0.0F, 0.0F, Float::from_double(width), Float::from_double(height))
   }
+  // Legacy worksheet SVG uses 10 pt for bar and pie data labels. Recover
+  // only their size, retaining the native paths, table and searchable text.
+  let adapt_data_label = if restore_label_size && model.plots is [plot] &&
+    (plot.node.name == "barChart" || plot.node.name == "pieChart") {
+    Some((style : @drawingml.ChartTextStyle, text, x, y, ha, va) => {
+      // PDF skips nonpositive sizes and serializes positive magnitudes below
+      // 1e-6 as zero. A positive size that is written can still paint even
+      // when the chart-local baseline is outside the frame.
+      if Float::from_double(style.size).to_double() >= 0.000001 {
+        return style
+      }
+      let legacy = { ..style, size: 10.0 }
+      if xlsx_chart_label_fits_frame(
+        legacy, text, x, y, ha, va, width, height, options,
+      ) {
+        legacy
+      } else {
+        style
+      }
+    })
+  } else {
+    None
+  }
   @drawingml.render_chart(
     model,
     object,
@@ -2329,6 +2400,7 @@ fn xlsx_render_shared_chart_object(
     width,
     height,
     { ..options, table_id: data_id },
+    adapt_data_label?,
   )
   object
 }

@@ -2564,6 +2564,10 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       view,
       chart_options,
       embedded=true,
+      // The search index excludes origins outside the sheet. Negative
+      // anchor coordinates or offsets can put a restored label there.
+      restore_label_size=picture.x >= 0 && picture.y >= 0 &&
+        picture.from_x_offset >= 0 && picture.from_y_offset >= 0,
     )
     let encoded = object.encode()
     shape_objects[index] = encoded

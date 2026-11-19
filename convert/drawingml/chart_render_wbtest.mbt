@@ -242,6 +242,7 @@ test "shared chart labels use bounded numeric formats and explicit style" {
     w: 300,
     h: 200,
     validate_only: false,
+    adapt_data_label: None,
   }
   assert_eq(renderer.auto_color(0), 0x4472c4ffU)
   assert_eq(renderer.auto_color(6), cr_lum(0x4472c4ffU, 0.6, 0))
@@ -321,6 +322,7 @@ test "shared chart rich title uses upstream insets and needs room for the plot" 
     w: 300,
     h: 200,
     validate_only: false,
+    adapt_data_label: None,
   }
   let (lines, height) = renderer.rich_title_lines(rich)
   assert_eq(lines.length(), 1)
@@ -399,6 +401,7 @@ test "shared chart sparse line properties do not invent black bar borders" {
     w: 300,
     h: 200,
     validate_only: false,
+    adapt_data_label: None,
   }
   let sparse = cr_test_node("ln", "", [cr_test_node("prstDash", "dash", [])])
   let sp = cr_test_node("spPr", "", [sparse])
@@ -549,6 +552,7 @@ test "Han chart title keeps closing punctuation and wraps without adding a space
     w: 68,
     h: 200,
     validate_only: false,
+    adapt_data_label: None,
   }
   fn rich(text : String) -> ChartNode {
     cr_test_node("rich", "", [
@@ -817,6 +821,7 @@ test "shared chart admits only the supported bar series shadow forms" {
     w: 432,
     h: 288,
     validate_only: true,
+    adapt_data_label: None,
   }
   let style = validator.style(None, 10, false)
   validator.label(style, "visible", 1.0e9, -1.0e9, "c", "t")
