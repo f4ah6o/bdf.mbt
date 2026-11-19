@@ -51,3 +51,29 @@ test "explicit root quotes retain nesting and literal quoted code" {
   assert_true(result.files.is_empty())
   assert_true(result.warnings.is_empty())
 }
+
+///|
+test "Markdown does not split quote MARKs at a BOM" {
+  let writer = @core.DocumentWriter::new()
+  let builder = markdown_code_object()
+  markdown_code_paragraph(builder, "Quote text", 45, mark="quote\u{FEFF}quote")
+  let object = writer.add_part("obj", builder.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(result.markdown, "Quote text\n")
+}
+
+///|
+test "Markdown splits quote MARKs at NEL" {
+  let writer = @core.DocumentWriter::new()
+  let builder = markdown_code_object()
+  markdown_code_paragraph(builder, "Quote text", 45, mark="quote\u{0085}quote")
+  let object = writer.add_part("obj", builder.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(result.markdown, "> > Quote text\n")
+}
