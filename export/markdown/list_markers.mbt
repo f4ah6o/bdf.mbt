@@ -76,9 +76,13 @@ fn plain_list_paragraph(node : @render.TextNode) -> Bool {
 }
 
 ///|
-fn literal_list_label(text : String) -> String {
-  if text == "+" || text == "-" || text.has_prefix("+\t") || text.has_prefix("-\t") {
-    return "\\" + text
+fn escaped_list_marker(
+  text : String,
+  tab~ : Bool = false,
+) -> String? {
+  if text == "+" || text == "-" ||
+    (tab && (text.has_prefix("+\t") || text.has_prefix("-\t"))) {
+    return Some("\\" + text)
   }
   let mut n = 0
   while n < text.length() && n < 9 && text[n].to_int() >= 48 && text[n].to_int() <= 57 {
@@ -86,10 +90,18 @@ fn literal_list_label(text : String) -> String {
   }
   if n > 0 && n < text.length() &&
     (text[n].to_int() == 46 || text[n].to_int() == 41) &&
-    (n + 1 == text.length() || text[n + 1].to_int() == 9) {
-    return text[:n].to_owned() + "\\" + text[n:].to_owned()
+    (n + 1 == text.length() || (tab && text[n + 1].to_int() == 9)) {
+    return Some(text[:n].to_owned() + "\\" + text[n:].to_owned())
   }
-  markdown_escape_start(text)
+  None
+}
+
+///|
+fn literal_list_label(text : String) -> String {
+  match escaped_list_marker(text, tab=true) {
+    Some(literal) => literal
+    None => markdown_escape_start(text)
+  }
 }
 
 ///|

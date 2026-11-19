@@ -208,9 +208,27 @@ fn markdown_sheet_blocks(
         options,
         list_edges=if track_list_edges { Some(list_edges) } else { None },
       )
-      previous_tile_list = append_markdown_block_group(
-        other, tile_blocks, list_edges, previous_tile_list,
-      )
+      let bare_bullet_group = track_list_edges && !tile_blocks.is_empty() &&
+        tile_blocks.all(block => block == "+" || block == "-")
+      if track_list_edges {
+        // A bare marker is a visible text separator, but CommonMark would
+        // otherwise read it as an empty item joining adjacent tile lists.
+        for i, block in tile_blocks {
+          if escaped_list_marker(block) is Some(literal) {
+            tile_blocks[i] = literal
+          }
+        }
+      }
+      if bare_bullet_group &&
+        previous_tile_list is Some((_, { ordered: false, .. })) {
+        // Keep both drawn bullet labels when the neighboring lists were
+        // separated only by prose that could be parsed as a list item.
+        other.append(tile_blocks)
+      } else {
+        previous_tile_list = append_markdown_block_group(
+          other, tile_blocks, list_edges, previous_tile_list,
+        )
+      }
     }
   }
   match markdown_sheet_grid(cells) {

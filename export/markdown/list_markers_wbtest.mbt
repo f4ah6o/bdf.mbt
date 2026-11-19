@@ -443,10 +443,15 @@ test "a page or layer boundary does not erase an adjacent list restart" {
 
 ///|
 test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
-  for (bullet, visible, expected) in [
-    (false, false, "1. 8. Eight\n\n1. 3. Three\n"),
-    (true, false, "- ○ Pending\n\n- ● Done\n"),
-    (false, true, "8. Eight\n\nBetween\n\n3. Three\n"),
+  for (bullet, middle_text, expected) in [
+    (false, "", "1. 8. Eight\n\n1. 3. Three\n"),
+    (true, "", "- ○ Pending\n\n- ● Done\n"),
+    (false, "Between", "8. Eight\n\nBetween\n\n3. Three\n"),
+    (false, "1.", "8. Eight\n\n1\\.\n\n3. Three\n"),
+    (false, "123456789)", "8. Eight\n\n123456789\\)\n\n3. Three\n"),
+    (false, "1234567890.", "8. Eight\n\n1234567890.\n\n3. Three\n"),
+    (true, "-", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+    (true, "+", "- ○ Pending\n\n\\+\n\n- ● Done\n"),
   ] {
     let writer = @core.DocumentWriter::new()
     let tile_parts : Array[String] = []
@@ -470,7 +475,7 @@ test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
     }
     let middle = markdown_code_object()
     middle.mark(@core.MARK_PARAGRAPH, "")
-    middle.fill_text(if visible { "Between" } else { "" }, 34, 44, 41)
+    middle.fill_text(middle_text, 34, 44, 41)
     middle.mark(@core.MARK_END, "")
     let mid_tile = writer.add_part("obj", middle.encode())
     writer.add_view(Json::object({
