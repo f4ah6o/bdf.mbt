@@ -513,11 +513,47 @@ fn heading_level_for(size : Double, dominant : Double) -> Int32? {
 }
 
 ///|
+// Empty runs can change style within a line, but only visible runs determine
+// line order, geometry, and paragraph breaks.
+fn markdown_guess_runs(
+  source : Array[@render.TextRun],
+) -> (Array[@render.TextRun], Map[(Int32, Int32), Array[@render.TextRun]]) {
+  let visible : Array[@render.TextRun] = []
+  let empty_between : Map[(Int32, Int32), Array[@render.TextRun]] = Map([])
+  let pending : Array[@render.TextRun] = []
+  for run in source {
+    if run.text == "" {
+      if !visible.is_empty() {
+        pending.push(run)
+      }
+      continue
+    }
+    if !pending.is_empty() {
+      if !visible.is_empty() {
+        let previous = visible[visible.length() - 1]
+        if previous.node == run.node {
+          let on_baseline = pending.filter(empty =>
+            empty.node == run.node &&
+            ((empty.y - previous.y).abs() <= 0.5 || (empty.y - run.y).abs() <= 0.5),
+          )
+          if !on_baseline.is_empty() {
+            empty_between[(previous.ordinal, run.ordinal)] = on_baseline
+          }
+        }
+      }
+      pending.clear()
+    }
+    visible.push(run)
+  }
+  (visible, empty_between)
+}
+
+///|
 fn guess_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
 ) -> Array[String] {
-  let runs = content.runs.copy()
+  let (runs, empty_between) = markdown_guess_runs(content.runs)
   if runs.length() == 0 {
     return []
   }
@@ -536,10 +572,6 @@ fn guess_blocks(
   let mut last_height = 0.0
   let mut line_start = 0
   while line_start < runs.length() {
-    if runs[line_start].text == "" {
-      line_start += 1
-      continue
-    }
     let line_y = runs[line_start].y
     let mut line_size = runs[line_start].size
     let mut line_end = line_start
@@ -548,14 +580,17 @@ fn guess_blocks(
       if (run.y - line_y).abs() > Double::max(run.size, line_size) * 0.5 {
         break
       }
-      if run.text != "" {
-        line_size = Double::max(line_size, run.size)
-      }
+      line_size = Double::max(line_size, run.size)
       line_end += 1
     }
     let line_runs : Array[@render.TextRun] = []
     for index in line_start..<line_end {
-      line_runs.push(runs[index])
+      let run = runs[index]
+      if index > line_start &&
+        empty_between.get((runs[index - 1].ordinal, run.ordinal)) is Some(empty) {
+        line_runs.append(empty)
+      }
+      line_runs.push(run)
     }
     let level = heading_level_for(line_size, dominant)
     let text = markdown_inline(content, line_runs, options, heading=level is Some(_))

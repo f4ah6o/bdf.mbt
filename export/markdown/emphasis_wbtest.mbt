@@ -64,3 +64,33 @@ test "Markdown prose trims exactly the Go Unicode whitespace boundaries" {
     assert_eq(markdown_trim_prose(text), text)
   }
 }
+
+///|
+test "Markdown wrapping joins the same visible text across an off-line empty run" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJwYWdlIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiMmMzNmJlOTM1ZDU4MzY0NzY3YmU2ZTgyOWY2M2E1ZjYifV19XX1dLCJwYXJ0cyI6W3siaCI6IjJjMzZiZTkzNWQ1ODM2NDc2N2JlNmU4MjlmNjNhNWY2IiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoxMjcsInNpemUiOjEyNywib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAACQwAAlkIAAABBAwAFRmlyc3QGc2Vjb25kAAABAQVzZXJpZpABAAAASHEAABoAAAAgQTABAACgQQAAAkMAAPBBcQUAGgAAACBBMAAAAEhCAAAIQwAAAABxBQAaAAAAoEEwAgAASEIAAApDAAA0QnELAA==",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(result.markdown, "Firstsecond\n")
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "Markdown wrapping joins visible text with no intervening empty run" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJwYWdlIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiODUyZGQ5YWExZTZmYmVkYjRiOTU5YTkzOWU4YTcwNGIifV19XX1dLCJwYXJ0cyI6W3siaCI6Ijg1MmRkOWFhMWU2ZmJlZGI0Yjk1OWE5MzllOGE3MDRiIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoxMDQsInNpemUiOjEwNCwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAACQwAAlkIAAABBAwAFRmlyc3QGc2Vjb25kAAABAQVzZXJpZpABAAAAMXEAABoAAAAgQTABAACgQQAAAkMAAPBBcQUAGgAAAKBBMAIAAEhCAAAKQwAANEJxCwA=",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(result.markdown, "Firstsecond\n")
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "Markdown guessed lines preserve adjacent empty styles and ignore empty paragraph edges" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJwYWdlIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiM2RlNDZlMzFlNDA0N2NiNjAwMTg3YWVmZDEzMWEwZjAifV19XX1dLCJwYXJ0cyI6W3siaCI6IjNkZTQ2ZTMxZTQwNDdjYjYwMDE4N2FlZmQxMzFhMGYwIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoyNzcsInNpemUiOjI3Nywib2ZmIjowfV19Qk9CSgEAAAAAACBBAADIQgAAtEIAAAJDBAAFRmlyc3QGc2Vjb25kDk5leHQgcGFyYWdyYXBoAAADAQVzZXJpZpABAAEFc2VyaWaQAQEBBXNlcmlmWAIAAAC6AXEAABoBAADwQjAAAAAgQQAAyEIAAAAAGgIAACBBMAEAAKBBAADIQgAA8EEaAAAAIEEwAAAASEIAAMhCAAAAABoBAAAgQTAAAABIQgAAyEIAAAAAGgIAACBBMAIAAEhCAADIQgAADEIaAQAA8EIwAAAAqkIAAMhCAAAAABoBAAAgQTAAAAAgQQAAIEMAAAAAGgAAACBBMAMAAKBBAABmQwAAoEIaAQAA8EIwAAAAyEIAAGZDAAAAAHELAA==",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(result.markdown, "**First**  **second**\n\nNext paragraph\n")
+  assert_true(result.warnings.is_empty())
+}
