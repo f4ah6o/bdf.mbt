@@ -131,11 +131,16 @@ fn markdown_escape(text : String) -> String {
 }
 
 ///|
-fn markdown_escape_start(text : String, caption~ : Bool = false) -> String {
+fn markdown_escape_start(
+  text : String,
+  caption~ : Bool = false,
+  tab_markers~ : Bool = false,
+) -> String {
+  let escape_tab = caption || tab_markers
   if text.has_prefix("#") || text.has_prefix("+ ") ||
     text.has_prefix("- ") || text.has_prefix("---") ||
-    (caption && (text.has_prefix("+\t") || text.has_prefix("-\t") ||
-      text == "+" || text == "-")) {
+    (escape_tab && (text.has_prefix("+\t") || text.has_prefix("-\t"))) ||
+    (caption && (text == "+" || text == "-")) {
     return "\\" + text
   }
   let mut n = 0
@@ -147,7 +152,7 @@ fn markdown_escape_start(text : String, caption~ : Bool = false) -> String {
     let marker_end = n + 1
     let has_list_space = marker_end < text.length() &&
       (text[marker_end].to_int() == 32 ||
-        (caption && text[marker_end].to_int() == 9))
+        (escape_tab && text[marker_end].to_int() == 9))
     if has_list_space || (caption && marker_end == text.length()) {
       return text[:n].to_owned() + "\\" + text[n:].to_owned()
     }
@@ -432,14 +437,15 @@ fn render_node(
       }
     }
     "paragraph" => {
+      let ordinary_prose = !in_cell && is_root_prose_paragraph(node)
       let text = markdown_inline(
         content,
         text_index.runs_for(index, include_empty=true),
         options,
-        paragraph_links=!in_cell && is_root_prose_paragraph(node),
+        paragraph_links=ordinary_prose,
       )
       if text != "" {
-        blocks.push(markdown_escape_start(text))
+        blocks.push(markdown_escape_start(text, tab_markers=ordinary_prose))
       }
     }
     "code" => {
@@ -763,6 +769,7 @@ fn guess_blocks(
   let blocks : Array[String] = []
   let paragraph = StringBuilder()
   let mut paragraph_open = false
+  let mut tab_markers = false
   let mut last_y = 0.0
   let mut last_height = 0.0
   let mut line_start = 0
@@ -803,7 +810,7 @@ fn guess_blocks(
       match level {
         Some(level) => {
           if paragraph_open {
-            blocks.push(markdown_escape_start(paragraph.to_string()))
+            blocks.push(markdown_escape_start(paragraph.to_string(), tab_markers~))
             paragraph.reset()
             paragraph_open = false
           }
@@ -815,12 +822,15 @@ fn guess_blocks(
         }
         None => {
           if paragraph_open && line_y - last_y > last_height * 1.8 {
-            blocks.push(markdown_escape_start(paragraph.to_string()))
+            blocks.push(markdown_escape_start(paragraph.to_string(), tab_markers~))
             paragraph.reset()
             paragraph_open = false
           }
           if paragraph_open {
             paragraph.write_string(" ")
+          } else {
+            // The first rendered line determines the paragraph's block marker.
+            tab_markers = paragraph_links
           }
           paragraph.write_string(text)
           paragraph_open = true
@@ -832,7 +842,7 @@ fn guess_blocks(
     line_start = line_end
   }
   if paragraph_open {
-    blocks.push(markdown_escape_start(paragraph.to_string()))
+    blocks.push(markdown_escape_start(paragraph.to_string(), tab_markers~))
   }
   blocks
 }
