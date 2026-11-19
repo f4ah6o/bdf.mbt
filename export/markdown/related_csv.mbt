@@ -169,7 +169,6 @@ fn related_table_cell(cell : String) -> String {
   markdown_escape(cell)
   .replace_all(old="\r\n", new="<br>")
   .replace_all(old="\n", new="<br>")
-  .replace_all(old="\r", new="<br>")
 }
 
 ///|
@@ -230,7 +229,11 @@ fn RelatedTables::read_preview(
 }
 
 ///|
-fn RelatedTables::blocks(self : RelatedTables, id : String) -> Array[String] {
+fn RelatedTables::blocks(
+  self : RelatedTables,
+  id : String,
+  in_cell~ : Bool = false,
+) -> Array[String] {
   if self.files_only {
     let link = self.link(id)
     return if link == "" { [] } else { [link] }
@@ -245,6 +248,12 @@ fn RelatedTables::blocks(self : RelatedTables, id : String) -> Array[String] {
     }
   }
   guard preview is Some((markdown, bytes, more)) else { return [] }
+  let rendered = if in_cell {
+    markdown.replace_all(old="\n", new="<br>")
+  } else {
+    markdown
+  }
+  let bytes = bytes + rendered.length() - markdown.length()
   if bytes > self.preview_remaining {
     self.warnings.push("table " + id + ": inline output exceeds the byte limit")
     return []
@@ -252,13 +261,13 @@ fn RelatedTables::blocks(self : RelatedTables, id : String) -> Array[String] {
   self.preview_remaining -= bytes
   self.count += 1
   if !more {
-    return [markdown]
+    return [rendered]
   }
   let link = self.link(id)
   if link != "" {
-    [markdown, link]
+    [rendered, link]
   } else {
-    [markdown, "(100 of " + table.rows.to_string() + " rows)"]
+    [rendered, "(100 of " + table.rows.to_string() + " rows)"]
   }
 }
 
@@ -285,6 +294,7 @@ fn append_figure_text(
   children : Map[Int32, Array[Int32]],
   options : MarkdownOptions,
   blocks : Array[String],
+  in_cell~ : Bool = false,
 ) -> Unit {
   let pending = [root]
   while pending.pop() is Some(index) {
@@ -294,7 +304,7 @@ fn append_figure_text(
         pending.push(group[child])
       }
     } else {
-      blocks.append(render_node(content, index, options))
+      blocks.append(render_node(content, index, options, in_cell~))
     }
   }
 }
@@ -337,26 +347,26 @@ fn related_figure_blocks(
 ) -> Unit {
   let children : Map[Int32, Array[Int32]] = Map([])
   for index, node in content.nodes {
-    if node.parent >= 0 && content.nodes[node.parent].kind == "figure" {
+    if node.parent >= 0 &&
+      ["figure", "list", "item"].contains(content.nodes[node.parent].kind) {
       let group = children.get(node.parent).unwrap_or([])
       group.push(index)
       children[node.parent] = group
     }
   }
-  for root, node in content.nodes {
-    if node.parent != -1 || node.kind != "figure" || !order.occupied[root] {
-      continue
-    }
+  let render_figure = fn(root : Int32, in_list : Bool) -> Array[String] {
     let entries : Array[String] = []
     let pending : Array[(Int32, Bool)] = [(root, false)]
     while pending.pop() is Some((index, after_children)) {
       let current = content.nodes[index]
       if current.kind != "figure" {
-        entries.append(render_node(content, index, options))
+        entries.append(render_node(content, index, options, in_cell=in_list))
         continue
       }
       if after_children {
-        entries.append(related.blocks(current.data.unwrap_or("")))
+        entries.append(
+          related.blocks(current.data.unwrap_or(""), in_cell=in_list),
+        )
         continue
       }
       if !order.occupied[index] {
@@ -375,13 +385,32 @@ fn related_figure_blocks(
         let before = entries.length()
         if index == root && !can_order && !order.associated[index] {
           // A sibling's attachment must not discard legacy guessed figure prose.
-          append_figure_text(content, index, children, options, entries)
+          append_figure_text(
+            content,
+            index,
+            children,
+            options,
+            entries,
+            in_cell=in_list,
+          )
         }
         if entries.length() == before {
           entries.push("*" + markdown_escape(alt) + "*")
         }
       }
     }
-    grouped[root] = entries
+    entries
+  }
+  for root, node in content.nodes {
+    if node.parent != -1 || !order.occupied[root] {
+      continue
+    }
+    if node.kind == "figure" {
+      grouped[root] = render_figure(root, false)
+    } else if node.kind == "list" && order.associated[root] {
+      grouped[root] = render_related_list(
+        content, root, children, options, render_figure,
+      )
+    }
   }
 }

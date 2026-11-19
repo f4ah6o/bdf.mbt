@@ -63,26 +63,36 @@ fn related_figure_order(
     }) {
     return None
   }
-  let scopes = Array::make(content.nodes.length(), false)
+  let roots = Array::make(content.nodes.length(), -1)
   let visible = Array::make(content.nodes.length(), false)
   let show_children = Array::make(content.nodes.length(), false)
   for index, node in content.nodes {
-    if node.kind == "figure" {
-      if node.parent == -1 {
-        scopes[index] = true
+    if node.parent == -1 {
+      if node.kind == "figure" || node.kind == "list" {
+        roots[index] = index
         visible[index] = true
-      } else if scopes[node.parent] {
-        scopes[index] = true
+      }
+    } else if roots[node.parent] >= 0 {
+      let parent = content.nodes[node.parent]
+      if (
+          node.kind == "figure" &&
+          (parent.kind == "figure" || parent.kind == "item")
+        ) ||
+        (node.kind == "item" && parent.kind == "list") {
+        roots[index] = roots[node.parent]
         visible[index] = show_children[node.parent]
       }
-      show_children[index] = visible[index] &&
-        markdown_trim_prose(node.alt.unwrap_or("")).is_empty()
     }
+    show_children[index] = visible[index] &&
+      (
+        node.kind != "figure" ||
+        markdown_trim_prose(node.alt.unwrap_or("")).is_empty()
+      )
   }
   let image_nodes = figure_image_nodes(content, origins, images, true)
   let matched : Map[Int32, Bool] = Map([])
   for index, node in image_nodes {
-    if node >= 0 && scopes[node] {
+    if node >= 0 && roots[node] >= 0 {
       matched[node] = true
     } else {
       image_nodes[index] = -1
@@ -92,9 +102,11 @@ fn related_figure_order(
   let associated = Array::make(content.nodes.length(), false)
   let mut any = false
   for index = content.nodes.length() - 1; index >= 0; index = index - 1 {
-    if scopes[index] && occupied[index] {
+    if roots[index] >= 0 && occupied[index] {
       let node = content.nodes[index]
-      if node.data is Some(id) && related.tables.contains(id) {
+      if node.kind == "figure" &&
+        node.data is Some(id) &&
+        related.tables.contains(id) {
         associated[index] = true
         any = true
       }
@@ -104,6 +116,14 @@ fn related_figure_order(
     }
   }
   if any {
+    for index, node in image_nodes {
+      if node >= 0 {
+        let root = roots[node]
+        if content.nodes[root].kind == "list" && !associated[root] {
+          image_nodes[index] = -1
+        }
+      }
+    }
     Some({ image_nodes, visible, occupied, associated, })
   } else {
     None
@@ -172,7 +192,7 @@ fn ordered_figure_blocks(
   let blocks = if moved.is_empty() && figure_order is None {
     content_blocks(content, options)
   } else {
-    structured_blocks(content, options, figures=grouped)
+    structured_blocks(content, options, overrides=grouped)
   }
   for index, entry in markdown {
     if !moved.contains(index) && entry != "" {
