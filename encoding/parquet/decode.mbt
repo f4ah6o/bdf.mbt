@@ -1354,8 +1354,9 @@ fn parquet_leaf_values(
   format : ParquetFormat,
   entries : ParquetEntries,
   row_count : Int,
+  utc_timestamp~ : Bool = false,
 ) -> Array[Value] {
-  let digits = parquet_column_digits(format, entries.values)
+  let digits = if utc_timestamp { -1 } else { parquet_column_digits(format, entries.values) }
   let starts = parquet_row_starts(entries)
   let values : Array[Value] = []
   for row in 0..<row_count {
@@ -1364,7 +1365,7 @@ fn parquet_leaf_values(
     } else {
       ScalarNull
     }
-    values.push(parquet_scalar_value(format, scalar, digits~))
+    values.push(parquet_scalar_value(format, scalar, digits~, utc_timestamp~))
   }
   values
 }
@@ -1438,10 +1439,29 @@ pub fn decode_with_warnings(data : Bytes) -> (Table, Array[String]) raise {
 }
 
 ///|
+fn parquet_markdown_utc_timestamp(
+  column : ParquetSchemaNode,
+  format : ParquetFormat,
+) -> Bool {
+  match format {
+    FormatInt96 => true
+    FormatTimestamp(unit) if unit != parquet_unit_millis =>
+      if column.logical.kind == 8 {
+        column.logical.utc
+      } else {
+        // The older TIMESTAMP_MICROS annotation always represents UTC.
+        column.logical.kind == 0 && column.converted == 10
+      }
+    _ => false
+  }
+}
+
+///|
 fn parquet_decode(
   data : Bytes,
   csv~ : Bool = false,
   prefix_rows~ : Int? = None,
+  presentation~ : TablePresentation = Standard,
 ) -> (Table, Array[String]) raise {
   let (root, metadata, row_count, _, _, _) = try {
     parquet_footer(data)
@@ -1504,7 +1524,9 @@ fn parquet_decode(
         continue
       }
       let entries = parquet_leaf_entries(data, chunks, csv_budget~, prefix_rows~, prefix_values~)
-      let leaf_values = parquet_leaf_values(format, entries, wanted.to_int())
+      let utc_timestamp = presentation is MarkdownUtc &&
+        parquet_markdown_utc_timestamp(child, format)
+      let leaf_values = parquet_leaf_values(format, entries, wanted.to_int(), utc_timestamp~)
       for value in leaf_values {
         values.push(value)
       }
