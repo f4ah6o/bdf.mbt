@@ -457,3 +457,76 @@ test "shared chart XLSX axis titles are opt-in and preserve embedded versus char
     assert_eq(category.4, "baseline")
   }
 }
+
+///|
+test "rich title preflight uses the same legend, axes and manual plot layout as drawing" {
+  let base = cr_test_model("bar", false, "clustered")
+  let p = cr_test_node("p", "", [
+    cr_test_node("r", "", [
+      { ..cr_test_node("rPr", "", []), attrs: Map([("b", "0")]), },
+      { ..cr_test_node("t", "", []), text: "Q1", },
+    ]),
+  ])
+  let rich = cr_test_node("rich", "", [p, p, p])
+  let title = cr_test_node("title", "", [cr_test_node("tx", "", [rich])])
+  fn check(
+    legend_pos : String,
+    width : Double,
+    height : Double,
+    overlay : Bool,
+    axis : String,
+    manual : Bool,
+    expected : Bool,
+  ) -> Unit raise {
+    let legend = cr_test_node("legend", "", [
+      cr_test_node("legendPos", legend_pos, []),
+      cr_test_node("overlay", if overlay { "1" } else { "0" }, []),
+    ])
+    let nodes = base.plot_area.children.map(node => {
+      if node.name == axis {
+        {
+          ..node,
+          children: [..node.children, cr_test_node("tickLblPos", "none", [])],
+        }
+      } else {
+        node
+      }
+    })
+    if manual {
+      nodes.push(
+        cr_test_node("layout", "", [
+          cr_test_node("manualLayout", "", [
+            cr_test_node("w", "0.8", []),
+            cr_test_node("h", "0.5", []),
+          ]),
+        ]),
+      )
+    }
+    let area = { ..base.plot_area, children: nodes, }
+    let model : ChartModel = {
+      ..base,
+      chart: cr_test_node("chart", "", [title, legend, area]),
+      plot_area: area,
+    }
+    let labels = []
+    let options = cr_test_options(labels)
+    assert_eq(chart_fits(model, width, options, height~), expected)
+    assert_true(labels.is_empty())
+    let object = @core.ObjectBuilder::new()
+    render_chart(model, object, 0, 0, width, height, options)
+    let paths = @core.decode_object_with_paths(object.encode()).paths
+    assert_eq(!paths.is_empty(), expected)
+  }
+  for pos in ["t", "b"] {
+    check(pos, 432, 80, false, "", false, false)
+    check(pos, 432, 80, true, "", false, true)
+    check(pos, 432, 80, false, "catAx", false, true)
+    check(pos, 432, 80, false, "", true, true)
+  }
+  for pos in ["l", "r", "tr"] {
+    check(pos, 432, 80, false, "", false, true)
+    check(pos, 70, 120, false, "", false, false)
+    check(pos, 70, 120, true, "", false, true)
+    check(pos, 70, 120, false, "valAx", false, true)
+  }
+}

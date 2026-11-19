@@ -74,6 +74,7 @@ priv struct TextCollector {
   nodes : Array[TextNode]
   open : Array[Int32]
   figures : Array[Int32]
+  image_containers : Map[Int32, Bool]?
   origins : Map[Int32, TextRect]
   mut leaf : Int32
   mut reserved : TextNode?
@@ -355,15 +356,22 @@ fn collect_object(
             ),
           }
         }
-      FillRect(x, y, w, h) | StrokeRect(x, y, w, h) | Image(_, x, y, w, h) if masking ==
-        0 =>
+      FillRect(x, y, w, h) | StrokeRect(x, y, w, h) if masking == 0 =>
         if collector.figures.length() > 0 {
           collector.grow(text_box(st.matrix, x, y, w, h), st.clip)
         }
-      ImageSub(_, _, _, _, _, x, y, w, h) if masking == 0 =>
+      Image(_, x, y, w, h) | ImageSub(_, _, _, _, _, x, y, w, h) if masking == 0 => {
+        if collector.image_containers is Some(containers) {
+          // The image belongs to the container even when it interrupts a leaf.
+          let container = collector.top()
+          if container >= 0 {
+            containers[container] = true
+          }
+        }
         if collector.figures.length() > 0 {
           collector.grow(text_box(st.matrix, x, y, w, h), st.clip)
         }
+      }
       FillPath(index, _) | StrokePath(index) if masking == 0 =>
         collector.grow_path(object.paths, index, 0.0, 0.0, st)
       MaskBegin(_, _, _) => {
@@ -544,6 +552,7 @@ fn extract_text_internal(
   budget : TextExtractionBudget,
   collect_baselines : Bool,
   figure_origins~ : Array[FigureOrigin]? = None,
+  image_containers~ : Map[Int32, Bool]? = None,
   matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
 ) -> (TextContent, Array[Int32]) raise {
   if budget.failure is Some(message) {
@@ -560,6 +569,7 @@ fn extract_text_internal(
     nodes: [],
     open: [],
     figures: [],
+    image_containers,
     origins: {},
     leaf: -1,
     reserved: None,
