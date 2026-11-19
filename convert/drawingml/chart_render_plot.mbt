@@ -86,6 +86,7 @@ fn ChartRenderer::lines(
   p : ChartPlot,
   center : (Int32) -> Double,
   vpos : (Double) -> Double,
+  axis : CrAxis,
 ) -> Unit raise {
   let mut n = 0
   for se in p.series {
@@ -101,6 +102,8 @@ fn ChartRenderer::lines(
   }
   let acc = Array::make(n, 0.0)
   let stacked = p.grouping == "stacked" || p.grouping == "percentStacked"
+  let base = vpos(axis.lo.max(0.0.min(axis.hi)))
+  let mut previous_top : Array[(Double, Double, Double)] = []
   for se in p.series {
     let pts : Array[(Double, Double, Double)] = []
     for i, value in se.vals {
@@ -118,6 +121,34 @@ fn ChartRenderer::lines(
       pts.push((center(i), vpos(v), v))
     }
     if pts.length() == 0 {
+      continue
+    }
+    if p.kind == "area" {
+      let path = CrPath::new()
+      path.move(pts[0].0, pts[0].1)
+      for i in 1..<pts.length() {
+        path.line(pts[i].0, pts[i].1)
+      }
+      if stacked && !previous_top.is_empty() {
+        for i = previous_top.length() - 1; i >= 0; i = i - 1 {
+          path.line(previous_top[i].0, previous_top[i].1)
+        }
+      } else {
+        path.line(pts[pts.length() - 1].0, base)
+        path.line(pts[0].0, base)
+      }
+      path.close()
+      self.obj.save()
+      if self.series_fill(p, se, -1) is Some(color) {
+        self.obj.fill_color(color)
+        self.obj.fill_path(path.add(self.obj), 0)
+      }
+      if self.series_line(p, se, -1) is Some(line) {
+        self.set_line(line)
+        self.obj.stroke_path(path.add(self.obj))
+      }
+      self.obj.restore()
+      previous_top = pts
       continue
     }
     if self.series_line(p, se, -1) is Some(line) && pts.length() > 1 {

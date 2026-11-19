@@ -204,7 +204,8 @@ pub fn render_chart(
       inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
         "inner"
     }
-    if model.plots[0].kind == "pie" {
+    let kind = model.plots[0].kind
+    if kind == "pie" || kind == "doughnut" {
       ch.box(model.plot_area.child("spPr"), px, py, pw, ph)
       ch.pie(model.plots[0], px, py, pw, ph)
     } else {

@@ -9,7 +9,11 @@ chart sheets use the same renderer.
 
 ## Supported subset and fallback
 
-The initial shared path supports bar, line and pie charts. Unsupported chart
+The shared path supports bar, line, area, pie and doughnut charts. The fixed
+Go renderer treats `area3D` as a two-dimensional area plot. Stacked and
+percent-stacked area plots follow its sparse-series handling, and doughnut
+plots use its first-series ring, hole size, start angle and label placement.
+Unsupported chart
 kinds and complex rich text, gradients, picture/pattern fills and effects retain
 the pre-existing format-specific implementation. This is not full chart parity.
 
@@ -75,5 +79,5 @@ These full-page results include non-chart behavior and are not all passing.
 The original issue therefore remains open for remaining chart/full parity.
 
 Public reproduction tools are in [compat/shared_chart](../../compat/shared_chart/README.md).
-They verify the complete fixed source archive and compare six synthetic inputs;
+They verify the complete fixed source archive and compare synthetic chart cases;
 they do not replace the separately described browser comparisons.

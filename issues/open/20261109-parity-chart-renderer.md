@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-18
+Updated: 2026-11-19
 Branch: feat/20261118-shared-chart-renderer
 
 ## 概要
@@ -89,3 +89,17 @@ XLSX の未対応 chart は legacy SVG を残すため、全 chart の BDF 化�
 元の parity 条件も未完であり、issue は open を維持する。
 公開再現 probe `4674b2e8` は全 archive 2,704 files の固定検証・排他的出力を保ち、
 独立再生成 6 / 6 PASS、比較命令削除の負例で DIFF を確認した。
+
+
+### 2026-11-19 area / area3D / doughnut
+
+固定 Go と同じく area3D を area として扱い、通常・積み上げ・100% 積み上げの
+塗り、欠損点、doughnut の穴・開始角・ラベルを共有 BDF 経路で描く。
+
+`compat/shared_chart` の合成 16 件で、付帯する table と chart object を固定 Go と
+厳密比較する。従来の bar / line / pie 6 件の入力は同一で、追加 10 件は PPTX、
+XLSX 埋め込み、XLSX チャートシートを含む。
+
+scatter とその他の alias／複合 plot、旧経路の互換差、公開 features と全文書の
+strict parity が残る。XLSX の全チャート BDF 化と該当 parity の受け入れ条件は
+引き続き未達。

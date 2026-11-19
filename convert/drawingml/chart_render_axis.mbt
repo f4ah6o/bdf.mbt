@@ -417,7 +417,7 @@ fn ChartRenderer::axes(
     if p.kind == "bar" {
       self.bars(p, ncat, band, center, vpos, va)
     } else {
-      self.lines(p, center, vpos)
+      self.lines(p, center, vpos, va)
     }
   }
   let axis_default : CrLine = {

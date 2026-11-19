@@ -1,8 +1,10 @@
 # Shared chart-only conformance probe
 
-This probe generates six entirely synthetic bar/line/pie PPTX/XLSX inputs.
-It compares chart object paths, bounds, paint, fonts, strings, every decoded
-instruction, and table metadata/content hashes with bdf-go
+This probe generates the synthetic cases listed in `cases.json`. It covers
+bar, line, pie, area, 3D area and doughnut in PPTX and embedded XLSX, plus
+area and doughnut on XLSX chart sheets. It compares chart object paths,
+bounds, paint, fonts, strings, every decoded instruction and table
+metadata/content hashes with bdf-go
 `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`. It does not turn a chart-only PASS
 into full-document or full-feature visual parity. No public sample originals,
 fonts, or user documents are included. The adapted upstream code is MIT licensed;
@@ -22,19 +24,17 @@ mkdir scratch-chart
 # archive workflow. ROOT below is its bdf-<commit> directory.
 python3 compat/shared_chart/prepare.py "$ARCHIVE" "$ROOT"
 # Go 1.27.0 and the locked dependencies must already be available locally.
-(cd "$ROOT" && GOPROXY=off GOWORK=off GOTOOLCHAIN=local "$GO127" build -mod=readonly -o "$OUT/chart-convert" ./cmd/chart-audit-convert)
-(cd "$ROOT" && GOPROXY=off GOWORK=off GOTOOLCHAIN=local "$GO127" build -mod=readonly -o "$OUT/chart-decode" ./cmd/chart-audit-decode)
+(cd "$ROOT" && GOPROXY=off GOWORK=off GOTOOLCHAIN=local "$GO127" build -buildvcs=false -mod=readonly -o "$OUT/chart-convert" ./cmd/chart-audit-convert)
+(cd "$ROOT" && GOPROXY=off GOWORK=off GOTOOLCHAIN=local "$GO127" build -buildvcs=false -mod=readonly -o "$OUT/chart-decode" ./cmd/chart-audit-decode)
 python3 compat/shared_chart/generate.py "$OUT/inputs"
 moon build compat/shared_chart --target js
 cp _build/js/debug/build/compat/shared_chart/shared_chart.js "$OUT/candidate.mjs"
 node compat/shared_chart/run.mjs "$OUT/candidate.mjs" "$OUT/inputs" "$OUT/candidate"
 mkdir "$OUT/oracle" "$OUT/decoded"
-for kind in bar line pie; do
-  for ext in pptx xlsx; do
-    timeout 40 "$OUT/chart-convert" "$OUT/inputs/$kind.$ext" "$OUT/oracle/$kind.$ext"
-    timeout 40 "$OUT/chart-decode" "$OUT/candidate/$kind.$ext.bdf" "$OUT/decoded/$kind.$ext"
-  done
-done
+while IFS= read -r name; do
+  timeout 40 "$OUT/chart-convert" "$OUT/inputs/$name" "$OUT/oracle/$name"
+  timeout 40 "$OUT/chart-decode" "$OUT/candidate/$name.bdf" "$OUT/decoded/$name"
+done < <(python3 -c 'import json; print(*json.load(open("compat/shared_chart/cases.json")), sep="\n")')
 python3 compat/shared_chart/compare.py "$OUT/oracle" "$OUT/decoded"
 ```
 
@@ -54,10 +54,10 @@ running them. Do not use arbitrary hostile archives or documents.
 ## Comparison boundaries and regressions
 
 Exactly one chart object and one table are required per generated case; missing
-objects cannot produce an empty PASS. A differing font or instruction reports a
+objects cannot produce an empty PASS. A differing font or instruction, or an unexpected image part, reports a
 DIFF and nonzero exit. Full-page raster checks are separate independent evidence.
 The optional legacy XLSX axis-title drawing is deliberately outside the fixed
-Go behavior, which omits those titles. The six minimal cases have no axis titles.
+Go behavior, which omits those titles. These synthetic cases have no axis titles.
 
 PPTX retains its permissive missing-URI route and its existing advanced features
 (data tables, axis titles, custom labels, explicit label positions/separators,

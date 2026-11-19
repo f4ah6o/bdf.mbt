@@ -275,7 +275,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     let kind = match node.name {
       "barChart" => "bar"
       "lineChart" => "line"
+      "areaChart" | "area3DChart" => "area"
       "pieChart" => "pie"
+      "doughnutChart" => "doughnut"
       _ => return None // Whole chart stays on existing caller legacy route.
     }
     if plots.length() >= 16 {
@@ -338,7 +340,11 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
           0
         },
       ),
-      hole: 0,
+      hole: if kind == "doughnut" {
+        chart_double(node.child("holeSize"), "val", 50) / 100
+      } else {
+        0
+      },
       first_ang: chart_double(node.child("firstSliceAng"), "val", 0),
       d_lbls: node.child("dLbls"),
       markers: kind == "line" &&
@@ -485,7 +491,9 @@ pub fn ChartModel::describe(
   let kind = match first.kind {
     "bar" => if first.horizontal { "Bar chart" } else { "Column chart" }
     "line" => "Line chart"
+    "area" => "Area chart"
     "pie" => "Pie chart"
+    "doughnut" => "Doughnut chart"
     _ => "Chart"
   }
   let out = StringBuilder()

@@ -86,6 +86,10 @@
   pie charts. Supported worksheet charts use BDF child objects instead of SVG;
   unsupported features retain their previous format-specific paths.
 
+- PPTX and XLSX now use the shared BDF chart renderer for supported area,
+  3D area and doughnut charts. The area and ring geometry follows fixed Go
+  behavior, and supported embedded XLSX charts use child BDF objects.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))
