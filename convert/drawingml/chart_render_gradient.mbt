@@ -177,6 +177,42 @@ fn chart_gradient_linear_channel(value : Double) -> Double {
 }
 
 ///|
+fn chart_gradient_hsl_rgb(color : ChartNode) -> Int32? {
+  let angle = @string.parse_int(color.attr("hue")) catch { _ => return None }
+  guard angle >= 0 && angle < 21600000 &&
+    chart_gradient_fraction(color.attr("sat")) is Some(saturation) &&
+    chart_gradient_fraction(color.attr("lum")) is Some(lightness) else {
+    return None
+  }
+  let hue = angle.to_double() / 60000.0 / 360.0
+  // Keep the fixed Go channel evaluation order and wrap in [0, 1).
+  let rgb = if saturation == 0 {
+    cr_rgba(lightness, lightness, lightness, 1.0)
+  } else {
+    let q = if lightness < 0.5 {
+      lightness * (1.0 + saturation)
+    } else {
+      lightness + saturation - lightness * saturation
+    }
+    let p = 2.0 * lightness - q
+    fn channel(turn : Double) -> Double {
+      let t = turn - turn.floor()
+      if t < 1.0 / 6.0 {
+        p + (q - p) * 6.0 * t
+      } else if t < 0.5 {
+        q
+      } else if t < 2.0 / 3.0 {
+        p + (q - p) * (2.0 / 3.0 - t) * 6.0
+      } else {
+        p
+      }
+    }
+    cr_rgba(channel(hue + 1.0 / 3.0), channel(hue), channel(hue - 1.0 / 3.0), 1.0)
+  }
+  Some((rgb >> 8).reinterpret_as_int())
+}
+
+///|
 fn chart_gradient_rgb(color : ChartNode) -> Int32? {
   match color.name {
     "srgbClr" if color.attrs.length() == 1 =>
@@ -210,6 +246,7 @@ fn chart_gradient_rgb(color : ChartNode) -> Int32? {
       )
       Some((rgb >> 8).reinterpret_as_int())
     }
+    "hslClr" if color.attrs.length() == 3 => chart_gradient_hsl_rgb(color)
     _ => None
   }
 }
