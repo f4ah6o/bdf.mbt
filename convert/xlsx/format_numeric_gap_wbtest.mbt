@@ -40,6 +40,18 @@ test "numeric placeholder markers preserve gap and text pieces" {
   assert_eq(pieces[0].text, "1.0|")
   assert_eq(pieces[1].kind, 1)
   assert_eq(pieces[1].text, "0")
+  // A missing whole part turns spaces into gaps, but not adjacent literals.
+  let fractional = xlsx_parse_number_format(
+    "# _x\"x\"?/?",
+    xlsx_default_palette(),
+  )
+  let (pieces, general) = xlsx_format_numeric(fractional[0], 0.5)
+  assert_eq(general, false)
+  assert_eq(pieces.length(), 3)
+  for (i, expected) in [(0, (1, " ")), (1, (1, "x")), (2, (0, "x1/2"))] {
+    assert_eq(pieces[i].kind, expected.0)
+    assert_eq(pieces[i].text, expected.1)
+  }
 }
 
 ///|
