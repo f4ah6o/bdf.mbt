@@ -164,7 +164,7 @@ fn markdown_sheet_blocks(
   let track_list_edges = tiles.length() > 1
   let mut previous_tile_list : (Int, MarkdownListEdge)? = None
   let mut has_positioned_table = false
-  let mut table_text_covered = true
+  let table_text_covered = Ref::new(true)
   let drawn_index : Array[@core.IndexRun] = []
   let table_rendered = Ref::new(false)
   let budget = @render.TextExtractionBudget::new()
@@ -249,14 +249,19 @@ fn markdown_sheet_blocks(
         options,
         list_edges=if track_list_edges { Some(list_edges) } else { None },
         table_rendered=Some(table_rendered),
+        prose_preserved=if cells.is_empty() && !has_positioned_table {
+          Some(table_text_covered)
+        } else {
+          None
+        },
       )
       previous_tile_list = append_markdown_block_group(
         other, tile_blocks, list_edges, previous_tile_list,
       )
     }
-    if table_text_covered && cells.is_empty() && !has_positioned_table {
-      table_text_covered = sheet_table_text_is_covered(clipped)
-      if table_text_covered && view.text_index is Some(_) {
+    if table_text_covered.val && cells.is_empty() && !has_positioned_table {
+      table_text_covered.val = sheet_table_text_is_covered(clipped)
+      if table_text_covered.val && view.text_index is Some(_) {
         for i, run in kept {
           drawn_index.push({
             a: tile.x,
@@ -268,7 +273,7 @@ fn markdown_sheet_blocks(
         }
       }
     }
-    if !table_text_covered || !cells.is_empty() || has_positioned_table {
+    if !table_text_covered.val || !cells.is_empty() || has_positioned_table {
       drawn_index.clear()
     }
   }
@@ -276,7 +281,7 @@ fn markdown_sheet_blocks(
     None if !cells.is_empty() =>
       raise MarkdownError("sheet table exceeds output limits")
     None if has_positioned_table && !other.is_empty() => Some(other)
-    None if table_rendered.val && table_text_covered &&
+    None if table_rendered.val && table_text_covered.val &&
       sheet_index_matches_drawing(document, view.text_index, drawn_index) =>
       Some(other)
     None => None

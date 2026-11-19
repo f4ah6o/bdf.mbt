@@ -869,7 +869,13 @@ fn markdown_guess_runs(
 fn guess_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
+  prose_preserved~ : Ref[Bool]? = None,
 ) -> Array[String] {
+  if prose_preserved is Some(check) && check.val {
+    // Guessing only carries empty runs that share a line with visible runs.
+    // A separator on an omitted run can carry a space or a break of its own.
+    check.val = !content.runs.any(run => run.text.is_empty() && run.separator != 0)
+  }
   let (runs, empty_between) = markdown_guess_runs(content.runs)
   if runs.length() == 0 {
     return []
@@ -889,6 +895,7 @@ fn guess_blocks(
   let mut last_y = 0.0
   let mut last_height = 0.0
   let mut line_start = 0
+  let mut previous_ordinal = -1
   while line_start < runs.length() {
     let line_y = runs[line_start].y
     let mut line_size = runs[line_start].size
@@ -922,6 +929,25 @@ fn guess_blocks(
       heading=level is Some(_),
       paragraph_links~,
     )
+    let paragraph_break = paragraph_open && line_y - last_y > last_height * 1.8
+    if prose_preserved is Some(check) && check.val {
+      // Check the actual guessed line and block boundary against the legacy
+      // extraction order and separators, without comparing Markdown syntax.
+      let separator = if level is Some(_) || !paragraph_open || paragraph_break { 2 } else { 1 }
+      check.val = text != "" && paragraph_links &&
+        (line_start == 0 || runs[line_start].separator == separator)
+      for index in line_start..<line_end {
+        let run = runs[index]
+        if run.ordinal <= previous_ordinal ||
+          (index > line_start && run.separator != 0 && run.separator != 1) ||
+          markdown_trim_prose(run.text).length() != run.text.length() ||
+          run.text.contains("\r") || run.text.contains("\n") {
+          check.val = false
+          break
+        }
+        previous_ordinal = run.ordinal
+      }
+    }
     if text != "" {
       match level {
         Some(level) => {
@@ -937,7 +963,7 @@ fn guess_blocks(
           blocks.push(marks.to_string() + " " + text)
         }
         None => {
-          if paragraph_open && line_y - last_y > last_height * 1.8 {
+          if paragraph_break {
             blocks.push(markdown_escape_start(paragraph.to_string(), tab_markers~))
             paragraph.reset()
             paragraph_open = false
@@ -969,6 +995,7 @@ fn content_blocks(
   options : MarkdownOptions,
   list_edges~ : MarkdownLayerListEdges? = None,
   table_rendered~ : Ref[Bool]? = None,
+  prose_preserved~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -991,7 +1018,7 @@ fn content_blocks(
       return blocks
     }
   }
-  let blocks = guess_blocks(content, options)
+  let blocks = guess_blocks(content, options, prose_preserved~)
   for index, block in blocks {
     if escaped_list_marker(block) is Some(literal) {
       blocks[index] = literal

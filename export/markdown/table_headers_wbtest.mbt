@@ -1036,3 +1036,57 @@ test "gridless sheet retains text that the explicit table path cannot render" {
     assert_true(result.warnings.is_empty())
   }
 }
+
+///|
+test "gridless sheet retains the index when guessing changes prose order or boundaries" {
+  for (kind, x1, y1, x2, y2, preserves_prose) in [
+    ("same line", 10.0F, 30.0F, 100.0F, 30.0F, true),
+    ("reverse x", 100.0F, 30.0F, 10.0F, 30.0F, false),
+    ("reverse y", 10.0F, 70.0F, 10.0F, 30.0F, false),
+    ("new paragraph", 10.0F, 30.0F, 10.0F, 70.0F, false),
+    ("continues paragraph", 10.0F, 30.0F, 10.0F, 42.0F, true),
+  ] {
+    for cached in [false, true] {
+      let writer = @core.DocumentWriter::new()
+      let table = markdown_code_object()
+      table.mark(@core.MARK_TABLE, "")
+      table.mark(@core.MARK_CELL, "")
+      table.fill_text("Value", 10, 25, 30)
+      table.mark(@core.MARK_END, "")
+      let body = markdown_code_object()
+      body.fill_text("Do not approve", x1, y1, 70)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text("until reviewed", x2, y2, 60)
+      let view : Map[String, Json] = {
+        "id": Json::string("test"),
+        "kind": Json::string("sheet"),
+        "tile": Json::number(160),
+        "tiles": Json::object({
+          "0,0": Json::string(writer.add_part("obj", table.encode())),
+          "1,0": Json::string(writer.add_part("obj", body.encode())),
+        }),
+      }
+      if cached {
+        let runs : Array[@core.IndexRun] = [
+          { a: 0, b: 0, ordinal: 0, separator: 2, text: "Value" },
+          { a: 1, b: 0, ordinal: 0, separator: 2, text: "Do not approve" },
+          { a: 1, b: 0, ordinal: 1, separator: 1, text: "until reviewed" },
+        ]
+        view["textIndex"] = Json::string(
+          writer.add_part("idx", @core.encode_text_index(runs)),
+        )
+      }
+      writer.add_view(Json::object(view))
+      let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+      assert_eq(
+        result.markdown,
+        if preserves_prose {
+          "| |\n|---|\n| Value |\n\nDo not approve until reviewed\n"
+        } else {
+          "Value\nDo not approve until reviewed\n"
+        },
+        msg=kind,
+      )
+    }
+  }
+}
