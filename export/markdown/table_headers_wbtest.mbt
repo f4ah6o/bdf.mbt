@@ -811,3 +811,44 @@ test "a literal caption exclamation mark does not convert the next link into an 
     "&#33;[Details](https://example.com/details) &amp;copy; `a&copy;!`\n\n| Value |\n|---|\n",
   )
 }
+
+///|
+test "table captions keep line break and tab syntax literal" {
+  for sample in [
+    ("Quarterly report\r---", "Quarterly report ---"),
+    ("Quarterly report\r\n---", "Quarterly report ---"),
+    ("Quarterly report\n---", "Quarterly report ---"),
+    ("One\rTwo\r\nThree\nFour", "One Two Three Four"),
+    ("1.\tQuarterly report", "1\\.\tQuarterly report"),
+    ("23)\tQuarterly report", "23\\)\tQuarterly report"),
+    ("+\tQuarterly report", "\\+\tQuarterly report"),
+    ("-\tQuarterly report", "\\-\tQuarterly report"),
+    ("1.", "1\\."),
+    ("+", "\\+"),
+    ("-", "\\-"),
+    ("2.5\tQuarterly report", "2.5\tQuarterly report"),
+  ] {
+    let (caption, expected) = sample
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Before", 20, 15, 35)
+    body.mark(@core.MARK_TABLE, "")
+    body.fill_text(caption, 20, 35, 100)
+    body.mark(@core.MARK_CELL, "A1 col")
+    body.fill_text("Cell value", 20, 70, 55)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 100, 35)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(
+      result.markdown,
+      "Before\n\n" + expected + "\n\n| Cell value |\n|---|\n\nAfter\n",
+    )
+  }
+}

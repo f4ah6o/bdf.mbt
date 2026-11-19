@@ -131,18 +131,26 @@ fn markdown_escape(text : String) -> String {
 }
 
 ///|
-fn markdown_escape_start(text : String) -> String {
+fn markdown_escape_start(text : String, caption~ : Bool = false) -> String {
   if text.has_prefix("#") || text.has_prefix("+ ") ||
-    text.has_prefix("- ") || text.has_prefix("---") {
+    text.has_prefix("- ") || text.has_prefix("---") ||
+    (caption && (text.has_prefix("+\t") || text.has_prefix("-\t") ||
+      text == "+" || text == "-")) {
     return "\\" + text
   }
   let mut n = 0
   while n < text.length() && n < 9 && text[n].to_int() >= 48 && text[n].to_int() <= 57 {
     n += 1
   }
-  if n > 0 && n + 1 < text.length() &&
-    (text[n].to_int() == 46 || text[n].to_int() == 41) && text[n + 1].to_int() == 32 {
-    return text[:n].to_owned() + "\\" + text[n:].to_owned()
+  if n > 0 && n < text.length() &&
+    (text[n].to_int() == 46 || text[n].to_int() == 41) {
+    let marker_end = n + 1
+    let has_list_space = marker_end < text.length() &&
+      (text[marker_end].to_int() == 32 ||
+        (caption && text[marker_end].to_int() == 9))
+    if has_list_space || (caption && marker_end == text.length()) {
+      return text[:n].to_owned() + "\\" + text[n:].to_owned()
+    }
   }
   text
 }
@@ -452,11 +460,17 @@ fn render_node(
         }
         let runs = text_index.runs_for(child, include_empty=true)
         for index, run in runs {
-          if run.text.contains("!") || run.text.contains("&") {
-            let (_, _, mono) = markdown_font_style(run)
-            if !mono {
-              runs[index] = { ..run, text: markdown_cell_literal_entities(run.text), }
-            }
+          // Captions are inline text. Normalize line breaks before rendering
+          // spans so the original characters cannot start a Markdown block.
+          let text = markdown_code_text(run.text)
+          let (_, _, mono) = markdown_font_style(run)
+          let text = if !mono && (text.contains("!") || text.contains("&")) {
+            markdown_cell_literal_entities(text)
+          } else {
+            text
+          }
+          if text != run.text {
+            runs[index] = { ..run, text, }
           }
         }
         let text = markdown_inline(
@@ -470,7 +484,7 @@ fn render_node(
         }
       }
       if !captions.is_empty() {
-        blocks.push(markdown_escape_start(captions.join(" ")))
+        blocks.push(markdown_escape_start(captions.join(" "), caption=true))
       }
       let table = table_markdown(text_index, index, options)
       if table != "" {
