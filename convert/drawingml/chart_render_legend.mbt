@@ -49,6 +49,8 @@ fn ChartRenderer::legend(
           },
           gradient: if p.kind == "bar" {
             chart_child(se.sp_pr, "gradFill").bind(chart_gradient)
+          } else if p.kind == "area" {
+            chart_child(se.sp_pr, "gradFill").bind(chart_srgb_gradient)
           } else {
             None
           },

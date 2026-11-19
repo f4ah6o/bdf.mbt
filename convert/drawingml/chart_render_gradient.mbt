@@ -21,6 +21,10 @@ fn chart_gradient_path(parent : String, child : String) -> String {
     ("chart", "plotArea") => "plotArea"
     ("chartSpace" | "plotArea", "spPr") => "backgroundStyle"
     ("backgroundStyle", "gradFill") => "backgroundGradient"
+    ("plotArea", "areaChart") => "areaChart"
+    ("areaChart", "ser") => "areaSeries"
+    ("areaSeries", "spPr") => "areaSeriesStyle"
+    ("areaSeriesStyle", "gradFill") => "areaGradient"
     ("plotArea", "barChart") => "barChart"
     ("plotArea", "bar3DChart") => "bar3DChart"
     ("barChart", "ser") => "barSeries"
@@ -311,7 +315,7 @@ fn chart_gradient(node : ChartNode) -> ChartGradient? {
 }
 
 ///|
-fn chart_background_gradient(node : ChartNode) -> ChartGradient? {
+fn chart_srgb_gradient(node : ChartNode) -> ChartGradient? {
   guard node.child("gsLst") is Some(list) &&
     list.children.all(stop => {
       stop.children is [color] && color.name == "srgbClr"
