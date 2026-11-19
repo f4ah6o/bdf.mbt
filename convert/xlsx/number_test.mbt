@@ -13,6 +13,18 @@ test "scientific and fractional displays" {
     }
   }
   assert_eq(output.to_string(), "1 1/2")
+  // Accepted by upstream a5e4d7a6; this does not assert Excel format validity.
+  for
+    (code, expected) in [
+      ("?/ ?", "3/ "),
+      ("0.0 ?/?", "0. 1/2"),
+      ("0E+0 ?/?", "0E+ 1/2"),
+    ] {
+    let parsed = xlsx_parse_number_format(code, xlsx_default_palette())
+    let formatted = xlsx_format_number(parsed, 1.5, false)
+    assert_eq(formatted.text(), expected)
+    assert_eq(formatted.general, false)
+  }
 }
 
 ///|
