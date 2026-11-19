@@ -560,3 +560,101 @@ test "mixed and empty explicit tables retain existing output" {
     assert_eq(result.markdown, expected)
   }
 }
+
+///|
+test "unpositioned table links preserve Markdown destinations exactly" {
+  for
+    (destination, syntax) in [
+      ("https://example.com/a)b%7Cc", "<https://example.com/a)b%7Cc>"),
+      ("https://example.com/a(b|c", "<https://example.com/a(b%7Cc>"),
+      ("https://example.com/a(b)", "<https://example.com/a(b)>"),
+      ("https://example.com/a b", "https://example.com/a%20b"),
+      ("https://example.com/a\\b%29", "https://example.com/a%5Cb%29"),
+      (
+        "https://example.com/a[1]<x>?q=%2529&x=&copy;", "https://example.com/a[1]%3Cx%3E?q=%2529&amp;x=&amp;copy;",
+      ),
+    ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Destination | value", 20, 25, 58)
+    body.link(20, 15, 60, 20, destination)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(
+      result.markdown,
+      "| |\n|---|\n| [Destination \\| value](" + syntax + ") |\n",
+      msg=destination,
+    )
+  }
+}
+
+///|
+test "unpositioned table keeps the complete values of nested cells" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Outer", 20, 15, 30)
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1")
+  body.cell_value("Inner authoritative")
+  body.fill_text("Inner clipped", 20, 35, 35)
+  body.link(20, 25, 38, 18, "https://example.com/clipped")
+  body.mark(@core.MARK_CELL, "A2")
+  body.cell_value("")
+  body.fill_text("Hidden", 20, 55, 30)
+  body.link(20, 46, 35, 18, "https://example.com/hidden")
+  body.mark(@core.MARK_CELL, "A3")
+  body.cell_value("Exact\r\nBroken lines")
+  body.fill_text("Exact\r", 20, 75, 30)
+  body.link(20, 66, 33, 17, "https://example.com/a)b")
+  body.mark(@core.MARK_WRAP, "")
+  body.fill_text("\nBroken lines", 70, 75, 50)
+  body.link(70, 66, 55, 17, "https://example.com/second")
+  body.mark(@core.MARK_CELL, "A4")
+  body.cell_value("Without drawing")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Outer tail", 20, 95, 35)
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Next", 20, 115, 30)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "| |\n|---|\n| Outer<br>Inner authoritative<br><br>" +
+    "[Exact](<https://example.com/a)b>)<br>[Broken lines](https://example.com/second)" +
+    "<br>Without drawing<br>Outer tail |\n| Next |\n",
+  )
+}
+
+///|
+test "unpositioned table keeps an outer row owned by a blank nested complete cell" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "")
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1")
+  body.cell_value("")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Next", 20, 65, 30)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(result.markdown, "| |\n|---|\n|  |\n| Next |\n")
+}

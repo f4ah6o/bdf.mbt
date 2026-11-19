@@ -202,6 +202,111 @@ fn populated_table_cells(
 }
 
 ///|
+fn unpositioned_cell_fragment(
+  content : @render.TextContent,
+  runs : Array[@render.TextRun],
+  options : MarkdownOptions,
+  complete~ : String? = None,
+) -> String {
+  let drawn = @render.join_text(runs)
+  let linked = markdown_cell_link_fragment(
+    content,
+    runs,
+    options,
+    preserve_value=true,
+    escape_table_destination=true,
+  )
+  match complete {
+    Some(value) => {
+      let label = markdown_drawn_cell_label(drawn, linked=linked is Some(_))
+      let safe_link = if label == Some(value) { linked } else { None }
+      markdown_format_cell_value(value, safe_link, preserve_value=true)
+    }
+    None => markdown_format_cell_value(drawn, linked, preserve_value=true)
+  }
+}
+
+///|
+fn unpositioned_cell_value(
+  text_index : MarkdownTextIndex,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String? {
+  let content = text_index.content
+  let runs = text_index.runs_for(index, include_empty=true)
+  let visible = runs.filter(run => run.text != "")
+  if content.nodes[index].data is Some(value) {
+    return Some(
+      unpositioned_cell_fragment(
+        content,
+        visible,
+        options,
+        complete=Some(value),
+      ),
+    )
+  }
+
+  // Replace each outermost complete child as a unit. A child can have no
+  // drawing runs, including an explicit empty value.
+  let replacements : Array[(Int32, Int32, String)] = []
+  if text_index.ranges() is Some(ranges) {
+    let end = ranges.subtree_ends[index]
+    for child = index + 1; child < end; {
+      let node = content.nodes[child]
+      if node.kind == "cell" && node.data is Some(value) {
+        let next = ranges.subtree_ends[child]
+        let text = unpositioned_cell_fragment(
+          content,
+          text_index.runs_for(child),
+          options,
+          complete=Some(value),
+        )
+        replacements.push((child, next, text))
+        continue next
+      }
+      continue child + 1
+    }
+  }
+  if replacements.is_empty() {
+    return if runs.is_empty() {
+      None
+    } else {
+      Some(unpositioned_cell_fragment(content, visible, options))
+    }
+  }
+
+  let parts : Array[String] = []
+  let pending : Array[@render.TextRun] = []
+  let mut next = 0
+  let mut skip_until = -1
+  // Extractor leaf indices advance in drawing order. The intervals also place
+  // values without drawing before any later siblings.
+  for run in visible {
+    while replacements.get(next) is Some((start, end, value)) &&
+          start <= run.node {
+      if !pending.is_empty() {
+        parts.push(unpositioned_cell_fragment(content, pending, options))
+        pending.clear()
+      }
+      parts.push(value)
+      skip_until = end
+      next += 1
+    }
+    if run.node >= skip_until {
+      pending.push(run)
+    }
+  }
+  if !pending.is_empty() {
+    parts.push(unpositioned_cell_fragment(content, pending, options))
+  }
+  for i in next..<replacements.length() {
+    let (_, _, value) = replacements[i]
+    parts.push(value)
+  }
+  Some(parts.join("<br>"))
+}
+
+///|
 fn unpositioned_table_markdown(
   text_index : MarkdownTextIndex,
   index : Int32,
@@ -215,35 +320,8 @@ fn unpositioned_table_markdown(
     if node.kind != "cell" {
       continue
     }
-    let runs = text_index.runs_for(child, include_empty=true)
-    if runs.is_empty() && node.data is None {
+    guard unpositioned_cell_value(text_index, child, options) is Some(value) else {
       continue
-    }
-    // Unpositioned cells have no shared key. Each occupied cell is its own row
-    // and a nested node contributes only to the cell that owns it.
-    let visible = runs.filter(run => run.text != "")
-    let drawn = @render.join_text(visible)
-    let linked = markdown_cell_link_fragment(
-      content,
-      visible,
-      options,
-      preserve_value=true,
-      escape_table_destination=true,
-    )
-    let value = match node.data {
-      Some(complete) => {
-        let match_label = markdown_drawn_cell_label(
-          drawn,
-          linked=linked is Some(_),
-        )
-        let safe_link = if match_label == Some(complete) {
-          linked
-        } else {
-          None
-        }
-        markdown_format_cell_value(complete, safe_link, preserve_value=true)
-      }
-      None => markdown_format_cell_value(drawn, linked, preserve_value=true)
     }
     if !has_rows {
       write_table_header_separator(out, 1, empty_header=true)
