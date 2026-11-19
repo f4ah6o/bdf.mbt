@@ -28,13 +28,10 @@ fn ordered_figure_blocks(
     }
     roots[key] = origin.node
   }
-  let grouped : Map[Int32, Array[String]] = {}
-  let moved : Map[Int32, Bool] = {}
+  let grouped : Map[Int32, Array[String]] = Map([])
+  let moved : Map[Int32, Bool] = Map([])
+  let image_roots : Array[(Int32, Int32)] = []
   let matched_images : Map[Int32, Bool] = Map([])
-  // Preserve content_blocks' legacy guess-text fallback when structured output
-  // is empty but text exists (for example, text inside a figure).
-  let structured = structured_blocks(content, options)
-  let can_order = !structured.is_empty() || content.runs.is_empty()
   for index, image in images {
     if image.origin is Some(path) {
       let key = figure_path_key(path)
@@ -43,24 +40,62 @@ fn ordered_figure_blocks(
         content.nodes.get(node_index) is Some(node) &&
         node.kind == "figure" &&
         node.parent == -1 {
-        if related is Some(_) {
-          matched_images[node_index] = true
-        }
-        if (can_order || (related is Some(_) && node.data is Some(_))) &&
-          node_children(content.nodes, node_index).is_empty() &&
-          runs_for(content, node_index).is_empty() {
-          let entries = grouped.get(node_index).unwrap_or([])
-          entries.push(markdown[index])
-          grouped[node_index] = entries
-          moved[index] = true
-        }
+        image_roots.push((node_index, index))
+        matched_images[node_index] = true
       }
     }
   }
-  let with_related = match related {
-    Some(csv) =>
-      related_figure_blocks(csv, content, matched_images, grouped, options)
-    None => false
+  let occupied = if related is Some(_) {
+    related_figure_occupancy(content, matched_images)
+  } else {
+    []
+  }
+  let mut with_related = false
+  if related is Some(csv) {
+    for index, node in content.nodes {
+      if node.parent == -1 &&
+        node.kind == "figure" &&
+        occupied[index] &&
+        node.data is Some(id) &&
+        csv.tables.contains(id) {
+        with_related = true
+        break
+      }
+    }
+  }
+  // Preserve content_blocks' legacy guess-text fallback when structured output
+  // is empty but text exists (for example, text inside a figure).
+  let structured = structured_blocks(content, options)
+  let can_order = !structured.is_empty() || content.runs.is_empty()
+  for (node_index, index) in image_roots {
+    if with_related ||
+      (
+        can_order &&
+        node_children(content.nodes, node_index).is_empty() &&
+        runs_for(content, node_index).is_empty()
+      ) {
+      let entries = grouped.get(node_index).unwrap_or([])
+      let mut entry = markdown[index]
+      if with_related && entry != "" {
+        let prefix = "![" + image_alt(images[index].alt) + "]"
+        if entry.has_prefix(prefix) {
+          let alt = if entries.any(existing => existing != "") {
+            ""
+          } else {
+            markdown_escape(
+              content.nodes[node_index].alt.unwrap_or("").trim().to_string(),
+            )
+          }
+          entry = "![" + alt + "]" + entry[prefix.length():].to_owned()
+        }
+      }
+      entries.push(entry)
+      grouped[node_index] = entries
+      moved[index] = true
+    }
+  }
+  if with_related && related is Some(csv) {
+    related_figure_blocks(csv, content, occupied, grouped, options, can_order)
   }
   let blocks = if moved.is_empty() && !with_related {
     content_blocks(content, options)

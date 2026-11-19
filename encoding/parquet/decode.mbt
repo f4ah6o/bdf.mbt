@@ -1056,6 +1056,30 @@ fn parquet_bits_needed(level : Int) -> Int {
 }
 
 ///|
+fn parquet_page_payload(
+  raw : Bytes,
+  codec : Int,
+  expected : Int,
+  csv_budget : Ref[Int]?,
+) -> Bytes raise {
+  guard csv_budget is Some(budget) else {
+    return parquet_decompress(raw, codec, expected)
+  }
+  if expected < 0 || expected > budget.val {
+    raise Failure("parquet: CSV table exceeds page decode limits")
+  }
+  if codec == 0 && raw.length() != expected {
+    raise Failure("parquet: CSV page size does not match its header")
+  }
+  let decoded = parquet_decompress(raw, codec, Int::max(1, expected))
+  if decoded.length() != expected {
+    raise Failure("parquet: CSV page size does not match its header")
+  }
+  budget.val -= decoded.length()
+  decoded
+}
+
+///|
 fn parquet_decode_column(
   data : Bytes,
   meta : ParquetMetaColumn,
@@ -1084,25 +1108,28 @@ fn parquet_decode_column(
         header.num_values.to_int64() > max_values ||
         header.uncompressed < 0 ||
         header.uncompressed > budget.val ||
+        header.compressed < 0 ||
         header.compressed > data.length() - next {
         raise Failure("parquet: CSV table exceeds page decode limits")
       }
-      budget.val -= header.uncompressed
+      let stored = meta.codec == 0 || (header.typ == 3 && !header.compressed_values)
+      if stored && header.compressed != header.uncompressed {
+        raise Failure("parquet: CSV page size does not match its header")
+      }
+      if header.typ == 3 &&
+        (header.rep_length < 0 || header.def_length < 0 ||
+         header.rep_length > header.compressed - header.def_length ||
+         header.rep_length > header.uncompressed - header.def_length) {
+        raise Failure("parquet: invalid DataPageV2 levels")
+      }
     }
     if header.compressed <= 0 { break }
-    // A valid compressed page can decode to zero bytes. Keep the codec
-    // bound small in CSV mode instead of using its default for zero.
-    let page_size = if csv_budget is Some(_) {
-      Int::max(1, header.uncompressed)
-    } else {
-      header.uncompressed
-    }
     let body_start = next
     let body_end = Int::min(body_start + header.compressed, data.length())
     let raw = data[body_start:body_end].to_owned()
     offset = body_end.to_int64()
     if header.typ == 2 {
-      let body = parquet_decompress(raw, meta.codec, page_size) catch {
+      let body = parquet_page_payload(raw, meta.codec, header.uncompressed, csv_budget) catch {
         Failure(message) => raise Failure(message)
         _ => raise Failure("parquet: page decompression failed")
       }
@@ -1146,16 +1173,12 @@ fn parquet_decode_column(
         }
         let codec_data = raw[def_end:].to_owned()
         let value_size = header.uncompressed - def_end
-        if csv_budget is Some(_) && value_size < 0 {
-          raise Failure("parquet: CSV table has an invalid page size")
+        if csv_budget is Some(budget) {
+          budget.val -= def_end
         }
-        let value_size = if csv_budget is Some(_) { Int::max(1, value_size) } else { value_size }
-        value_data = if header.compressed_values {
-          parquet_decompress(
-            codec_data,
-            meta.codec,
-            value_size,
-          ) catch {
+        let codec = if header.compressed_values { meta.codec } else { 0 }
+        value_data = if header.compressed_values || csv_budget is Some(_) {
+          parquet_page_payload(codec_data, codec, value_size, csv_budget) catch {
             Failure(message) => raise Failure(message)
             _ => raise Failure("parquet: page decompression failed")
           }
@@ -1163,7 +1186,7 @@ fn parquet_decode_column(
           codec_data
         }
       } else {
-        let body = parquet_decompress(raw, meta.codec, page_size) catch {
+        let body = parquet_page_payload(raw, meta.codec, header.uncompressed, csv_budget) catch {
           Failure(message) => raise Failure(message)
           _ => raise Failure("parquet: page decompression failed")
         }

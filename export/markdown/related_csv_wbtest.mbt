@@ -180,3 +180,70 @@ test "related CSV uses Go scalar formatting and keeps attachment bytes" {
   )
   assert_eq(result.warnings, [])
 }
+
+///|
+test "files DATA leaves unrelated drawn figure prose in place" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let body = markdown_code_object()
+  body.mark(@core.MARK_FIGURE, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Unrelated drawn prose", 10, 20, 45)
+  body.mark(@core.MARK_END, "")
+  csv_data_figure(body, "data", "Related")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), {
+    ..MarkdownOptions::new(),
+    tables: "files",
+  })
+  assert_eq(
+    result.markdown,
+    "Unrelated drawn prose\n\n*Related*\n\n[Data \\[set\\]: 5 rows × 1 columns](data.csv)\n",
+  )
+}
+
+///|
+test "files DATA places image and CSV together before later prose" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let image_hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+  let body = markdown_code_object()
+  let image = body.add_image(image_hash)
+  body.mark(@core.MARK_FIGURE, "Chart alt")
+  body.mark(@core.MARK_DATA, "data")
+  body.image(image, 10, 10, 30, 30)
+  body.image(image, 40, 10, 30, 30)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Chart labels", 12, 44, 30)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Following paragraph", 16, 60, 45)
+  let object = writer.add_part("obj", body.encode())
+  let input = figure_alt_document(writer, [object])
+  let link = "[Data \\[set\\]: 5 rows × 1 columns](data.csv)"
+  for images in ["zip", "embed", "none"] {
+    let result = write_bytes(input, {
+      ..MarkdownOptions::new(),
+      tables: "files",
+      images,
+    })
+    let path = match images {
+      "zip" => "images/" + image_hash[:16].to_owned() + ".png"
+      "embed" => "data:image/png;base64,iVBORw0KGgo="
+      _ => ""
+    }
+    let figure = if path == "" {
+      "*Chart alt*"
+    } else {
+      "![Chart alt](" + path + ")\n\n![](" + path + ")"
+    }
+    assert_eq(
+      result.markdown,
+      figure + "\n\n" + link + "\n\nFollowing paragraph\n",
+    )
+    assert_eq(result.tables, 1)
+    assert_eq(result.files.length(), if images == "zip" { 2 } else { 1 })
+  }
+}

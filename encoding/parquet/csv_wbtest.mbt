@@ -29,3 +29,58 @@ test "CSV quotes every quotation mark and preserves line endings" {
     @utf8.encode("\"a\"\"b\"\"c\"\n\"one \"\"two\"\"\r\nthree\"\n"),
   )
 }
+
+///|
+test "CSV page budget counts actual uncompressed bytes" {
+  let budget = Ref(3)
+  assert_eq(parquet_page_payload(b"ab", 0, 2, Some(budget)), b"ab")
+  assert_eq(budget.val, 1)
+  for
+    (data, expected, error) in [
+      (b"ab", 0, "parquet: CSV page size does not match its header"),
+      (b"", 1, "parquet: CSV page size does not match its header"),
+      (b"ab", 2, "parquet: CSV table exceeds page decode limits"),
+    ] {
+    let actual = try {
+      ignore(parquet_page_payload(data, 0, expected, Some(budget)))
+      ""
+    } catch {
+      Failure(message) => message
+      _ => ""
+    }
+    assert_eq(actual, error)
+    assert_eq(budget.val, 1)
+  }
+  assert_eq(parquet_page_payload(b"c", 0, 1, Some(budget)), b"c")
+  assert_eq(budget.val, 0)
+}
+
+///|
+test "CSV decoder rejects a stored page with an incorrect declared size" {
+  let table : Table = {
+    columns: [{ name: "Text", kind: StringColumn, }],
+    rows: [[StringValue("abc")]],
+  }
+  let parquet = encode(table)
+  let (_, columns, _, _, _, _) = parquet_footer(parquet)
+  let offset = columns[0].data_offset.to_int()
+  let reader : ParquetCompact = { data: parquet, pos: offset, last: 0, }
+  let (first, _) = reader.field()
+  assert_eq(first, 1)
+  ignore(reader.zigzag())
+  let (second, _) = reader.field()
+  assert_eq(second, 2)
+  let size_offset = reader.pos
+  let size = reader.zigzag()
+  assert_true(size > 1L && size < 64L)
+  let bytes = parquet.to_array()
+  bytes[size_offset] = ((size - 1L) * 2L).to_byte()
+  let failure = try {
+    ignore(decode_csv(Bytes::from_array(bytes), max_bytes=256))
+    ""
+  } catch {
+    InvalidTable(message) => message
+    _ => ""
+  }
+  assert_eq(failure, "parquet: CSV page size does not match its header")
+}

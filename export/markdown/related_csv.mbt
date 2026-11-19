@@ -159,21 +159,26 @@ fn RelatedCsv::sheet_links(
 }
 
 ///|
+fn append_figure_text(
+  content : @render.TextContent,
+  index : Int32,
+  options : MarkdownOptions,
+  blocks : Array[String],
+) -> Unit {
+  for child in node_children(content.nodes, index) {
+    for block in render_node(content, child, options) {
+      blocks.push(block)
+    }
+  }
+}
+
+///|
 // Go prunes figures that have no runs, images, or alternative text before
 // consulting MARK DATA. A drawing bound or a DATA mark alone is insufficient.
-fn related_figure_blocks(
-  related : RelatedCsv,
+fn related_figure_occupancy(
   content : @render.TextContent,
   matched_images : Map[Int32, Bool],
-  grouped : Map[Int32, Array[String]],
-  options : MarkdownOptions,
-) -> Bool {
-  let mut has_related = false
-  if !content.nodes.any(node => {
-      node.parent == -1 && node.kind == "figure" && node.data is Some(_)
-    }) {
-    return false
-  }
+) -> Array[Bool] {
   let occupied = Array::make(content.nodes.length(), false)
   for run in content.runs {
     if run.node >= 0 {
@@ -183,6 +188,7 @@ fn related_figure_blocks(
   for index = content.nodes.length() - 1; index >= 0; index = index - 1 {
     let node = content.nodes[index]
     if occupied[index] ||
+      matched_images.contains(index) ||
       (node.kind == "figure" && node.alt.unwrap_or("") != "") {
       occupied[index] = true
       if node.parent >= 0 {
@@ -190,34 +196,43 @@ fn related_figure_blocks(
       }
     }
   }
+  occupied
+}
+
+///|
+fn related_figure_blocks(
+  related : RelatedCsv,
+  content : @render.TextContent,
+  occupied : Array[Bool],
+  grouped : Map[Int32, Array[String]],
+  options : MarkdownOptions,
+  can_order : Bool,
+) -> Unit {
   for index, node in content.nodes {
-    if node.parent == -1 &&
-      node.kind == "figure" &&
-      node.data is Some(id) &&
-      id != "" &&
-      (occupied[index] || matched_images.contains(index)) {
-      let blocks = grouped.get(index).unwrap_or([])
-      let alt = node.alt.unwrap_or("").trim().to_string()
-      if alt != "" {
-        if !blocks.any(block => block != "") {
-          blocks.push("*" + markdown_escape(alt) + "*")
-        }
-      } else {
-        for child in node_children(content.nodes, index) {
-          for block in render_node(content, child, options) {
-            blocks.push(block)
-          }
-        }
+    if node.parent != -1 || node.kind != "figure" || !occupied[index] {
+      continue
+    }
+    let id = node.data.unwrap_or("")
+    let entries = grouped.get(index).unwrap_or([])
+    let alt = node.alt.unwrap_or("").trim().to_string()
+    let has_image = entries.any(entry => entry != "")
+    if alt == "" {
+      append_figure_text(content, index, options, entries)
+    } else if !has_image {
+      if !can_order && !related.tables.contains(id) {
+        // A sibling's attachment must not discard legacy guessed figure prose.
+        append_figure_text(content, index, options, entries)
       }
-      let link = related.link(id)
-      if link != "" {
-        blocks.push(link)
-      }
-      if !blocks.is_empty() {
-        grouped[index] = blocks
-        has_related = true
+      if !entries.any(entry => entry != "") {
+        entries.push("*" + markdown_escape(alt) + "*")
       }
     }
+    let link = related.link(id)
+    if link != "" {
+      entries.push(link)
+    }
+    if !entries.is_empty() {
+      grouped[index] = entries
+    }
   }
-  has_related
 }
