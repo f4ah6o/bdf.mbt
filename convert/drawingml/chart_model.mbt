@@ -405,6 +405,19 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   }
   guard root.child("chart") is Some(chart) else { return None }
   guard chart.child("plotArea") is Some(plot_area) else { return None }
+  if has_area_gradient {
+    // A gradient area can enter the shared route only as a single 2D plot.
+    // Reject other structures before interpreting their series values.
+    guard root.children_named("chart").length() == 1 &&
+      chart.children_named("plotArea").length() == 1 &&
+      plot_area.children.filter(node => node.name.has_suffix("Chart")) is [plot] &&
+      plot.name == "areaChart" &&
+      !plot.children_named("ser").any(series =>
+        chart_path(Some(series), ["spPr", "grpFill"]) is Some(_),
+      ) else {
+      return None
+    }
+  }
   let plots : Array[ChartPlot] = []
   let warnings : Array[String] = []
   let mut nseries = 0
@@ -456,7 +469,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
       let (vals, format, area_y_out_of_range) = chart_cached_numbers(
         sn.child(if scatter { "yVal" } else { "val" }),
-        area_gradient_y=has_area_gradient && node.name == "areaChart",
+        area_gradient_y=has_area_gradient,
       )
       let (x_values, _, outside_shared_range) = if scatter {
         chart_cached_numbers(x_node, scatter_x=true)
@@ -531,16 +544,6 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     return None
   }
   if plots.is_empty() && warnings.is_empty() {
-    return None
-  }
-  // The area paint and layout checks are validated for a single 2D plot.
-  if has_area_gradient &&
-    (
-      plots.length() != 1 || plots[0].node.name != "areaChart" ||
-      !warnings.is_empty() || plots[0].series.any(series =>
-        chart_child(series.sp_pr, "grpFill") is Some(_),
-      )
-    ) {
     return None
   }
   // Go selects the numeric X axis from the first usable plot. A scatter

@@ -594,6 +594,7 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
   assert_true(parse_chart(chart("bar3DChart", gradient, "1")) is Some(_))
   assert_true(parse_chart(chart("lineChart", gradient, "1")) is None)
   assert_true(parse_chart(chart("barChart", gradient, "4097")) is None)
+  assert_true(parse_chart(chart("areaChart", gradient, "4097")) is None)
   let office = {
     ..node("gradFill", [stops, angle, node("tileRect", [])]),
     attrs: Map([("rotWithShape", "0")]),
@@ -1050,10 +1051,15 @@ test "area series gradients render bounded paint and retain empty plot fallback"
   ])
   let collapsed = {
     ..model,
-    plots: [{ ..plot, series: [
-      { ..series, vals: [2.0, 0.0, 0.0], },
-      { ..series, vals: [0.0, 0.0, 0.0], sp_pr: None, },
-    ], }],
+    plots: [
+      {
+        ..plot,
+        series: [
+          { ..series, vals: [2.0, 0.0, 0.0], },
+          { ..series, vals: [0.0, 0.0, 0.0], sp_pr: None, },
+        ],
+      },
+    ],
     plot_area: node("plotArea", [layout]),
   }
   assert_false(chart_fits(collapsed, 432, cr_test_options([]), height=288))
@@ -1061,7 +1067,7 @@ test "area series gradients render bounded paint and retain empty plot fallback"
     assert_true(
       parse_chart(chart("areaChart", node("spPr", [gradient]), raw)) is None,
     )
-    let ordinary = try Ok(parse_chart(chart("areaChart", node("spPr", []), raw))) catch {
+    let ordinary = Ok(parse_chart(chart("areaChart", node("spPr", []), raw))) catch {
       error => Err(error)
     }
     assert_true(ordinary is Err(DrawingmlInvalid("chart numeric value bound")))
@@ -1101,11 +1107,32 @@ test "area series gradients render bounded paint and retain empty plot fallback"
   for kind in ["lineChart", "area3DChart"] {
     assert_true(parse_chart(chart(kind, node("spPr", [gradient]), "2")) is None)
   }
+  let area_root = chart("areaChart", node("spPr", [gradient]), "2")
+  let area_chart = area_root.child("chart").unwrap()
+  let area = area_chart.child("plotArea").unwrap().children[0]
+  for
+    kind in [
+      "lineChart", "barChart", "areaChart", "area3DChart", "pieChart", "unknownChart",
+    ] {
+    for raw in ["Inf", "1000000000001"] {
+      let other = chart(kind, node("spPr", []), raw)
+        .child("chart")
+        .unwrap()
+        .child("plotArea")
+        .unwrap().children[0]
+      for plots in [[area, other], [other, area]] {
+        let root = node("chartSpace", [node("chart", [node("plotArea", plots)])])
+        assert_true(parse_chart(root) is None)
+      }
+    }
+  }
   let themed = node("gradFill", [
     node("gsLst", [stop("0", cr_test_node("schemeClr", "accent1", []))]),
     node("lin", []),
   ])
-  assert_true(parse_chart(chart("areaChart", node("spPr", [themed]), "2")) is None)
+  assert_true(
+    parse_chart(chart("areaChart", node("spPr", [themed]), "2")) is None,
+  )
   assert_true(
     parse_chart(
       chart("areaChart", node("spPr", [gradient, node("pattFill", [])]), "2"),
