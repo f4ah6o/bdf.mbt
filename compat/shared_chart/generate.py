@@ -187,12 +187,28 @@ gradient_stop_cases = {
  ),
 }
 
+linear_gradient_metadata = {
+ 'bar-gradient-office-metadata': (
+  ' rotWithShape="0"', '<a:lin ang="5400000" scaled="true"/>', '<a:tileRect/>',
+ ),
+ 'bar-gradient-default-angle': ('', '<a:lin/>', ''),
+ 'bar-gradient-default-geometry': (' rotWithShape="true"', '', '<a:tileRect/>'),
+}
+
+def bar_with_gradient_metadata(fixture):
+ attrs, geometry, tail = linear_gradient_metadata[fixture]
+ fill = gradient_paint(geometry, [(0, 'FF0000'), (100000, '0000FF')], attrs, tail)
+ style = f'<c:spPr>{fill}</c:spPr>'
+ return category_plot('bar').replace(series_start(0), series_start(0) + style, 1)
+
 def bar_with_gradient_stops(fixture):
  stops, geometry = gradient_stop_cases[fixture]
  style = f'<c:spPr><a:gradFill><a:gsLst>{stops}</a:gsLst>{geometry}</a:gradFill></c:spPr>'
  return category_plot('bar').replace(series_start(0), series_start(0) + style, 1)
 
 def plot_area(fixture):
+ if fixture in linear_gradient_metadata:
+  return bar_with_gradient_metadata(fixture)
  if fixture in gradient_stop_cases:
   return bar_with_gradient_stops(fixture)
  if fixture in radial_paths:

@@ -594,6 +594,27 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
   assert_true(parse_chart(chart("bar3DChart", gradient, "1")) is Some(_))
   assert_true(parse_chart(chart("areaChart", gradient, "1")) is None)
   assert_true(parse_chart(chart("barChart", gradient, "4097")) is None)
+  let office = {
+    ..node("gradFill", [stops, angle, node("tileRect", [])]),
+    attrs: Map([("rotWithShape", "0")]),
+  }
+  assert_true(parse_chart(chart("barChart", office, "1")) is Some(_))
+  let default_angle = node("gradFill", [stops, node("lin", [])])
+  assert_true(parse_chart(chart("barChart", default_angle, "1")) is Some(_))
+  let default_geometry = node("gradFill", [stops, node("tileRect", [])])
+  assert_true(parse_chart(chart("barChart", default_geometry, "1")) is Some(_))
+  let text_tile = { ..node("tileRect", []), text: "unexpected", }
+  let text_geometry = node("gradFill", [stops, angle, text_tile])
+  // Fixed Go ignores text content on a tile rectangle.
+  assert_true(parse_chart(chart("barChart", text_geometry, "1")) is Some(_))
+  let nonempty_tile = { ..node("tileRect", []), attrs: Map([("l", "20%")]), }
+  let invalid_tiles = node("gradFill", [stops, angle, nonempty_tile])
+  assert_true(parse_chart(chart("barChart", invalid_tiles, "1")) is None)
+  let invalid_angle = { ..angle, attrs: Map([("ang", "invalid")]), }
+  let invalid_linear = node("gradFill", [stops, invalid_angle])
+  assert_true(parse_chart(chart("barChart", invalid_linear, "1")) is None)
+  let conflicting_geometry = node("gradFill", [stops, angle, node("path", [])])
+  assert_true(parse_chart(chart("barChart", conflicting_geometry, "1")) is None)
   let radial = node("gradFill", [stops, node("path", [])])
   assert_true(parse_chart(chart("barChart", radial, "1")) is Some(_))
   let invalid_path = { ..node("path", []), attrs: Map([("path", "unknown")]), }
