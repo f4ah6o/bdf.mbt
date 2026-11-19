@@ -152,3 +152,38 @@ test "root heading links preserve their destination and a literal bang" {
     assert_true(result.warnings.is_empty())
   }
 }
+
+///|
+test "singly quoted prose preserves literal punctuation and distinct link destinations" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  let italic = body.add_font({
+    hash: None, family: "sans-serif", weight: 400, style: 1,
+  })
+  body.mark(@core.MARK_PARAGRAPH, "quote")
+  body.fill_text("Read both terms", 18, 28, 71)
+  body.mark(@core.MARK_PARAGRAPH, "quote")
+  body.fill_text("!", 18, 56, 5)
+  body.mark(@core.MARK_WRAP, "")
+  body.font(italic, 10)
+  body.fill_text("", 22, 56, 0)
+  body.mark(@core.MARK_WRAP, "")
+  body.font(0, 10)
+  body.fill_text("Terms", 26, 56, 35)
+  body.link(25, 46, 36, 16, "https://example.com/terms)a%7C")
+  body.mark(@core.MARK_WRAP, "")
+  body.font(italic, 10)
+  body.fill_text("Terms", 81, 56, 35)
+  body.link(80, 46, 37, 16, "https://example.com/terms\\(b?q=&copy;")
+  body.font(0, 10)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Continue", 18, 107, 40)
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "> Read both terms\n>\n" +
+    "> &#33;[Terms](<https://example.com/terms)a%7C>)[*Terms*](<https://example.com/terms%5C(b?q=&amp;copy;>)\n\nContinue\n",
+  )
+  assert_true(result.warnings.is_empty())
+}

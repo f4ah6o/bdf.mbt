@@ -444,11 +444,13 @@ fn render_node(
     }
     "paragraph" => {
       let ordinary_prose = !in_cell && is_root_prose_paragraph(node)
+      let quoted_prose = !in_cell && node.parent == -1 &&
+        node.quote == 1 && !node.code
       let text = markdown_inline(
         content,
         text_index.runs_for(index, include_empty=true),
         options,
-        protect_links=ordinary_prose,
+        protect_links=ordinary_prose || quoted_prose,
       )
       if text != "" {
         blocks.push(markdown_escape_start(text, tab_markers=ordinary_prose))

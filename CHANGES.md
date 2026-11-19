@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown preserves link destinations and literal exclamation marks
+  in paragraphs inside a single block quote.
+
 - BDF-to-Markdown preserves list link destinations and literal exclamation
   marks in ordinary list text, supported nested lists, and flat lists in a
   single block quote.
