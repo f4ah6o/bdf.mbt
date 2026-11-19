@@ -44,20 +44,46 @@ fn chart_gradient_fraction(raw : String) -> Double? {
 }
 
 ///|
+fn chart_gradient_geometry_metadata(
+  gradient : ChartNode,
+  required_children : Int32,
+) -> Bool {
+  // Go does not use rotWithShape or an empty tile rectangle in gradientPaint.
+  for key, value in gradient.attrs {
+    if key != "rotWithShape" || !["0", "1", "false", "true"].contains(value) {
+      return false
+    }
+  }
+  gradient.children.length() == required_children ||
+  (gradient.children.length() == required_children + 1 &&
+  gradient.child("tileRect") is Some(tile) &&
+  tile.attrs.is_empty() &&
+  tile.children.is_empty())
+}
+
+///|
 fn chart_linear_geometry(
   gradient : ChartNode,
-  linear : ChartNode,
+  linear : ChartNode?,
 ) -> ChartGradientGeometry? {
-  if !gradient.attrs.is_empty() ||
-    gradient.children.length() != 2 ||
+  guard linear is Some(linear) else {
+    return if chart_gradient_geometry_metadata(gradient, 1) {
+      Some(Linear(0, false))
+    } else {
+      None
+    }
+  }
+  if !chart_gradient_geometry_metadata(gradient, 2) ||
     !linear.children.is_empty() {
     return None
   }
-  let angle = chart_int(Some(linear), "ang", -1)
+  let angle = @string.parse_int(linear.attr("ang", default="0")) catch {
+    _ => return None
+  }
   if angle < 0 || angle >= 21600000 {
     return None
   }
-  let scaled = chart_attr(Some(linear), "scaled", "0")
+  let scaled = linear.attr("scaled", default="0")
   if !["0", "1", "false", "true"].contains(scaled) {
     return None
   }
@@ -74,20 +100,7 @@ fn chart_radial_geometry(
   gradient : ChartNode,
   path : ChartNode,
 ) -> ChartGradientGeometry? {
-  // These optional default attributes are present in Office chart files.
-  // Fixed Go uses the same paint with or without them.
-  for key, value in gradient.attrs {
-    if key != "rotWithShape" || !["0", "1", "false", "true"].contains(value) {
-      return None
-    }
-  }
-  if gradient.children.length() != 2 &&
-    !(gradient.children.length() == 3 &&
-    gradient.child("tileRect") is Some(tile) &&
-    tile.attrs.is_empty() &&
-    tile.children.is_empty()) {
-    return None
-  }
+  guard chart_gradient_geometry_metadata(gradient, 2) else { return None }
   for key, value in path.attrs {
     if key != "path" || !["circle", "rect", "shape"].contains(value) {
       return None
@@ -159,7 +172,7 @@ fn chart_gradient(node : ChartNode) -> ChartGradient? {
     return None
   }
   let geometry = match (node.child("lin"), node.child("path")) {
-    (Some(linear), None) => chart_linear_geometry(node, linear)
+    (linear, None) => chart_linear_geometry(node, linear)
     (None, Some(path)) => chart_radial_geometry(node, path)
     _ => None
   }

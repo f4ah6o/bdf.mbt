@@ -116,5 +116,14 @@
   {"name": "bar-gradient-hard-edge-sheet.xlsx"},
   {"name": "bar-gradient-single-stop.pptx"},
   {"name": "bar-gradient-single-stop.xlsx"},
-  {"name": "bar-gradient-single-stop-sheet.xlsx"}
+  {"name": "bar-gradient-single-stop-sheet.xlsx"},
+  {"name": "bar-gradient-office-metadata.pptx"},
+  {"name": "bar-gradient-office-metadata.xlsx"},
+  {"name": "bar-gradient-office-metadata-sheet.xlsx"},
+  {"name": "bar-gradient-default-angle.pptx"},
+  {"name": "bar-gradient-default-angle.xlsx"},
+  {"name": "bar-gradient-default-angle-sheet.xlsx"},
+  {"name": "bar-gradient-default-geometry.pptx"},
+  {"name": "bar-gradient-default-geometry.xlsx"},
+  {"name": "bar-gradient-default-geometry-sheet.xlsx"}
 ]
