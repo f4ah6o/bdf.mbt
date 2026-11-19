@@ -100,8 +100,9 @@ by this detection and remains an open compatibility gap.
 Markdown with and without internal links using the same pinned upstream.
 The exporter matches text-run anchors to link rectangles in order, as
 upstream does. `generate-table-links-fixture.go` covers links in structured
-page-view tables and compares the exact Markdown with the upstream output. Sheet-view cells and their links are exported as
-tables too; text styling remains a gap.
+page-view tables. The test compares the exact Markdown with the upstream
+output. Sheet-view cells and their links are exported as tables too; text
+styling remains a gap.
 
 ## BDF-to-Markdown sheets
 
