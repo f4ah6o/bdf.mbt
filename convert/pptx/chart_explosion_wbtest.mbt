@@ -20,8 +20,13 @@ test "shared PPTX pie explosion attributes may not hide a qualified duplicate" {
     ("q:val=\"0\"", "0", ""),
     ("val=\"0\" q:other=\"1\"", "0", ""),
   ] {
-    let node = pptx_parse_xml("<explosion xmlns:q=\"urn:audit\" " + fragment + "/>")
+    let node = pptx_parse_xml("<explosion xmlns=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:q=\"urn:audit\" " + fragment + "/>")
     assert_eq(pptx_attribute(node.element, "val", ""), legacy)
     assert_eq(pptx_shared_chart_node(node, 0).attr("val"), shared)
   }
+
+  let xml =
+    "<chartSpace xmlns=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:q=\"urn:audit\"><firstSliceAng val=\"450\" q:val=\"0\"/><explosion val=\"0\"/></chartSpace>"
+  let root = pptx_shared_chart_node(pptx_parse_xml(xml), 0)
+  assert_eq(root.child("explosion").unwrap().attr("val"), "")
 }

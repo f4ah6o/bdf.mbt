@@ -899,7 +899,14 @@ fn chart_zero_pie_explosions(root : ChartNode) -> Int32 {
     return 0
   }
   if angles.get(0) is Some(angle) {
-    let degrees = @string.parse_double(angle.attr("val")) catch { _ => return 0 }
+    if angle.attrs.length() != 1 ||
+      !angle.children.is_empty() ||
+      !angle.text.is_empty() {
+      return 0
+    }
+    let degrees = @string.parse_double(angle.attr("val")) catch {
+      _ => return 0
+    }
     if !(degrees >= 0 && degrees <= 360) {
       return 0
     }

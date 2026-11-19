@@ -226,7 +226,7 @@ test "shared XLSX preserves nonzero text spacing and checks XML before recursive
   let mut deep : XlsxDrawNode = {
     name: "v",
     attrs: [],
-    has_qualified_explosion_attribute: false,
+    has_noncanonical_chart_names: false,
     children: [],
     text: "",
   }
@@ -234,7 +234,7 @@ test "shared XLSX preserves nonzero text spacing and checks XML before recursive
     deep = {
       name: "node",
       attrs: [],
-      has_qualified_explosion_attribute: false,
+      has_noncanonical_chart_names: false,
       children: [deep],
       text: "",
     }
@@ -530,8 +530,13 @@ test "shared XLSX pie explosion attributes may not hide a qualified duplicate" {
     ("q:val=\"0\"", "0", ""),
     ("val=\"0\" q:other=\"1\"", "0", ""),
   ] {
-    let node = xlsx_draw_parse("<explosion xmlns:q=\"urn:audit\" " + fragment + "/>")
+    let node = xlsx_draw_parse("<explosion xmlns=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:q=\"urn:audit\" " + fragment + "/>")
     assert_eq(xlsx_draw_attr(node, "val"), legacy)
     assert_eq(book.xlsx_shared_chart_node(node).attr("val"), shared)
   }
+
+  let xml =
+    "<chartSpace xmlns=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:q=\"urn:audit\"><firstSliceAng val=\"450\" q:val=\"0\"/><explosion val=\"0\"/></chartSpace>"
+  let root = book.xlsx_shared_chart_node(xlsx_draw_parse(xml))
+  assert_eq(root.child("explosion").unwrap().attr("val"), "")
 }
