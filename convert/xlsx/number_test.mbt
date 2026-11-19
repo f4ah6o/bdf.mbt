@@ -10,6 +10,10 @@ test "scientific and fractional displays" {
       ("0.0E+0", 9.99, "1.0E+1"),
       ("00.0E+0", 12.3, "12.3E+0"),
       ("0.0E+0", 1.23, "1.2E+0"),
+      ("##0.0E+0", 12345.0, "12.3E+3"),
+      ("##0.0E+0", 0.0123, "12.3E-3"),
+      (".0E+0", 1.23, "1.2E+0"),
+      ("00.0E+0", 123.4, "12.3E+1"),
     ] {
     let parsed = xlsx_parse_number_format(code, xlsx_default_palette())
     let formatted = xlsx_format_number(parsed, value, false)
