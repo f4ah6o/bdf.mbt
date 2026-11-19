@@ -601,11 +601,14 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
     parse_chart(chart("barChart", node("gradFill", [stops, invalid_path]), "1"))
     is None,
   )
-  let invalid_stops = node("gsLst", [stop("0", "FF0000"), stop("0", "0000FF")])
+  let tied_stops = node("gsLst", [stop("0", "FF0000"), stop("0", "0000FF")])
   assert_true(
-    parse_chart(
-      chart("barChart", node("gradFill", [invalid_stops, angle]), "1"),
-    )
+    parse_chart(chart("barChart", node("gradFill", [tied_stops, angle]), "1"))
+    is Some(_),
+  )
+  let bad_stops = node("gsLst", [stop("0", "FF0000"), stop("101%", "0000FF")])
+  assert_true(
+    parse_chart(chart("barChart", node("gradFill", [bad_stops, angle]), "1"))
     is None,
   )
 }

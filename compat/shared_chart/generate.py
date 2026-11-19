@@ -159,7 +159,34 @@ def gradient_bar(point_override=False, angle=0, radial=''):
  series = category_plot('bar').replace(series_start(0), series_start(0) + paint, 1)
  return series.replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>') if point_override else series
 
+gradient_stop_cases = {
+ 'bar-gradient-stop-order': (
+  '<a:gs pos="100000"><a:srgbClr val="FF0000"/></a:gs>'
+  '<a:gs pos="20%"><a:srgbClr val="00CC44"/></a:gs>'
+  '<a:gs pos="0"><a:srgbClr val="0033FF"/></a:gs>',
+  '<a:lin ang="5400000" scaled="1"/>',
+ ),
+ 'bar-gradient-hard-edge': (
+  '<a:gs pos="100%"><a:srgbClr val="FFFF00"><a:alpha val="0"/></a:srgbClr></a:gs>'
+  '<a:gs pos="50%"><a:srgbClr val="FF0000"><a:alpha val="25%"/></a:srgbClr></a:gs>'
+  '<a:gs pos="0"><a:srgbClr val="000000"/></a:gs>'
+  '<a:gs pos="50000"><a:srgbClr val="0000FF"><a:alpha val="75000"/></a:srgbClr></a:gs>',
+  '<a:path path="circle"/>',
+ ),
+ 'bar-gradient-single-stop': (
+  '<a:gs pos="30%"><a:srgbClr val="2277FF"><a:alpha val="50%"/></a:srgbClr></a:gs>',
+  '<a:path path="rect"/>',
+ ),
+}
+
+def bar_with_gradient_stops(fixture):
+ stops, geometry = gradient_stop_cases[fixture]
+ style = f'<c:spPr><a:gradFill><a:gsLst>{stops}</a:gsLst>{geometry}</a:gradFill></c:spPr>'
+ return category_plot('bar').replace(series_start(0), series_start(0) + style, 1)
+
 def plot_area(fixture):
+ if fixture in gradient_stop_cases:
+  return bar_with_gradient_stops(fixture)
  if fixture in radial_paths:
   return gradient_bar(point_override=fixture == 'bar-radial-shape', radial=fixture)
  if fixture in gradient_angles:
