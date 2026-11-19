@@ -115,7 +115,10 @@ fn RelatedTables::write_file(
     return ""
   }
   guard self.read_data(table) is Some(data) else { return "" }
-  let (bytes, warnings) = @parquet.decode_csv(data, max_bytes=self.remaining) catch {
+  let (bytes, warnings) = @parquet.TablePresentation::MarkdownUtc.decode_csv(
+    data,
+    max_bytes=self.remaining,
+  ) catch {
     @parquet.InvalidTable(message) | Failure(message) => {
       self.warnings.push(prefix + message)
       return ""
@@ -178,7 +181,7 @@ fn RelatedTables::read_preview(
 ) -> (String, Int32, Bool)? {
   let prefix = "table " + table.id + ": "
   guard self.read_data(table) is Some(data) else { return None }
-  let (decoded, warnings) = @parquet.decode_table_prefix(
+  let (decoded, warnings) = @parquet.TablePresentation::MarkdownUtc.decode_table_prefix(
     data,
     INLINE_TABLE_ROWS + 1,
   ) catch {

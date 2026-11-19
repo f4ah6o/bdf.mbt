@@ -55,6 +55,13 @@ pub(all) struct Table {
   rows : Array[Array[Value]]
 } derive(Eq, @debug.Debug)
 
+pub(all) enum TablePresentation {
+  Standard
+  MarkdownUtc
+}
+pub fn TablePresentation::decode_csv(Self, Bytes, max_bytes~ : Int32) -> (Bytes, Array[String]) raise
+pub fn TablePresentation::decode_table_prefix(Self, Bytes, Int32) -> (Table, Array[String]) raise
+
 pub(all) enum Value {
   Null
   StringValue(String)

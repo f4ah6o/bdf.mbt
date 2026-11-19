@@ -218,3 +218,56 @@ test "WKT GeoParquet columns stay text" {
     "\"POINT (1 2)\"",
   )
 }
+
+///|
+test "Markdown UTC timestamp presentation retains INT96 precision around midnight" {
+  for (scalar, text) in [
+    (ScalarInt96(86399999999999L, 2440587L), "1969-12-31T23:59:59.999999999Z"),
+    (ScalarInt96(0L, 2440588L), "1970-01-01T00:00:00Z"),
+    (ScalarInt96(123456700L, 2440588L), "1970-01-01T00:00:00.1234567Z"),
+  ] {
+    assert_eq(
+      parquet_scalar_value(FormatInt96, scalar, utc_timestamp=true),
+      StringValue(text),
+    )
+  }
+  assert_eq(
+    parquet_scalar_value(FormatInt96, ScalarInt96(123456700L, 2440588L)),
+    StringValue("1970-01-01 00:00:00.123456700"),
+  )
+  assert_eq(
+    parquet_scalar_value(FormatInt96, ScalarNull, utc_timestamp=true),
+    Null,
+  )
+  assert_eq(
+    parquet_scalar_value(FormatTimestamp(parquet_unit_millis), ScalarInt(-1L), utc_timestamp=true),
+    DateTimeValue(-1L),
+  )
+}
+
+
+///|
+test "Markdown UTC uses signed INT96 years without changing the standard projection" {
+  for (julian, nanos, text) in [
+    (-1931365L, 0L, "-10000-01-01T00:00:00Z"),
+    (1721059L, 86399999999999L, "-0001-12-31T23:59:59.999999999Z"),
+    (1721060L, 0L, "0000-01-01T00:00:00Z"),
+    (1721425L, 86399999999999L, "0000-12-31T23:59:59.999999999Z"),
+    (1721426L, 0L, "0001-01-01T00:00:00Z"),
+    (5373484L, 0L, "9999-12-31T00:00:00Z"),
+    (5373485L, 0L, "10000-01-01T00:00:00Z"),
+  ] {
+    assert_eq(
+      parquet_scalar_value(FormatInt96, ScalarInt96(nanos, julian), utc_timestamp=true),
+      StringValue(text),
+    )
+  }
+  assert_eq(
+    parquet_scalar_value(FormatInt96, ScalarInt96(0L, 1720695L)),
+    StringValue("00-1-01-01 00:00:00"),
+  )
+  assert_eq(
+    parquet_scalar_value(FormatInt96, ScalarInt96(0L, 1721060L)),
+    StringValue("0000-01-01 00:00:00"),
+  )
+}

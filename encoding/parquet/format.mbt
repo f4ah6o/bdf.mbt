@@ -285,9 +285,14 @@ fn parquet_pad4(value : Int64) -> String {
 }
 
 ///|
-fn parquet_date_text(days : Int64) -> String {
+fn parquet_date_text(days : Int64, signed_year~ : Bool = false) -> String {
   let (year, month, day) = parquet_civil_from_days(days)
-  parquet_pad4(year) + "-" + parquet_pad2(month) + "-" + parquet_pad2(day)
+  let year_text = if signed_year && year < 0L {
+    "-" + parquet_pad4(-year)
+  } else {
+    parquet_pad4(year)
+  }
+  year_text + "-" + parquet_pad2(month) + "-" + parquet_pad2(day)
 }
 
 ///|
@@ -789,10 +794,28 @@ fn parquet_scalar_json(
 }
 
 ///|
+fn parquet_utc_timestamp_text(
+  format : ParquetFormat,
+  scalar : ParquetScalar,
+) -> String {
+  let (seconds, nanos) = parquet_format_nanos(format, scalar)
+  let days = parquet_floor_div(seconds, 86400L)
+  let fraction = parquet_frac_text(nanos, parquet_frac_digits(nanos))
+    .trim_end(chars="0")
+    .to_owned()
+  parquet_date_text(days, signed_year=true) +
+  "T" +
+  parquet_clock_text(seconds, 0L, 0) +
+  fraction +
+  "Z"
+}
+
+///|
 fn parquet_scalar_value(
   format : ParquetFormat,
   scalar : ParquetScalar,
   digits~ : Int = -1,
+  utc_timestamp~ : Bool = false,
 ) -> Value {
   match (format, scalar) {
     (_, ScalarNull) => Null
@@ -836,9 +859,13 @@ fn parquet_scalar_value(
     (FormatTimestamp(unit), ScalarInt(value)) =>
       if unit == parquet_unit_millis {
         DateTimeValue(value)
+      } else if utc_timestamp {
+        StringValue(parquet_utc_timestamp_text(format, scalar))
       } else {
         StringValue(parquet_scalar_text(format, scalar, digits~))
       }
+    (FormatInt96, ScalarInt96(_, _)) if utc_timestamp =>
+      StringValue(parquet_utc_timestamp_text(format, scalar))
     (FormatInt96, _) =>
       StringValue(parquet_scalar_text(format, scalar, digits~))
     (FormatString, ScalarBytes(value)) => StringValue(parquet_text_text(value))
