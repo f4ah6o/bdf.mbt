@@ -224,11 +224,7 @@ fn ChartRenderer::chart_plot(
     inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
       "inner"
   }
-  if title_bounds is Some(title) &&
-    title.left < px + pw &&
-    title.right > px &&
-    title.top < py + ph &&
-    title.bottom > py {
+  if title_bounds is Some(title) && title.overlaps(px, py, px + pw, py + ph) {
     return false
   }
   if first.kind == "pie" || first.kind == "doughnut" {
@@ -239,7 +235,7 @@ fn ChartRenderer::chart_plot(
     self.pie(first, px, py, pw, ph)
     true
   } else {
-    self.axes(px, py, pw, ph, inner, paint~)
+    self.axes(px, py, pw, ph, inner, paint~, title_bounds~)
   }
 }
 

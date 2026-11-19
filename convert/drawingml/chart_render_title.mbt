@@ -311,6 +311,56 @@ priv struct ChartTitleBounds {
 }
 
 ///|
+fn ChartTitleBounds::overlaps(
+  self : ChartTitleBounds,
+  left : Double,
+  top : Double,
+  right : Double,
+  bottom : Double,
+) -> Bool {
+  self.left < right &&
+  self.right > left &&
+  self.top < bottom &&
+  self.bottom > top
+}
+
+///|
+fn ChartRenderer::title_clears_axis_label(
+  self : ChartRenderer,
+  title : ChartTitleBounds,
+  style : ChartTextStyle,
+  text : String,
+  x : Double,
+  y : Double,
+  left_side : Bool,
+) -> Bool raise {
+  guard text != "" else { return true }
+  let width = (self.opt.measure)(style, text)
+  let nominal_ascent = (self.opt.ascent)(style) * style.size
+  let nominal_descent = (self.opt.descent)(style) * style.size
+  // Use the same anchors as the XLSX and PPTX label emitters, then allow
+  // for the tallest fallback face among the glyphs they actually draw.
+  let left = x - (if left_side { width } else { width / 2 })
+  let baseline = y +
+    (if left_side {
+      (nominal_ascent - nominal_descent) / 2
+    } else {
+      nominal_ascent
+    })
+  let mut ascent = nominal_ascent
+  let mut descent = nominal_descent
+  for char in text {
+    let (a, d) = (self.opt.title_vertical_metrics)(style, char)
+    ascent = ascent.max(a * style.size)
+    descent = descent.max(d * style.size)
+  }
+  let top = baseline - ascent
+  let bottom = baseline + descent
+  cr_geometry([left, left + width, top, bottom])
+  width >= 0 && !title.overlaps(left, top, left + width, bottom)
+}
+
+///|
 fn ChartRenderer::title_rotation(
   self : ChartRenderer,
   rich : ChartNode,

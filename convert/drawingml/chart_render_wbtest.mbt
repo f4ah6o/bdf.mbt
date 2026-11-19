@@ -623,4 +623,43 @@ test "rotated chart titles must fit the chart and remain clear of its plot and l
   assert_false(
     chart_fits(model("5400000", "0.08", false), 432, options, height=26),
   )
+  fn inner_plot(x : String, hide_value_ticks : Bool) -> ChartModel {
+    let initial = model("5400000", "0.08", false)
+    let manual = cr_test_node("manualLayout", "", [
+      cr_test_node("layoutTarget", "inner", []),
+      cr_test_node("x", x, []),
+      cr_test_node("y", "0.2", []),
+      cr_test_node("w", "0.12", []),
+      cr_test_node("h", "0.65", []),
+    ])
+    let area = {
+      ..initial.plot_area,
+      children: [
+        cr_test_node("layout", "", [manual]),
+        cr_test_node("valAx", "", [
+          cr_test_node(
+            "tickLblPos",
+            if hide_value_ticks {
+              "none"
+            } else {
+              "nextTo"
+            },
+            [],
+          ),
+        ]),
+        cr_test_node("catAx", "", []),
+      ],
+    }
+    {
+      ..initial,
+      chart: {
+        ..initial.chart,
+        children: [initial.chart.child("title").unwrap(), area],
+      },
+      plot_area: area,
+    }
+  }
+  assert_false(chart_fits(inner_plot("0.83", false), 432, options, height=288))
+  assert_true(chart_fits(inner_plot("0.86", false), 432, options, height=288))
+  assert_true(chart_fits(inner_plot("0.83", true), 432, options, height=288))
 }
