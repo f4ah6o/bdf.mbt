@@ -133,18 +133,68 @@ fn chart_radial_geometry(
 }
 
 ///|
+fn chart_gradient_hex_rgb(rgb : String) -> Int32? {
+  guard rgb.length() == 6 &&
+    rgb.iter().all(c => c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f')) else {
+    return None
+  }
+  Some(@string.parse_int(rgb, base=16)) catch { _ => None }
+}
+
+///|
+fn chart_gradient_linear_channel(value : Double) -> Double {
+  if value <= 0.0031308 {
+    value * 12.92
+  } else {
+    1.055 * @math.pow(value, 1.0 / 2.4) - 0.055
+  }
+}
+
+///|
+fn chart_gradient_rgb(color : ChartNode) -> Int32? {
+  match color.name {
+    "srgbClr" if color.attrs.length() == 1 =>
+      chart_gradient_hex_rgb(color.attr("val"))
+    "sysClr" if color.attr("val") != "" => {
+      match color.attrs.get("lastClr") {
+        Some(last) if color.attrs.length() == 2 => chart_gradient_hex_rgb(last)
+        None if color.attrs.length() == 1 =>
+          // These system colors default to white in the fixed Go renderer.
+          Some(
+            if ["window", "btnHighlight", "highlightText", "menu", "info"].contains(color.attr("val")) {
+              0xffffff
+            } else {
+              0
+            },
+          )
+        _ => None
+      }
+    }
+    "scrgbClr" if color.attrs.length() == 3 => {
+      guard chart_gradient_fraction(color.attr("r")) is Some(r) &&
+        chart_gradient_fraction(color.attr("g")) is Some(g) &&
+        chart_gradient_fraction(color.attr("b")) is Some(b) else {
+        return None
+      }
+      let rgb = cr_rgba(
+        chart_gradient_linear_channel(r),
+        chart_gradient_linear_channel(g),
+        chart_gradient_linear_channel(b),
+        1.0,
+      )
+      Some((rgb >> 8).reinterpret_as_int())
+    }
+    _ => None
+  }
+}
+
+///|
 fn chart_gradient_stop(node : ChartNode) -> @core.ColorStop? {
   guard node.name == "gs" &&
     node.attrs.length() == 1 &&
     node.children is [color] &&
-    color.name == "srgbClr" &&
-    color.attrs.length() == 1 &&
-    chart_gradient_fraction(node.attr("pos")) is Some(offset) else {
-    return None
-  }
-  let rgb = color.attr("val")
-  if rgb.length() != 6 ||
-    !rgb.iter().all(c => c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f')) {
+    chart_gradient_fraction(node.attr("pos")) is Some(offset) &&
+    chart_gradient_rgb(color) is Some(value) else {
     return None
   }
   let opacity = match color.children {
@@ -159,7 +209,6 @@ fn chart_gradient_stop(node : ChartNode) -> @core.ColorStop? {
     }
     _ => return None
   }
-  let value = @string.parse_int(rgb, base=16) catch { _ => return None }
   Some({ offset, color: (value << 8) | (opacity * 255).round().to_int(), })
 }
 

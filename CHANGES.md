@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- Native BDF bar gradients preserve DrawingML system colors and bounded linear
+  RGB colors, including stop opacity.
+
 - Sheet-only XLSX output repeats tiled ChartEx preview images within their
   clips. Print and combined output preserve the existing preview drawing.
 
