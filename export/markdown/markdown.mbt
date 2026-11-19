@@ -728,6 +728,7 @@ fn view_blocks(
   files : Array[MarkdownFile],
   warnings : Array[String],
   emitted : Map[String, String],
+  related : RelatedCsv?,
 ) -> (Array[String], Int32) raise {
   let blocks : Array[String] = []
   let mut image_count = 0
@@ -834,7 +835,7 @@ fn view_blocks(
       }
       for
         block in ordered_figure_blocks(
-          content, origins, images, image_blocks, options,
+          content, origins, images, image_blocks, options, related~,
         ) {
         blocks.push(block)
       }
@@ -862,6 +863,11 @@ pub fn write_document(
   let warnings : Array[String] = []
   let files : Array[MarkdownFile] = []
   let mut image_count = 0
+  let related = if options.tables == "files" && !document.manifest.tables.is_empty() {
+    Some(RelatedCsv::new(document, files, warnings))
+  } else {
+    None
+  }
   let emitted : Map[String, String] = Map([])
   for view in views {
     if views.length() > 1 {
@@ -869,11 +875,14 @@ pub fn write_document(
       blocks.push("# " + markdown_escape(title))
     }
     let (view_blocks, count) = view_blocks(
-      document, view, options, files, warnings, emitted,
+      document, view, options, files, warnings, emitted, related,
     )
     image_count += count
     for block in view_blocks {
       blocks.push(block)
+    }
+    if view.kind == "sheet" && related is Some(csv) {
+      csv.sheet_links(view, blocks)
     }
   }
   let meta = match @core.manifest_json(document.data).value("meta") {
@@ -896,7 +905,7 @@ pub fn write_document(
     warnings,
     views: views.length(),
     images: image_count,
-    tables: 0,
+    tables: related.map(csv => csv.count).unwrap_or(0),
   }
 }
 

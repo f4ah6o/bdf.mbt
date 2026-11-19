@@ -1,0 +1,111 @@
+///|
+fn csv_table_entry(id : String, hash : String, view : String, page : Int) -> Json {
+  Json::object({
+    "id": Json::string(id),
+    "title": Json::string("Data [set]"),
+    "part": Json::string(hash),
+    "rows": Json::number(5),
+    "columns": Json::array([Json::object({
+      "name": Json::string("Value"),
+      "type": Json::string("string"),
+    })]),
+    "view": Json::string(view),
+    "page": Json::number(page.to_double()),
+  })
+}
+
+///|
+fn csv_related_part(writer : @core.DocumentWriter) -> String raise {
+  let table : @parquet.Table = {
+    columns: [{ name: "Value", kind: StringColumn, }],
+    rows: [
+      [StringValue("one, two")],
+      [StringValue("quote \" and\r\nnext")],
+      [StringValue("\u{0085}space")],
+      [StringValue("\\.")],
+      [Null],
+    ],
+  }
+  writer.add_part("table", @parquet.encode(table))
+}
+
+///|
+fn csv_data_figure(body : @core.ObjectBuilder, id : String, alt : String) -> Unit {
+  body.mark(@core.MARK_FIGURE, alt)
+  body.mark(@core.MARK_DATA, id)
+  body.mark(@core.MARK_END, "")
+}
+
+///|
+test "files mode writes related CSV once and places the link at each figure" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  writer.add_table(csv_table_entry("unused", part, "test", 1))
+  let body = markdown_code_object()
+  csv_data_figure(body, "data", "Data *figure*")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Between", 10, 30, 30)
+  csv_data_figure(body, "data", "Second")
+  // Go keeps a DATA figure only if it has alternative text, runs or images.
+  csv_data_figure(body, "unused", "")
+  let object = writer.add_part("obj", body.encode())
+  let data = figure_alt_document(writer, [object])
+  let result = write_bytes(data, { ..MarkdownOptions::new(), tables: "files", })
+  let link = "[Data \\[set\\]: 5 rows × 1 columns](data.csv)"
+  assert_eq(result.markdown, "*Data \\*figure\\**\n\n" + link +
+    "\n\nBetween\n\n*Second*\n\n" + link + "\n")
+  assert_eq(result.tables, 1)
+  assert_eq(result.files.length(), 1)
+  assert_eq(result.files[0].name, "data.csv")
+  assert_eq(result.files[0].bytes, @utf8.encode("Value\n\"one, two\"\n\"quote \"\" and\r\nnext\"\n\"\u{0085}space\"\n\"\\.\"\n\n"))
+  assert_eq(result.warnings, [])
+  for mode in ["", "inline", "none"] {
+    let result = write_bytes(data, { ..MarkdownOptions::new(), tables: mode, })
+    assert_true(result.files.is_empty())
+  }
+}
+
+///|
+test "sheet CSV names are safe and unique and table diagnostics are scoped" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  let invalid = writer.add_part("table", b"not parquet")
+  let ids = ["TABLE", "table", "../escape](https://example.invalid/)", "NUL", "missing", "invalid"]
+  for id in ids {
+    let hash = match id {
+      "invalid" => invalid
+      "missing" => "00000000000000000000000000000000"
+      _ => part
+    }
+    writer.add_table(csv_table_entry(id, hash, "sheet", 0))
+  }
+  writer.add_table(csv_table_entry("other-view", invalid, "other", 0))
+  writer.add_table(csv_table_entry("paged", invalid, "sheet", 1))
+  writer.add_view(Json::object({ "id": Json::string("sheet"), "kind": Json::string("sheet") }))
+  let data = writer.write_single()
+  let result = write_bytes(data, { ..MarkdownOptions::new(), tables: "files", })
+  assert_eq(result.tables, 4)
+  assert_eq(result.files.length(), 4)
+  assert_eq(result.files[0].name, "TABLE.csv")
+  let used : Map[String, Bool] = Map([])
+  for file in result.files {
+    let name = file.name.to_lower()
+    assert_false(used.contains(name))
+    used[name] = true
+    assert_true(name.has_suffix(".csv"))
+    assert_false(name.contains("/"))
+    assert_false(name.contains("\\"))
+    assert_false(name == "nul.csv")
+    assert_true(result.markdown.contains("](" + file.name + ")"))
+    assert_eq(file.bytes, result.files[0].bytes)
+  }
+  assert_eq(result.warnings, [
+    "table missing: its part is missing",
+    "table invalid: parquet: not a Parquet file",
+  ])
+  let none = write_bytes(data, { ..MarkdownOptions::new(), tables: "none", })
+  assert_eq(none.tables, 0)
+  assert_eq(none.files.length(), 0)
+  assert_eq(none.warnings, [])
+}

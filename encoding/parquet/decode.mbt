@@ -1339,11 +1339,30 @@ pub fn decode(data : Bytes) -> Table raise {
 /// Decode a Parquet table, and collect the non-fatal problems met (values
 /// that cannot be shown, such as unsupported Variant metadata).
 pub fn decode_with_warnings(data : Bytes) -> (Table, Array[String]) raise {
+  parquet_decode(data)
+}
+
+///|
+fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) raise {
   let (root, metadata, row_count, _, _, _) = try {
     parquet_footer(data)
   } catch {
     Failure(message) => raise InvalidTable(message)
     _ => raise InvalidTable("parquet: invalid metadata")
+  }
+  if csv {
+    let max_cells = 8388608L
+    if row_count < 0L || row_count > 1048576L ||
+      row_count * root.children.length().to_int64() > max_cells {
+      raise InvalidTable("parquet: CSV table exceeds the row or cell limit")
+    }
+    let mut remaining = max_cells
+    for chunk in metadata {
+      if chunk.values < 0L || chunk.values > remaining {
+        raise InvalidTable("parquet: CSV table exceeds the value limit")
+      }
+      remaining -= chunk.values
+    }
   }
   if metadata.is_empty() {
     raise InvalidTable("parquet: the file has no columns")
