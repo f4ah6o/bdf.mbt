@@ -144,7 +144,7 @@ struct XlsxPlainDrawing {
   extra_adjustments : Array[Map[String, Int64]]
   texts : Array[Array[@sheet.GridShapeTextLine]]
   chart_models : Map[Int32, @drawingml.ChartModel]
-  picture_draw_boxes : Map[Int32, (Double, Double, Double, Double)]
+  picture_placements : Map[Int32, @sheet.GridPicturePlacement]
 }
 
 ///|
@@ -177,7 +177,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     extra_adjustments: [],
     texts: [],
     chart_models: Map([]),
-    picture_draw_boxes: Map([]),
+    picture_placements: Map([]),
   }
   for child in root.children {
     if child.name == "oneCellAnchor" || child.name == "twoCellAnchor" ||
@@ -658,6 +658,27 @@ priv struct XlsxChartPreview {
 }
 
 ///|
+fn xlsx_preview_box(xf : XlsxDrawNode) -> (Double, Double, Double, Double)? {
+  guard xlsx_draw_child(xf, "ext") is Some(ext) else { return None }
+  let w = xlsx_draw_emu(xlsx_draw_get_attr_int(ext, "cx"))
+  let h = xlsx_draw_emu(xlsx_draw_get_attr_int(ext, "cy"))
+  guard w > 0 && h > 0 else { return None }
+  let (x, y) = match xlsx_draw_child(xf, "off") {
+    Some(offset) =>
+      (
+        xlsx_draw_emu(xlsx_draw_get_attr_int(offset, "x")),
+        xlsx_draw_emu(xlsx_draw_get_attr_int(offset, "y")),
+      )
+    None => (0.0, 0.0)
+  }
+  if [x, y, w, h].any(v => v.abs() > 1000000000000.0) {
+    None
+  } else {
+    Some((x, y, w, h))
+  }
+}
+
+///|
 fn XlsxWorkbook::xlsx_load_chart_preview(
   self : XlsxWorkbook,
   part : String,
@@ -707,22 +728,9 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
   let mut rotation = 0
   let mut horizontal = false
   let mut vertical = false
-  if xf is Some(xf) && xlsx_draw_child(xf, "ext") is Some(ext) {
-    let w = xlsx_draw_emu(xlsx_draw_get_attr_int(ext, "cx"))
-    let h = xlsx_draw_emu(xlsx_draw_get_attr_int(ext, "cy"))
-    if w > 0 && h > 0 {
-      let (x, y) = match xlsx_draw_child(xf, "off") {
-        Some(offset) =>
-          (
-            xlsx_draw_emu(xlsx_draw_get_attr_int(offset, "x")),
-            xlsx_draw_emu(xlsx_draw_get_attr_int(offset, "y")),
-          )
-        None => (0.0, 0.0)
-      }
-      if [x, y, w, h].any(v => v.abs() > 1000000000000.0) {
-        return None
-      }
-      draw_box = Some((x, y, w, h))
+  if xf is Some(xf) {
+    draw_box = xlsx_preview_box(xf)
+    if draw_box is Some(_) {
       rotation = (xlsx_draw_get_attr_int(xf, "rot") % 21600000L).to_int()
       let flip_h = xlsx_draw_attr(xf, "flipH")
       let flip_v = xlsx_draw_attr(xf, "flipV")
@@ -822,7 +830,10 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     }
   }
   if preview is Some(pic) && pic.draw_box is Some(box) {
-    drawing.picture_draw_boxes[drawing.pictures.length()] = box
+    drawing.picture_placements[drawing.pictures.length()] = {
+      box,
+      frame: xlsx_draw_child(frame, "xfrm").bind(xlsx_preview_box),
+    }
   }
   drawing.pictures.push({
     kind,
@@ -839,7 +850,17 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     width,
     height,
     description: match preview {
-      Some(pic) => pic.description
+      Some(pic) => {
+        let description = xlsx_draw_child(frame, "nvGraphicFramePr")
+          .bind(meta => xlsx_draw_child(meta, "cNvPr"))
+          .map(meta => xlsx_draw_attr(meta, "descr").trim().to_string())
+          .unwrap_or("")
+        if description == "" {
+          pic.description
+        } else {
+          description
+        }
+      }
       None if chart_ex || shared is Some(_) => ""
       None => "Chart"
     },

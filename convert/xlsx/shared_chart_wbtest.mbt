@@ -368,7 +368,7 @@ test "XLSX ChartEx preview uses its own frame-local placement" {
       continue
     }
     let commands = @render.compile_object(object)
-    assert_true(commands.any(command => command is @render.Translate(72, 72)))
+    assert_true(commands.any(command => command is @render.Translate(36, 36)))
     assert_true(
       commands.any(command => command is @render.Image(_, 0, 0, 72, 72)),
     )
