@@ -340,7 +340,7 @@ fn render_node(
 
 ///|
 fn is_explicit_root_code(node : @render.TextNode) -> Bool {
-  node.kind == "paragraph" && node.parent == -1 && node.code && node.quote == 0
+  node.kind == "paragraph" && node.parent == -1 && node.code
 }
 
 ///|
@@ -364,10 +364,7 @@ fn explicit_code_line(content : @render.TextContent, index : Int32) -> String? {
 }
 
 ///|
-fn flush_code_block(lines : Array[String], blocks : Array[String]) -> Unit {
-  if lines.is_empty() {
-    return
-  }
+fn code_block(lines : Array[String]) -> String {
   let body = lines.join("\n")
   let mut longest = 0
   let mut backticks = 0
@@ -380,8 +377,59 @@ fn flush_code_block(lines : Array[String], blocks : Array[String]) -> Unit {
     }
   }
   let fence = "`".repeat(Int32::max(3, longest + 1))
-  blocks.push(fence + "\n" + body + "\n" + fence)
-  lines.clear()
+  fence + "\n" + body + "\n" + fence
+}
+
+///|
+fn quote_marker(depth : Int32) -> String {
+  "> ".repeat(depth - 1) + ">"
+}
+
+///|
+fn collect_quoted_blocks(entries : Array[(Int32, String)]) -> Array[String] {
+  let blocks : Array[String] = []
+  let quote = StringBuilder()
+  let mut separator_depth = 0
+  for (depth, text) in entries {
+    if depth == 0 {
+      if !quote.is_empty() {
+        blocks.push(quote.to_string())
+        quote.reset()
+      }
+      if text != "" {
+        blocks.push(text)
+      }
+      continue
+    }
+    if !quote.is_empty() {
+      // Even an empty node can end an inner quotation.
+      separator_depth = Int32::min(separator_depth, depth)
+    }
+    if text == "" {
+      continue
+    }
+    if !quote.is_empty() {
+      quote.write_string("\n" + quote_marker(separator_depth) + "\n")
+    }
+    let marker = quote_marker(depth)
+    let mut first = true
+    for line in text.split("\n") {
+      if !first {
+        quote.write_char('\n')
+      }
+      first = false
+      quote.write_string(marker)
+      if line != "" {
+        quote.write_char(' ')
+        quote.write_stringview(line)
+      }
+    }
+    separator_depth = depth
+  }
+  if !quote.is_empty() {
+    blocks.push(quote.to_string())
+  }
+  blocks
 }
 
 ///|
@@ -390,31 +438,46 @@ fn structured_blocks(
   options : MarkdownOptions,
   figures~ : Map[Int32, Array[String]] = Map([]),
 ) -> Array[String] {
-  let blocks : Array[String] = []
+  let entries : Array[(Int32, String)] = []
   let code_lines : Array[String] = []
+  let mut code_depth = 0
   for index, node in content.nodes {
     if node.parent != -1 {
       continue
     }
-    if is_explicit_root_code(node) &&
-      explicit_code_line(content, index) is Some(line) {
+    let code_line = if is_explicit_root_code(node) {
+      explicit_code_line(content, index)
+    } else {
+      None
+    }
+    if !code_lines.is_empty() && (code_line is None || node.quote != code_depth) {
+      entries.push((code_depth, code_block(code_lines)))
+      code_lines.clear()
+    }
+    if code_line is Some(line) {
+      code_depth = node.quote
       code_lines.push(line)
       continue
     }
-    flush_code_block(code_lines, blocks)
-    for block in render_node(content, index, options) {
-      blocks.push(block)
+    let rendered = render_node(content, index, options)
+    if rendered.is_empty() {
+      entries.push((node.quote, ""))
     }
-    if figures.get(index) is Some(entries) {
-      for entry in entries {
-        if entry != "" {
-          blocks.push(entry)
+    for block in rendered {
+      entries.push((node.quote, block))
+    }
+    if figures.get(index) is Some(images) {
+      for image in images {
+        if image != "" {
+          entries.push((node.quote, image))
         }
       }
     }
   }
-  flush_code_block(code_lines, blocks)
-  blocks
+  if !code_lines.is_empty() {
+    entries.push((code_depth, code_block(code_lines)))
+  }
+  collect_quoted_blocks(entries)
 }
 
 ///|
@@ -543,7 +606,7 @@ fn content_blocks(
       "heading" | "list" | "table" | "figure" | "code" => has_structure = true
       "paragraph" => {
         paragraphs += 1
-        if is_explicit_root_code(node) {
+        if is_explicit_root_code(node) || (node.parent == -1 && node.quote > 0) {
           has_structure = true
         }
       }
