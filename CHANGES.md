@@ -7,6 +7,10 @@
 - BDF-to-Markdown export restores fenced code blocks from explicit code marks on
   top-level paragraphs, retaining indentation and literal backticks.
 
+- PDF export skips CLEAR_RECT inside groups with a warning instead of painting
+  an incorrect white rectangle. Ordinary page clears and Save/Restore behavior
+  remain unchanged; this does not implement group compositing or soft masks.
+
 - PPTX first-line height and baseline account for resolved text-bullet ascent
   and descent. Leading break-created empty lines retain the larger of bullet
   and paragraph-end metrics. Image-bullet layout and bullet-style selection
@@ -15,7 +19,11 @@
 - PDF optional-content membership dictionaries support AnyOn, AllOn, AnyOff,
   and AllOff for registered indirect groups in named marked content and
   annotations. Unsupported members and non-null visibility expressions remain
-  visible; this does not add XObject visibility or full optional-content parity.
+  visible; full optional-content parity remains incomplete.
+
+- PDF Image and Form XObjects with hidden optional content are skipped
+  before image/form decoding and drawing, using the existing OCG and bounded
+  OCMD visibility rules. Text flushing and soft-mask setup before XObject dispatch are unchanged.
 
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
