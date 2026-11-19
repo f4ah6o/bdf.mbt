@@ -75,3 +75,138 @@ test "markdown table links match the upstream synthetic fixture" {
     TABLE_LINKS_UPSTREAM_INTERNAL,
   )
 }
+
+///|
+test "explicit table links preserve complete cell values in normal and wide tables" {
+  for wide in [false, true] {
+    for
+      (name, complete, runs, expected) in [
+        ("same", "Label", ["Label"], "[Label](https://example.com/first)"),
+        (
+          "partial",
+          "Canonical Full Value",
+          ["Canonical"],
+          "Canonical Full Value",
+        ),
+        (
+          "different",
+          "Canonical Full Value",
+          ["Clipped"],
+          "Canonical Full Value",
+        ),
+        ("empty", "", ["Clipped"], ""),
+        (
+          "multi-run",
+          "First Tail",
+          ["First", "Tail"],
+          "[First](https://example.com/first) Tail",
+        ),
+        (
+          "multi-link",
+          "First Second",
+          ["First", "Second"],
+          "[First](https://example.com/first) [Second](https://example.com/second)",
+        ),
+        (
+          "multi-link mismatch",
+          "First Complete",
+          ["First", "Second"],
+          "First Complete",
+        ),
+        (
+          "same HTML and pipe",
+          "<b>A|B</b>",
+          ["<b>A|B</b>"],
+          "[\\<b\\>A\\|B\\</b\\>](https://example.com/first)",
+        ),
+        (
+          "different HTML and pipe",
+          "<em>safe|value</em>",
+          ["Clipped"],
+          "\\<em\\>safe\\|value\\</em\\>",
+        ),
+        (
+          "same literal entity",
+          "&lt;em&gt; |",
+          ["&lt;em&gt; |"],
+          "[&amp;lt;em&amp;gt; \\|](https://example.com/first)",
+        ),
+        (
+          "different literal entity",
+          "&lt;em&gt; |",
+          ["Clipped"],
+          "&amp;lt;em&amp;gt; \\|",
+        ),
+        (
+          "literal bang before link",
+          "!Label",
+          ["!", "Label"],
+          "&#33;[Label](https://example.com/second)",
+        ),
+        (
+          "multiline link",
+          "L1\nL2\nL3",
+          ["L1\nL2\nL3"],
+          "[L1<br>L2<br>L3](https://example.com/first)",
+        ),
+        ("multiline complete", "L1\nL2\nL3", ["L1"], "L1<br>L2<br>L3"),
+        ("trimmed drawing", "Label ", ["Label "], "Label "),
+        (
+          "duplicate fragments",
+          "First Tail",
+          ["First", "Tail"],
+          "[First](https://example.com/first) Tail",
+        ),
+        ("duplicate mismatch", "First", ["First", "Tail"], "First"),
+        ("duplicate whitespace", "Label", ["Label", " "], "Label"),
+      ] {
+      let writer = @core.DocumentWriter::new()
+      let body = markdown_code_object()
+      let address = if wide { "XFE4:XFF5" } else { "B4" }
+      body.mark(@core.MARK_TABLE, "")
+      body.mark(@core.MARK_CELL, "A1 col")
+      body.fill_text("Head", 20, 25, 30)
+      body.mark(@core.MARK_CELL, address)
+      body.cell_value(complete)
+      body.fill_text(runs[0], 55, 55, 40)
+      if name != "literal bang before link" {
+        body.link(55, 45, 45, 20, "https://example.com/first")
+      }
+      if runs.length() > 1 {
+        if name.has_prefix("duplicate") {
+          body.mark(@core.MARK_CELL, address)
+        } else {
+          let boundary = if name == "literal bang before link" {
+            @core.MARK_WRAP
+          } else {
+            @core.MARK_LINE
+          }
+          body.mark(boundary, "")
+        }
+        body.fill_text(runs[1], 130, 55, 40)
+        if name.has_prefix("multi-link") ||
+          name == "duplicate whitespace" ||
+          name == "literal bang before link" {
+          body.link(130, 45, 45, 20, "https://example.com/second")
+        }
+      }
+      body.mark(@core.MARK_END, "")
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("After", 20, 85, 30)
+      body.mark(@core.MARK_END, "")
+      let object = writer.add_part("obj", body.encode())
+      let result = write_bytes(
+        figure_alt_document(writer, [object]),
+        MarkdownOptions::new(),
+      )
+      let table = if wide {
+        "| Cell | Value |\n|---|---|\n| R1C1 | Head |\n| R4C16385:R5C16386 | "
+      } else {
+        "| Head |  |\n|---|---|\n|  | "
+      }
+      assert_eq(result.markdown, table + expected + " |\n\nAfter\n", msg=name)
+      assert_true(result.files.is_empty())
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}

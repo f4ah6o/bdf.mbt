@@ -207,14 +207,36 @@ fn table_markdown(
   index : Int32,
   options : MarkdownOptions,
 ) -> String {
-  let cells = @render.table_cells(content, table=index)
-  guard !cells.is_empty() else { return "" }
-  let linked = markdown_table_links(content, index, options)
-  let grid : Array[MarkdownSheetCell] = cells.map(cell => {
-    let text = linked
-      .get((cell.row, cell.col))
-      .unwrap_or(markdown_escape(cell.text))
-      .replace(old="\n", new="<br>")
+  let entries = @render.table_cell_values(content, table=index)
+  guard !entries.is_empty() else { return "" }
+  let complete_values : Map[(Int32, Int32), String] = Map([])
+  if !content.links.is_empty() {
+    for entry in entries {
+      if entry.complete {
+        let cell = entry.cell
+        complete_values[(cell.row, cell.col)] = cell.text
+      }
+    }
+  }
+  let linked = markdown_table_links(content, index, options, complete_values~)
+  let grid : Array[MarkdownSheetCell] = entries.map(entry => {
+    let cell = entry.cell
+    let inline = match linked.get((cell.row, cell.col)) {
+      Some(value) => value
+      None =>
+        markdown_escape(
+          if entry.complete {
+            markdown_cell_literal_entities(cell.text)
+          } else {
+            cell.text
+          },
+        )
+    }
+    let text = if entry.complete {
+      inline.replace_all(old="\n", new="<br>")
+    } else {
+      inline.replace(old="\n", new="<br>")
+    }
     { row: cell.row, col: cell.col, cols: cell.cols, scope: cell.scope, text, }
   })
   if markdown_sheet_grid(grid) is Some(markdown) {
@@ -225,7 +247,8 @@ fn table_markdown(
   // The usual grid limits also apply to explicit tables outside sheet views.
   let out = StringBuilder()
   out.write_string("| Cell | Value |\n|---|---|\n")
-  for index, cell in cells {
+  for index, entry in entries {
+    let cell = entry.cell
     out.write_string("| R")
     out.write_string((cell.row.to_int64() + 1L).to_string())
     out.write_string("C")

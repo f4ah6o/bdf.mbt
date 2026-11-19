@@ -1,4 +1,11 @@
 ///|
+// Keep entity-looking source text literal. An exclamation mark immediately
+// before an inserted link must remain a character rather than open an image.
+fn markdown_cell_literal_entities(text : String) -> String {
+  text.replace_all(old="&", new="&amp;").replace_all(old="!", new="&#33;")
+}
+
+///|
 /// Map linked cell text by position while preserving the table extractor's
 /// ordering and duplicate-cell behavior. Runs are assigned to their direct
 /// table cell by walking their node ancestry once.
@@ -6,6 +13,7 @@ fn markdown_table_links(
   content : @render.TextContent,
   table : Int32,
   options : MarkdownOptions,
+  complete_values~ : Map[(Int32, Int32), String] = Map([]),
 ) -> Map[(Int32, Int32), String] {
   if content.links.is_empty() {
     return Map([])
@@ -51,6 +59,7 @@ fn markdown_table_links(
     }
   }
   let parts : Map[(Int32, Int32), Array[String]] = Map([])
+  let drawn : Map[(Int32, Int32), Array[String?]] = Map([])
   let has_link : Map[(Int32, Int32), Bool] = Map([])
   for index, node in content.nodes {
     if node.kind != "cell" ||
@@ -68,11 +77,51 @@ fn markdown_table_links(
         break
       }
     }
+    let check_complete = complete_values.contains(pos)
+    let text = if check_complete || !linked {
+      @render.join_text(runs)
+    } else {
+      ""
+    }
     let value = if linked {
       has_link[pos] = true
-      markdown_inline(content, runs, options, preserve_newlines=true, emphasis=false)
+      let display_runs = if check_complete &&
+        runs.any(run => run.text.contains("&") || run.text.contains("!")) {
+        runs.map(run => {
+          ..run,
+          text: markdown_cell_literal_entities(run.text),
+        })
+      } else {
+        runs
+      }
+      markdown_inline(
+        content,
+        display_runs,
+        options,
+        preserve_newlines=true,
+        emphasis=false,
+      )
     } else {
-      markdown_escape(@render.join_text(runs))
+      markdown_escape(
+        if check_complete {
+          markdown_cell_literal_entities(text)
+        } else {
+          text
+        },
+      )
+    }
+    if check_complete && (text != "" || value != "") {
+      // Inline rendering trims the edges of linked fragments. Even when the
+      // raw drawing matches a complete value, do not reuse a shortened label.
+      let label = if linked && text.trim().length() != text.length() {
+        None
+      } else {
+        Some(text)
+      }
+      match drawn.get(pos) {
+        Some(labels) => labels.push(label)
+        None => drawn[pos] = [label]
+      }
     }
     if value == "" {
       continue
@@ -84,9 +133,17 @@ fn markdown_table_links(
   }
   let out : Map[(Int32, Int32), String] = Map([])
   for pos, values in parts {
-    if has_link.contains(pos) {
-      out[pos] = values.join(" ")
+    if !has_link.contains(pos) {
+      continue
     }
+    if complete_values.get(pos) is Some(complete) {
+      let labels = drawn.get(pos).unwrap_or([])
+      if labels.any(label => label is None) ||
+        labels.map(label => label.unwrap_or("")).join(" ") != complete {
+        continue
+      }
+    }
+    out[pos] = values.join(" ")
   }
   out
 }
