@@ -70,7 +70,7 @@ fn markdown_table_links(
     }
     let value = if linked {
       has_link[pos] = true
-      markdown_inline(content, runs, options, preserve_newlines=true)
+      markdown_inline(content, runs, options, preserve_newlines=true, emphasis=false)
     } else {
       markdown_escape(@render.join_text(runs))
     }

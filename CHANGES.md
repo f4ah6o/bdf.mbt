@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown export restores bold and italic from explicit font attributes
+  in prose and link labels. Heading weight continues to be represented by the
+  heading itself.
+
 - BDF-to-Markdown export restores explicitly marked blockquotes and their
   nesting, including fenced code marked inside a top-level quote.
 

@@ -148,10 +148,11 @@ fn node_contains(
 fn runs_for(
   content : @render.TextContent,
   target : Int32,
+  include_empty~ : Bool = false,
 ) -> Array[@render.TextRun] {
   let runs : Array[@render.TextRun] = []
   for run in content.runs {
-    if run.text == "" {
+    if !include_empty && run.text == "" {
       continue
     }
     if run.node >= 0 && node_contains(content.nodes, run.node, target) {
@@ -270,7 +271,7 @@ fn render_node(
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options, heading=true)
       if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
@@ -284,7 +285,7 @@ fn render_node(
       }
     }
     "paragraph" => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
@@ -302,7 +303,7 @@ fn render_node(
       }
       for child in node_children(content.nodes, index) {
         if content.nodes[child].kind == "item" {
-          let text = markdown_inline(content, runs_for(content, child), options)
+          let text = markdown_inline(content, runs_for(content, child, include_empty=true), options)
           if text != "" {
             blocks.push(marker + " " + text)
           }
@@ -317,13 +318,13 @@ fn render_node(
     }
     "figure" => ()
     "cell" | "item" | "caption" => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
     }
     _ => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       } else {
@@ -512,16 +513,47 @@ fn heading_level_for(size : Double, dominant : Double) -> Int32? {
 }
 
 ///|
+// Empty runs can change style within a line, but only visible runs determine
+// line order, geometry, and paragraph breaks.
+fn markdown_guess_runs(
+  source : Array[@render.TextRun],
+) -> (Array[@render.TextRun], Map[(Int32, Int32), Array[@render.TextRun]]) {
+  let visible : Array[@render.TextRun] = []
+  let empty_between : Map[(Int32, Int32), Array[@render.TextRun]] = Map([])
+  let pending : Array[@render.TextRun] = []
+  for run in source {
+    if run.text == "" {
+      if !visible.is_empty() {
+        pending.push(run)
+      }
+      continue
+    }
+    if !pending.is_empty() {
+      if !visible.is_empty() {
+        let previous = visible[visible.length() - 1]
+        if previous.node == run.node {
+          let on_baseline = pending.filter(empty =>
+            empty.node == run.node &&
+            ((empty.y - previous.y).abs() <= 0.5 || (empty.y - run.y).abs() <= 0.5),
+          )
+          if !on_baseline.is_empty() {
+            empty_between[(previous.ordinal, run.ordinal)] = on_baseline
+          }
+        }
+      }
+      pending.clear()
+    }
+    visible.push(run)
+  }
+  (visible, empty_between)
+}
+
+///|
 fn guess_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
 ) -> Array[String] {
-  let runs : Array[@render.TextRun] = []
-  for run in content.runs {
-    if run.text != "" {
-      runs.push(run)
-    }
-  }
+  let (runs, empty_between) = markdown_guess_runs(content.runs)
   if runs.length() == 0 {
     return []
   }
@@ -553,11 +585,17 @@ fn guess_blocks(
     }
     let line_runs : Array[@render.TextRun] = []
     for index in line_start..<line_end {
-      line_runs.push(runs[index])
+      let run = runs[index]
+      if index > line_start &&
+        empty_between.get((runs[index - 1].ordinal, run.ordinal)) is Some(empty) {
+        line_runs.append(empty)
+      }
+      line_runs.push(run)
     }
-    let text = markdown_inline(content, line_runs, options)
+    let level = heading_level_for(line_size, dominant)
+    let text = markdown_inline(content, line_runs, options, heading=level is Some(_))
     if text != "" {
-      match heading_level_for(line_size, dominant) {
+      match level {
         Some(level) => {
           if paragraph_open {
             blocks.push(markdown_escape_start(paragraph.to_string()))
