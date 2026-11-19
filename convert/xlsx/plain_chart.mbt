@@ -2215,7 +2215,25 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
     None => return self.xlsx_chart_object(part, width, height)
   }
   let options = xlsx_shared_chart_options(theme, "", font, hash, embedded~)
-  if !@drawingml.chart_fits(model,width,options) { return self.xlsx_chart_object(part,width,height) }
+  if !@drawingml.chart_fits(model, width, options) {
+    return self.xlsx_chart_object(part, width, height)
+  }
+  xlsx_render_shared_chart_object(
+    model, width, height, writer, table_id, view, options, embedded~,
+  )
+}
+
+///|
+fn xlsx_render_shared_chart_object(
+  model : @drawingml.ChartModel,
+  width : Double,
+  height : Double,
+  writer : @core.DocumentWriter,
+  table_id : String,
+  view : String,
+  options : @drawingml.ChartRenderOptions,
+  embedded~ : Bool,
+) -> @core.ObjectBuilder raise {
   let data_id = match model.table() {
     Some(table) => {
       let registered = writer.tables.any(entry => {
@@ -2256,7 +2274,7 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
     0.0,
     width,
     height,
-    xlsx_shared_chart_options(theme, data_id, font, hash, embedded~),
+    { ..options, table_id: data_id },
   )
   object
 }

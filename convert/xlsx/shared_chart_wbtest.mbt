@@ -80,11 +80,12 @@ test "shared XLSX chart renders BDF marks text fonts and keeps unsupported legac
 ///|
 test "shared XLSX embedded chart uses child BDF and registers table and font" {
   let book = shared_chart_fixture_book()
+  let options = xlsx_shared_chart_options(Map([]), "", None, None, embedded=true)
   let drawing = book
-    .xlsx_plain_drawing("xl/drawings/drawing1.xml", Map([]), Map([]), [])
+    .xlsx_plain_drawing("xl/drawings/drawing1.xml", Map([]), Map([]), [], options)
     .unwrap()
   assert_eq(drawing.pictures.length(), 1)
-  assert_eq(drawing.chart_parts.get(0), Some("xl/charts/chart1.xml"))
+  assert_true(drawing.chart_models.get(0) is Some(_))
   assert_eq(drawing.pictures[0].image, b"")
   assert_eq(drawing.pictures[0].description, "")
   assert_true(drawing.texts[0].is_empty())

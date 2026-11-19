@@ -1374,7 +1374,8 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   shape_adjustments : Array[Int64?],
   shape_extra_adjustments : Array[Map[String, Int64]],
   shape_texts : Array[Array[@sheet.GridShapeTextLine]],
-  chart_parts : Map[Int32, String],
+  chart_models : Map[Int32, @drawingml.ChartModel],
+  chart_options : @drawingml.ChartRenderOptions,
 ) -> (
   Array[@sheet.GridLink],
   Bool,
@@ -1711,12 +1712,12 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
             }
             match
               self.xlsx_plain_drawing(
-                target, theme_colors, theme_alphas, table_events,
+                target, theme_colors, theme_alphas, table_events, chart_options,
               ) {
               Some(extended) => {
                 let offset = pictures.length()
-                for index, part in extended.chart_parts {
-                  chart_parts[offset + index] = part
+                for index, model in extended.chart_models {
+                  chart_models[offset + index] = model
                 }
                 for picture in extended.pictures {
                   pictures.push(picture)
@@ -2476,7 +2477,10 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_adjustments : Array[Int64?] = []
   let shape_extra_adjustments : Array[Map[String, Int64]] = []
   let shape_texts : Array[Array[@sheet.GridShapeTextLine]] = []
-  let chart_parts : Map[Int32, String] = Map([])
+  let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
+  let chart_options = xlsx_shared_chart_options(
+    xlsx_shared_chart_theme(theme_colors), "", font, hash, embedded=true,
+  )
   let (
     links,
     has_conditional,
@@ -2502,25 +2506,24 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     shape_adjustments,
     shape_extra_adjustments,
     shape_texts,
-    chart_parts,
+    chart_models,
+    chart_options,
   )
   let shape_objects : Map[Int32, Bytes] = Map([])
   for index, picture in pictures {
-    let part = match chart_parts.get(index) {
-      Some(part) => part
+    let model = match chart_models.get(index) {
+      Some(model) => model
       None => continue
     }
     let view = "sheet" + (sheet_ref.index + 1).to_string()
-    let object = workbook.xlsx_shared_chart_object(
-      part,
+    let object = xlsx_render_shared_chart_object(
+      model,
       picture.image_width,
       picture.image_height,
       writer,
       xlsx_next_chart_table_id(writer),
       view,
-      xlsx_shared_chart_theme(theme_colors),
-      font,
-      hash,
+      chart_options,
       embedded=true,
     )
     shape_objects[index] = object.encode()
