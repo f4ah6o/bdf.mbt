@@ -57,11 +57,74 @@ fn pdf_optional_content(file : PdfFile) -> Map[Int64, Bool] {
 }
 
 ///|
+// Bounded membership policies only: unsupported input remains visible. In
+// particular, never recurse into members or ignore a /VE that takes precedence.
+fn pdf_oc_membership_visible(
+  file : PdfFile,
+  visibility : Map[Int64, Bool],
+  membership : PdfObject,
+) -> Bool {
+  if pdf_dict_get(membership, b"VE") is Some(_) {
+    return true
+  }
+  let catalog = file.page_deref(file.trailer_entry(b"Root"))
+  let properties = file.page_deref(pdf_dict_get(catalog, b"OCProperties"))
+  if !(properties is PdfDict(_)) {
+    return true
+  }
+  let registered : Map[Int64, Bool] = {}
+  for number in pdf_oc_refs(file, pdf_dict_get(properties, b"OCGs")) {
+    registered[number] = true
+  }
+  let members = match file.page_deref(pdf_dict_get(membership, b"OCGs")) {
+    PdfArray(values) => values
+    _ => match pdf_dict_get(membership, b"OCGs") {
+      Some(value) => [value]
+      None => return true
+    }
+  }
+  if members.is_empty() {
+    return true
+  }
+  let mut on = 0
+  let mut off = 0
+  for member in members {
+    let number = match member {
+      PdfRef(number, _) => number
+      _ => return true
+    }
+    if !registered.get(number).unwrap_or(false) {
+      return true
+    }
+    let group = file.page_deref(Some(member))
+    match pdf_dict_get(group, b"Type") {
+      Some(PdfName(b"OCG")) => ()
+      _ => return true
+    }
+    match visibility.get(number) {
+      Some(true) => on += 1
+      Some(false) => off += 1
+      None => return true
+    }
+  }
+  match file.page_deref(pdf_dict_get(membership, b"P")) {
+    PdfName(b"AllOn") => off == 0
+    PdfName(b"AnyOff") => off > 0
+    PdfName(b"AllOff") => on == 0
+    _ => on > 0
+  }
+}
+
+///|
 fn pdf_oc_visible(
   file : PdfFile,
   visibility : Map[Int64, Bool],
   object : PdfObject,
 ) -> Bool {
+  let resolved = file.page_deref(Some(object))
+  if pdf_dict_get(resolved, b"Type") is Some(PdfName(b"OCMD")) {
+    return pdf_oc_membership_visible(file, visibility, resolved)
+  }
   match object {
     PdfRef(number, _) => visibility.get(number).unwrap_or(true)
     PdfArray(values) => {
@@ -115,7 +178,7 @@ fn PdfGraphics::property_visible(
     Some(value) => value
     None =>
       match pdf_dict_get(property, b"Type") {
-        Some(PdfName(b"OCG")) => raw
+        Some(PdfName(b"OCG")) | Some(PdfName(b"OCMD")) => raw
         _ => return true
       }
   }
