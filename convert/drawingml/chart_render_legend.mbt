@@ -4,6 +4,7 @@
 struct CrLegend {
   text : String
   fill : UInt32?
+  gradient : ChartLinearGradient?
   line : CrLine?
   marker : Bool
 }
@@ -31,6 +32,7 @@ fn ChartRenderer::legend(
             (i + 1).to_string()
           },
           fill: self.series_fill(varied, se, i),
+          gradient: None,
           line: None,
           marker: false,
         })
@@ -44,6 +46,11 @@ fn ChartRenderer::legend(
             self.marker_fill(p, se)
           } else {
             self.series_fill(p, se, -1)
+          },
+          gradient: if p.kind == "bar" {
+            chart_child(se.sp_pr, "gradFill").bind(chart_linear_gradient)
+          } else {
+            None
           },
           line: if line_key {
             self.series_line(p, se, -1)
@@ -94,8 +101,12 @@ fn ChartRenderer::legend(
       self.label(st, e.text, x + key * 2 + 4, cy, "l", "m")
     } else {
       self.obj.save()
-      if e.fill is Some(c) {
+      if e.gradient is Some(gradient) {
+        self.set_linear_fill(gradient, key, key)
+      } else if e.fill is Some(c) {
         self.obj.fill_color(c)
+      }
+      if e.gradient is Some(_) || e.fill is Some(_) {
         self.obj.fill_rect(
           Float::from_double(x),
           Float::from_double(cy - key / 2),

@@ -59,6 +59,12 @@ An unusable image reference leaves the frame anchor in place. Frames without a
 preview report the upstream unsupported-frame warning and keep their extent.
 ChartEx series themselves have no fixed Go drawing implementation.
 
+The shared renderer paints bounded linear gradients on bar and column series
+and individual points, including corresponding series legend keys. It accepts
+2–16 ordered sRGB stops, with up to 4,096 chart data entries. Other gradient
+positions, radial fills, picture and pattern fills, and nonempty effect lists
+retain the prior routes.
+
 ## Resource and integration boundaries
 
 Parsing caps each and aggregate cache at 1,048,576 entries, series at 256,

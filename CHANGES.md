@@ -104,6 +104,9 @@
   pie charts. Supported worksheet charts use BDF child objects instead of SVG;
   unsupported features retain their previous format-specific paths.
 
+- Supported PPTX and XLSX bar charts retain linear gradient fills on bars
+  and legend keys when rendered as native BDF.
+
 - PPTX and XLSX now use the shared BDF chart renderer for supported area,
   3D area and doughnut charts. The area and ring geometry follows fixed Go
   behavior, and supported embedded XLSX charts use child BDF objects.

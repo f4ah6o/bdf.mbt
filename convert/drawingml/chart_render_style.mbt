@@ -372,6 +372,9 @@ fn ChartRenderer::box(
 ) -> Unit raise {
   let fill = self.fill(sp, None)
   let line = self.line_style(chart_child(sp, "ln"), None)
+  if fill is None && line is None {
+    return
+  }
   self.rect(fill, line, x, y, w, h)
 }
 
@@ -384,17 +387,18 @@ fn ChartRenderer::rect(
   y : Double,
   w : Double,
   h : Double,
+  gradient~ : ChartLinearGradient? = None,
 ) -> Unit raise {
-  if fill is None && line is None {
-    return
-  }
   cr_geometry([x, y, w, h])
   self.obj.save()
   self.obj.translate(Float::from_double(x), Float::from_double(y))
   let path = CrPath::new()
   path.rect(0, 0, w, h)
   let ref = path.add(self.obj)
-  if fill is Some(c) {
+  if gradient is Some(gradient) {
+    self.set_linear_fill(gradient, w, h)
+    self.obj.fill_path(ref, 0)
+  } else if fill is Some(c) {
     self.obj.fill_color(c)
     self.obj.fill_path(ref, 0)
   }
