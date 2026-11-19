@@ -87,8 +87,8 @@ JPX の残差（別 Issue）。
 
 ## 2026-11-18: XObject の optional-content gate
 
-- `draw_graphics.mbt` の `draw_xobject` に既存 `pdf_oc_visible` を使う gate を追加。Image / Form の `/OC` が非表示なら、decode・描画・画像登録・Form内のtext/mark生成前にreturnする。
+- `draw_graphics.mbt` の `draw_xobject` に既存 `pdf_oc_visible` を使う gate を追加。Image / Form の `/OC` が非表示なら、decode・描画・画像登録・Form内のtext/mark生成前にreturnする。 未対応の Subtype では従来の `unsupported PDF XObject` エラーを返す。
 - 根拠は公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `converter/pdf/interp.go`、`doXObject`。既存のOCG map/helper、ActualText、annotation、上位dispatchは変更しない。別変更で追加された限定的な OCMD membership 判定も同じ helper 経由で適用する。
-- 専用synthetic PDFで、修正前はhidden Image/Formの2テストが失敗（既存707とvisible controlの1テストは成功）。OFF/BaseState、ON/override、D/OCProperties/OC欠落、未知OC、nested Form、marked-content復帰、CTM、壊れたhidden streamのdecode回避を検証する。単純hidden出力はDo省略control、visible出力はOCなしcontrolとBDF全体・warningsを比較する。
+- 専用synthetic PDFで、修正前はhidden Image/Formの2テストが失敗（既存707とvisible controlの1テストは成功）。OFF/BaseState、ON/override、D/OCProperties/OC欠落、未知OC、nested Form、marked-content復帰、CTM、壊れたhidden streamのdecode回避を検証する。単純hidden出力はDo省略control、visible出力はOCなしcontrolとBDF全体・warningsを比較する。 直接・間接 OCMD の4 policy を Image / Form の両方で検証し、非表示の未対応 Subtype がエラーを返すことも確認する。
 - 境界制限: text object内のhidden Doは既存の事前flushによってtext commandの分割が変わる。textの内容・始点・終端・総advanceは保持するが、完全byte一致ではない。soft maskだけのコンテキストは既存の事前setupによる空group/maskが残り、省略controlとbyte不一致。group外のpaintは発生しない。後続drawがあるmask controlはbyte一致。不要な上位dispatch再設計は行わない。
 - 最終 JS / wasm-gc / native は各712/712成功。独立レビューは別途確定する。VE/direct/unregistered OCGの意味拡張、OCMD 判定自体の変更、full-repository/corpus/pixel parityは今回対象外。元issueはopenを維持する。

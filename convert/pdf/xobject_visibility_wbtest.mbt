@@ -9,11 +9,13 @@ fn xobject_visibility_pdf(
   nested~ : Bool = false,
   outer_oc~ : String = "",
   inner_omit~ : Bool = false,
+  membership? : String,
 ) -> Bytes {
   let properties = if config == "absent" {
     ""
   } else {
-    " /OCProperties << /OCGs [6 0 R] " + config + " >>"
+    let groups = if membership is Some(_) { "6 0 R 11 0 R" } else { "6 0 R" }
+    " /OCProperties << /OCGs [" + groups + "] " + config + " >>"
   }
   let draw = if omit {
     ""
@@ -29,19 +31,21 @@ fn xobject_visibility_pdf(
     "maskonly" => "q /GS gs " + draw + " Q"
     _ => "1 2 3 4 re f q 2 0 0 2 10 20 cm " + draw + draw + " Q 70 80 3 4 re f"
   }
-  let dict = if kind == "Image" {
-    "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8" +
-    (if broken { " /Filter /Bogus" } else { "" })
-  } else {
-    "/Type /XObject /Subtype /Form /BBox [0 0 50 50] /Matrix [1 0 0 1 3 4] /Resources << /Font << /F1 7 0 R >> >>" +
-    (if broken { " /Filter /Bogus" } else { "" })
+  let subtype_entries = match kind {
+    "Image" => " /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8"
+    "Form" =>
+      " /BBox [0 0 50 50] /Matrix [1 0 0 1 3 4] /Resources << /Font << /F1 7 0 R >> >>"
+    _ => ""
   }
-  let data = if kind == "Image" {
-    b"\xff\x00\x00"
-  } else {
-    b"0 0 10 10 re f BT /F1 12 Tf /Span << /ActualText (secret) >> BDC (hidden) Tj EMC ET"
+  let filter = if broken { " /Filter /Bogus" } else { "" }
+  let dict = "/Type /XObject /Subtype /" + kind + subtype_entries + filter
+  let data = match kind {
+    "Image" => b"\xff\x00\x00"
+    "Form" =>
+      b"0 0 10 10 re f BT /F1 12 Tf /Span << /ActualText (secret) >> BDC (hidden) Tj EMC ET"
+    _ => b"x"
   }
-  pdf_test_pdf([
+  let objects = [
     @utf8.encode("<< /Type /Catalog /Pages 2 0 R" + properties + " >>"),
     b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
     b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Target 5 0 R /Outer 8 0 R >> /Font << /F1 7 0 R >> /Properties << /Layer 6 0 R >> /ExtGState << /GS 9 0 R >> >> >>",
@@ -58,7 +62,14 @@ fn xobject_visibility_pdf(
     pdf_test_stream(
       "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources << >>", b"1 g 0 0 200 200 re f",
     ),
-  ])
+  ]
+  if membership is Some(policy) {
+    objects.push(b"<< /Type /OCG /Name (Other Layer) >>")
+    objects.push(
+      @utf8.encode("<< /Type /OCMD /OCGs [6 0 R 11 0 R] /P " + policy + " >>"),
+    )
+  }
+  pdf_test_pdf(objects)
 }
 
 ///|
@@ -242,4 +253,84 @@ fn xobject_text_bounds(
     }
   }
   (first_x, first_y, end_x, total_width)
+}
+
+///|
+test "OCMD policies determine Image and Form XObject visibility" {
+  let config = "/D << /OFF [6 0 R] /ON [11 0 R] >>"
+  for kind in ["Image", "Form"] {
+    let membership = "/AllOn"
+    let control = pdf_graphics_document_result(
+      xobject_visibility_pdf(kind, config, membership~, oc=""),
+    )
+    let omitted = pdf_graphics_document_result(
+      xobject_visibility_pdf(kind, config, membership~, omit=true),
+    )
+    assert_false(control == omitted)
+    for
+      (policy, visible) in [
+        ("/AnyOn", true),
+        ("/AllOn", false),
+        ("/AnyOff", true),
+        ("/AllOff", false),
+      ] {
+      let membership = policy
+      for
+        oc in [
+          " /OC 12 0 R",
+          " /OC << /Type /OCMD /OCGs [6 0 R 11 0 R] /P " + membership + " >>",
+        ] {
+        let actual = pdf_graphics_document_result(
+          xobject_visibility_pdf(kind, config, membership~, oc~),
+        )
+        assert_eq(actual, if visible { control } else { omitted })
+        if !visible {
+          assert_eq(
+            pdf_graphics_document_result(
+              xobject_visibility_pdf(
+                kind,
+                config,
+                membership~,
+                oc~,
+                broken=true,
+              ),
+            ),
+            omitted,
+          )
+        }
+      }
+    }
+    assert_eq(
+      pdf_graphics_document_result(
+        xobject_visibility_pdf(
+          kind,
+          config,
+          membership~,
+          oc=" /OC << /Type /OCMD /OCGs [6 0 R 11 0 R] /P /AllOn /VE [/And 6 0 R 11 0 R] >>",
+        ),
+      ),
+      control,
+    )
+  }
+}
+
+///|
+test "unsupported XObject subtype remains an error even when hidden" {
+  let config = "/D << /OFF [6 0 R] >>"
+  for kind in ["Bogus", "PS"] {
+    for oc in ["", " /OC 6 0 R"] {
+      let result = Ok(
+        pdf_graphics_document_result(xobject_visibility_pdf(kind, config, oc~)),
+      ) catch {
+        error => Err(error)
+      }
+      match result {
+        Err(InvalidStream(message)) =>
+          assert_eq(message, "unsupported PDF XObject")
+        Err(_) => fail("unexpected XObject error")
+        Ok((_, warnings)) =>
+          fail("unsupported XObject was silently skipped: \{warnings}")
+      }
+    }
+  }
 }
