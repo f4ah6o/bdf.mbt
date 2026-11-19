@@ -20,6 +20,8 @@ test "numeric placeholder markers preserve gap and text pieces" {
       assert_eq(pieces[i].text, expected[i].1)
     }
   }
+  // Optional fractional placeholders suppress even the last remaining zero.
+  assert_eq(xlsx_fill_fraction("0", "#"), [""])
   // Keep a sign with its digit when distributing integer placeholders.
   assert_eq(xlsx_fill_integer("-9", "00"), ["0", "-9"])
   // Upstream: mandatory zero, optional blank, then a digit-width gap.
