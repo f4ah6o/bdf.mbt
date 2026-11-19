@@ -654,6 +654,11 @@ priv struct MarkdownLayerListEdges {
 }
 
 ///|
+fn is_literal_bare_bullet(block : String) -> Bool {
+  block == "\\+" || block == "\\-"
+}
+
+///|
 fn append_markdown_block_group(
   blocks : Array[String],
   group : Array[String],
@@ -661,19 +666,37 @@ fn append_markdown_block_group(
   previous : (Int, MarkdownListEdge)?,
 ) -> (Int, MarkdownListEdge)? {
   guard !group.is_empty() else { return previous }
+  let mut first_index = 0
+  while first_index < group.length() && is_literal_bare_bullet(group[first_index]) {
+    first_index += 1
+  }
+  if first_index == group.length() {
+    blocks.append(group)
+    // The escaped paragraph remains visible. Keep the previous bullet edge
+    // so lists on both sides of a marker retain their drawn glyphs.
+    return match previous {
+      Some((_, { ordered: false, .. })) => previous
+      _ => None
+    }
+  }
   if edges.first is Some(first) &&
     previous is Some((index, last)) &&
     first.ordered == last.ordered {
-    // An output boundary without a visible block does not separate lists.
     if last.fallback is Some(text) {
       blocks[index] = text
     }
     if first.fallback is Some(text) {
-      group[0] = text
+      group[first_index] = text
     }
   }
   blocks.append(group)
-  edges.last.map(last => (blocks.length() - 1, last))
+  edges.last.map(last => {
+    let mut index = group.length() - 1
+    while is_literal_bare_bullet(group[index]) {
+      index -= 1
+    }
+    (blocks.length() - group.length() + index, last)
+  })
 }
 
 ///|
@@ -703,6 +726,7 @@ fn structured_blocks(
   let mut previous_list : MarkdownVisibleList? = None
   let mut first_list : MarkdownVisibleList? = None
   let mut has_visible = false
+  let mut leading_bare_bullet = false
   for index, node in content.nodes {
     if node.parent != -1 {
       continue
@@ -736,7 +760,22 @@ fn structured_blocks(
       (_, Some(list)) => [list]
       _ => render_node(text_index, index, options)
     }
-    if rendered.any(block => block != "") {
+    // Only ordinary, unquoted paragraphs can form a spurious empty item.
+    let bare_bullet = if override is None && is_root_prose_paragraph(node) &&
+      rendered.length() == 1 && escaped_list_marker(rendered[0]) is Some(literal) {
+      rendered[0] = literal
+      is_literal_bare_bullet(literal)
+    } else {
+      false
+    }
+    if bare_bullet {
+      if !has_visible {
+        leading_bare_bullet = true
+      }
+      if previous_list is Some({ ordered: true, .. }) {
+        previous_list = None
+      }
+    } else if rendered.any(block => block != "") {
       if root_list {
         let ordered = node.list == Some("ordered")
         let normalized = if previous_list is Some(previous) && previous.ordered == ordered {
@@ -763,7 +802,9 @@ fn structured_blocks(
         previous_list = None
       }
       if !has_visible {
-        first_list = previous_list
+        if !leading_bare_bullet || previous_list is Some({ ordered: false, .. }) {
+          first_list = previous_list
+        }
         has_visible = true
       }
     }
@@ -983,7 +1024,13 @@ fn content_blocks(
       return blocks
     }
   }
-  guess_blocks(content, options)
+  let blocks = guess_blocks(content, options)
+  for index, block in blocks {
+    if escaped_list_marker(block) is Some(literal) {
+      blocks[index] = literal
+    }
+  }
+  blocks
 }
 
 ///|

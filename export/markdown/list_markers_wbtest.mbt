@@ -389,12 +389,16 @@ test "protected drawn markers still distinguish mixed bullet glyphs" {
 
 ///|
 test "a page or layer boundary does not erase an adjacent list restart" {
-  for (separate_page, visible_separator, bullet, expected) in [
-    (false, false, false, "1. 8. Eight\n\n1. 3. Three\n"),
-    (true, false, false, "1. 8. Eight\n\n1. 3. Three\n"),
-    (false, true, false, "8. Eight\n\nBetween\n\n3. Three\n"),
-    (false, false, true, "- ○ Pending\n\n- ● Done\n"),
-    (true, false, true, "- ○ Pending\n\n- ● Done\n"),
+  for (separate_page, middle_text, bullet, expected) in [
+    (false, "", false, "1. 8. Eight\n\n1. 3. Three\n"),
+    (true, "", false, "1. 8. Eight\n\n1. 3. Three\n"),
+    (false, "Between", false, "8. Eight\n\nBetween\n\n3. Three\n"),
+    (false, "", true, "- ○ Pending\n\n- ● Done\n"),
+    (true, "", true, "- ○ Pending\n\n- ● Done\n"),
+    (false, "1.", false, "8. Eight\n\n1\\.\n\n3. Three\n"),
+    (true, "1.\t", false, "8. Eight\n\n1\\.\n\n3. Three\n"),
+    (false, "-", true, "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+    (true, "+", true, "- ○ Pending\n\n\\+\n\n- ● Done\n"),
   ] {
     let writer = @core.DocumentWriter::new()
     let hashes : Array[String] = []
@@ -413,7 +417,7 @@ test "a page or layer boundary does not erase an adjacent list restart" {
     }
     let separator = markdown_code_object()
     separator.mark(@core.MARK_PARAGRAPH, "")
-    separator.fill_text(if visible_separator { "Between" } else { "" }, 24, 75, 45)
+    separator.fill_text(middle_text, 24, 75, 45)
     separator.mark(@core.MARK_END, "")
     let middle = writer.add_part("obj", separator.encode())
     let page = fn(parts : Array[String]) {
@@ -443,15 +447,19 @@ test "a page or layer boundary does not erase an adjacent list restart" {
 
 ///|
 test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
-  for (bullet, middle_text, expected) in [
-    (false, "", "1. 8. Eight\n\n1. 3. Three\n"),
-    (true, "", "- ○ Pending\n\n- ● Done\n"),
-    (false, "Between", "8. Eight\n\nBetween\n\n3. Three\n"),
-    (false, "1.", "8. Eight\n\n1\\.\n\n3. Three\n"),
-    (false, "123456789)", "8. Eight\n\n123456789\\)\n\n3. Three\n"),
-    (false, "1234567890.", "8. Eight\n\n1234567890.\n\n3. Three\n"),
-    (true, "-", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
-    (true, "+", "- ○ Pending\n\n\\+\n\n- ● Done\n"),
+  for (bullet, middle_text, placement, expected) in [
+    (false, "", "middle", "1. 8. Eight\n\n1. 3. Three\n"),
+    (true, "", "middle", "- ○ Pending\n\n- ● Done\n"),
+    (false, "Between", "middle", "8. Eight\n\nBetween\n\n3. Three\n"),
+    (false, "1.", "middle", "8. Eight\n\n1\\.\n\n3. Three\n"),
+    (false, "123456789)", "middle", "8. Eight\n\n123456789\\)\n\n3. Three\n"),
+    (false, "1234567890.", "middle", "8. Eight\n\n1234567890.\n\n3. Three\n"),
+    (true, "-", "middle", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+    (true, "+", "middle", "- ○ Pending\n\n\\+\n\n- ● Done\n"),
+    (true, "-", "left", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+    (true, "-", "right", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+    (false, "1.", "left", "8. Eight\n\n1\\.\n\n3. Three\n"),
+    (false, "1.", "right", "8. Eight\n\n1\\.\n\n3. Three\n"),
   ] {
     let writer = @core.DocumentWriter::new()
     let tile_parts : Array[String] = []
@@ -465,17 +473,27 @@ test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
         body.fill_text("Grid header", 12, 23, 58)
         body.mark(@core.MARK_END, "")
       }
+      if i == 1 && placement == "right" {
+        body.mark(@core.MARK_PARAGRAPH, "")
+        body.fill_text(middle_text, 34, 40, 41)
+        body.mark(@core.MARK_END, "")
+      }
       body.mark(@core.MARK_LIST, if bullet { "bullet" } else { "ordered" })
       body.mark(@core.MARK_LIST_ITEM, "")
       body.fill_text(if bullet { glyph } else { number }, 12, 60, 15)
       body.mark(@core.MARK_LINE, "")
       body.fill_text(if bullet { status } else { label }, 45, 60, 62)
       body.mark(@core.MARK_END, "")
+      if i == 0 && placement == "left" {
+        body.mark(@core.MARK_PARAGRAPH, "")
+        body.fill_text(middle_text, 34, 100, 41)
+        body.mark(@core.MARK_END, "")
+      }
       tile_parts.push(writer.add_part("obj", body.encode()))
     }
     let middle = markdown_code_object()
     middle.mark(@core.MARK_PARAGRAPH, "")
-    middle.fill_text(middle_text, 34, 44, 41)
+    middle.fill_text(if placement == "middle" { middle_text } else { "" }, 34, 44, 41)
     middle.mark(@core.MARK_END, "")
     let mid_tile = writer.add_part("obj", middle.encode())
     writer.add_view(Json::object({
@@ -492,5 +510,33 @@ test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
     assert_eq(result.markdown, "| Grid header |\n|---|\n\n" + expected)
     assert_true(result.files.is_empty())
     assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "bare prose between lists in a single layer is a paragraph" {
+  for (kind, left_label, left_text, separator, right_label, right_text, expected) in [
+    ("ordered", "8.", "Eight", "1.", "3.", "Three", "8. Eight\n\n1\\.\n\n3. Three\n"),
+    ("bullet", "○", "Pending", "-", "●", "Done", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    for i, (label, text) in [(left_label, left_text), (right_label, right_text)] {
+      let y : Float = 40 + Float::from_int(i) * 60
+      if i == 1 {
+        body.mark(@core.MARK_PARAGRAPH, "")
+        body.fill_text(separator, 24, 70, 10)
+        body.mark(@core.MARK_END, "")
+      }
+      body.mark(@core.MARK_LIST, kind)
+      body.mark(@core.MARK_LIST_ITEM, "")
+      body.fill_text(label, 12, y, 10)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text(text, 42, y, 55)
+      body.mark(@core.MARK_END, "")
+    }
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [hash]), MarkdownOptions::new())
+    assert_eq(result.markdown, expected)
   }
 }
