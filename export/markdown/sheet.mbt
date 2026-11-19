@@ -200,7 +200,7 @@ fn markdown_sheet_blocks(
       has_table = has_table || outside.nodes.any(node =>
         node.kind == "cell" && node.row is Some(_) && node.col is Some(_) &&
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
-      for block in content_blocks(outside, options) {
+      for block in content_blocks(MarkdownTextIndex::new(outside), options) {
         other.push(block)
       }
     }

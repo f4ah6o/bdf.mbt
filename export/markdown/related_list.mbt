@@ -23,21 +23,21 @@ fn render_list_fragment(
 
 ///|
 fn render_related_list(
-  content : @render.TextContent,
+  text_index : MarkdownTextIndex,
   root : Int32,
-  children : Map[Int32, Array[Int32]],
   options : MarkdownOptions,
   render_figure : (Int32, Bool) -> Array[String],
 ) -> Array[String] {
+  let content = text_index.content
   let ordered = content.nodes[root].list == Some("ordered")
   let items : Array[String] = []
   let mut number = 0
-  for index in children.get(root).unwrap_or([]) {
+  for index in text_index.children(root) {
     if content.nodes[index].kind != "item" {
-      items.append(render_node(content, index, options, in_cell=true))
+      items.append(render_node(text_index, index, options, in_cell=true))
       continue
     }
-    let item = children.get(index).unwrap_or([])
+    let item = text_index.children(index)
     let lead = item
       .get(0)
       .filter(child => {
@@ -46,7 +46,7 @@ fn render_related_list(
         )
       })
     let runs = lead
-      .map(child => runs_for(content, child, include_empty=true))
+      .map(child => text_index.runs_for(child, include_empty=true))
       .unwrap_or([])
     // Retain the ordinary list-head rendering while the figure content
     // becomes an indented continuation of its own item.
@@ -71,7 +71,7 @@ fn render_related_list(
       let parts = if content.nodes[child].kind == "figure" {
         render_figure(child, true)
       } else {
-        render_node(content, child, options, in_cell=true)
+        render_node(text_index, child, options, in_cell=true)
       }
       for part in parts {
         render_list_fragment(out, part, indent)

@@ -149,7 +149,8 @@ fn ordered_figure_blocks(
   }
   // Preserve content_blocks' legacy guess-text fallback when structured output
   // is empty but text exists (for example, text inside a figure).
-  let structured = structured_blocks(content, options)
+  let text_index = MarkdownTextIndex::new(content)
+  let structured = structured_blocks(text_index, options)
   let can_order = !structured.is_empty() || content.runs.is_empty()
   for index, node_index in image_nodes {
     if node_index < 0 {
@@ -162,8 +163,8 @@ fn ordered_figure_blocks(
     if figure_order is Some(_) ||
       (
         can_order &&
-        node_children(content.nodes, node_index).is_empty() &&
-        runs_for(content, node_index).is_empty()
+        text_index.children(node_index).is_empty() &&
+        text_index.runs_for(node_index).is_empty()
       ) {
       let entries = grouped.get(node_index).unwrap_or([])
       let mut entry = markdown[index]
@@ -187,12 +188,12 @@ fn ordered_figure_blocks(
     }
   }
   if figure_order is Some(order) && related is Some(csv) {
-    related_figure_blocks(csv, content, order, grouped, options, can_order)
+    related_figure_blocks(csv, text_index, order, grouped, options, can_order)
   }
   let blocks = if moved.is_empty() && figure_order is None {
-    content_blocks(content, options)
+    content_blocks(text_index, options)
   } else {
-    structured_blocks(content, options, overrides=grouped)
+    structured_blocks(text_index, options, overrides=grouped)
   }
   for index, entry in markdown {
     if !moved.contains(index) && entry != "" {

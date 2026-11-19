@@ -154,12 +154,13 @@ fn markdown_running_nodes(
       if height <= 0.0 {
         continue
       }
+      let text_index = MarkdownTextIndex::new(content)
       for node_index, node in content.nodes {
         if node.parent != -1 ||
           (node.kind != "paragraph" && node.kind != "heading") {
           continue
         }
-        let runs = runs_for(content, node_index)
+        let runs = text_index.runs_for(node_index)
         if runs.is_empty() {
           continue
         }
