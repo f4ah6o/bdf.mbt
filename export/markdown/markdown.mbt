@@ -339,18 +339,81 @@ fn render_node(
 }
 
 ///|
+fn is_explicit_root_code(node : @render.TextNode) -> Bool {
+  node.kind == "paragraph" && node.parent == -1 && node.code && node.quote == 0
+}
+
+///|
+fn explicit_code_line(content : @render.TextContent, index : Int32) -> String? {
+  let line = StringBuilder()
+  let mut has_text = false
+  for run in content.runs {
+    if run.node == index && run.text != "" {
+      if has_text && run.separator != 0 {
+        line.write_char(' ')
+      }
+      line.write_string(run.text)
+      has_text = true
+    }
+  }
+  if has_text {
+    Some(line.to_string().trim_end(chars=" ").to_owned())
+  } else {
+    None
+  }
+}
+
+///|
+fn flush_code_block(lines : Array[String], blocks : Array[String]) -> Unit {
+  if lines.is_empty() {
+    return
+  }
+  let body = lines.join("\n")
+  let mut longest = 0
+  let mut backticks = 0
+  for char in body {
+    if char == '`' {
+      backticks += 1
+      longest = Int32::max(longest, backticks)
+    } else {
+      backticks = 0
+    }
+  }
+  let fence = "`".repeat(Int32::max(3, longest + 1))
+  blocks.push(fence + "\n" + body + "\n" + fence)
+  lines.clear()
+}
+
+///|
 fn structured_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
+  figures~ : Map[Int32, Array[String]] = Map([]),
 ) -> Array[String] {
   let blocks : Array[String] = []
+  let code_lines : Array[String] = []
   for index, node in content.nodes {
-    if node.parent == -1 {
-      for block in render_node(content, index, options) {
-        blocks.push(block)
+    if node.parent != -1 {
+      continue
+    }
+    if is_explicit_root_code(node) &&
+      explicit_code_line(content, index) is Some(line) {
+      code_lines.push(line)
+      continue
+    }
+    flush_code_block(code_lines, blocks)
+    for block in render_node(content, index, options) {
+      blocks.push(block)
+    }
+    if figures.get(index) is Some(entries) {
+      for entry in entries {
+        if entry != "" {
+          blocks.push(entry)
+        }
       }
     }
   }
+  flush_code_block(code_lines, blocks)
   blocks
 }
 
@@ -478,7 +541,12 @@ fn content_blocks(
   for node in content.nodes {
     match node.kind {
       "heading" | "list" | "table" | "figure" | "code" => has_structure = true
-      "paragraph" => paragraphs += 1
+      "paragraph" => {
+        paragraphs += 1
+        if is_explicit_root_code(node) {
+          has_structure = true
+        }
+      }
       _ => ()
     }
   }

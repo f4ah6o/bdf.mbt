@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown export restores fenced code blocks from explicit code marks on
+  top-level paragraphs, retaining indentation and literal backticks.
+
 - PPTX first-line height and baseline account for resolved text-bullet ascent
   and descent. Leading break-created empty lines retain the larger of bullet
   and paragraph-end metrics. Image-bullet layout and bullet-style selection

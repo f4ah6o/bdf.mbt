@@ -52,26 +52,10 @@ fn ordered_figure_blocks(
       }
     }
   }
-  let blocks : Array[String] = []
-  if moved.is_empty() {
-    for block in content_blocks(content, options) {
-      blocks.push(block)
-    }
+  let blocks = if moved.is_empty() {
+    content_blocks(content, options)
   } else {
-    for index, node in content.nodes {
-      if node.parent == -1 {
-        for block in render_node(content, index, options) {
-          blocks.push(block)
-        }
-        if grouped.get(index) is Some(entries) {
-          for entry in entries {
-            if entry != "" {
-              blocks.push(entry)
-            }
-          }
-        }
-      }
-    }
+    structured_blocks(content, options, figures=grouped)
   }
   for index, entry in markdown {
     if !moved.contains(index) && entry != "" {
