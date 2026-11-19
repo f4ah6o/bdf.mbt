@@ -16,7 +16,11 @@
 - PDF optional-content membership dictionaries support AnyOn, AllOn, AnyOff,
   and AllOff for registered indirect groups in named marked content and
   annotations. Unsupported members and non-null visibility expressions remain
-  visible; this does not add XObject visibility or full optional-content parity.
+  visible; full optional-content parity remains incomplete.
+
+- PDF Image and Form XObjects with hidden optional content are skipped
+  before image/form decoding and drawing, using the existing OCG and bounded
+  OCMD visibility rules. Text flushing and soft-mask setup before XObject dispatch are unchanged.
 
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
