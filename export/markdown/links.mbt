@@ -82,6 +82,7 @@ fn markdown_code_span(body : String) -> String {
 priv struct MarkdownInlineWriter {
   output : StringBuilder
   protect_links : Bool
+  destinations_already_escaped : Bool
   mut pending_bang : Bool
 }
 
@@ -160,7 +161,7 @@ fn markdown_flush_span(
     if url == "" {
       output.append(styled[:])
     } else {
-      let destination = if output.protect_links {
+      let destination = if output.protect_links && !output.destinations_already_escaped {
         markdown_link_destination(url, in_table=false)
       } else {
         url
@@ -260,7 +261,10 @@ fn markdown_inline(
   protect_links~ : Bool = false,
 ) -> String {
   let output : MarkdownInlineWriter = {
-    output: StringBuilder(), protect_links: protect_links, pending_bang: false,
+    output: StringBuilder(),
+    protect_links,
+    destinations_already_escaped: escape_table_destination,
+    pending_bang: false,
   }
   let segment = StringBuilder()
   let mut current = ("", false, false, false)

@@ -179,6 +179,7 @@ fn render_marked_list(
       if replace_marker { runs[1:].to_array() } else { runs },
       options,
       heading=content.nodes[lead].kind == "heading",
+      protect_links=true,
       escape_table_destination=true,
     )
     if head == "" {
@@ -204,6 +205,7 @@ fn render_marked_list(
           runs,
           options,
           heading=part.kind == "heading",
+          protect_links=true,
           escape_table_destination=true,
         )
         let fragment = if part.kind == "heading" && fragment != "" {

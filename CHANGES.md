@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown preserves list link destinations and literal exclamation
+  marks in ordinary list text and supported nested lists.
+
 - BDF-to-Markdown preserves link destinations, literal exclamation marks, and
   line breaks in positioned table cells and worksheet grids.
 
