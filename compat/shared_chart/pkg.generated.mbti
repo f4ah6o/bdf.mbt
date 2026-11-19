@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/compat/shared_chart"
+
+// Values
+pub fn convert_pptx(Bytes) -> Bytes
+
+pub fn convert_xlsx(Bytes) -> Bytes
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

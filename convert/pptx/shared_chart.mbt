@@ -1,0 +1,351 @@
+///|
+// Chart defaults follow DrawingML, without changing the legacy slide-text defaults.
+fn pptx_shared_chart_family(
+  package : @ooxml.OoxmlPackage,
+  major : Bool,
+) -> String {
+  let fallback = if major { "Calibri Light" } else { "Calibri" }
+  let part = match package.relationship_of_type("", "/theme") {
+    Some(rel) => rel.target
+    None => "ppt/theme/theme1.xml"
+  }
+  if !package.has(part) {
+    return fallback
+  }
+  let root = pptx_read_xml(package, part) catch { _ => return fallback }
+  let latin = pptx_child(
+    pptx_child(
+      pptx_child(pptx_child(Some(root), "themeElements"), "fontScheme"),
+      if major {
+        "majorFont"
+      } else {
+        "minorFont"
+      },
+    ),
+    "latin",
+  )
+  match latin {
+    Some(node) => {
+      let family = pptx_attribute(node.element, "typeface", "")
+      if family == "" {
+        fallback
+      } else {
+        family
+      }
+    }
+    None => fallback
+  }
+}
+
+///|
+fn pptx_shared_chart_node(
+  node : PptxXmlNode,
+  depth : Int32,
+) -> @drawingml.ChartNode raise {
+  if depth > 128 {
+    raise PptxInvalid("chart XML depth limit")
+  }
+  let attrs : Map[String, String] = Map([])
+  for a in node.element.attributes {
+    attrs[a.name.local_name] = a.value
+  }
+  {
+    name: node.element.name.local_name,
+    attrs,
+    text: node.text.to_string(),
+    children: node.children.map(child => {
+      pptx_shared_chart_node(child, depth + 1)
+    }),
+  }
+}
+
+///|
+fn pptx_shared_chart_measure(
+  ctx : PptxFontContext,
+  st : @drawingml.ChartTextStyle,
+  text : String,
+) -> Double {
+  let mut width = 0.0
+  for ch in text {
+    width += pptx_font_metrics(
+        ctx,
+        st.family,
+        "",
+        st.weight,
+        if st.italic {
+          1
+        } else {
+          0
+        },
+        st.size,
+        ch.to_int(),
+      ).advance +
+      st.spacing
+  }
+  width
+}
+
+///|
+fn pptx_shared_chart_label(
+  ctx : PptxFontContext,
+  object : @core.ObjectBuilder,
+  st : @drawingml.ChartTextStyle,
+  text : String,
+  x : Double,
+  y : Double,
+  ha : String,
+  va : String,
+) -> Unit raise {
+  if text == "" {
+    return
+  }
+  let width = pptx_shared_chart_measure(ctx, st, text)
+  let metrics = pptx_font_metrics(
+    ctx,
+    st.family,
+    "",
+    st.weight,
+    if st.italic {
+      1
+    } else {
+      0
+    },
+    st.size,
+    120,
+  )
+  let left = x -
+    (match ha {
+      "c" => width / 2
+      "r" => width
+      _ => 0
+    })
+  let baseline = y +
+    (match va {
+      "t" => metrics.asc
+      "m" => (metrics.asc - metrics.desc) / 2
+      "b" => -metrics.desc
+      _ => 0
+    })
+  object.save()
+  object.mark(@core.MARK_BOX, "")
+  let visible = text.trim_end(chars=" \t\u{3000}").to_owned()
+  if visible != "" {
+    let mut cursor = left
+    let run = StringBuilder()
+    let mut advance = 0.0
+    let mut current : PptxFontMetrics? = None
+    fn flush() -> Unit raise {
+      if current is Some(metrics) && !run.is_empty() {
+        let value = run.to_string()
+        let font = pptx_font_ref(
+          ctx,
+          object,
+          metrics.face,
+          metrics.choice,
+          metrics.record_family,
+          metrics.record_weight,
+          metrics.record_style,
+          value,
+        )
+        object.font(font, Float::from_double(st.size))
+        object.fill_color(st.color)
+        if st.spacing != 0 {
+          object.text_style(0, 0, 0, Float::from_double(st.spacing))
+        }
+        object.fill_text(
+          value,
+          Float::from_double(cursor),
+          Float::from_double(baseline),
+          Float::from_double(advance),
+        )
+        cursor += advance
+        advance = 0
+        run.reset()
+      }
+    }
+    for ch in visible {
+      let metrics = pptx_font_metrics(
+        ctx,
+        st.family,
+        "",
+        st.weight,
+        if st.italic {
+          1
+        } else {
+          0
+        },
+        st.size,
+        ch.to_int(),
+      )
+      if current is Some(previous) && previous.face != metrics.face {
+        flush()
+      }
+      current = Some(metrics)
+      run.write_char(ch)
+      advance += metrics.advance + st.spacing
+    }
+    flush()
+  }
+  object.restore()
+}
+
+///|
+fn pptx_emit_shared_chart(
+  ctx : PptxShapeContext,
+  shape : PptxXmlNode,
+  part : String,
+  object : @core.ObjectBuilder,
+  x : Double,
+  y : Double,
+  width : Double,
+  height : Double,
+  figure : Bool,
+) -> Bool raise {
+  let graphic_data = pptx_child(
+    pptx_child(Some(shape), "graphic"),
+    "graphicData",
+  )
+  guard graphic_data is Some(graphic_data) else { return false }
+  // The existing tolerant path continues to handle missing/foreign dispatch URIs.
+  if pptx_attribute(graphic_data.element, "uri", "") !=
+    "http://schemas.openxmlformats.org/drawingml/2006/chart" {
+    return false
+  }
+  let chart_node = pptx_child(Some(graphic_data), "chart")
+  guard chart_node is Some(chart_node) else { return false }
+  let rid = pptx_attribute_any(chart_node.element, "id", "")
+  let mut target = ""
+  for rel in ctx.pptx_package.relationships(part) {
+    if rel.id == rid {
+      target = rel.target
+    }
+  }
+  if target == "" {
+    return false
+  }
+  let data = ctx.pptx_package.read(target)
+  if data.length() > 8388608 {
+    raise PptxInvalid("chart part byte limit")
+  }
+  let root = pptx_shared_chart_node(
+    pptx_parse_xml(@utf8.decode_lossy(data[:], ignore_bom=true)),
+    0,
+  )
+  if pptx_chart_preserve_legacy(root) {
+    return false
+  }
+  guard @drawingml.parse_chart(root) is Some(model) else { return false }
+  fn resolved(st : @drawingml.ChartTextStyle) -> @drawingml.ChartTextStyle {
+    let family = match st.family {
+      "+mn-lt" => pptx_shared_chart_family(ctx.pptx_package, false)
+      "+mj-lt" => pptx_shared_chart_family(ctx.pptx_package, true)
+      "+mn-ea" =>
+        if ctx.theme_fonts.minor_ea == "" {
+          pptx_shared_chart_family(ctx.pptx_package, false)
+        } else {
+          ctx.theme_fonts.minor_ea
+        }
+      "+mj-ea" =>
+        if ctx.theme_fonts.major_ea == "" {
+          pptx_shared_chart_family(ctx.pptx_package, true)
+        } else {
+          ctx.theme_fonts.major_ea
+        }
+      _ => st.family
+    }
+    { ..st, family, }
+  }
+  let options : @drawingml.ChartRenderOptions = {
+    theme: ctx.theme,
+    default_family: pptx_shared_chart_family(ctx.pptx_package, false),
+    measure: fn(st, text) {
+      pptx_shared_chart_measure(ctx.font_ctx, resolved(st), text)
+    },
+    ascent: fn(st) {
+      let st = resolved(st)
+      pptx_font_metrics(
+        ctx.font_ctx,
+        st.family,
+        "",
+        st.weight,
+        if st.italic {
+          1
+        } else {
+          0
+        },
+        1,
+        120,
+      ).asc
+    },
+    descent: fn(st) {
+      let st = resolved(st)
+      pptx_font_metrics(
+        ctx.font_ctx,
+        st.family,
+        "",
+        st.weight,
+        if st.italic {
+          1
+        } else {
+          0
+        },
+        1,
+        120,
+      ).desc
+    },
+    label: fn(obj, st, text, x, y, ha, va) {
+      pptx_shared_chart_label(
+        ctx.font_ctx,
+        obj,
+        resolved(st),
+        text,
+        x,
+        y,
+        ha,
+        va,
+      )
+    },
+    figure,
+    draw_axis_titles: false,
+    axis_title_embedded: false,
+    table_id: "",
+  }
+  if !@drawingml.chart_fits(model, width, options) {
+    return false
+  }
+  let mut table_id = ""
+  if !figure {
+    if model.table() is Some(table) {
+      let mut index = 1
+      while ctx.warned.contains("shared-chart-table-" + index.to_string()) {
+        index += 1
+      }
+      table_id = "chart-" + index.to_string()
+      @drawingml.store_chart_table(
+        ctx.writer,
+        table,
+        table_id,
+        model.title(),
+        "slides",
+        ctx.link_page,
+      )
+      ctx.warned["shared-chart-table-" + index.to_string()] = true
+    }
+  }
+  let options = { ..options, table_id, }
+  @drawingml.render_chart(model, object, x, y, width, height, options)
+  for warning in model.warnings {
+    if !ctx.warned.contains(warning) {
+      ctx.warned[warning] = true
+      ctx.warnings.push(warning)
+    }
+  }
+  true
+}
+
+///|
+// The older PPTX renderer supports features absent from the fixed shared Go
+// chart renderer. Keep that implementation rather than silently dropping them.
+fn pptx_chart_preserve_legacy(root : @drawingml.ChartNode) -> Bool {
+  @drawingml.chart_needs_legacy(root)
+}

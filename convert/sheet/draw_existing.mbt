@@ -224,6 +224,8 @@ pub fn draw_sized_grid_no_fonts(
   shape_adjustments~ : Array[Int64?] = [],
   shape_extra_adjustments~ : Array[Map[String, Int64]] = [],
   shape_texts~ : Array[Array[GridShapeTextLine]] = [],
+  // Child objects keyed by picture index. Caller registers their dependencies.
+  shape_objects~ : Map[Int32, Bytes] = Map([]),
   picture_writer~ : @core.DocumentWriter? = None,
   picture_children~ : Array[(Int32, Int32, Bytes)]? = None,
   column_axis_default~ : Float? = None,
@@ -1109,6 +1111,11 @@ pub fn draw_sized_grid_no_fonts(
   if !shape_texts.is_empty() && shape_texts.length() != pictures.length() {
     raise InvalidArgument("sheet: invalid shape text list")
   }
+  for index, bytes in shape_objects {
+    if index < 0 || index >= pictures.length() || bytes.length() > 16777216 {
+      raise InvalidArgument("sheet: invalid shape object index or size")
+    }
+  }
   if !pictures.is_empty() {
     if pictures.length() > 128 {
       raise InvalidArgument("sheet: too many pictures")
@@ -1139,6 +1146,7 @@ pub fn draw_sized_grid_no_fonts(
         },
         picture_children,
         room,
+        shape_object=shape_objects.get(index),
         shape_adjustment=if shape_adjustments.is_empty() {
           None
         } else {

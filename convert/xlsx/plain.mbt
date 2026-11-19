@@ -1374,6 +1374,8 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   shape_adjustments : Array[Int64?],
   shape_extra_adjustments : Array[Map[String, Int64]],
   shape_texts : Array[Array[@sheet.GridShapeTextLine]],
+  chart_models : Map[Int32, @drawingml.ChartModel],
+  chart_options : @drawingml.ChartRenderOptions,
 ) -> (
   Array[@sheet.GridLink],
   Bool,
@@ -1710,9 +1712,13 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
             }
             match
               self.xlsx_plain_drawing(
-                target, theme_colors, theme_alphas, table_events,
+                target, theme_colors, theme_alphas, table_events, chart_options,
               ) {
               Some(extended) => {
+                let offset = pictures.length()
+                for index, model in extended.chart_models {
+                  chart_models[offset + index] = model
+                }
                 for picture in extended.pictures {
                   pictures.push(picture)
                 }
@@ -2258,7 +2264,18 @@ fn convert_plain_impl(
         sheet_ref.part,
       )
       let object = match chart_part {
-        Some(target) => workbook.xlsx_chart_object(target, width, height)
+        Some(target) =>
+          workbook.xlsx_shared_chart_object(
+            target,
+            width,
+            height,
+            writer,
+            xlsx_next_chart_table_id(writer),
+            id,
+            xlsx_shared_chart_theme(theme_colors),
+            font_face,
+            font_hash,
+          )
         None => {
           let empty = @core.ObjectBuilder::new()
           empty.set_bbox(0.0F, 0.0F, Float::from_double(width), Float::from_double(height))
@@ -2460,6 +2477,10 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_adjustments : Array[Int64?] = []
   let shape_extra_adjustments : Array[Map[String, Int64]] = []
   let shape_texts : Array[Array[@sheet.GridShapeTextLine]] = []
+  let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
+  let chart_options = xlsx_shared_chart_options(
+    xlsx_shared_chart_theme(theme_colors), "", font, hash, embedded=true,
+  )
   let (
     links,
     has_conditional,
@@ -2485,7 +2506,28 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     shape_adjustments,
     shape_extra_adjustments,
     shape_texts,
+    chart_models,
+    chart_options,
   )
+  let shape_objects : Map[Int32, Bytes] = Map([])
+  for index, picture in pictures {
+    let model = match chart_models.get(index) {
+      Some(model) => model
+      None => continue
+    }
+    let view = "sheet" + (sheet_ref.index + 1).to_string()
+    let object = xlsx_render_shared_chart_object(
+      model,
+      picture.image_width,
+      picture.image_height,
+      writer,
+      xlsx_next_chart_table_id(writer),
+      view,
+      chart_options,
+      embedded=true,
+    )
+    shape_objects[index] = object.encode()
+  }
   let mut styled_runs = false
   for _, columns in rich_cells {
     for _, run in columns {
@@ -3969,6 +4011,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       shape_adjustments~,
       shape_extra_adjustments~,
       shape_texts~,
+      shape_objects~,
       picture_writer=Some(writer),
       picture_children=Some(children),
       region_sink~,

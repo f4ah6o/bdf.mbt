@@ -53,6 +53,10 @@
 
 ### Added
 
+- PPTX and XLSX share a bounded BDF chart renderer for supported bar, line and
+  pie charts. Supported worksheet charts use BDF child objects instead of SVG;
+  unsupported features retain their previous format-specific paths.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))
@@ -67,6 +71,7 @@
   explicit callback I/O and a safe new-directory Node adapter with readback.
   Current-reader differences remain separate from reference expectations.
   `fixture.demo()` builds a licensed-font slide/flow/sheet demonstration document.
+
 - Shared barcode APIs add validated UPC-E and no-checksum MSI symbols, paths, objects and BARCODE marks. PDFMe reuses only exact legacy module matches; existing incompatible legacy outputs remain unchanged. ([issue](issues/open/20261109-image-barcode-rowenc.md))
 
 - Shared Code 93 supports opt-in full ASCII with distinct BARCODE marks;

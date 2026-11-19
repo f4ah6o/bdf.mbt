@@ -1,10 +1,10 @@
 # パリティ: 共有チャートレンダラ
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-09
-Branch: fix/20261109-parity-chart-renderer
+Updated: 2026-11-18
+Branch: feat/20261118-shared-chart-renderer
 
 ## 概要
 
@@ -16,7 +16,7 @@ PPTX と XLSX のチャート描画を共有レンダラに抽出し、上流と
 
 ## 問題
 
-チャートの描画が形式ごとに違い、ラベルが BDF に載らない。
+チャートの描画が形式ごとに違う。現在の PPTX はラベルを BDF に出力するが、配置・構造に上流との差がある。XLSX の chart sheet は BDF 出力済みで、worksheet 埋込 chart は SVG 経路が残る。
 
 ## 目標
 
@@ -32,8 +32,8 @@ SmartArt（PPTX の `dgm`）。
 
 ## 受け入れ条件
 
-- [ ] 共有チャートレンダラが存在する
-- [ ] PPTX のチャートラベルが BDF に載る
+- [x] 共有チャートレンダラが存在する（bar / line / pie の限定範囲）
+- [x] PPTX のチャートラベルが BDF に載る（既存出力を維持し対応 subset は共有化）
 - [ ] XLSX のチャートが SVG 画像ではなく BDF で描かれる
 - [ ] パリティの該当ケースが pass する
 
@@ -49,8 +49,43 @@ SmartArt（PPTX の `dgm`）。
 
 ## 変更履歴
 
-`CHANGES.md` impact: no
+`CHANGES.md` impact: yes
 
 ## 注記
 
 `docs/parity.md` の Next gates 5 番目に対応する。
+
+
+## 2026-11-18 実装範囲
+
+`convert/drawingml` に bar / line / pie の共通モデル・BDF renderer を追加し、
+PPTX と XLSX の adapter を接続する。
+対応する worksheet 埋込 chart は SVG picture ではなく child BDF object とする。
+その他 chart や旧実装の追加機能は legacy 経路に保ち、機能退行を避ける。
+詳細な範囲・入力上限・fallback 条件は
+[共通チャート契約](../../convert/drawingml/CHARTS.md) を参照。
+
+「該当ケース」の確認では、chart-only 合成入力と公開 features の chart object を
+全文書の parity から区別する。全体に残る非 chart 差を成功に読み替えず、
+元の条件を未検証のまま完了にしない。
+
+
+### 固定候補の検証と未完条件
+
+Runtime `5fc2794e99bd681c776998e4949ae6176d1b5b45`:
+全 3 target check/test/build の 9 commands 成功。
+JS 7,290 / wasm-gc 7,202 / native 7,200 tests が PASS、scoped 357 tests / target。
+独立 source review の spacing・事前 XML 上限・旧機能退行・長い title の指摘を修正し再レビュー承認。
+
+自作 bar / line / pie × PPTX / XLSX の 6 件は chart object・table が固定 Go と厳密一致。
+同 Canvas・同 audit font での全画素と glyph 配置も一致。
+一方 features.pptx の leader-line pie は旧機能を守る legacy 経路となり chart 構造 555 差、
+全文書の該当 slide は 443,937 pixels 差がある。
+features.xlsx は埋込 BDF 化と table.page を確認し、Go が省く既存軸タイトルを保持する意図差が残る。
+worksheet 全 viewport は 28,368 pixels 差、chart-sheet は 0 pixels 差。
+全体には非 chart 差も含むため成功に読み替えない。
+
+XLSX の未対応 chart は legacy SVG を残すため、全 chart の BDF 化は未達。
+元の parity 条件も未完であり、issue は open を維持する。
+公開再現 probe `4674b2e8` は全 archive 2,704 files の固定検証・排他的出力を保ち、
+独立再生成 6 / 6 PASS、比較命令削除の負例で DIFF を確認した。
