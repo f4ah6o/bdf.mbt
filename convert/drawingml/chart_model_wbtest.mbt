@@ -315,3 +315,50 @@ test "scatter legacy selection still validates every numeric point and series" {
     )
   }
 }
+
+///|
+test "only canonical zero explosion on a valid first-series 2D pie point is shared" {
+  fn root(
+    kind : String,
+    index : String,
+    explosions : Array[ChartNode],
+    number : String,
+    extras : Array[ChartNode],
+  ) -> ChartNode {
+    let point = cr_test_node(
+      "dPt",
+      "",
+      [cr_test_node("idx", index, []), ..explosions],
+    )
+    let series = cr_test_node("ser", "", [cm_cache(number), point])
+    let area = cr_test_node(
+      "plotArea",
+      "",
+      [cr_test_node(kind, "", [series]), ..extras],
+    )
+    cr_test_node("chartSpace", "", [cr_test_node("chart", "", [area])])
+  }
+  let zero = cr_test_node("explosion", "0", [])
+  let allowed = root("pieChart", "2", [zero], "3", [])
+  assert_false(chart_needs_legacy(allowed))
+  let model = parse_chart(allowed).unwrap()
+  assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
+  assert_false(chart_fits(model, 432, cr_test_options([]), height=10))
+  for kind in ["pie3DChart", "doughnutChart", "barChart", "ofPieChart"] {
+    assert_true(chart_needs_legacy(root(kind, "2", [zero], "3", [])))
+  }
+  for value in ["1", "-1", "Inf", "NaN", "abc", "", "00", "-0", "0.0"] {
+    let explosion = cr_test_node("explosion", value, [])
+    assert_true(chart_needs_legacy(root("pieChart", "2", [explosion], "3", [])))
+  }
+  for index in ["-1", "3", "1", "abc"] {
+    assert_true(chart_needs_legacy(root("pieChart", index, [zero], "3", [])))
+  }
+  assert_true(chart_needs_legacy(root("pieChart", "2", [zero, zero], "3", [])))
+  assert_true(
+    chart_needs_legacy(
+      root("pieChart", "2", [zero], "3", [cr_test_node("barChart", "", [])]),
+    ),
+  )
+  assert_true(chart_needs_legacy(root("pieChart", "2", [zero], "Inf", [])))
+}

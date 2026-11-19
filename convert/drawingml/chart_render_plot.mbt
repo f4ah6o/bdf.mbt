@@ -471,6 +471,17 @@ fn ChartRenderer::pie(
   let radius = w.min(h) / 2 * 0.95
   let cx = x + w / 2
   let cy = y + h / 2
+  if self.validate_only &&
+    (
+      cx - radius < 0 ||
+      cy - radius < 0 ||
+      cx + radius > self.w ||
+      cy + radius > self.h ||
+      Float::from_double(cx - radius) == Float::from_double(cx + radius) ||
+      Float::from_double(cy - radius) == Float::from_double(cy + radius)
+    ) {
+    raise DrawingmlInvalid("chart pie does not fit")
+  }
   let mut angle = (p.first_ang - 90) * @math.PI / 180
   let varied : ChartPlot = { ..p, vary: true, kind: "", series: [se], }
   for i, v in se.vals {
@@ -501,17 +512,27 @@ fn ChartRenderer::pie(
         dash: [],
       })
     }
-    let ref = path.add(self.obj)
-    self.obj.save()
-    if fill is Some(c) {
-      self.obj.fill_color(c)
-      self.obj.fill_path(ref, 0)
+    if self.validate_only {
+      guard fill is Some(color) && (color & 255U) != 0 else {
+        raise DrawingmlInvalid("chart pie fill is not visible")
+      }
+      path.validate()
+      if line is Some(l) {
+        self.set_line(l)
+      }
+    } else {
+      let ref = path.add(self.obj)
+      self.obj.save()
+      if fill is Some(c) {
+        self.obj.fill_color(c)
+        self.obj.fill_path(ref, 0)
+      }
+      if line is Some(l) {
+        self.set_line(l)
+        self.obj.stroke_path(ref)
+      }
+      self.obj.restore()
     }
-    if line is Some(l) {
-      self.set_line(l)
-      self.obj.stroke_path(ref)
-    }
-    self.obj.restore()
     let lr = if p.hole > 0 { radius * (1 + p.hole) / 2 } else { radius * 0.65 }
     let mid = angle + sweep / 2
     self.pie_label(
