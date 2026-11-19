@@ -636,7 +636,7 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
 }
 
 ///|
-test "shared chart admits only the supported bar series shadow DAG" {
+test "shared chart admits only the supported bar series shadow forms" {
   fn node(name : String, children : Array[ChartNode]) -> ChartNode {
     cr_test_node(name, "", children)
   }
@@ -682,14 +682,18 @@ test "shared chart admits only the supported bar series shadow DAG" {
   }
   let dag = node("effectDag", [shadow])
   let nested = node("effectDag", [container])
-  for effect in [dag, nested] {
+  let list = node("effectLst", [shadow])
+  for effect in [dag, nested, list] {
     assert_true(
       parse_chart(chart("barChart", [node("spPr", [effect])], [])) is Some(_),
     )
   }
   for
     invalid in [
-      node("effectLst", [shadow]),
+      node("effectLst", [shadow, node("glow", [])]),
+      node("effectLst", [container]),
+      node("effectLst", [node("innerShdw", [])]),
+      node("effectLst", [{ ..shadow, children: [node("schemeClr", [])], }]),
       node("effectDag", [node("glow", [])]),
       node("effectDag", [shadow, node("effect", [])]),
       { ..dag, attrs: Map([("ref", "shadow")]), },
@@ -723,33 +727,61 @@ test "shared chart admits only the supported bar series shadow DAG" {
   for plot in ["lineChart", "areaChart", "bar3DChart"] {
     assert_true(parse_chart(chart(plot, [node("spPr", [dag])], [])) is None)
   }
+  for plot in ["lineChart", "areaChart", "bar3DChart"] {
+    assert_true(parse_chart(chart(plot, [node("spPr", [list])], [])) is None)
+  }
+  assert_true(
+    parse_chart(chart("barChart", [node("dPt", [node("spPr", [list])])], []))
+    is None,
+  )
+  assert_true(
+    parse_chart(chart("barChart", [], [node("spPr", [list])])) is None,
+  )
+  assert_true(
+    parse_chart(chart("barChart", [node("spPr", [list, list])], [])) is None,
+  )
+  let list_model = parse_chart(chart("barChart", [node("spPr", [list])], [])).unwrap()
+  assert_true(chart_fits(list_model, 432, cr_test_options([]), height=288))
+  assert_false(chart_fits(list_model, 432, cr_test_options([]), height=10))
+  let list_without_fill = parse_chart(
+    chart("barChart", [node("spPr", [list, node("noFill", [])])], []),
+  ).unwrap()
+  assert_false(
+    chart_fits(list_without_fill, 432, cr_test_options([]), height=288),
+  )
   let visible = parse_chart(chart("barChart", [node("spPr", [dag])], [])).unwrap()
   assert_true(chart_fits(visible, 432, cr_test_options([]), height=288))
   assert_false(chart_fits(visible, 432, cr_test_options([]), height=10))
   let plot = visible.plots[0]
   let series = plot.series[0]
   for horizontal in [false, true] {
-    let plot = { ..plot, horizontal, series: [series, series] }
-    for (gap, overlap, fits) in [
-      (-250.0, 0.0, false),
-      (-200.001, 0.0, false),
-      (-200.0, 0.0, false),
-      (-199.99999999, 0.0, false),
-      (-199.9, 0.0, true),
-      (0.0, 200.0, false),
-      (0.0, 199.9, true),
-      (0.0, 0.0, true),
-      (0.0 / 0.0, 0.0, false),
-      (0.0, 1.0 / 0.0, false),
-    ] {
-      let model = { ..visible, plots: [{ ..plot, gap, overlap, }] }
+    let plot = { ..plot, horizontal, series: [series, series], }
+    for
+      (gap, overlap, fits) in [
+        (-250.0, 0.0, false),
+        (-200.001, 0.0, false),
+        (-200.0, 0.0, false),
+        (-199.99999999, 0.0, false),
+        (-199.9, 0.0, true),
+        (0.0, 200.0, false),
+        (0.0, 199.9, true),
+        (0.0, 0.0, true),
+        (0.0 / 0.0, 0.0, false),
+        (0.0, 1.0 / 0.0, false),
+      ] {
+      let model = { ..visible, plots: [{ ..plot, gap, overlap, }], }
       assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
     }
-    let many = { ..plot, series: Array::make(32, series), overlap: 110.0, gap: 0.0, }
-    let model = { ..visible, plots: [many] }
+    let many = {
+      ..plot,
+      series: Array::make(32, series),
+      overlap: 110.0,
+      gap: 0.0,
+    }
+    let model = { ..visible, plots: [many], }
     assert_false(chart_fits(model, 432, cr_test_options([]), height=288))
     let stacked = { ..many, grouping: "stacked", gap: 0.0, }
-    let model = { ..visible, plots: [stacked] }
+    let model = { ..visible, plots: [stacked], }
     assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
   }
   let no_fill = parse_chart(

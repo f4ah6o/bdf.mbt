@@ -79,8 +79,9 @@ fn ChartRenderer::bars(
   center : (Int32) -> Double,
   vpos : (Double) -> Double,
   axis : CrAxis,
-) -> Unit raise {
-  guard chart_bar_layout(p, band) is Some(layout) else { return }
+  paint~ : Bool = true,
+) -> Bool raise {
+  guard chart_bar_layout(p, band) is Some(layout) else { return false }
   let totals = Array::make(count, 0.0)
   if p.grouping == "percentStacked" {
     for se in p.series {
@@ -94,6 +95,7 @@ fn ChartRenderer::bars(
   let pos = Array::make(count, 0.0)
   let neg = Array::make(count, 0.0)
   let base = axis.lo.max(0.0.min(axis.hi))
+  let mut first_visible = false
   for si, se in p.series {
     let series_gradient = chart_child(se.sp_pr, "gradFill").bind(chart_gradient)
     for i, value in se.vals {
@@ -125,6 +127,23 @@ fn ChartRenderer::bars(
       } else {
         (cross, a.min(b), layout.width, (b - a).abs())
       }
+      if !paint {
+        // Compare the stored coordinates of the rectangle before replacing
+        // its visible worksheet SVG. Reject out-of-frame bars and plots whose
+        // first series collapses at the stored precision.
+        cr_geometry([x, y, w, h])
+        if x < 0 || y < 0 || x + w > self.w || y + h > self.h {
+          return false
+        }
+        if si == 0 && value != 0 {
+          if Float::from_double(x + w) == Float::from_double(x) ||
+            Float::from_double(y + h) == Float::from_double(y) {
+            return false
+          }
+          first_visible = true
+        }
+        continue
+      }
       let point_style = se.d_pts.get(i)
       let gradient = if chart_child(point_style, "solidFill") is Some(_) ||
         chart_child(point_style, "noFill") is Some(_) {
@@ -146,6 +165,7 @@ fn ChartRenderer::bars(
       self.data_label(p, se, i, v, x + w / 2, y, x + w, y + h / 2)
     }
   }
+  first_visible
 }
 
 ///|

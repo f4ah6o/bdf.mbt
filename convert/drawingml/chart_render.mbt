@@ -328,6 +328,20 @@ pub fn chart_fits(
   options : ChartRenderOptions,
   height~ : Double = 1000000000.0,
 ) -> Bool raise {
+  if model.has_bar_series_shadow(list_only=true) {
+    // These inputs previously used the format-specific renderer.
+    return chart_layout_fits(model, width, options, height) catch { _ => false }
+  }
+  chart_layout_fits(model, width, options, height)
+}
+
+///|
+fn chart_layout_fits(
+  model : ChartModel,
+  width : Double,
+  options : ChartRenderOptions,
+  height : Double,
+) -> Bool raise {
   if width.is_nan() ||
     width.is_inf() ||
     width <= 0 ||
@@ -339,7 +353,7 @@ pub fn chart_fits(
   let title_deleted = cr_flag(Some(model.chart), "autoTitleDeleted")
   let title = model.chart.child("title")
   let rich = chart_path(title, ["tx", "rich"])
-  let check_shadow_plot = model.has_bar_shadow_dag()
+  let check_shadow_plot = model.has_bar_series_shadow()
   let check_plot = check_shadow_plot || model.has_area_series_gradient()
   if (title_deleted || rich is None) && !check_plot {
     return true
@@ -392,8 +406,9 @@ pub fn chart_fits(
 
 ///|
 // The worksheet SVG paints ordinary bars even when their shared fill is
-// suppressed. Keep that route for DAG charts with unverified visible fills.
+// suppressed. Keep that route for shadow charts with unverified visible fills.
 fn chart_shadow_bar_fills_visible(model : ChartModel) -> Bool {
+  let list = model.has_bar_series_shadow(list_only=true)
   fn visible(style : ChartNode?) -> Bool {
     if chart_child(style, "noFill") is Some(_) ||
       chart_child(style, "grpFill") is Some(_) {
@@ -406,8 +421,12 @@ fn chart_shadow_bar_fills_visible(model : ChartModel) -> Bool {
         chart_gradient_hex_rgb(color.attr("val")) is Some(_)
     }
     if chart_child(style, "gradFill") is Some(fill) {
-      return chart_gradient(fill) is Some(gradient) &&
+      guard chart_gradient(fill) is Some(gradient) else { return false }
+      return if list {
+        gradient.stops.all(stop => (stop.color & 255) != 0)
+      } else {
         gradient.stops.any(stop => (stop.color & 255) != 0)
+      }
     }
     true
   }

@@ -488,8 +488,12 @@ fn ChartRenderer::axes(
       !self.lines(first, center, vpos, va, paint=false) {
       return false
     }
-    if self.model.has_bar_shadow_dag() &&
+    if self.model.has_bar_series_shadow() &&
       plots.any(p => p.kind == "bar" && !chart_bar_layout_fits(p, ncat, band, center)) {
+      return false
+    }
+    if self.model.has_bar_series_shadow(list_only=true) &&
+      !self.bars(first, ncat, band, center, vpos, va, paint=false) {
       return false
     }
     return title_bounds is None || axis_labels()
@@ -533,7 +537,7 @@ fn ChartRenderer::axes(
   }
   for p in plots {
     match p.kind {
-      "bar" => self.bars(p, ncat, band, center, vpos, va)
+      "bar" => ignore(self.bars(p, ncat, band, center, vpos, va))
       "line" | "area" => ignore(self.lines(p, center, vpos, va))
       "scatter" => self.scatter_plot(p, xpos, vpos)
       _ => ()

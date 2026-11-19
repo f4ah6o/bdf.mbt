@@ -34,6 +34,7 @@ fn chart_gradient_path(parent : String, child : String) -> String {
     ("bar3DSeries" | "barPoint", "spPr") => "barStyle"
     ("barSeriesStyle" | "barStyle", "gradFill") => "gradient"
     ("barSeriesStyle", "effectDag") => "barSeriesEffect"
+    ("barSeriesStyle", "effectLst") => "barSeriesShadowList"
     _ => ""
   }
 }
