@@ -415,6 +415,7 @@ fn render_node(
   index : Int32,
   options : MarkdownOptions,
   in_cell~ : Bool = false,
+  table_rendered~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let blocks : Array[String] = []
@@ -516,6 +517,9 @@ fn render_node(
       let table = table_markdown(text_index, index, options)
       if table != "" {
         blocks.push(table)
+        if table_rendered is Some(written) {
+          written.val = true
+        }
       }
     }
     "figure" => ()
@@ -531,7 +535,7 @@ fn render_node(
         blocks.push(markdown_escape_start(text))
       } else {
         for child in text_index.children(index) {
-          for block in render_node(text_index, child, options, in_cell~) {
+          for block in render_node(text_index, child, options, in_cell~, table_rendered~) {
             blocks.push(block)
           }
         }
@@ -692,6 +696,7 @@ fn structured_blocks(
   options : MarkdownOptions,
   overrides~ : Map[Int32, Array[String]] = Map([]),
   list_edges~ : MarkdownLayerListEdges? = None,
+  table_rendered~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let entries : Array[(Int32, String)] = []
@@ -731,7 +736,7 @@ fn structured_blocks(
     let mut rendered = match (override, marked) {
       (Some(blocks), _) => blocks
       (_, Some(list)) => [list]
-      _ => render_node(text_index, index, options)
+      _ => render_node(text_index, index, options, table_rendered~)
     }
     if override is None && is_root_prose_paragraph(node) &&
       rendered.length() == 1 && escaped_list_marker(rendered[0]) is Some(literal) {
@@ -963,6 +968,7 @@ fn content_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
   list_edges~ : MarkdownLayerListEdges? = None,
+  table_rendered~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -980,7 +986,7 @@ fn content_blocks(
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(text_index, options, list_edges~)
+    let blocks = structured_blocks(text_index, options, list_edges~, table_rendered~)
     if blocks.length() > 0 {
       return blocks
     }

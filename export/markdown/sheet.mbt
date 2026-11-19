@@ -125,7 +125,8 @@ fn markdown_sheet_blocks(
   let other : Array[String] = []
   let track_list_edges = tiles.length() > 1
   let mut previous_tile_list : (Int, MarkdownListEdge)? = None
-  let mut has_table = false
+  let mut has_positioned_table = false
+  let table_rendered = Ref::new(false)
   let budget = @render.TextExtractionBudget::new()
   for tile in tiles {
     let resources = match resolve(tile.object) {
@@ -199,7 +200,7 @@ fn markdown_sheet_blocks(
       let outside = populated_table_cells(
         { ..clipped, runs: unscoped, }, image_containers,
       )
-      has_table = has_table || outside.nodes.any(node =>
+      has_positioned_table = has_positioned_table || outside.nodes.any(node =>
         node.kind == "cell" && node.row is Some(_) && node.col is Some(_) &&
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
@@ -207,6 +208,7 @@ fn markdown_sheet_blocks(
         MarkdownTextIndex::new(outside),
         options,
         list_edges=if track_list_edges { Some(list_edges) } else { None },
+        table_rendered=Some(table_rendered),
       )
       previous_tile_list = append_markdown_block_group(
         other, tile_blocks, list_edges, previous_tile_list,
@@ -216,7 +218,10 @@ fn markdown_sheet_blocks(
   match markdown_sheet_grid(cells) {
     None if !cells.is_empty() =>
       raise MarkdownError("sheet table exceeds output limits")
-    None if has_table && !other.is_empty() => Some(other)
+    // A rendered explicit table owns its cells even without sheet grid
+    // coordinates. A caption or empty table alone keeps the index fallback.
+    None if (has_positioned_table || table_rendered.val) && !other.is_empty() =>
+      Some(other)
     None => None
     Some(table) => Some([table, ..other])
   }

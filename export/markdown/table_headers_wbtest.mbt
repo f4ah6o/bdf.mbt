@@ -901,3 +901,50 @@ test "a CRLF split across caption runs is one literal space" {
     assert_eq(result.markdown, expected + "\n\n| Cell value |\n|---|\n")
   }
 }
+
+///|
+test "gridless sheet keeps rendered unpositioned table values and links" {
+  for reference in [false, true] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.fill_text("Table caption", 15, 22, 65)
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Read | more", 20, 45, 60)
+    body.link(20, 35, 60, 20, "https://example.com/table")
+    body.mark(@core.MARK_CELL, "")
+    body.cell_value("Complete | value")
+    body.fill_text("Clipped", 125, 60, 35)
+    body.mark(@core.MARK_CELL, "")
+    body.cell_value("")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 85, 30)
+    let object = writer.add_part("obj", body.encode())
+    let view : Map[String, Json] = {
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+    }
+    if reference {
+      let entry = Array::make(8, b'\x00')
+      for i in 0..<16 {
+        entry.push(@string.parse_int(object[i * 2:i * 2 + 2].to_owned(), radix=16).to_byte())
+      }
+      view["tilesRef"] = Json::string(writer.add_part("tile", Bytes::from_array(entry)))
+    } else {
+      view["tiles"] = Json::object({ "0,0": Json::string(object) })
+    }
+    writer.add_view(Json::object(view))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(
+      result.markdown,
+      "Table caption\n\n| |\n|---|\n" +
+      "| [Read \\| more](https://example.com/table) |\n" +
+      "| Complete \\| value |\n|  |\n\nAfter\n",
+    )
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+    assert_eq(result.tables, 0)
+  }
+}
