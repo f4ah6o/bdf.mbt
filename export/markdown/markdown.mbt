@@ -202,13 +202,149 @@ fn populated_table_cells(
 }
 
 ///|
-fn table_markdown(
+fn unpositioned_cell_fragment(
   content : @render.TextContent,
+  runs : Array[@render.TextRun],
+  options : MarkdownOptions,
+  complete~ : String? = None,
+) -> String {
+  let drawn = @render.join_text(runs)
+  let linked = markdown_cell_link_fragment(
+    content,
+    runs,
+    options,
+    preserve_value=true,
+    escape_table_destination=true,
+  )
+  match complete {
+    Some(value) => {
+      let label = markdown_drawn_cell_label(drawn, linked=linked is Some(_))
+      let safe_link = if label == Some(value) { linked } else { None }
+      markdown_format_cell_value(value, safe_link, preserve_value=true)
+    }
+    None => markdown_format_cell_value(drawn, linked, preserve_value=true)
+  }
+}
+
+///|
+fn unpositioned_cell_value(
+  text_index : MarkdownTextIndex,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String? {
+  let content = text_index.content
+  let runs = text_index.runs_for(index, include_empty=true)
+  let visible = runs.filter(run => run.text != "")
+  if content.nodes[index].data is Some(value) {
+    return Some(
+      unpositioned_cell_fragment(
+        content,
+        visible,
+        options,
+        complete=Some(value),
+      ),
+    )
+  }
+
+  // Replace each outermost complete child as a unit. A child can have no
+  // drawing runs, including an explicit empty value.
+  let replacements : Array[(Int32, Int32, String)] = []
+  if text_index.ranges() is Some(ranges) {
+    let end = ranges.subtree_ends[index]
+    for child = index + 1; child < end; {
+      let node = content.nodes[child]
+      if node.kind == "cell" && node.data is Some(value) {
+        let next = ranges.subtree_ends[child]
+        let text = unpositioned_cell_fragment(
+          content,
+          text_index.runs_for(child),
+          options,
+          complete=Some(value),
+        )
+        replacements.push((child, next, text))
+        continue next
+      }
+      continue child + 1
+    }
+  }
+  if replacements.is_empty() {
+    return if runs.is_empty() {
+      None
+    } else {
+      Some(unpositioned_cell_fragment(content, visible, options))
+    }
+  }
+
+  let parts : Array[String] = []
+  let pending : Array[@render.TextRun] = []
+  let mut next = 0
+  let mut skip_until = -1
+  // Extractor leaf indices advance in drawing order. The intervals also place
+  // values without drawing before any later siblings.
+  for run in visible {
+    while replacements.get(next) is Some((start, end, value)) &&
+          start <= run.node {
+      if !pending.is_empty() {
+        parts.push(unpositioned_cell_fragment(content, pending, options))
+        pending.clear()
+      }
+      parts.push(value)
+      skip_until = end
+      next += 1
+    }
+    if run.node >= skip_until {
+      pending.push(run)
+    }
+  }
+  if !pending.is_empty() {
+    parts.push(unpositioned_cell_fragment(content, pending, options))
+  }
+  for i in next..<replacements.length() {
+    let (_, _, value) = replacements[i]
+    parts.push(value)
+  }
+  Some(parts.join("<br>"))
+}
+
+///|
+fn unpositioned_table_markdown(
+  text_index : MarkdownTextIndex,
   index : Int32,
   options : MarkdownOptions,
 ) -> String {
+  let content = text_index.content
+  let out = StringBuilder()
+  let mut has_rows = false
+  for child in text_index.children(index) {
+    let node = content.nodes[child]
+    if node.kind != "cell" {
+      continue
+    }
+    guard unpositioned_cell_value(text_index, child, options) is Some(value) else {
+      continue
+    }
+    if !has_rows {
+      write_table_header_separator(out, 1, empty_header=true)
+      has_rows = true
+    }
+    out.write_string("| ")
+    out.write_string(value)
+    out.write_string(" |\n")
+  }
+  out.to_string().trim_end(chars="\n").to_owned()
+}
+
+///|
+fn table_markdown(
+  text_index : MarkdownTextIndex,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String {
+  let content = text_index.content
   let entries = @render.table_cell_values(content, table=index)
-  guard !entries.is_empty() else { return "" }
+  guard !entries.is_empty() else {
+    return unpositioned_table_markdown(text_index, index, options)
+  }
   let complete_values : Map[(Int32, Int32), String] = Map([])
   if !content.links.is_empty() {
     for entry in entries {
@@ -221,22 +357,11 @@ fn table_markdown(
   let linked = markdown_table_links(content, index, options, complete_values~)
   let grid : Array[MarkdownSheetCell] = entries.map(entry => {
     let cell = entry.cell
-    let inline = match linked.get((cell.row, cell.col)) {
-      Some(value) => value
-      None =>
-        markdown_escape(
-          if entry.complete {
-            markdown_cell_literal_entities(cell.text)
-          } else {
-            cell.text
-          },
-        )
-    }
-    let text = if entry.complete {
-      markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
-    } else {
-      inline.replace(old="\n", new="<br>")
-    }
+    let text = markdown_format_cell_value(
+      cell.text,
+      linked.get((cell.row, cell.col)),
+      preserve_value=entry.complete,
+    )
     { row: cell.row, col: cell.col, cols: cell.cols, scope: cell.scope, text, }
   })
   if markdown_sheet_grid(grid) is Some(markdown) {
@@ -320,7 +445,7 @@ fn render_node(
       }
     }
     "table" => {
-      let table = table_markdown(content, index, options)
+      let table = table_markdown(text_index, index, options)
       if table != "" {
         blocks.push(table)
       }
