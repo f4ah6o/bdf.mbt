@@ -570,6 +570,42 @@ test "Han chart title keeps closing punctuation and wraps without adding a space
 }
 
 ///|
+test "shared chart accepts bounded bar gradients and keeps other gradient routes" {
+  fn node(name : String, children : Array[ChartNode]) -> ChartNode {
+    cr_test_node(name, "", children)
+  }
+  fn stop(position : String, color : String) -> ChartNode {
+    {
+      ..node("gs", [cr_test_node("srgbClr", color, [])]),
+      attrs: Map([("pos", position)]),
+    }
+  }
+  let stops = node("gsLst", [stop("0", "FF0000"), stop("100%", "0000FF")])
+  let angle = { ..node("lin", []), attrs: Map([("ang", "2700000")]), }
+  let gradient = node("gradFill", [stops, angle])
+  fn chart(plot : String, fill : ChartNode, point_count : String) -> ChartNode {
+    let cache = node("numLit", [cr_test_node("ptCount", point_count, [])])
+    let series = node("ser", [node("spPr", [fill]), node("val", [cache])])
+    node("chartSpace", [
+      node("chart", [node("plotArea", [node(plot, [series])])]),
+    ])
+  }
+  assert_true(parse_chart(chart("barChart", gradient, "1")) is Some(_))
+  assert_true(parse_chart(chart("bar3DChart", gradient, "1")) is Some(_))
+  assert_true(parse_chart(chart("areaChart", gradient, "1")) is None)
+  assert_true(parse_chart(chart("barChart", gradient, "4097")) is None)
+  let radial = node("gradFill", [stops, node("path", [])])
+  assert_true(parse_chart(chart("barChart", radial, "1")) is None)
+  let invalid_stops = node("gsLst", [stop("0", "FF0000"), stop("0", "0000FF")])
+  assert_true(
+    parse_chart(
+      chart("barChart", node("gradFill", [invalid_stops, angle]), "1"),
+    )
+    is None,
+  )
+}
+
+///|
 test "rotated chart titles must fit the chart and remain clear of its plot and legend" {
   let base = cr_test_model("bar", false, "clustered")
   fn model(angle : String, plot_x : String, legend : Bool) -> ChartModel {

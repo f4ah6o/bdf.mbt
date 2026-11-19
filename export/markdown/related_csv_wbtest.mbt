@@ -521,3 +521,130 @@ test "files DATA trims figure image alt with the same Go whitespace rules" {
   assert_eq(result.images, 1)
   assert_eq(result.tables, 1)
 }
+
+///|
+test "related list figure keeps its data and image inside the owning item" {
+  let writer = @core.DocumentWriter::new()
+  let data : @parquet.Table = {
+    columns: [{ name: "Value", kind: StringColumn, }],
+    rows: [[StringValue("one")]],
+  }
+  let part = writer.add_part("table", @parquet.encode(data))
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=1))
+  let image_hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+  let body = markdown_code_object()
+  body.mark(@core.MARK_LIST, "bullet")
+  body.mark(@core.MARK_LIST_ITEM, "")
+  body.fill_text("First item", 10, 12, 26)
+  body.mark(@core.MARK_FIGURE, "Associated")
+  body.mark(@core.MARK_DATA, "data")
+  let image = body.add_image(image_hash)
+  body.image(image, 20, 20, 25, 25)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_LIST_ITEM, "")
+  body.fill_text("Second item", 15, 40, 30)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("After", 10, 65, 29)
+  let object = writer.add_part("obj", body.encode())
+  let input = figure_alt_document(writer, [object])
+  for mode in ["inline", "files"] {
+    let result = write_bytes(input, { ..MarkdownOptions::new(), tables: mode, })
+    let figure = "![Associated](images/" + image_hash[:16].to_owned() + ".png)"
+    let related = if mode == "inline" {
+      "| Value |<br>|---|<br>| one |"
+    } else {
+      "[Data \\[set\\]: 1 rows × 1 columns](data.csv)"
+    }
+    assert_eq(
+      result.markdown,
+      "- First item\n\n  " +
+      figure +
+      "\n\n  " +
+      related +
+      "\n- Second item\n\nAfter\n",
+    )
+    assert_eq(result.tables, 1)
+    assert_eq(result.images, 1)
+    assert_eq(result.files.length(), if mode == "inline" { 1 } else { 2 })
+  }
+}
+
+///|
+test "related inline data preserves a standalone carriage return" {
+  let writer = @core.DocumentWriter::new()
+  let table : @parquet.Table = {
+    columns: [{ name: "Value", kind: StringColumn, }],
+    rows: [[StringValue("one\rtwo\r\nthree\nfour")]],
+  }
+  let part = writer.add_part("table", @parquet.encode(table))
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=1))
+  let body = markdown_code_object()
+  csv_data_figure(body, "data", "Related")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "*Related*\n\n| Value |\n|---|\n| one\rtwo<br>three<br>four |\n",
+  )
+}
+
+///|
+test "headings in and after a related list figure are bold continuations" {
+  for inside in [true, false] {
+    let writer = @core.DocumentWriter::new()
+    let table : @parquet.Table = {
+      columns: [{ name: "Value", kind: StringColumn, }],
+      rows: [[StringValue("one")]],
+    }
+    let part = writer.add_part("table", @parquet.encode(table))
+    writer.add_table(csv_table_entry("data", part, "test", 1, rows=1))
+    let body = markdown_code_object()
+    body.mark(@core.MARK_LIST, "bullet")
+    body.mark(@core.MARK_LIST_ITEM, "")
+    body.fill_text("First item", 10, 12, 32)
+    body.mark(@core.MARK_FIGURE, "")
+    body.mark(@core.MARK_DATA, "data")
+    if inside {
+      body.mark(@core.MARK_HEADING, "2")
+      body.fill_text("Figure heading", 10, 30, 35)
+    } else {
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Figure text", 10, 30, 35)
+    }
+    body.mark(@core.MARK_END, "")
+    if !inside {
+      body.mark(@core.MARK_HEADING, "2")
+      body.fill_text("Continuation heading", 10, 45, 35)
+    }
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_HEADING, "2")
+    body.fill_text("Outside heading", 10, 60, 35)
+    let object = writer.add_part("obj", body.encode())
+    let input = figure_alt_document(writer, [object])
+    for mode in ["inline", "files"] {
+      let result = write_bytes(input, {
+        ..MarkdownOptions::new(),
+        tables: mode,
+      })
+      let related = if mode == "inline" {
+        "| Value |<br>|---|<br>| one |"
+      } else {
+        "[Data \\[set\\]: 1 rows × 1 columns](data.csv)"
+      }
+      let contents = if inside {
+        "**Figure heading**\n\n  " + related
+      } else {
+        "Figure text\n\n  " + related + "\n\n  **Continuation heading**"
+      }
+      assert_eq(
+        result.markdown,
+        "- First item\n\n  " + contents + "\n\n## Outside heading\n",
+      )
+      assert_eq(result.tables, 1)
+    }
+  }
+}

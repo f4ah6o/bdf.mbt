@@ -33,6 +33,9 @@ fn ChartRenderer::bars(
   let neg = Array::make(count, 0.0)
   let base = axis.lo.max(0.0.min(axis.hi))
   for si, se in p.series {
+    let series_gradient = chart_child(se.sp_pr, "gradFill").bind(
+      chart_linear_gradient,
+    )
     for i, value in se.vals {
       if i >= count || value.is_nan() || value.is_inf() {
         continue
@@ -67,6 +70,15 @@ fn ChartRenderer::bars(
       } else {
         (c0, a.min(b), bar_width, (b - a).abs())
       }
+      let point_style = se.d_pts.get(i)
+      let gradient = if chart_child(point_style, "solidFill") is Some(_) ||
+        chart_child(point_style, "noFill") is Some(_) {
+        None
+      } else if chart_child(point_style, "gradFill") is Some(gradient) {
+        chart_linear_gradient(gradient)
+      } else {
+        series_gradient
+      }
       self.rect(
         self.series_fill(p, se, i),
         self.series_line(p, se, i),
@@ -74,6 +86,7 @@ fn ChartRenderer::bars(
         y,
         w,
         h,
+        gradient~,
       )
       self.data_label(p, se, i, v, x + w / 2, y, x + w, y + h / 2)
     }
