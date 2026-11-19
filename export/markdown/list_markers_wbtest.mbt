@@ -243,7 +243,7 @@ test "different drawn bullet glyphs remain distinct within one list" {
     (["○", "●"], "- ○ First\n\n- ● Second\n"),
     (["■", "□"], "- ■ First\n\n- □ Second\n"),
     (["•", "◦"], "- • First\n\n- ◦ Second\n"),
-    (["●", "●"], "- First\n- Second\n"),
+    (["●", "●"], "- ● First\n- ● Second\n"),
   ] {
     let writer = @core.DocumentWriter::new()
     let body = markdown_code_object()
@@ -517,7 +517,8 @@ test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
 test "bare prose between lists in a single layer is a paragraph" {
   for (kind, left_label, left_text, separator, right_label, right_text, expected) in [
     ("ordered", "8.", "Eight", "1.", "3.", "Three", "8. Eight\n\n1\\.\n\n3. Three\n"),
-    ("bullet", "○", "Pending", "-", "●", "Done", "- ○ Pending\n\n\\-\n\n- ● Done\n"),
+    ("bullet", "○", "Same task", "-", "●", "Same task", "- ○ Same task\n\n\\-\n\n- ● Same task\n"),
+    ("bullet", "○", "Same task", "Visible note", "●", "Same task", "- ○ Same task\n\nVisible note\n\n- ● Same task\n"),
   ] {
     let writer = @core.DocumentWriter::new()
     let body = markdown_code_object()

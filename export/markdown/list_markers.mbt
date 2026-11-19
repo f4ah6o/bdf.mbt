@@ -168,9 +168,15 @@ fn render_marked_list(
         bullet_glyph = Some(glyph)
       }
     }
+    // A conventional bullet can be represented by Markdown's list marker.
+    // Any other drawn glyph can distinguish this item even in a one-item list.
+    let replace_marker = match marker {
+      Some({ glyph, removable: true, .. }) => ordered || glyph == "•"
+      _ => false
+    }
     let head = markdown_inline(
       content,
-      if marker is Some({ removable: true, .. }) { runs[1:].to_array() } else { runs },
+      if replace_marker { runs[1:].to_array() } else { runs },
       options,
       heading=content.nodes[lead].kind == "heading",
       escape_table_destination=true,
