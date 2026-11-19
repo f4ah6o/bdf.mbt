@@ -233,7 +233,7 @@ fn table_markdown(
         )
     }
     let text = if entry.complete {
-      inline.replace_all(old="\n", new="<br>")
+      markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
     } else {
       inline.replace(old="\n", new="<br>")
     }

@@ -6,6 +6,39 @@ fn markdown_cell_literal_entities(text : String) -> String {
 }
 
 ///|
+fn markdown_cell_newlines(text : String) -> String {
+  text.replace_all(old="\r\n", new="\n").replace_all(old="\r", new="\n")
+}
+
+///|
+fn markdown_complete_cell_runs(
+  runs : Array[@render.TextRun],
+) -> Array[@render.TextRun] {
+  let mut previous_ends_cr = false
+  let display : Array[@render.TextRun] = []
+  for index, run in runs {
+    let mut text = run.text
+    let mut separator = run.separator
+    if index > 0 && previous_ends_cr {
+      // A CR can pair with a literal LF in the next run, or with the
+      // newline inserted by the extractor between the runs.
+      if separator == 0 && text.has_prefix("\n") {
+        text = text[1:].to_owned()
+      } else if separator == 2 {
+        separator = 0
+      }
+    }
+    previous_ends_cr = run.text.has_suffix("\r")
+    display.push({
+      ..run,
+      text: markdown_cell_literal_entities(markdown_cell_newlines(text)),
+      separator,
+    })
+  }
+  display
+}
+
+///|
 /// Map linked cell text by position while preserving the table extractor's
 /// ordering and duplicate-cell behavior. Runs are assigned to their direct
 /// table cell by walking their node ancestry once.
@@ -86,11 +119,12 @@ fn markdown_table_links(
     let value = if linked {
       has_link[pos] = true
       let display_runs = if check_complete &&
-        runs.any(run => run.text.contains("&") || run.text.contains("!")) {
-        runs.map(run => {
-          ..run,
-          text: markdown_cell_literal_entities(run.text),
-        })
+        runs.any(run => {
+          run.text.contains("\r") ||
+          run.text.contains("&") ||
+          run.text.contains("!")
+        }) {
+        markdown_complete_cell_runs(runs)
       } else {
         runs
       }
@@ -100,6 +134,7 @@ fn markdown_table_links(
         options,
         preserve_newlines=true,
         emphasis=false,
+        trim_output=!check_complete,
       )
     } else {
       markdown_escape(
@@ -111,9 +146,10 @@ fn markdown_table_links(
       )
     }
     if check_complete && (text != "" || value != "") {
-      // Inline rendering trims the edges of linked fragments. Even when the
-      // raw drawing matches a complete value, do not reuse a shortened label.
-      let label = if linked && text.trim().length() != text.length() {
+      // Keep line breaks at the edges of the value. Other outer whitespace
+      // can still be trimmed by a GFM table parser when it is outside a link.
+      let core = text.trim(chars="\r\n")
+      let label = if linked && core.trim().length() != core.length() {
         None
       } else {
         Some(text)

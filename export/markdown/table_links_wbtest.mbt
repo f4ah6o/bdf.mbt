@@ -210,3 +210,125 @@ test "explicit table links preserve complete cell values in normal and wide tabl
     }
   }
 }
+
+///|
+test "explicit table complete values keep every newline inside the cell" {
+  for wide in [false, true] {
+    for
+      (name, complete, first, second, boundary, expected) in [
+        (
+          "CRLF fallback",
+          "Canonical\r\nFull\r\nValue",
+          "Clipped",
+          None,
+          @core.MARK_WRAP,
+          "Canonical<br>Full<br>Value",
+        ),
+        (
+          "lone CR fallback",
+          "Alpha\rBeta",
+          "Clipped",
+          None,
+          @core.MARK_WRAP,
+          "Alpha<br>Beta",
+        ),
+        (
+          "mixed leading and trailing breaks",
+          "\r\nAlpha\rBeta\n\nGamma\r\n",
+          "Clipped",
+          None,
+          @core.MARK_WRAP,
+          "<br>Alpha<br>Beta<br><br>Gamma<br>",
+        ),
+        (
+          "matching mixed",
+          "\r\nAlpha\rBeta\n\nGamma\r\n",
+          "\r\nAlpha\rBeta\n\nGamma\r\n",
+          None,
+          @core.MARK_WRAP,
+          "<br>[Alpha<br>Beta<br><br>Gamma](https://example.com/first)<br>",
+        ),
+        (
+          "matching LF",
+          "Alpha\nBeta",
+          "Alpha\nBeta",
+          None,
+          @core.MARK_WRAP,
+          "[Alpha<br>Beta](https://example.com/first)",
+        ),
+        (
+          "matching lone CR",
+          "Alpha\rBeta",
+          "Alpha\rBeta",
+          None,
+          @core.MARK_WRAP,
+          "[Alpha<br>Beta](https://example.com/first)",
+        ),
+        (
+          "split CRLF",
+          "Alpha\r\nBeta",
+          "Alpha\r",
+          Some("\nBeta"),
+          @core.MARK_WRAP,
+          "[Alpha](https://example.com/first)<br>[Beta](https://example.com/second)",
+        ),
+        (
+          "split CRLF and consecutive LF",
+          "Alpha\r\n\nBeta",
+          "Alpha\r",
+          Some("\n\nBeta"),
+          @core.MARK_WRAP,
+          "[Alpha](https://example.com/first)<br><br>[Beta](https://example.com/second)",
+        ),
+        (
+          "CR with extracted line separator",
+          "Alpha\r\nBeta",
+          "Alpha\r",
+          Some("Beta"),
+          @core.MARK_PARAGRAPH,
+          "[Alpha](https://example.com/first)<br>[Beta](https://example.com/second)",
+        ),
+        (
+          "split CRLF with following CR",
+          "Alpha\r\n\rBeta",
+          "Alpha\r",
+          Some("\n\rBeta"),
+          @core.MARK_WRAP,
+          "[Alpha](https://example.com/first)<br><br>[Beta](https://example.com/second)",
+        ),
+      ] {
+      let writer = @core.DocumentWriter::new()
+      let body = markdown_code_object()
+      let address = if wide { "XFE4:XFF5" } else { "B4" }
+      body.mark(@core.MARK_TABLE, "")
+      body.mark(@core.MARK_CELL, "A1 col")
+      body.fill_text("Head", 20, 25, 30)
+      body.mark(@core.MARK_CELL, address)
+      body.cell_value(complete)
+      body.fill_text(first, 55, 55, 40)
+      body.link(55, 45, 45, 20, "https://example.com/first")
+      if second is Some(text) {
+        body.mark(boundary, "")
+        body.fill_text(text, 130, 55, 40)
+        body.link(130, 45, 45, 20, "https://example.com/second")
+      }
+      body.mark(@core.MARK_END, "")
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("After", 20, 85, 30)
+      body.mark(@core.MARK_END, "")
+      let object = writer.add_part("obj", body.encode())
+      let result = write_bytes(
+        figure_alt_document(writer, [object]),
+        MarkdownOptions::new(),
+      )
+      let table = if wide {
+        "| Cell | Value |\n|---|---|\n| R1C1 | Head |\n| R4C16385:R5C16386 | "
+      } else {
+        "| Head |  |\n|---|---|\n|  | "
+      }
+      assert_eq(result.markdown, table + expected + " |\n\nAfter\n", msg=name)
+      assert_true(result.files.is_empty())
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}
