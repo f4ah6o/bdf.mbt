@@ -292,22 +292,22 @@ fn RelatedTables::sheet_links(
 
 ///|
 fn append_figure_text(
-  content : @render.TextContent,
+  text_index : MarkdownTextIndex,
   root : Int32,
-  children : Map[Int32, Array[Int32]],
   options : MarkdownOptions,
   blocks : Array[String],
   in_cell~ : Bool = false,
 ) -> Unit {
+  let content = text_index.content
   let pending = [root]
   while pending.pop() is Some(index) {
     if content.nodes[index].kind == "figure" {
-      let group = children.get(index).unwrap_or([])
+      let group = text_index.children(index)
       for child = group.length() - 1; child >= 0; child = child - 1 {
         pending.push(group[child])
       }
     } else {
-      blocks.append(render_node(content, index, options, in_cell~))
+      blocks.append(render_node(text_index, index, options, in_cell~))
     }
   }
 }
@@ -342,28 +342,20 @@ fn related_figure_occupancy(
 ///|
 fn related_figure_blocks(
   related : RelatedTables,
-  content : @render.TextContent,
+  text_index : MarkdownTextIndex,
   order : RelatedFigureOrder,
   grouped : Map[Int32, Array[String]],
   options : MarkdownOptions,
   can_order : Bool,
 ) -> Unit {
-  let children : Map[Int32, Array[Int32]] = Map([])
-  for index, node in content.nodes {
-    if node.parent >= 0 &&
-      ["figure", "list", "item"].contains(content.nodes[node.parent].kind) {
-      let group = children.get(node.parent).unwrap_or([])
-      group.push(index)
-      children[node.parent] = group
-    }
-  }
+  let content = text_index.content
   let render_figure = fn(root : Int32, in_list : Bool) -> Array[String] {
     let entries : Array[String] = []
     let pending : Array[(Int32, Bool)] = [(root, false)]
     while pending.pop() is Some((index, after_children)) {
       let current = content.nodes[index]
       if current.kind != "figure" {
-        entries.append(render_node(content, index, options, in_cell=in_list))
+        entries.append(render_node(text_index, index, options, in_cell=in_list))
         continue
       }
       if after_children {
@@ -380,7 +372,7 @@ fn related_figure_blocks(
       pending.push((index, true))
       let alt = markdown_trim_prose(current.alt.unwrap_or("")).to_owned()
       if alt == "" {
-        let group = children.get(index).unwrap_or([])
+        let group = text_index.children(index)
         for child = group.length() - 1; child >= 0; child = child - 1 {
           pending.push((group[child], false))
         }
@@ -389,9 +381,8 @@ fn related_figure_blocks(
         if index == root && !can_order && !order.associated[index] {
           // A sibling's attachment must not discard legacy guessed figure prose.
           append_figure_text(
-            content,
+            text_index,
             index,
-            children,
             options,
             entries,
             in_cell=in_list,
@@ -412,7 +403,7 @@ fn related_figure_blocks(
       grouped[root] = render_figure(root, false)
     } else if node.kind == "list" && order.associated[root] {
       grouped[root] = render_related_list(
-        content, root, children, options, render_figure,
+        text_index, root, options, render_figure,
       )
     }
   }

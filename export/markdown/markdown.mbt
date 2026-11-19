@@ -113,56 +113,6 @@ fn selected_views(
 }
 
 ///|
-fn node_children(
-  nodes : Array[@render.TextNode],
-  parent : Int32,
-) -> Array[Int32] {
-  let children : Array[Int32] = []
-  for index, node in nodes {
-    if node.parent == parent {
-      children.push(index)
-    }
-  }
-  children
-}
-
-///|
-fn node_contains(
-  nodes : Array[@render.TextNode],
-  start : Int32,
-  target : Int32,
-) -> Bool {
-  let mut index = start
-  let mut steps = 0
-  while index >= 0 && index < nodes.length() && steps < nodes.length() {
-    if index == target {
-      return true
-    }
-    index = nodes[index].parent
-    steps += 1
-  }
-  false
-}
-
-///|
-fn runs_for(
-  content : @render.TextContent,
-  target : Int32,
-  include_empty~ : Bool = false,
-) -> Array[@render.TextRun] {
-  let runs : Array[@render.TextRun] = []
-  for run in content.runs {
-    if !include_empty && run.text == "" {
-      continue
-    }
-    if run.node >= 0 && node_contains(content.nodes, run.node, target) {
-      runs.push(run)
-    }
-  }
-  runs
-}
-
-///|
 fn clean_text(text : String) -> String {
   text.replace(old="\n", new=" ").trim().to_string()
 }
@@ -198,8 +148,8 @@ fn markdown_escape_start(text : String) -> String {
 }
 
 ///|
-fn node_text(content : @render.TextContent, index : Int32) -> String {
-  clean_text(@render.join_text(runs_for(content, index)))
+fn node_text(text_index : MarkdownTextIndex, index : Int32) -> String {
+  clean_text(@render.join_text(text_index.runs_for(index)))
 }
 
 ///|
@@ -315,16 +265,17 @@ fn table_markdown(
 
 ///|
 fn render_node(
-  content : @render.TextContent,
+  text_index : MarkdownTextIndex,
   index : Int32,
   options : MarkdownOptions,
   in_cell~ : Bool = false,
 ) -> Array[String] {
+  let content = text_index.content
   let blocks : Array[String] = []
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options, heading=true)
+      let text = markdown_inline(content, text_index.runs_for(index, include_empty=true), options, heading=true)
       if text != "" && in_cell {
         blocks.push("**" + text + "**")
       } else if text != "" {
@@ -340,13 +291,13 @@ fn render_node(
       }
     }
     "paragraph" => {
-      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
+      let text = markdown_inline(content, text_index.runs_for(index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
     }
     "code" => {
-      let text = node_text(content, index)
+      let text = node_text(text_index, index)
       if text != "" {
         blocks.push("```\n" + text + "\n```")
       }
@@ -356,9 +307,9 @@ fn render_node(
         Some(value) if value == "ordered" => "1."
         _ => "-"
       }
-      for child in node_children(content.nodes, index) {
+      for child in text_index.children(index) {
         if content.nodes[child].kind == "item" {
-          let text = markdown_inline(content, runs_for(content, child, include_empty=true), options)
+          let text = markdown_inline(content, text_index.runs_for(child, include_empty=true), options)
           if text != "" {
             blocks.push(marker + " " + text)
           }
@@ -373,18 +324,18 @@ fn render_node(
     }
     "figure" => ()
     "cell" | "item" | "caption" => {
-      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
+      let text = markdown_inline(content, text_index.runs_for(index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
     }
     _ => {
-      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
+      let text = markdown_inline(content, text_index.runs_for(index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       } else {
-        for child in node_children(content.nodes, index) {
-          for block in render_node(content, child, options, in_cell~) {
+        for child in text_index.children(index) {
+          for block in render_node(text_index, child, options, in_cell~) {
             blocks.push(block)
           }
         }
@@ -490,10 +441,11 @@ fn collect_quoted_blocks(entries : Array[(Int32, String)]) -> Array[String] {
 
 ///|
 fn structured_blocks(
-  content : @render.TextContent,
+  text_index : MarkdownTextIndex,
   options : MarkdownOptions,
   overrides~ : Map[Int32, Array[String]] = Map([]),
 ) -> Array[String] {
+  let content = text_index.content
   let entries : Array[(Int32, String)] = []
   let code_lines : Array[String] = []
   let mut code_depth = 0
@@ -517,7 +469,7 @@ fn structured_blocks(
     }
     let rendered = match overrides.get(index) {
       Some(blocks) => blocks
-      None => render_node(content, index, options)
+      None => render_node(text_index, index, options)
     }
     if rendered.is_empty() || node.kind == "figure" {
       entries.push((node.quote, ""))
@@ -687,9 +639,10 @@ fn guess_blocks(
 
 ///|
 fn content_blocks(
-  content : @render.TextContent,
+  text_index : MarkdownTextIndex,
   options : MarkdownOptions,
 ) -> Array[String] {
+  let content = text_index.content
   let mut has_structure = false
   let mut paragraphs = 0
   for node in content.nodes {
@@ -705,7 +658,7 @@ fn content_blocks(
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(content, options)
+    let blocks = structured_blocks(text_index, options)
     if blocks.length() > 0 {
       return blocks
     }
