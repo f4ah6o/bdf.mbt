@@ -110,6 +110,9 @@
   text. The shared renderer follows Go by omitting axis titles and pie leader
   lines while retaining the plots and data labels.
 
+- XLSX worksheet text indexes now include the visible titles, labels and
+  tick text of embedded charts rendered as BDF objects.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))

@@ -46,7 +46,7 @@ pub fn store_grid(@core.DocumentWriter, DrawnGrid, id? : String, title? : String
 
 pub fn store_grid_parts(@core.DocumentWriter, DrawnGrid, Array[(Int32, Int32, Bytes)]) -> Map[String, @json.Json] raise
 
-pub fn store_grid_views(@core.DocumentWriter, Array[NamedGrid], Array[Map[String, @json.Json]], Bool) -> Unit raise
+pub fn store_grid_views(@core.DocumentWriter, Array[NamedGrid], Array[Map[String, @json.Json]], Bool, resolve_text_object? : (String) -> @core.ObjectResources? raise) -> Unit raise
 
 pub fn store_grids(@core.DocumentWriter, Array[NamedGrid], Bool, picture_children? : Array[Array[(Int32, Int32, Bytes)]]) -> Unit raise
 

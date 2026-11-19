@@ -213,3 +213,71 @@ test "sheet shape object optional map validates indices and print sink retains c
     bytes,
   )
 }
+
+///|
+test "sheet index keeps chart runs in their owning tiles through a child wrapper" {
+  let writer = @core.DocumentWriter::new()
+  let chart = @core.ObjectBuilder::new()
+  chart.set_bbox(0, 0, 100, 60)
+  let font = chart.add_font({
+    hash: None,
+    family: "Calibri",
+    weight: 400,
+    style: 0,
+  })
+  chart.mark(@core.MARK_BOX, "")
+  chart.font(font, 10)
+  chart.fill_text("Left", 5, 20, 15)
+  chart.mark(@core.MARK_BOX, "")
+  chart.fill_text("Right", 45, 20, 20)
+  let chart_bytes = chart.encode()
+  let chart_hash = writer.add_part("obj", chart_bytes)
+  let wrapper = @core.ObjectBuilder::new()
+  wrapper.set_bbox(0, 0, 100, 60)
+  wrapper.use_object(wrapper.add_object(chart_hash, (0, 0, 100, 60)))
+  let wrapper_bytes = wrapper.encode()
+  let wrapper_hash = writer.add_part("obj", wrapper_bytes)
+  let grid : DrawnGrid = {
+    geometry: {
+      columns: [{ count: 100, size: 30, }],
+      rows: [{ count: 5, size: 18, }],
+      frozen_rows: 0,
+    },
+    tiles: [
+      for x in 0..<2 => {
+        let tile = @core.ObjectBuilder::new()
+        let ref_id = tile.add_object(wrapper_hash, (0, 0, 100, 60))
+        tile.use_object_at(ref_id, if x == 0 { 2038 } else { -10 }, 10)
+        { x, y: 0, object: tile.encode(), drawn: true, }
+      }
+    ],
+  }
+  let tiles = store_grid_parts(writer, grid, [])
+  let children = Map([
+    (chart_hash, @core.decode_object_resources(chart_bytes)),
+    (wrapper_hash, @core.decode_object_resources(wrapper_bytes)),
+  ])
+  store_grid_views(
+    writer,
+    [
+      {
+        id: "sheet1",
+        title: "Charts",
+        grid,
+        gridlines: true,
+        frozen_columns: 0,
+      },
+    ],
+    [tiles],
+    true,
+    resolve_text_object=hash => children.get(hash),
+  )
+  let doc = @core.open_single(writer.write_single())
+  let runs = @core.decode_text_index(
+    doc.part(doc.manifest.views[0].text_index.unwrap()),
+  )
+  assert_eq(
+    runs.map(run => (run.a, run.b, run.ordinal, run.separator, run.text)),
+    [(0, 0, 0, 2, "Left"), (1, 0, 1, 2, "Right")],
+  )
+}
