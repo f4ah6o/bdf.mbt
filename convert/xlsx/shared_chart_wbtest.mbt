@@ -497,3 +497,18 @@ test "XLSX ChartEx tiles a sheet preview and preserves the print image" {
     assert_true(found)
   }
 }
+
+
+///|
+test "ChartEx tile offsets accept strict units and bound resolved points" {
+  for (raw, expected) in [
+    ("25400", 2.0), ("2pt", 2.0), ("-3pt", -3.0), ("1in", 72.0),
+    ("2.54cm", 72.0), ("25.4mm", 72.0), ("1pc", 12.0), ("-1pi", -12.0),
+    ("12700000000000000", 1000000000000.0),
+  ] {
+    assert_eq(xlsx_chart_preview_offset(raw).unwrap(), expected)
+  }
+  for raw in ["", "bad", "1ex", "NaN", "1e500", "9223372036854775808", "1e12in"] {
+    assert_true(xlsx_chart_preview_offset(raw) is None)
+  }
+}

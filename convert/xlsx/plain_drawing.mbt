@@ -703,6 +703,44 @@ fn xlsx_preview_insets(
 }
 
 ///|
+fn xlsx_chart_preview_number(
+  node : XlsxDrawNode,
+  name : String,
+  default : Double,
+  read : (String) -> Double?,
+) -> Double? {
+  for (key, value) in node.attrs {
+    if key == name {
+      return read(value)
+    }
+  }
+  Some(default)
+}
+
+///|
+fn xlsx_chart_preview_offset(raw : String) -> Double? {
+  let text = raw.trim().to_string()
+  let mut number = text
+  let mut points_per_unit = None
+  for (unit, factor) in [
+    ("pt", 1.0), ("in", 72.0), ("cm", 72.0 / 2.54), ("mm", 72.0 / 25.4),
+    ("pc", 12.0), ("pi", 12.0),
+  ] {
+    if text.has_suffix(unit) {
+      number = text[:text.length() - unit.length()].to_owned()
+      points_per_unit = Some(factor)
+      break
+    }
+  }
+  let value = @string.parse_double(number) catch { _ => return None }
+  let points = match points_per_unit {
+    Some(factor) => value * factor
+    None => value / 12700.0
+  }
+  if points.abs() <= 1000000000000.0 { Some(points) } else { None }
+}
+
+///|
 fn xlsx_chart_preview_tile(
   pic : XlsxDrawNode,
   fill : XlsxDrawNode,
@@ -717,14 +755,24 @@ fn xlsx_chart_preview_tile(
     xlsx_crop_image_size(image) is Some(size) else {
     return None
   }
-  let scale_x = xlsx_drawing_fraction(xlsx_draw_attr(tile, "sx")).unwrap_or(1.0)
-  let scale_y = xlsx_drawing_fraction(xlsx_draw_attr(tile, "sy")).unwrap_or(1.0)
-  let offset = name => {
-    let emu = @string.parse_int64(xlsx_draw_attr(tile, name)) catch { _ => 0L }
-    xlsx_draw_emu(emu)
+  guard xlsx_chart_preview_number(tile, "sx", 1.0, xlsx_drawing_fraction)
+    is Some(scale_x) &&
+    xlsx_chart_preview_number(tile, "sy", 1.0, xlsx_drawing_fraction)
+    is Some(scale_y) &&
+    xlsx_chart_preview_number(tile, "tx", 0.0, xlsx_chart_preview_offset)
+    is Some(offset_x) &&
+    xlsx_chart_preview_number(tile, "ty", 0.0, xlsx_chart_preview_offset)
+    is Some(offset_y) else {
+    return None
   }
-  let offset_x = offset("tx")
-  let offset_y = offset("ty")
+  if xlsx_draw_child(blip, "alphaModFix") is Some(alpha) {
+    guard xlsx_chart_preview_number(alpha, "amt", 1.0, xlsx_drawing_fraction)
+      is Some(opacity) &&
+      opacity >= 0.0 &&
+      opacity <= 1.0 else {
+      return None
+    }
+  }
   let align = xlsx_draw_attr(tile, "algn")
   let alignment = if align == "" { "tl" } else { align }
   guard [scale_x, scale_y, offset_x, offset_y].all(value => {
