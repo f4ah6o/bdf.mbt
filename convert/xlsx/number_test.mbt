@@ -53,6 +53,13 @@ test "scientific and fractional displays" {
     assert_eq(formatted.text(), expected)
     assert_eq(formatted.general, false)
   }
+  // Signs after rounding to zero and at the upper nonzero-digit boundary.
+  for (code, value, expected) in [("0.0", -0.01, "0.0"), ("0", -9.0, "-9")] {
+    let parsed = xlsx_parse_number_format(code, xlsx_default_palette())
+    let formatted = xlsx_format_number(parsed, value, false)
+    assert_eq(formatted.text(), expected)
+    assert_eq(formatted.general, false)
+  }
 }
 
 ///|
