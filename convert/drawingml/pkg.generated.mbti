@@ -89,6 +89,7 @@ pub(all) struct ChartRenderOptions {
   ascent : (ChartTextStyle) -> Double
   descent : (ChartTextStyle) -> Double
   label : (@core.ObjectBuilder, ChartTextStyle, String, Double, Double, String, String) -> Unit raise
+  title_vertical_metrics : (ChartTextStyle, Char) -> (Double, Double)
   title_runs : (@core.ObjectBuilder, ChartTextStyle, String) -> Array[(Int32, String, Double)] raise
   figure : Bool
   axis_title_embedded : Bool

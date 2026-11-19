@@ -62,5 +62,14 @@
   {"name": "leader-off-sheet.xlsx"},
   {"name": "title-insets.pptx"},
   {"name": "title-insets.xlsx"},
-  {"name": "title-insets-sheet.xlsx"}
+  {"name": "title-insets-sheet.xlsx"},
+  {"name": "title-han-wrapped.pptx"},
+  {"name": "title-han-wrapped.xlsx"},
+  {"name": "title-han-wrapped-sheet.xlsx"},
+  {"name": "title-han-runs.pptx"},
+  {"name": "title-han-runs.xlsx"},
+  {"name": "title-han-runs-sheet.xlsx"},
+  {"name": "title-han-mixed.pptx"},
+  {"name": "title-han-mixed.xlsx"},
+  {"name": "title-han-mixed-sheet.xlsx"}
 ]
