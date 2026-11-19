@@ -28,6 +28,7 @@ fn cr_test_model(
     name: "Sales",
     cats: ["A", "B"],
     vals: [-2, 4],
+    xs: [],
     sp_pr: None,
     d_pts: Map([]),
     marker: None,

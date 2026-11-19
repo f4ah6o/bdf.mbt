@@ -100,6 +100,12 @@ XLSX の未対応 chart は legacy SVG を残すため、全 chart の BDF 化�
 厳密比較する。従来の bar / line / pie 6 件の入力は同一で、追加 12 件は PPTX、
 XLSX 埋め込み、XLSX チャートシート、area に doughnut が続く混合プロットを含む。
 
-scatter とその他の alias／複合 plot、旧経路の互換差、公開 features と全文書の
-strict parity が残る。XLSX の全チャート BDF 化と該当 parity の受け入れ条件は
-引き続き未達。
+旧経路の互換差、公開 features と全文書の strict parity が残る。XLSX の全チャート
+BDF 化と該当 parity の受け入れ条件は引き続き未達。
+
+### 2026-11-19 scatter / Go alias / 複合プロット
+
+共通経路は数値・文字列 X、欠損点、XLSX のセル参照からのキャッシュ補完を扱う。
+固定 Go と同じ型エイリアス、チャート表の X/Y 列、対応する複合プロット、
+radar／bubble／surface 系の描画省略と警告を比較する。カテゴリ型に scatter が
+続く順序では固定 Go が内部エラーを報告するため、既存の経路を保持する。

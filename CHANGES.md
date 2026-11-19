@@ -93,6 +93,10 @@
   3D area and doughnut charts. The area and ring geometry follows fixed Go
   behavior, and supported embedded XLSX charts use child BDF objects.
 
+- The shared BDF chart renderer handles numeric and text-category scatter
+  plots, fixed-Go plot aliases and supported mixed plots in PPTX and XLSX.
+  Radar, bubble and surface plots follow the fixed Go warning behavior.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))

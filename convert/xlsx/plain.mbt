@@ -2275,6 +2275,7 @@ fn convert_plain_impl(
             xlsx_shared_chart_theme(theme_colors),
             font_face,
             font_hash,
+            report_warnings=warnings,
           )
         None => {
           let empty = @core.ObjectBuilder::new()
@@ -2314,6 +2315,7 @@ fn convert_plain_impl(
       table_events,
       writer,
       children,
+      warnings,
       font=font_face,
       hash=font_hash,
       print_request~,
@@ -2457,6 +2459,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   table_events : Array[(String, String)],
   writer : @core.DocumentWriter,
   children : Array[(Int32, Int32, Bytes)],
+  chart_warnings : Array[String],
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
   print_request~ : XlsxPrintRequest? = None,
@@ -2515,6 +2518,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       Some(model) => model
       None => continue
     }
+    xlsx_record_chart_warnings(model, chart_warnings)
     let view = "sheet" + (sheet_ref.index + 1).to_string()
     let object = xlsx_render_shared_chart_object(
       model,

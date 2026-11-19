@@ -24,24 +24,87 @@ def points(values):
  return ''.join(f'<c:pt idx="{i}"><c:v>{value}</c:v></c:pt>'
                 for i,value in enumerate(values) if value is not None)
 
-def plot(fixture):
- kind,extra,data = plot_options[fixture]
- series=[]
- for j,values in enumerate(data):
-  style = ""
-  if fixture == "area" and j == 0:
-   style = ('<c:spPr><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>'
-            '<a:ln w="25400"><a:solidFill><a:srgbClr val="223344"/></a:solidFill></a:ln></c:spPr>')
-  series.append(f'<c:ser><c:idx val="{j}"/><c:order val="{j}"/><c:tx><c:v>Series {j+1}</c:v></c:tx>{style}<c:cat><c:strLit><c:ptCount val="3"/>{points(["A","B","C"])}</c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="3"/>{points(values)}</c:numLit></c:val></c:ser>')
- return f'<c:{kind}Chart>{extra}{"".join(series)}</c:{kind}Chart>'
+aliases = {
+ "bar3d": ("bar3D", "bar"),
+ "line3d": ("line3D", "line"),
+ "stock": ("stock", "line"),
+ "pie3d": ("pie3D", "pie"),
+ "ofpie": ("ofPie", "pie"),
+}
+scatter_axes = (
+ '<c:valAx><c:axPos val="b"/><c:majorGridlines/><c:scaling>'
+ '<c:orientation val="maxMin"/></c:scaling></c:valAx>'
+ '<c:valAx><c:axPos val="l"/><c:majorGridlines/></c:valAx>'
+)
+unsupported_plots = ''.join(
+ f'<c:{name}Chart/>' for name in ['radar', 'radar', 'bubble', 'surface', 'surface3D']
+)
+
+def series_start(index):
+ return (f'<c:ser><c:idx val="{index}"/><c:order val="{index}"/>'
+         f'<c:tx><c:v>Series {index+1}</c:v></c:tx>')
+
+def literal(tag, cache, values):
+ number_format = '<c:formatCode>General</c:formatCode>' if cache == 'numLit' else ''
+ return (f'<c:{tag}><c:{cache}>{number_format}<c:ptCount val="{len(values)}"/>'
+         f'{points(values)}</c:{cache}></c:{tag}>')
+
+def category_plot(fixture):
+ kind, template = aliases.get(fixture, (None, fixture))
+ default_kind, extra, series = plot_options[template]
+ kind = kind or default_kind
+ parts = [f'<c:{kind}Chart>{extra}']
+ for index, values in enumerate(series):
+  parts.append(series_start(index))
+  if template == "area" and index == 0:
+   parts.append('<c:spPr><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>'
+                '<a:ln w="25400"><a:solidFill><a:srgbClr val="223344"/></a:solidFill></a:ln></c:spPr>')
+  parts.extend([literal('cat', 'strLit', ['A', 'B', 'C']),
+                literal('val', 'numLit', values), '</c:ser>'])
+ parts.append(f'</c:{kind}Chart>')
+ return ''.join(parts)
+
+def scatter_plot(fixture):
+ if fixture == 'scatter-formula':
+  values = ('<c:xVal><c:numRef><c:f>Chart!$A$1:$A$3</c:f></c:numRef></c:xVal>'
+            '<c:yVal><c:numRef><c:f>Chart!$B$1:$B$3</c:f></c:numRef></c:yVal>')
+  parts = [series_start(0) + values + '</c:ser>']
+ elif fixture == 'scatter-text':
+  parts = [series_start(0) + literal('xVal', 'strLit', ['West', 'North', 'East']) +
+           literal('yVal', 'numLit', [2, None, 4]) + '</c:ser>']
+ else:
+  parts = [
+   series_start(index) + literal('xVal','numLit',x) +
+   literal('yVal','numLit',y) + '</c:ser>'
+   for index,(x,y) in enumerate([([0,None,5],[2,4,3]), ([1,4,6],[1,None,5])])
+  ]
+ style = 'marker' if fixture == 'scatter-text' else 'lineMarker'
+ return f'<c:scatterChart><c:scatterStyle val="{style}"/>' + ''.join(parts) + '</c:scatterChart>'
+
+def plot_area(fixture):
+ if fixture == 'area-doughnut':
+  return category_plot('area') + category_plot('doughnut')
+ if fixture == 'unsupported':
+  return unsupported_plots
+ if fixture == 'mixed-unsupported':
+  return unsupported_plots + category_plot('bar')
+ if fixture == 'bar-line':
+  return category_plot('bar') + category_plot('line')
+ if fixture == 'scatter-area':
+  return scatter_plot('scatter-numeric') + category_plot('area') + scatter_axes
+ if fixture.startswith('scatter-'):
+  return scatter_plot(fixture) + scatter_axes
+ return category_plot(fixture)
 
 cases = json.loads(Path(__file__).with_name('cases.json').read_text())
-for name in cases:
- stem,ext = name.rsplit('.', 1)
+for case in cases:
+ name = case['name']
+ stem, ext = name.rsplit('.', 1)
  sheet = stem.endswith('-sheet')
  fixture = stem.removesuffix('-sheet')
- plots = plot('area') + plot('doughnut') if fixture == 'area-doughnut' else plot(fixture)
- chart=f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart><c:autoTitleDeleted val="1"/><c:plotArea>{plots}</c:plotArea><c:legend><c:legendPos val="r"/></c:legend></c:chart></c:chartSpace>'
+ chart=(f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart><c:autoTitleDeleted val="1"/>'
+        f'<c:plotArea>{plot_area(fixture)}</c:plotArea><c:legend><c:legendPos val="r"/>'
+        '</c:legend></c:chart></c:chartSpace>')
  def frame(p):return f'<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id="2" name="Synthetic"/><{p}:cNvGraphicFramePr/></{p}:nvGraphicFramePr><{p}:xfrm><a:off x="457200" y="457200"/><a:ext cx="5486400" cy="3657600"/></{p}:xfrm><a:graphic><a:graphicData uri="{C}"><c:chart xmlns:c="{C}" r:id="rId1"/></a:graphicData></a:graphic></{p}:graphicFrame>'
  if ext == 'pptx':
   pack(name,{'_rels/.rels':rel('officeDocument','ppt/presentation.xml'),'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="6400800" cy="4572000"/></p:presentation>','ppt/_rels/presentation.xml.rels':rel('slide','slides/slide1.xml'),'ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{R}"><p:cSld><p:spTree>{frame("p")}</p:spTree></p:cSld></p:sld>','ppt/slides/_rels/slide1.xml.rels':rel('chart','../charts/chart1.xml'),'ppt/charts/chart1.xml':chart})
@@ -49,6 +112,11 @@ for name in cases:
  sheet_dir, sheet_tag = ("chartsheets", "chartsheet") if sheet else ("worksheets", "worksheet")
  offset = 0 if sheet else 457200
  content = "" if sheet else "<sheetData/>"
+ if fixture == 'scatter-formula':
+  rows = ['<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>3</v></c></row>',
+          '<row r="2"><c r="B2"><v>4</v></c></row>',
+          '<row r="3"><c r="A3"><v>8</v></c><c r="B3"><v>6</v></c></row>']
+  content = "<sheetData>" + ''.join(rows) + "</sheetData>"
  pack(name,{
   '_rels/.rels':rel('officeDocument','xl/workbook.xml'),
   'xl/workbook.xml':f'<workbook xmlns="{S}" xmlns:r="{R}"><sheets><sheet name="Chart" sheetId="1" r:id="rId1"/></sheets></workbook>',

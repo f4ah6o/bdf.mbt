@@ -38,7 +38,7 @@ test "chart cache retains sparse NaN and rejects unbounded finite values" {
 
 ///|
 test "chart parser pie has no doughnut hole and unsupported kind retains legacy" {
-  for kind in ["pieChart", "scatterChart"] {
+  for kind in ["pieChart", "waterfallChart"] {
     let root = cr_test_node("chartSpace", "", [
       cr_test_node("chart", "", [
         cr_test_node("plotArea", "", [cr_test_node(kind, "", [])]),
@@ -125,4 +125,68 @@ test "chart explicit advanced labels remain on format-specific legacy route" {
   ])
   assert_true(chart_needs_legacy(axis))
   assert_false(chart_needs_legacy(axis, axis_titles=false))
+}
+
+///|
+test "chart model normalizes fixed Go aliases and skips warned unsupported plots" {
+  let plot_nodes = [
+    cr_test_node("radarChart", "", []),
+    cr_test_node("bar3DChart", "", []),
+    cr_test_node("line3DChart", "", []),
+    cr_test_node("stockChart", "", []),
+    cr_test_node("pie3DChart", "", []),
+    cr_test_node("ofPieChart", "", []),
+    cr_test_node("radarChart", "", []),
+    cr_test_node("bubbleChart", "", []),
+    cr_test_node("surfaceChart", "", []),
+    cr_test_node("surface3DChart", "", []),
+  ]
+  let model = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [cr_test_node("plotArea", "", plot_nodes)]),
+  ])).unwrap()
+  assert_eq(model.plots.map(plot => plot.kind), ["bar", "line", "line", "pie", "pie"])
+  assert_eq(model.warnings, [
+    "radar charts are not supported",
+    "bubble charts are not supported",
+    "surface charts are not supported",
+    "surface3D charts are not supported",
+  ])
+  let unsupported = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [cr_test_node("plotArea", "", [plot_nodes[0]])]),
+  ])).unwrap()
+  assert_true(unsupported.plots.is_empty())
+  assert_true(unsupported.table() is None)
+  assert_eq(unsupported.describe(true), "Chart")
+}
+
+///|
+test "scatter series preserves sparse X values and emits numeric X and Y table columns" {
+  let series = cr_test_node("ser", "", [
+    { ..cm_cache("3"), name: "xVal", },
+    { ..cm_cache("2"), name: "yVal", },
+  ])
+  let model = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [
+      cr_test_node("plotArea", "", [cr_test_node("scatterChart", "", [series])]),
+    ]),
+  ])).unwrap()
+  let parsed = model.plots[0].series[0]
+  assert_eq(parsed.xs.length(), 3)
+  assert_true(parsed.xs[0].is_nan())
+  assert_eq(parsed.xs[2], 3)
+  let table = model.table().unwrap()
+  assert_eq(table.columns.map(column => column.name), ["Series", "X", "Y"])
+  assert_true(table.rows[0][1] is @parquet.Null)
+  assert_true(table.rows[2][1] is @parquet.NumberValue(3.0))
+  assert_true(table.rows[2][2] is @parquet.NumberValue(2.0))
+}
+
+///|
+test "mixed chart with categorical first and later scatter keeps legacy routing" {
+  let first = cr_test_node("areaChart", "", [])
+  let second = cr_test_node("scatterChart", "", [])
+  let model = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [cr_test_node("plotArea", "", [first, second])]),
+  ]))
+  assert_true(model is None)
 }

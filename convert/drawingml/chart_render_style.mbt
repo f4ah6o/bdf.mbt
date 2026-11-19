@@ -262,7 +262,7 @@ fn ChartRenderer::series_line(
   point : Int32,
 ) -> CrLine? {
   // resolveLine walks point properties before series properties. A missing
-  // paint is not black: only line charts receive a separate automatic stroke.
+  // paint is not black: line and scatter charts receive an automatic stroke.
   let nodes : Array[ChartNode] = []
   if chart_child(se.d_pts.get(point), "ln") is Some(n) {
     nodes.push(n)
@@ -308,7 +308,7 @@ fn ChartRenderer::series_line(
     }
     return self.line_style(Some(merged), None)
   }
-  if p.kind != "line" {
+  if p.kind != "line" && p.kind != "scatter" {
     return None
   }
   Some({

@@ -2197,6 +2197,18 @@ fn xlsx_shared_chart_options(
 }
 
 ///|
+fn xlsx_record_chart_warnings(
+  model : @drawingml.ChartModel,
+  warnings : Array[String],
+) -> Unit {
+  for warning in model.warnings {
+    if !warnings.contains(warning) {
+      warnings.push(warning)
+    }
+  }
+}
+
+///|
 fn XlsxWorkbook::xlsx_shared_chart_object(
   self : XlsxWorkbook,
   part : String,
@@ -2209,11 +2221,13 @@ fn XlsxWorkbook::xlsx_shared_chart_object(
   font : @sfnt.Font?,
   hash : String?,
   embedded~ : Bool = false,
+  report_warnings~ : Array[String] = [],
 ) -> @core.ObjectBuilder raise {
   let model = match self.xlsx_shared_chart_model(part) {
     Some(model) => model
     None => return self.xlsx_chart_object(part, width, height)
   }
+  xlsx_record_chart_warnings(model, report_warnings)
   let options = xlsx_shared_chart_options(theme, "", font, hash, embedded~)
   if !@drawingml.chart_fits(model, width, options) {
     return self.xlsx_chart_object(part, width, height)

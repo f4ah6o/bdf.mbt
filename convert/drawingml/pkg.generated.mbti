@@ -101,6 +101,7 @@ pub(all) struct ChartSeries {
   name : String
   cats : Array[String]
   vals : Array[Double]
+  xs : Array[Double]
   sp_pr : ChartNode?
   d_pts : Map[Int32, ChartNode]
   marker : ChartNode?
