@@ -4,8 +4,22 @@ struct XlsxDrawNode {
   name : String
   attrs : Array[(String, String)]
   has_noncanonical_chart_names : Bool
+  chart_property : XlsxChartProperty?
   children : Array[XlsxDrawNode]
   mut text : String
+}
+
+///|
+priv struct XlsxChartProperty {
+  chart_namespace : Bool
+  unqualified_value : String?
+}
+
+///|
+fn xlsx_is_chart_namespace(element : @xml.NamespaceElement) -> Bool {
+  let uri = element.name.namespace_uri.unwrap_or("")
+  uri == "http://schemas.openxmlformats.org/drawingml/2006/chart" ||
+  uri == "http://purl.oclc.org/ooxml/drawingml/chart"
 }
 
 ///|
@@ -14,9 +28,7 @@ struct XlsxDrawNode {
 fn xlsx_pie_has_noncanonical_names(element : @xml.NamespaceElement) -> Bool {
   if element.name.local_name == "explosion" ||
     element.name.local_name == "firstSliceAng" {
-    let namespace = element.name.namespace_uri.unwrap_or("")
-    if namespace != "http://schemas.openxmlformats.org/drawingml/2006/chart" &&
-      namespace != "http://purl.oclc.org/ooxml/drawingml/chart" {
+    if !xlsx_is_chart_namespace(element) {
       return true
     }
   }
@@ -58,9 +70,26 @@ fn xlsx_draw_parse(source : String) -> XlsxDrawNode raise {
         for attr in element.attributes {
           attrs.push((attr.name.local_name, attr.value))
         }
+        let chart_property = if element.name.local_name is ("tickLblPos" | "barDir") {
+          let mut value = None
+          for attr in element.attributes {
+            if attr.name.local_name == "val" &&
+              attr.name.namespace_uri is None &&
+              attr.name.prefix is None {
+              value = Some(attr.value)
+            }
+          }
+          Some({
+            chart_namespace: xlsx_is_chart_namespace(element),
+            unqualified_value: value,
+          })
+        } else {
+          None
+        }
         let node : XlsxDrawNode = {
           name: element.name.local_name,
           attrs,
+          chart_property,
           has_noncanonical_chart_names: xlsx_pie_has_noncanonical_names(element),
           children: [],
           text: "",
@@ -1478,6 +1507,7 @@ fn placeholder_node() -> XlsxDrawNode {
     name: "",
     attrs: [],
     has_noncanonical_chart_names: false,
+    chart_property: None,
     children: [],
     text: "",
   }

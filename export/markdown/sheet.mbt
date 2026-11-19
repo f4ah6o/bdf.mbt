@@ -95,6 +95,117 @@ suberror SheetTileReadError {
 }
 
 ///|
+priv struct MarkdownSheetTextOwner {
+  root : Int32
+  table_cell : Bool
+}
+
+///|
+priv struct MarkdownSheetTextPosition {
+  tile : Int32
+  root : Int32
+  standalone_prose : Bool
+}
+
+///|
+priv struct MarkdownSheetTextOrder {
+  mut previous : MarkdownSheetTextPosition?
+  mut empty_separator : Bool
+}
+
+///|
+// Both structured and guessed output must account for the original text
+// before a gridless table can replace the legacy index. Table cells use
+// their own value and line-break rules.
+fn sheet_table_text_is_covered(
+  content : @render.TextContent,
+  tile : Int32,
+  order : MarkdownSheetTextOrder,
+) -> Bool {
+  let owners : Array[MarkdownSheetTextOwner?] = Array::make(
+    content.nodes.length(), None,
+  )
+  for index, node in content.nodes {
+    if node.parent == -1 {
+      owners[index] = match node.kind {
+        "paragraph" | "heading" | "table" | "list" =>
+          Some({ root: index, table_cell: false })
+        _ => None
+      }
+    } else if node.parent >= 0 && node.parent < index &&
+      owners[node.parent] is Some(owner) {
+      owners[index] = match content.nodes[node.parent].kind {
+        "table" if node.kind == "cell" =>
+          Some({ ..owner, table_cell: content.nodes[owner.root].kind == "table" })
+        "table" if node.kind == "caption" => Some(owner)
+        "list" if node.kind == "item" => Some(owner)
+        "table" | "list" => None
+        _ if node.kind != "figure" => Some(owner)
+        _ => None
+      }
+    }
+  }
+  let mut previous_root = -1
+  let mut previous_node = -1
+  for index, run in content.runs {
+    if run.text.is_empty() {
+      // The legacy index starts every nonempty tile's run sequence with a
+      // break, even if its first run has no text. An empty tile with no
+      // runs contributes nothing. Keep the separator until visible text.
+      let separator = if index == 0 { 2 } else { run.separator }
+      let cell = owners.get(run.node) is Some(Some({ table_cell: true, .. }))
+      if order.previous is Some(_) && separator != 0 && !cell {
+        order.empty_separator = true
+      }
+      continue
+    }
+    guard owners.get(run.node) is Some(Some(owner)) && owner.root >= previous_root else {
+      return false
+    }
+    let root = content.nodes[owner.root]
+    let standalone_prose = is_root_prose_paragraph(root) ||
+      (root.kind == "heading" && root.quote == 0)
+    if order.empty_separator && order.previous is Some(previous) {
+      // Separate ordinary roots render as distinct blocks. A caption or
+      // list renderer can instead combine text from several leaf nodes.
+      // Do not select it when a separator may be absorbed by that block.
+      guard previous.standalone_prose && standalone_prose &&
+        (previous.tile != tile || previous.root != owner.root) else {
+        return false
+      }
+    }
+    order.previous = Some({ tile, root: owner.root, standalone_prose })
+    order.empty_separator = false
+    if !owner.table_cell && (
+        markdown_trim_prose(run.text).length() != run.text.length() ||
+        run.text.contains("\r") || run.text.contains("\n") ||
+        (owner.root == previous_root && run.node < previous_node) ||
+        (run.node == previous_node && run.separator != 0 && run.separator != 1)
+      ) {
+      return false
+    }
+    previous_root = owner.root
+    previous_node = run.node
+  }
+  true
+}
+
+///|
+// An index can carry text the drawing path does not expose. Preserve the
+// legacy selection when the recorded sequence cannot be verified exactly.
+fn sheet_index_matches_drawing(
+  document : @core.Document,
+  index : String?,
+  drawn : Array[@core.IndexRun],
+) -> Bool {
+  guard index is Some(hash) else { return true }
+  let cached = @core.decode_text_index(document.part(hash)) catch {
+    _ => return false
+  }
+  cached == drawn
+}
+
+///|
 fn markdown_sheet_blocks(
   document : @core.Document,
   view : @core.View,
@@ -125,9 +236,16 @@ fn markdown_sheet_blocks(
   let other : Array[String] = []
   let track_list_edges = tiles.length() > 1
   let mut previous_tile_list : (Int, MarkdownListEdge)? = None
-  let mut has_table = false
+  let mut has_positioned_table = false
+  let table_text_covered = Ref::new(true)
+  let text_order : MarkdownSheetTextOrder = {
+    previous: None,
+    empty_separator: false,
+  }
+  let drawn_index : Array[@core.IndexRun] = []
+  let table_rendered = Ref::new(false)
   let budget = @render.TextExtractionBudget::new()
-  for tile in tiles {
+  for tile_index, tile in tiles {
     let resources = match resolve(tile.object) {
       Some(value) => value
       None => raise SheetTileReadError(tile.object)
@@ -199,7 +317,7 @@ fn markdown_sheet_blocks(
       let outside = populated_table_cells(
         { ..clipped, runs: unscoped, }, image_containers,
       )
-      has_table = has_table || outside.nodes.any(node =>
+      has_positioned_table = has_positioned_table || outside.nodes.any(node =>
         node.kind == "cell" && node.row is Some(_) && node.col is Some(_) &&
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
@@ -207,16 +325,42 @@ fn markdown_sheet_blocks(
         MarkdownTextIndex::new(outside),
         options,
         list_edges=if track_list_edges { Some(list_edges) } else { None },
+        table_rendered=Some(table_rendered),
+        prose_preserved=if cells.is_empty() && !has_positioned_table {
+          Some(table_text_covered)
+        } else {
+          None
+        },
       )
       previous_tile_list = append_markdown_block_group(
         other, tile_blocks, list_edges, previous_tile_list,
       )
     }
+    if table_text_covered.val && cells.is_empty() && !has_positioned_table {
+      table_text_covered.val = sheet_table_text_is_covered(clipped, tile_index, text_order)
+      if table_text_covered.val && view.text_index is Some(_) {
+        for i, run in kept {
+          drawn_index.push({
+            a: tile.x,
+            b: tile.y,
+            ordinal: run.ordinal,
+            separator: if i == 0 { 2 } else { run.separator },
+            text: run.text,
+          })
+        }
+      }
+    }
+    if !table_text_covered.val || !cells.is_empty() || has_positioned_table {
+      drawn_index.clear()
+    }
   }
   match markdown_sheet_grid(cells) {
     None if !cells.is_empty() =>
       raise MarkdownError("sheet table exceeds output limits")
-    None if has_table && !other.is_empty() => Some(other)
+    None if has_positioned_table && !other.is_empty() => Some(other)
+    None if table_rendered.val && table_text_covered.val &&
+      sheet_index_matches_drawing(document, view.text_index, drawn_index) =>
+      Some(other)
     None => None
     Some(table) => Some([table, ..other])
   }

@@ -38,14 +38,19 @@ fn pptx_shared_chart_family(
 }
 
 ///|
+fn pptx_is_chart_namespace(element : @xml.NamespaceElement) -> Bool {
+  let uri = element.name.namespace_uri.unwrap_or("")
+  uri == "http://schemas.openxmlformats.org/drawingml/2006/chart" ||
+  uri == "http://purl.oclc.org/ooxml/drawingml/chart"
+}
+
+///|
 // The new zero-explosion route requires unambiguous raw XML attributes.
 // Keep the legacy projections for all charts that already used them.
 fn pptx_pie_has_noncanonical_names(element : @xml.NamespaceElement) -> Bool {
   if element.name.local_name == "explosion" ||
     element.name.local_name == "firstSliceAng" {
-    let namespace = element.name.namespace_uri.unwrap_or("")
-    if namespace != "http://schemas.openxmlformats.org/drawingml/2006/chart" &&
-      namespace != "http://purl.oclc.org/ooxml/drawingml/chart" {
+    if !pptx_is_chart_namespace(element) {
       return true
     }
   }
@@ -99,25 +104,38 @@ fn pptx_shared_chart_copy(
   node : PptxXmlNode,
   depth : Int32,
   allow_explosion : Bool,
+  parent~ : String = "",
 ) -> @drawingml.ChartNode raise {
   if depth > 128 {
     raise PptxInvalid("chart XML depth limit")
   }
   let name = node.element.name.local_name
+  let chart_value =
+    (name == "tickLblPos" && parent is ("catAx" | "dateAx" | "valAx")) ||
+    (name == "barDir" && parent is ("barChart" | "bar3DChart"))
   let attrs : Map[String, String] = Map([])
   if name != "explosion" || allow_explosion {
     for a in node.element.attributes {
-      attrs[a.name.local_name] = a.value
+      let key = a.name.local_name
+      if !chart_value || key != "val" ||
+        (a.name.namespace_uri is None && a.name.prefix is None) {
+        attrs[key] = a.value
+      }
     }
   }
-  {
-    name,
-    attrs,
-    text: node.text.to_string(),
-    children: node.children.map(child => {
-      pptx_shared_chart_copy(child, depth + 1, allow_explosion)
-    }),
+  let children = []
+  for child in node.children {
+    let projected = pptx_shared_chart_copy(
+      child, depth + 1, allow_explosion, parent=name,
+    )
+    if name is ("catAx" | "dateAx" | "valAx") &&
+      projected.name == "tickLblPos" &&
+      !pptx_is_chart_namespace(child.element) {
+      continue
+    }
+    children.push(projected)
   }
+  { name, attrs, text: node.text.to_string(), children }
 }
 
 ///|

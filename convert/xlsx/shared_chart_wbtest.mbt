@@ -227,6 +227,7 @@ test "shared XLSX preserves nonzero text spacing and checks XML before recursive
     name: "v",
     attrs: [],
     has_noncanonical_chart_names: false,
+    chart_property: None,
     children: [],
     text: "",
   }
@@ -235,6 +236,7 @@ test "shared XLSX preserves nonzero text spacing and checks XML before recursive
       name: "node",
       attrs: [],
       has_noncanonical_chart_names: false,
+      chart_property: None,
       children: [deep],
       text: "",
     }
@@ -602,4 +604,42 @@ test "shared XLSX chart restores a zero-size label only when the whole line fits
   assert_false(xlsx_chart_label_fits_frame(
     style, "東京, 2", 95.0, 30.0, "c", "b", 100.0, 50.0, options,
   ))
+}
+
+///|
+test "XLSX chart tick and bar properties use qualified XML names" {
+  let book = shared_chart_fixture_book()
+  for uri in [
+    "http://schemas.openxmlformats.org/drawingml/2006/chart",
+    "http://purl.oclc.org/ooxml/drawingml/chart",
+  ] {
+    for (attrs, bar) in [
+      ("val='col' q:val='bar'", Some("col")),
+      ("q:val='bar' val='col'", Some("col")),
+      ("c:val='bar'", None),
+      ("q:val='bar'", None),
+      ("val='bar'", Some("bar")),
+    ] {
+      let xml =
+        "<chartSpace xmlns='" + uri + "' xmlns:c='" + uri +
+        "' xmlns:q='urn:foreign'><catAx><q:tickLblPos val='none'/>" +
+        "<c:tickLblPos val='nextTo' q:val='none'/></catAx>" +
+        "<dateAx><c:tickLblPos q:val='none' val='nextTo'/></dateAx>" +
+        "<valAx><tickLblPos c:val='none'/></valAx>" +
+        "<barChart><barDir " + attrs + "/></barChart></chartSpace>"
+      let chart = book.xlsx_shared_chart_node(xlsx_draw_parse(xml))
+      assert_eq(
+        chart.child("catAx").unwrap().children_named("tickLblPos").length(),
+        1,
+      )
+      for axis in ["catAx", "dateAx"] {
+        let tick = chart.child(axis).unwrap().child("tickLblPos").unwrap()
+        assert_eq(tick.attrs.get("val"), Some("nextTo"))
+      }
+      let tick = chart.child("valAx").unwrap().child("tickLblPos").unwrap()
+      assert_eq(tick.attrs.get("val"), None)
+      let direction = chart.child("barChart").unwrap().child("barDir").unwrap()
+      assert_eq(direction.attrs.get("val"), bar)
+    }
+  }
 }
