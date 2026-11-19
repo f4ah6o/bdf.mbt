@@ -318,6 +318,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let mut nodes = 0
   let mut text_bytes = 0
   let mut has_gradient = false
+  let mut has_area_gradient = false
   let mut has_bar_group_fill = false
   while !pending.is_empty() {
     let (node, depth, title_path, fill_path) = pending.pop().unwrap()
@@ -340,11 +341,14 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     if node.name == "gradFill" {
       let gradient = match fill_path {
         "gradient" => chart_gradient(node)
-        "backgroundGradient" => chart_background_gradient(node)
+        "backgroundGradient" | "areaGradient" => chart_srgb_gradient(node)
         _ => None
       }
       guard gradient is Some(_) else { return None }
       has_gradient = true
+      if fill_path == "areaGradient" {
+        has_area_gradient = true
+      }
     }
     if fill_path == "backgroundStyle" &&
       node.child("gradFill") is Some(_) &&
@@ -358,10 +362,11 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
         return None
       }
     }
-    if fill_path == "barSeries" {
+    if fill_path == "barSeries" || fill_path == "areaSeries" {
       let styles = node.children_named("spPr")
+      let scoped_child = if fill_path == "barSeries" { "effectDag" } else { "gradFill" }
       if styles.length() > 1 &&
-        styles.any(style => style.child("effectDag") is Some(_)) {
+        styles.any(style => style.child(scoped_child) is Some(_)) {
         return None
       }
     }
@@ -377,7 +382,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       node.child("grpFill") is Some(_) {
       has_bar_group_fill = true
     }
-    if fill_path is ("barSeriesStyle" | "barStyle") &&
+    if fill_path is ("barSeriesStyle" | "barStyle" | "areaSeriesStyle") &&
       node.child("gradFill") is Some(_) {
       let choices = node.children.filter(child => {
         ["gradFill", "solidFill", "noFill", "grpFill"].contains(child.name)
@@ -523,6 +528,16 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     return None
   }
   if plots.is_empty() && warnings.is_empty() {
+    return None
+  }
+  // The area paint and layout checks are validated for a single 2D plot.
+  if has_area_gradient &&
+    (
+      plots.length() != 1 || plots[0].node.name != "areaChart" ||
+      !warnings.is_empty() || plots[0].series.any(series =>
+        chart_child(series.sp_pr, "grpFill") is Some(_),
+      )
+    ) {
     return None
   }
   // Go selects the numeric X axis from the first usable plot. A scatter
@@ -878,6 +893,15 @@ pub fn chart_needs_legacy(
 fn ChartModel::has_bar_shadow_dag(self : ChartModel) -> Bool {
   self.plots.any(plot => {
     plot.series.any(series => chart_child(series.sp_pr, "effectDag") is Some(_))
+  })
+}
+
+///|
+fn ChartModel::has_area_series_gradient(self : ChartModel) -> Bool {
+  self.plots.length() == 1 &&
+  self.plots[0].node.name == "areaChart" &&
+  self.plots[0].series.any(series => {
+    chart_child(series.sp_pr, "gradFill") is Some(_)
   })
 }
 

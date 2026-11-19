@@ -372,7 +372,7 @@ fn ChartRenderer::box(
 ) -> Unit raise {
   let fill = self.fill(sp, None)
   let line = self.line_style(chart_child(sp, "ln"), None)
-  let gradient = chart_child(sp, "gradFill").bind(chart_background_gradient)
+  let gradient = chart_child(sp, "gradFill").bind(chart_srgb_gradient)
   if fill is None && line is None && gradient is None {
     return
   }

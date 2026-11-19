@@ -592,7 +592,7 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
   }
   assert_true(parse_chart(chart("barChart", gradient, "1")) is Some(_))
   assert_true(parse_chart(chart("bar3DChart", gradient, "1")) is Some(_))
-  assert_true(parse_chart(chart("areaChart", gradient, "1")) is None)
+  assert_true(parse_chart(chart("lineChart", gradient, "1")) is None)
   assert_true(parse_chart(chart("barChart", gradient, "4097")) is None)
   let office = {
     ..node("gradFill", [stops, angle, node("tileRect", [])]),
@@ -998,4 +998,97 @@ test "rotated chart titles must fit the chart and remain clear of its plot and l
   assert_false(chart_fits(inner_plot("0.83", false), 432, options, height=288))
   assert_true(chart_fits(inner_plot("0.86", false), 432, options, height=288))
   assert_true(chart_fits(inner_plot("0.83", true), 432, options, height=288))
+}
+
+///|
+test "area series gradients render bounded paint and retain empty plot fallback" {
+  fn node(name : String, children : Array[ChartNode]) -> ChartNode {
+    cr_test_node(name, "", children)
+  }
+  fn stop(pos : String, color : ChartNode) -> ChartNode {
+    { ..node("gs", [color]), attrs: Map([("pos", pos)]), }
+  }
+  fn chart(kind : String, style : ChartNode) -> ChartNode {
+    let point = {
+      ..node("pt", [{ ..node("v", []), text: "2", }]),
+      attrs: Map([("idx", "0")]),
+    }
+    let cache = node("numLit", [
+      cr_test_node("ptCount", "2", []),
+      point,
+      { ..point, attrs: Map([("idx", "1")]), },
+    ])
+    let series = node("ser", [style, node("val", [cache])])
+    node("chartSpace", [
+      node("chart", [
+        cr_test_node("autoTitleDeleted", "1", []),
+        node("plotArea", [node(kind, [series])]),
+      ]),
+    ])
+  }
+  let rgb = cr_test_node("srgbClr", "4472C4", [])
+  let red = cr_test_node("srgbClr", "ED7D31", [])
+  let stops = node("gsLst", [stop("0", rgb), stop("100000", red)])
+  let gradient = node("gradFill", [stops, node("lin", [])])
+  let model = parse_chart(chart("areaChart", node("spPr", [gradient]))).unwrap()
+  assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
+  assert_false(chart_fits(model, 432, cr_test_options([]), height=10))
+  let object = @core.ObjectBuilder::new()
+  render_chart(model, object, 0, 0, 432, 288, cr_test_options([]))
+  let paints = @core.decode_object_resources(object.encode()).paints
+  assert_eq(paints.length(), 1)
+  let plot = model.plots[0]
+  let series = plot.series[0]
+  for grouping in ["standard", "stacked", "percentStacked"] {
+    let other = { ..series, vals: [2.0, 0.0, -3.0], sp_pr: None, }
+    let negative = { ..series, vals: [-2.0, 0.0, 3.0], }
+    let zero = { ..series, vals: [0.0, 0.0, 0.0], }
+    let model = {
+      ..model,
+      plots: [{ ..plot, grouping, series: [negative, other], }],
+    }
+    assert_eq(
+      chart_fits(model, 432, cr_test_options([]), height=288),
+      grouping != "percentStacked",
+    )
+    let positive = {
+      ..model,
+      plots: [
+        {
+          ..plot,
+          grouping,
+          series: [
+            { ..series, vals: [2.0, 0.0, 3.0], },
+            { ..other, vals: [3.0, 0.0, 1.0], },
+          ],
+        },
+      ],
+    }
+    assert_true(chart_fits(positive, 432, cr_test_options([]), height=288))
+    let flat = {
+      ..model,
+      plots: [{ ..plot, grouping, series: [zero, other], }],
+    }
+    assert_false(chart_fits(flat, 432, cr_test_options([]), height=288))
+  }
+  for kind in ["lineChart", "area3DChart"] {
+    assert_true(parse_chart(chart(kind, node("spPr", [gradient]))) is None)
+  }
+  let themed = node("gradFill", [
+    node("gsLst", [stop("0", cr_test_node("schemeClr", "accent1", []))]),
+    node("lin", []),
+  ])
+  assert_true(parse_chart(chart("areaChart", node("spPr", [themed]))) is None)
+  assert_true(
+    parse_chart(
+      chart("areaChart", node("spPr", [gradient, node("pattFill", [])])),
+    )
+    is None,
+  )
+  assert_true(
+    parse_chart(
+      chart("areaChart", node("spPr", [gradient, node("blipFill", [])])),
+    )
+    is None,
+  )
 }

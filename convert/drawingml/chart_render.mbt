@@ -340,7 +340,8 @@ pub fn chart_fits(
   let title = model.chart.child("title")
   let rich = chart_path(title, ["tx", "rich"])
   let check_shadow_plot = model.has_bar_shadow_dag()
-  if (title_deleted || rich is None) && !check_shadow_plot {
+  let check_plot = check_shadow_plot || model.has_area_series_gradient()
+  if (title_deleted || rich is None) && !check_plot {
     return true
   }
   let ch : ChartRenderer = {
@@ -350,8 +351,8 @@ pub fn chart_fits(
     w: width,
     h: height,
   }
-  if check_shadow_plot &&
-    (!model.has_drawable_plot() || !chart_shadow_bar_fills_visible(model)) {
+  if (check_plot && !model.has_drawable_plot()) ||
+    (check_shadow_plot && !chart_shadow_bar_fills_visible(model)) {
     return false
   }
   if title_deleted {
@@ -368,7 +369,7 @@ pub fn chart_fits(
       _ => return false
     }
     if lines.is_empty() {
-      return !check_shadow_plot || ch.chart_plot(7.0, paint=false)
+      return !check_plot || ch.chart_plot(7.0, paint=false)
     }
     // The title starts 7 points below the chart top even with manual plots.
     if 7.0 + title_height > height + 0.000001 {
@@ -386,10 +387,7 @@ pub fn chart_fits(
   let measured = (options.measure)(st, model.title())
   cr_geometry([measured])
   measured <= width * 0.8 - 14.4 + 0.000001 &&
-  (
-    !check_shadow_plot ||
-    ch.chart_plot(7.0 + ch.line_height(st) + 7.2, paint=false)
-  )
+  (!check_plot || ch.chart_plot(7.0 + ch.line_height(st) + 7.2, paint=false))
 }
 
 ///|
