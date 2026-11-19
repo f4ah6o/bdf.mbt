@@ -14,18 +14,22 @@ priv struct ChartGradient {
 }
 
 ///|
-// Permit gradients only on the two background boxes and on bar styling.
+// Track the chart locations with explicitly supported drawing styles.
 fn chart_gradient_path(parent : String, child : String) -> String {
   match (parent, child) {
     ("chartSpace", "chart") => "chart"
     ("chart", "plotArea") => "plotArea"
     ("chartSpace" | "plotArea", "spPr") => "backgroundStyle"
     ("backgroundStyle", "gradFill") => "backgroundGradient"
-    ("plotArea", "barChart" | "bar3DChart") => "barChart"
+    ("plotArea", "barChart") => "barChart"
+    ("plotArea", "bar3DChart") => "bar3DChart"
     ("barChart", "ser") => "barSeries"
-    ("barSeries", "dPt") => "barPoint"
-    ("barSeries" | "barPoint", "spPr") => "barStyle"
-    ("barStyle", "gradFill") => "gradient"
+    ("bar3DChart", "ser") => "bar3DSeries"
+    ("barSeries" | "bar3DSeries", "dPt") => "barPoint"
+    ("barSeries", "spPr") => "barSeriesStyle"
+    ("bar3DSeries" | "barPoint", "spPr") => "barStyle"
+    ("barSeriesStyle" | "barStyle", "gradFill") => "gradient"
+    ("barSeriesStyle", "effectDag") => "barSeriesEffect"
     _ => ""
   }
 }
