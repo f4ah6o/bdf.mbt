@@ -73,6 +73,7 @@ fn GridDrawContext::paint_picture(
   shape_adjustment~ : Int64? = None,
   shape_extra_adjustments~ : Map[String, Int64] = Map([]),
   shape_text~ : Array[GridShapeTextLine] = [],
+  shape_object~ : Bytes? = None,
 ) -> Int32 raise {
   if picture.kind < 0 ||
     picture.kind > 2 ||
@@ -345,7 +346,7 @@ fn GridDrawContext::paint_picture(
     }
     return tile_count
   }
-  let image_hash = if shape_no_fill || shape_fill is Some(_) {
+  let image_hash = if shape_object is Some(_) || shape_no_fill || shape_fill is Some(_) {
     ""
   } else {
     writer.add_part("img", picture.image)
@@ -717,6 +718,66 @@ fn GridDrawContext::paint_picture(
       }
       object.restore()
     }
+  } else if shape_object is Some(data) {
+    if data.length() > 16777216 ||
+      picture.image_width <= 0 ||
+      picture.image_height <= 0 ||
+      picture.fill_left != 0 ||
+      picture.fill_top != 0 ||
+      picture.fill_right != 0 ||
+      picture.fill_bottom != 0 ||
+      picture.crop_left != 0 ||
+      picture.crop_top != 0 ||
+      picture.crop_right != 0 ||
+      picture.crop_bottom != 0 {
+      raise InvalidArgument(
+        "sheet: unsupported shape object crop or dimensions",
+      )
+    }
+    // Callers register referenced font/image/table dependencies on this writer.
+    // The object itself is retained even when the tile wrapper is deferred.
+    let child = @core.decode_object(data)
+    for
+      value in [
+        picture.image_width,
+        picture.image_height,
+        child.bbox.0,
+        child.bbox.1,
+        child.bbox.2,
+        child.bbox.3,
+      ] {
+      if value.is_nan() || value.is_inf() || value.abs() > 1000000000000.0 {
+        raise InvalidArgument("sheet: invalid shape object bounds")
+      }
+    }
+    let sx = draw_width / picture.image_width
+    let sy = draw_height / picture.image_height
+    if sx.is_nan() ||
+      sx.is_inf() ||
+      sy.is_nan() ||
+      sy.is_inf() ||
+      sx.abs() > 1000000000000.0 ||
+      sy.abs() > 1000000000000.0 {
+      raise InvalidArgument("sheet: invalid shape object scale")
+    }
+    let child_hash = writer.add_part("obj", data)
+    object.save()
+    if picture.alpha is Some(alpha) {
+      object.alpha(alpha)
+    }
+    object.transform(Float::from_double(sx), 0, 0, Float::from_double(sy), 0, 0)
+    let box = child.bbox
+    let child_ref = object.add_object(
+      child_hash,
+      (
+        Float::from_double(box.0),
+        Float::from_double(box.1),
+        Float::from_double(box.2),
+        Float::from_double(box.3),
+      ),
+    )
+    object.use_object(child_ref)
+    object.restore()
   } else {
     object.save()
     object.clip_path(path_index, 0)
