@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Empty BDF-to-Markdown exports now end with one newline. Metadata-only
+  exports end immediately after the closing front-matter line.
+
 - BDF-to-Markdown export rejects invalid table modes after checking view
   selection. The empty mode and `inline`, `files`, and `none` remain valid.
 
