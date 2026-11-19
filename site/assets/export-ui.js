@@ -168,6 +168,9 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
   const tabs = $$('[role="tab"]', root);
   const panels = $$('[role="tabpanel"]', root);
   const documentName = $('[data-export-document]');
+  const mdPanel = $('#panel-md', root);
+  let lastDocumentBytes = null;
+  let markdownDocumentVersion = 0;
   let api = suppliedApi ?? null;
   let currentText = null;
   let currentSearch = null;
@@ -199,8 +202,31 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
     return document;
   }
 
+  function clearMarkdownOutput() {
+    if (!mdPanel) return;
+    if (markdownUrl) {
+      URL.revokeObjectURL(markdownUrl);
+      markdownUrl = null;
+    }
+    const output = $('[data-export-markdown]', mdPanel);
+    if (output) output.value = '';
+    const save = $('[data-export-md-save]', mdPanel);
+    if (save) {
+      save.removeAttribute('href');
+      save.removeAttribute('download');
+      save.hidden = true;
+    }
+  }
+
   function refreshDocument() {
     const document = currentDocument();
+    const bytes = document?.bytes ?? null;
+    if (bytes !== lastDocumentBytes) {
+      lastDocumentBytes = bytes;
+      markdownDocumentVersion += 1;
+      clearMarkdownOutput();
+      if (mdPanel) status(mdPanel, '');
+    }
     if (documentName) documentName.textContent = document?.name ?? '文書を開いてください';
     for (const panel of panels) {
       const run = panel.querySelector('[data-export-run]');
@@ -295,18 +321,20 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
     });
   }
 
-  const mdPanel = $('#panel-md', root);
   if (mdPanel) {
     const run = $('[data-export-run="md"]', mdPanel);
     run?.addEventListener('click', async () => {
-      const document = currentDocument();
+      const document = refreshDocument();
       if (!document) return status(mdPanel, '先にビューアで文書を開いてください', true);
+      const version = markdownDocumentVersion;
+      const isCurrent = () => version === markdownDocumentVersion && currentDocument()?.bytes === document.bytes;
       setBusy(mdPanel, true);
       status(mdPanel, 'Markdown を書き出しています…');
       try {
         const bridge = await resolveApi();
         const images = $('[data-export-images]', mdPanel)?.value ?? 'zip';
         const result = await duration(mdPanel, 'Markdown', () => bridge.markdown(toBase64(document.bytes), images));
+        if (!isCurrent()) return;
         if (!result.ok) throw new Error(result.error ?? 'Markdown を書き出せませんでした');
         const output = $('[data-export-markdown]', mdPanel);
         if (output) output.value = result.markdown;
@@ -336,9 +364,13 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
         }
         status(mdPanel, result.markdown.length + ' 文字、' + result.views + ' ビュー' + (files.length ? '、' + files.length + ' ファイル' : ''));
       } catch (error) {
-        status(mdPanel, String(error.message ?? error), true);
+        if (isCurrent()) {
+          clearMarkdownOutput();
+          status(mdPanel, String(error.message ?? error), true);
+        }
       } finally {
         setBusy(mdPanel, false);
+        refreshDocument();
       }
     });
   }
@@ -488,13 +520,8 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
     for (const node of root.querySelectorAll('[data-export-warnings]')) node.textContent = '';
   });
   refreshDocument();
-  let lastDocument = null;
   setInterval(() => {
-    const document = currentDocument();
-    if (document?.bytes !== lastDocument) {
-      lastDocument = document?.bytes ?? null;
-      refreshDocument();
-    }
+    if ((currentDocument()?.bytes ?? null) !== lastDocumentBytes) refreshDocument();
   }, 400);
   const firstSelected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true') ?? tabs[0];
   if (firstSelected) activate(firstSelected.id);

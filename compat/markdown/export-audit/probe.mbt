@@ -20,11 +20,16 @@ pub fn audit_markdown(bytes : Bytes, profile : String) -> String {
     },
   }
   let result = @md.write_bytes(bytes, options) catch {
-    e =>
+    error => {
+      let message = match error {
+        @md.MarkdownError(message) => message
+        _ => error.to_string()
+      }
       return Json::object({
         "ok": Json::boolean(false),
-        "error": Json::string(e.to_string()),
+        "error": Json::string(message),
       }).stringify()
+    }
   }
   let files = result.files.map(f => {
     Json::object({

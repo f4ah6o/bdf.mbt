@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown export reports a missing or unreadable selected page layer
+  as an error. The viewer clears its Markdown preview and download link when
+  switching documents or when an export fails.
+
 - BDF-to-Markdown export uses level one for a marked heading without a usable
   level. Explicit levels 1 through 6 are preserved.
 

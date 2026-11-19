@@ -112,6 +112,8 @@ pub fn wasm_markdown(input : String, images : String) -> String {
     images,
   }
   let result = @export_md.write_bytes(data, options) catch {
+    @export_md.MarkdownError(message) =>
+      return error_json("Markdown を書き出せませんでした: " + message)
     _ => return error_json("Markdown を書き出せませんでした")
   }
   let files : Array[Json] = []
