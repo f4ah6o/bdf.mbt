@@ -635,6 +635,58 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
 }
 
 ///|
+test "shared bar gradients resolve bounded HSL stops and retain alpha" {
+  fn color(hue : String, sat : String, lum : String, alpha : String) -> ChartNode {
+    {
+      ..cr_test_node("hslClr", "", if alpha == "" {
+        []
+      } else {
+        [cr_test_node("alpha", alpha, [])]
+      }),
+      attrs: Map([("hue", hue), ("sat", sat), ("lum", lum)]),
+    }
+  }
+  fn stop(color : ChartNode) -> ChartNode {
+    {
+      ..cr_test_node("gs", "", [color]),
+      attrs: Map([("pos", "50000")]),
+    }
+  }
+  let red = stop(color("0", "100%", "50000", ""))
+  let blue = stop(color("14400000", "100000", "50%", "50%"))
+  let gray = stop(color("7200000", "0%", "50%", ""))
+  assert_eq(chart_gradient_stop(red).unwrap().color, (0xff0000ffU).reinterpret_as_int())
+  assert_eq(chart_gradient_stop(blue).unwrap().color, 0x0000ff80)
+  assert_eq(chart_gradient_stop(gray).unwrap().color, (0x808080ffU).reinterpret_as_int())
+  let wrap = stop(color("21599999", "75%", "62.5%", ""))
+  assert_eq(chart_gradient_stop(wrap).unwrap().color, (0xe75858ffU).reinterpret_as_int())
+  let gradient = cr_test_node("gradFill", "", [
+    cr_test_node("gsLst", "", [red, blue]),
+    cr_test_node("lin", "", []),
+  ])
+  assert_eq(
+    chart_gradient(gradient).unwrap().stops.map(s => s.color),
+    [chart_gradient_stop(red).unwrap().color, chart_gradient_stop(blue).unwrap().color],
+  )
+  for invalid in [
+    color("-1", "10%", "50%", ""),
+    color("21600000", "10%", "50%", ""),
+    color("NaN", "10%", "50%", ""),
+    color("Inf", "10%", "50%", ""),
+    color("0", "-1%", "50%", ""),
+    color("0", "110%", "50%", ""),
+    color("0", "NaN", "50%", ""),
+    color("0", "10%", "-1%", ""),
+    color("0", "10%", "110%", ""),
+    color("0", "10%", "Inf", ""),
+    color("0", "10%", "50%", "110%"),
+    color("0", "10%", "50%", "NaN"),
+  ] {
+    assert_true(chart_gradient_stop(stop(invalid)) is None)
+  }
+}
+
+///|
 test "shared bar gradient stops resolve system and bounded linear RGB" {
   fn stop(name : String, attrs : Map[String, String]) -> @core.ColorStop? {
     let color = { ..cr_test_node(name, "", []), attrs, }
