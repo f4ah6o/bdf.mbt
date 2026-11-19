@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-19
+Updated: 2026-11-20
 Branch: fix/20261117-markdown-image-order
 
 ## 概要
@@ -200,3 +200,9 @@ Branch: fix/20261117-markdown-image-order
 索引だけにある本文や連続性を確かめられない場合は、既存の索引出力で本文を保持する。
 その場合も表と索引だけの本文を同時に出力する処理は残件。
 タグなしの running text を保持する既定動作は、固定 Go との意図した差として継続する。
+
+## 2026-11-20 公開 Parquet 関連表の回帰検証
+
+- [関連表監査](../../compat/markdown/export-audit.md#related-data-regression) で、固定上流9入力の表・値・警告・CSV と、合成99/100/101行のプレビュー境界を検証する。固定 Go の Markdown とフル Parquet 変換器は別の比較経路として記録する。
+- `types` の3データ行目 `bin` は、元の40バイトのうち CSV に32バイトしか出ない。既知差は完全性検査だけに限定し、空セル・誤った接頭辞や長さを退行として検出する。元 Parquet Part からは全40バイトを取得できる。
+- プレビューでの単独 CR は #219 以降セル内改行にし、CSV には元の CR を保持する。バイナリ完全性を含め、親 Issue の未達条件は残る。

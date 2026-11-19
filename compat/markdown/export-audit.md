@@ -94,3 +94,62 @@ bytes/names, warnings and counters are unchanged. The raw exact/different/error
 totals remain 77/703/24 because other differences persist. Thirty restored rows
 match upstream lines exactly; six demo-profile rows still lack upstream bold
 markers. This is not a new parity pass and the original issue stays open.
+
+## Related DATA regression
+
+The related-table check reuses the JS audit probe and the pinned Go Markdown
+oracle above. It extracts the nine verified public BDFs under `testdata/parquet/`
+from the same upstream archive. The harness verifies their hashes from
+`export-audit-upstream.json`, as well as the matching standalone Parquet fixtures
+and their generator `test/parquet/gen.py` from `related-data-upstream.json`.
+The preparation helper checks that each embedded Parquet part is byte-identical
+to the corresponding standalone input. It writes related FIGURE/DATA wrappers
+and the 99/100/101-row controls into a temporary directory. No binary fixtures,
+generated comparison results or new CI job are required.
+
+Use Python 3.10+, Node, and the pinned Go 1.27 toolchain with offline dependencies.
+Use a freshly extracted and verified upstream tree as described in
+[Reproduction](#reproduction). From the product root, run:
+
+```sh
+moon build compat/markdown/export-audit --target js
+python3 compat/markdown/related-data-test.py /path/to/verified/upstream \
+  --go /path/to/go1.27/bin/go
+```
+
+Use `--candidate /path/to/export-audit.mjs` to reuse an audit build with the
+identical product runtime, or to compare a local candidate. The regular run
+checks 54 public conditions, 27 related conditions, nine boundary conditions
+and eight mutation controls. It compares headers and row counts against the
+source table manifest, and representative logical values against the pinned
+input values. The codec and encoding controls are compared with the source
+generator's formulas for every cell. The 101-row case requires the first 100
+rows in Markdown and all 101 in the attachment. CSV must agree byte for byte
+between `inline` (when it attaches) and `files`. A drawn table in the original
+public BDF is checked separately from its related DATA attachment.
+
+The Go Markdown reader is the reference for compatibility differences. It
+produces CSV for six public inputs where nested and VARIANT values may
+be blank or logical values may be rendered differently. It declines Brotli (`codecs`), DELTA_BINARY_PACKED (`encodings`), or Zstandard
+(`types`) in three others. The Go **full Parquet converter** is a separate
+reference. It reads the same parts, and its CSV agrees byte for byte for
+`codecs`, `encodings`, `duckdb`, `geo`, `nested`, and `variant`. The
+remaining checks use source-backed values, including DECIMAL scale, nested
+values, timestamps, and UUID, interval and geometry projections. Formatted
+CSV equality alone cannot prove that a binary value or CRS is recoverable.
+
+One binary value remains incomplete. In the third data row of `types`, the
+`bin` field is 40 bytes (`00` through `27` in hex). Both the current CSV and
+the full Go reference emit only the first 32 bytes and the original length.
+The normal check allows that exact source-derived prefix and length for this
+cell and reports the incomplete value separately. Blank cells, wrong
+prefixes and wrong lengths fail the normal check. The full 40-byte hex
+value passes both checks. Add `--strict-binary` to have the existing
+incompleteness fail the command.
+
+The original BDF table part still contains the full value. To recover it
+with the pinned upstream Go CLI, run
+`bdf table -format parquet types.bdf data types.parquet` and read
+`types.parquet` with a Parquet reader. Upstream Go callers can use
+`Reader.Table("data")` to obtain the part bytes directly. This section records
+the open Markdown acceptance work without changing the product export.
