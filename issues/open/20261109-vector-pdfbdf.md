@@ -98,3 +98,13 @@ Branch: feat/20261109-vector-pdfbdf
   Japanese mixtures, and actual PDF metadata/link round-trip. This does not
   change URL encoding policy, font glyph rendering, tagged structure or the
   remaining vector-export features. The issue remains open.
+
+
+## 2026-11-18: group 内 CLEAR_RECT の限定修正
+
+- `export/pdf/content.mbt` は通常の Save/Restore と別にgroup深度を持ち、group内の CLEAR_RECT を白塗りせず `CLEAR_RECT in a group is not applied` と警告して省略する。公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `vector/pdfbdf/content.go:888–908` に合わせた限定挙動。
+- nested group、内側group終了後の外側group、通常Save、Use/UseAt内のclear、group終了後の通常clear、既存mask skipとgroup内maskの復帰をsynthetic回帰で検証する。group合成・透明度・blend・soft-mask・gradient・画像・fontは再設計しない。
+- 修正前JSは116中115成功、group省略の新規テストが失敗。opaque syntheticの32PDF（8 mode × clear有無 × before/after）をPopplerで描画し、5group modeでは修正後とclear省略controlが全pixel一致、修正前とは差がある。plain/通常Save/maskのPDFは修正前後でbyte完全一致。group後のclearは白を維持する。これは透明groupの正確な合成や完全上流パリティを示さない。
+- 最終JS / wasm-gc / native は各117/117成功。独立レビューは別途確定する。full-repository/corpus比較は未実行。包括的なvector export条件は未達のためissueはopenを維持する。
+
+- 対応範囲は、各 object 内で開始・終了が対応する balanced な group 構造。object をまたぐ不整合な GroupBegin/GroupEnd や壊れた入力の状態回復は未対応で、今回の変更では再設計しない。
