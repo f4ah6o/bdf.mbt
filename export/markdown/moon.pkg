@@ -1,5 +1,6 @@
 import {
   "f4ah6o/bdf/core",
+  "f4ah6o/bdf/encoding/htmlro",
   "f4ah6o/bdf/encoding/parquet",
   "f4ah6o/bdf/render",
   "moonbitlang/core/encoding/base64",

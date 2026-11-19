@@ -400,6 +400,11 @@ fn table_markdown(
 }
 
 ///|
+fn is_root_prose_paragraph(node : @render.TextNode) -> Bool {
+  node.kind == "paragraph" && node.parent == -1 && node.quote == 0 && !node.code
+}
+
+///|
 fn render_node(
   text_index : MarkdownTextIndex,
   index : Int32,
@@ -427,7 +432,12 @@ fn render_node(
       }
     }
     "paragraph" => {
-      let text = markdown_inline(content, text_index.runs_for(index, include_empty=true), options)
+      let text = markdown_inline(
+        content,
+        text_index.runs_for(index, include_empty=true),
+        options,
+        paragraph_links=!in_cell && is_root_prose_paragraph(node),
+      )
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
@@ -778,7 +788,17 @@ fn guess_blocks(
       line_runs.push(run)
     }
     let level = heading_level_for(line_size, dominant)
-    let text = markdown_inline(content, line_runs, options, heading=level is Some(_))
+    let paragraph_links = level is None && line_runs.all(run =>
+      run.node == -1 ||
+      (content.nodes.get(run.node) is Some(node) && is_root_prose_paragraph(node)),
+    )
+    let text = markdown_inline(
+      content,
+      line_runs,
+      options,
+      heading=level is Some(_),
+      paragraph_links~,
+    )
     if text != "" {
       match level {
         Some(level) => {

@@ -86,6 +86,7 @@ fn markdown_flush_span(
   heading : Bool,
   emphasis : Bool,
   follows_code : Bool,
+  paragraph_links : Bool,
 ) -> Bool {
   if raw == "" {
     return follows_code
@@ -130,7 +131,12 @@ fn markdown_flush_span(
     if url == "" {
       output.write_string(styled)
     } else {
-      output.write_string("[" + styled + "](" + url + ")")
+      let destination = if paragraph_links {
+        markdown_link_destination(url, in_table=false)
+      } else {
+        url
+      }
+      output.write_string("[" + styled + "](" + destination + ")")
     }
   }
   output.write_stringview(raw[raw.length() - trailing:])
@@ -142,15 +148,41 @@ fn markdown_flush_span(
 }
 
 ///|
-fn markdown_table_destination(destination : String) -> String {
+fn markdown_destination_entity(text : String, start : Int) -> Bool {
+  let limit = Int::min(start + 33, text.length())
+  let mut end = start + 1
+  if end < limit && text[end] == '#' {
+    end += 1
+  }
+  while end < limit {
+    let unit = text[end]
+    if !((unit >= 'a' && unit <= 'z') ||
+      (unit >= 'A' && unit <= 'Z') ||
+      (unit >= '0' && unit <= '9')) {
+      break
+    }
+    end += 1
+  }
+  if end > start + 1 && end < text.length() && text[end] == ';' {
+    let reference = text[start:end + 1].to_owned()
+    @htmlro.unescape_string(reference, attribute=true) != reference
+  } else {
+    false
+  }
+}
+
+///|
+fn markdown_link_destination(destination : String, in_table~ : Bool) -> String {
   let out = StringBuilder()
   let hex = "0123456789ABCDEF"
   let mut enclose = false
+  let mut depth = 0
+  let mut index = 0
   for character in destination {
     let code = character.to_int()
     if code <= 0x20 ||
       code == 0x7F ||
-      character == '|' ||
+      (in_table && character == '|') ||
       character == '\\' ||
       character == '<' ||
       character == '>' {
@@ -159,17 +191,26 @@ fn markdown_table_destination(destination : String) -> String {
       out.write_char('%')
       out.write_stringview(hex[high:high + 1])
       out.write_stringview(hex[low:low + 1])
-    } else if character == '&' {
+    } else if character == '&' &&
+      (in_table || markdown_destination_entity(destination, index)) {
       // CommonMark unescapes entities in destinations once.
       out.write_string("&amp;")
     } else {
-      // Angled destinations can contain literal (reserved) parentheses.
-      enclose = enclose || character == '(' || character == ')'
+      // Preserve balanced bare destinations. Angle brackets protect stray
+      // parentheses and nesting beyond CommonMark implementations' limits.
+      if character == '(' {
+        depth += 1
+        enclose = enclose || in_table || depth > 32
+      } else if character == ')' {
+        depth -= 1
+        enclose = enclose || in_table || depth < 0
+      }
       out.write_char(character)
     }
+    index += if code > 0xFFFF { 2 } else { 1 }
   }
   let url = out.to_string()
-  if enclose {
+  if enclose || depth != 0 {
     "<" + url + ">"
   } else {
     url
@@ -186,6 +227,7 @@ fn markdown_inline(
   heading~ : Bool = false,
   trim_output~ : Bool = true,
   escape_table_destination~ : Bool = false,
+  paragraph_links~ : Bool = false,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
@@ -200,7 +242,7 @@ fn markdown_inline(
     }
     let destination = markdown_run_link(content, run, options)
     let url = if escape_table_destination {
-      markdown_table_destination(destination)
+      markdown_link_destination(destination, in_table=true)
     } else {
       destination
     }
@@ -212,7 +254,7 @@ fn markdown_inline(
     } else {
       " "
     }
-    let (previous_url, _, _, previous_mono) = current
+    let (previous_url, previous_bold, previous_italic, previous_mono) = current
     let (url, _, _, _) = style
     let merge_code = previous_mono &&
       mono &&
@@ -222,13 +264,24 @@ fn markdown_inline(
       !segment_ends_space &&
       !run.text.has_prefix(" ")
     if index > 0 && current != style && !merge_code {
+      let raw = segment.to_string()
+      // A drawn exclamation mark next to a separately linked run is text,
+      // even when the now-valid destination could otherwise make it an image.
+      let raw = if paragraph_links &&
+        previous_url == "" && !previous_bold && !previous_italic && !previous_mono &&
+        url != "" && separator == "" && raw.has_suffix("!") {
+        raw[:raw.length() - 1].to_owned() + "&#33;"
+      } else {
+        raw
+      }
       follows_code = markdown_flush_span(
         output,
-        segment.to_string(),
+        raw,
         current,
         heading,
         emphasis,
         follows_code,
+        paragraph_links,
       )
       segment.reset()
       segment_ends_space = false
@@ -261,6 +314,7 @@ fn markdown_inline(
       heading,
       emphasis,
       follows_code,
+      paragraph_links,
     ),
   )
   let text = output.to_string()
