@@ -19,7 +19,7 @@ fn ChartRenderer::legend(
 ) -> (Double, Double, Double, Double) raise {
   let entries : Array[CrLegend] = []
   for p in self.model.plots {
-    if p.kind == "pie" && p.series.length() > 0 {
+    if (p.kind == "pie" || p.kind == "doughnut") && p.series.length() > 0 {
       let se = p.series[0]
       let varied : ChartPlot = { ..p, vary: true, series: [se], }
       for i, _ in se.vals {

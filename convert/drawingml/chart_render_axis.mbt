@@ -414,10 +414,10 @@ fn ChartRenderer::axes(
     (if horizontal { py } else { px }) + off
   }
   for p in plots {
-    if p.kind == "bar" {
-      self.bars(p, ncat, band, center, vpos, va)
-    } else {
-      self.lines(p, center, vpos)
+    match p.kind {
+      "bar" => self.bars(p, ncat, band, center, vpos, va)
+      "line" | "area" => self.lines(p, center, vpos, va)
+      _ => ()
     }
   }
   let axis_default : CrLine = {

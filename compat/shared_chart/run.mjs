@@ -9,8 +9,9 @@ const source=await readFile(bridge);
 const api=await import(pathToFileURL(resolve(bridge)).href);
 await mkdir(out); // Exclusive: never overwrite a previous comparison.
 const records=[];
-for(const kind of ['bar','line','pie']) for(const ext of ['pptx','xlsx']) {
- const name=`${kind}.${ext}`,path=resolve(input,name),info=await lstat(path);
+const cases = JSON.parse(await readFile(new URL('./cases.json', import.meta.url), 'utf8'));
+for(const name of cases) {
+ const ext=name.slice(name.lastIndexOf('.')+1),path=resolve(input,name),info=await lstat(path);
  if(!info.isFile()||info.size>16*1024*1024) throw new Error('regular input at most 16 MiB required');
  const bytes=await readFile(path),data=api[`convert_${ext}`](new Uint8Array(bytes));
  if(data.length>32*1024*1024)throw new Error('output byte bound');

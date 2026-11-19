@@ -118,6 +118,58 @@ test "shared chart bar line pie emit native BDF paths and labels" {
 }
 
 ///|
+test "area and doughnut emit closed area and opposed ring paths" {
+  let area = cr_test_model("area", false, "clustered")
+  let doughnut = cr_test_model("doughnut", false, "clustered")
+  let doughnut = { ..doughnut, plots: [{ ..doughnut.plots[0], hole: 0.65, }], }
+  for (model, verbs) in [
+    (area, b"\x00\x01\x01\x01\x04"),
+    (doughnut, b"\x06\x06\x04"),
+  ] {
+    let obj = @core.ObjectBuilder::new()
+    render_chart(model, obj, 0, 0, 300, 200, cr_test_options([]))
+    let paths = @core.decode_object_with_paths(obj.encode()).paths
+    let candidates = paths.filter(entry => {
+      entry is @core.Inline(path) && path.verbs == verbs
+    })
+    guard candidates.get(0) is Some(@core.Inline(path)) else {
+      fail("expected an area or doughnut fill path")
+    }
+    let points = path.coordinates
+    if model.plots[0].kind == "doughnut" {
+      assert_eq(points[7], 0)
+      assert_eq(points[15], 1)
+      assert_true(points[10] > 0 && points[10] < points[2])
+      assert_eq(points[5], points[14])
+      assert_eq(points[6], points[13])
+    } else {
+      assert_eq(points[5], points[7])
+      assert_eq(points[0], points[6])
+      assert_eq(points[2], points[4])
+    }
+  }
+}
+
+///|
+test "area axes do not render a later doughnut plot as lines" {
+  let area = cr_test_model("area", false, "clustered")
+  let pie_labels = cr_test_node("dLbls", "", [cr_test_node("showVal", "1", [])])
+  let doughnut = {
+    ..cr_test_model("doughnut", false, "clustered").plots[0],
+    d_lbls: Some(pie_labels),
+  }
+  let combined = { ..area, plots: [area.plots[0], doughnut], }
+  let area_obj = @core.ObjectBuilder::new()
+  let combined_obj = @core.ObjectBuilder::new()
+  let area_labels = []
+  let combined_labels = []
+  render_chart(area, area_obj, 0, 0, 300, 200, cr_test_options(area_labels))
+  render_chart(combined, combined_obj, 0, 0, 300, 200, cr_test_options(combined_labels))
+  assert_eq(combined_obj.encode(), area_obj.encode())
+  assert_eq(combined_labels, area_labels)
+}
+
+///|
 test "shared chart nice axis finite and malformed custom units bounded" {
   let axis = cr_axis(-2, 4, None, 10)
   assert_eq(axis.lo, -3)

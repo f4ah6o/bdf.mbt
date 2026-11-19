@@ -11,14 +11,52 @@ def pack(name,d):
  with ZipFile(out/name,'x',ZIP_DEFLATED) as z:
   for k,v in sorted(d.items()):
    i=ZipInfo(k,(2020,1,1,0,0,0));i.compress_type=ZIP_DEFLATED;z.writestr(i,v)
-for kind in ['bar','line','pie']:
- ser=''
- for j,values in enumerate([[2,4,3]] if kind=='pie' else [[2,4,3],[1,3,5]]):
-  pts=lambda vs:''.join(f'<c:pt idx="{i}"><c:v>{v}</c:v></c:pt>' for i,v in enumerate(vs))
-  ser+=f'<c:ser><c:idx val="{j}"/><c:order val="{j}"/><c:tx><c:v>Series {j+1}</c:v></c:tx><c:cat><c:strLit><c:ptCount val="3"/>{pts(["A","B","C"])}</c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="3"/>{pts(values)}</c:numLit></c:val></c:ser>'
- extra='<c:barDir val="col"/><c:grouping val="clustered"/>' if kind=='bar' else '<c:grouping val="standard"/>' if kind=='line' else '<c:varyColors val="1"/>'
- chart=f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:{kind}Chart>{extra}{ser}</c:{kind}Chart></c:plotArea><c:legend><c:legendPos val="r"/></c:legend></c:chart></c:chartSpace>'
+plot_options = {
+ "bar": ("bar", '<c:barDir val="col"/><c:grouping val="clustered"/>', [[2,4,3],[1,3,5]]),
+ "line": ("line", '<c:grouping val="standard"/>', [[2,4,3],[1,3,5]]),
+ "pie": ("pie", '<c:varyColors val="1"/>', [[2,4,3]]),
+ "area": ("area", "", [[2,None,-3],[1,3,5]]),
+ "area3d-stacked": ("area3D", '<c:grouping val="stacked"/>', [[2,4,None],[1,None,5]]),
+ "area-percent": ("area", '<c:grouping val="percentStacked"/>', [[2,4,None],[1,-3,5]]),
+ "doughnut": ("doughnut", '<c:dLbls><c:showCatName val="1"/><c:showPercent val="1"/></c:dLbls><c:firstSliceAng val="35"/><c:holeSize val="65"/>', [[2,4,3]]),
+}
+def points(values):
+ return ''.join(f'<c:pt idx="{i}"><c:v>{value}</c:v></c:pt>'
+                for i,value in enumerate(values) if value is not None)
+
+def plot(fixture):
+ kind,extra,data = plot_options[fixture]
+ series=[]
+ for j,values in enumerate(data):
+  style = ""
+  if fixture == "area" and j == 0:
+   style = ('<c:spPr><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>'
+            '<a:ln w="25400"><a:solidFill><a:srgbClr val="223344"/></a:solidFill></a:ln></c:spPr>')
+  series.append(f'<c:ser><c:idx val="{j}"/><c:order val="{j}"/><c:tx><c:v>Series {j+1}</c:v></c:tx>{style}<c:cat><c:strLit><c:ptCount val="3"/>{points(["A","B","C"])}</c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="3"/>{points(values)}</c:numLit></c:val></c:ser>')
+ return f'<c:{kind}Chart>{extra}{"".join(series)}</c:{kind}Chart>'
+
+cases = json.loads(Path(__file__).with_name('cases.json').read_text())
+for name in cases:
+ stem,ext = name.rsplit('.', 1)
+ sheet = stem.endswith('-sheet')
+ fixture = stem.removesuffix('-sheet')
+ plots = plot('area') + plot('doughnut') if fixture == 'area-doughnut' else plot(fixture)
+ chart=f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart><c:autoTitleDeleted val="1"/><c:plotArea>{plots}</c:plotArea><c:legend><c:legendPos val="r"/></c:legend></c:chart></c:chartSpace>'
  def frame(p):return f'<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id="2" name="Synthetic"/><{p}:cNvGraphicFramePr/></{p}:nvGraphicFramePr><{p}:xfrm><a:off x="457200" y="457200"/><a:ext cx="5486400" cy="3657600"/></{p}:xfrm><a:graphic><a:graphicData uri="{C}"><c:chart xmlns:c="{C}" r:id="rId1"/></a:graphicData></a:graphic></{p}:graphicFrame>'
- pack(kind+'.pptx',{'_rels/.rels':rel('officeDocument','ppt/presentation.xml'),'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="6400800" cy="4572000"/></p:presentation>','ppt/_rels/presentation.xml.rels':rel('slide','slides/slide1.xml'),'ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{R}"><p:cSld><p:spTree>{frame("p")}</p:spTree></p:cSld></p:sld>','ppt/slides/_rels/slide1.xml.rels':rel('chart','../charts/chart1.xml'),'ppt/charts/chart1.xml':chart})
- pack(kind+'.xlsx',{'_rels/.rels':rel('officeDocument','xl/workbook.xml'),'xl/workbook.xml':f'<workbook xmlns="{S}" xmlns:r="{R}"><sheets><sheet name="Chart" sheetId="1" r:id="rId1"/></sheets></workbook>','xl/_rels/workbook.xml.rels':rel('worksheet','worksheets/sheet1.xml'),'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{S}" xmlns:r="{R}"><sheetData/><drawing r:id="rId1"/></worksheet>','xl/worksheets/_rels/sheet1.xml.rels':rel('drawing','../drawings/drawing1.xml'),'xl/drawings/drawing1.xml':f'<xdr:wsDr xmlns:xdr="{X}" xmlns:a="{A}" xmlns:r="{R}"><xdr:absoluteAnchor><xdr:pos x="457200" y="457200"/><xdr:ext cx="5486400" cy="3657600"/>{frame("xdr")}<xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>','xl/drawings/_rels/drawing1.xml.rels':rel('chart','../charts/chart1.xml'),'xl/charts/chart1.xml':chart})
+ if ext == 'pptx':
+  pack(name,{'_rels/.rels':rel('officeDocument','ppt/presentation.xml'),'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="6400800" cy="4572000"/></p:presentation>','ppt/_rels/presentation.xml.rels':rel('slide','slides/slide1.xml'),'ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{R}"><p:cSld><p:spTree>{frame("p")}</p:spTree></p:cSld></p:sld>','ppt/slides/_rels/slide1.xml.rels':rel('chart','../charts/chart1.xml'),'ppt/charts/chart1.xml':chart})
+  continue
+ sheet_dir, sheet_tag = ("chartsheets", "chartsheet") if sheet else ("worksheets", "worksheet")
+ offset = 0 if sheet else 457200
+ content = "" if sheet else "<sheetData/>"
+ pack(name,{
+  '_rels/.rels':rel('officeDocument','xl/workbook.xml'),
+  'xl/workbook.xml':f'<workbook xmlns="{S}" xmlns:r="{R}"><sheets><sheet name="Chart" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':rel(sheet_tag,f'{sheet_dir}/sheet1.xml'),
+  f'xl/{sheet_dir}/sheet1.xml':f'<{sheet_tag} xmlns="{S}" xmlns:r="{R}">{content}<drawing r:id="rId1"/></{sheet_tag}>',
+  f'xl/{sheet_dir}/_rels/sheet1.xml.rels':rel('drawing','../drawings/drawing1.xml'),
+  'xl/drawings/drawing1.xml':f'<xdr:wsDr xmlns:xdr="{X}" xmlns:a="{A}" xmlns:r="{R}"><xdr:absoluteAnchor><xdr:pos x="{offset}" y="{offset}"/><xdr:ext cx="5486400" cy="3657600"/>{frame("xdr")}<xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>',
+  'xl/drawings/_rels/drawing1.xml.rels':rel('chart','../charts/chart1.xml'),
+  'xl/charts/chart1.xml':chart,
+ })
 (out/'sha256.json').write_text(json.dumps({p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()},indent=2))

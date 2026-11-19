@@ -54,6 +54,29 @@ test "chart parser pie has no doughnut hole and unsupported kind retains legacy"
 }
 
 ///|
+test "chart parser normalizes area3D and reads doughnut hole size" {
+  for (source, kind, options, hole) in [
+    ("areaChart", "area", [], 0.0),
+    ("area3DChart", "area", [], 0.0),
+    ("doughnutChart", "doughnut", [], 0.5),
+    (
+      "doughnutChart",
+      "doughnut",
+      [cr_test_node("holeSize", "65", [])],
+      0.65,
+    ),
+  ] {
+    let plot = cr_test_node(source, "", options)
+    let root = cr_test_node("chartSpace", "", [
+      cr_test_node("chart", "", [cr_test_node("plotArea", "", [plot])]),
+    ])
+    let parsed = parse_chart(root).unwrap().plots[0]
+    assert_eq(parsed.kind, kind)
+    assert_eq(parsed.hole, hole)
+  }
+}
+
+///|
 test "chart simple rich subset does not silently flatten rich formatting" {
   let text = cm_text("t", "Units")
   let rich = cr_test_node("rich", "", [
