@@ -131,18 +131,26 @@ fn markdown_escape(text : String) -> String {
 }
 
 ///|
-fn markdown_escape_start(text : String) -> String {
+fn markdown_escape_start(text : String, caption~ : Bool = false) -> String {
   if text.has_prefix("#") || text.has_prefix("+ ") ||
-    text.has_prefix("- ") || text.has_prefix("---") {
+    text.has_prefix("- ") || text.has_prefix("---") ||
+    (caption && (text.has_prefix("+\t") || text.has_prefix("-\t") ||
+      text == "+" || text == "-")) {
     return "\\" + text
   }
   let mut n = 0
   while n < text.length() && n < 9 && text[n].to_int() >= 48 && text[n].to_int() <= 57 {
     n += 1
   }
-  if n > 0 && n + 1 < text.length() &&
-    (text[n].to_int() == 46 || text[n].to_int() == 41) && text[n + 1].to_int() == 32 {
-    return text[:n].to_owned() + "\\" + text[n:].to_owned()
+  if n > 0 && n < text.length() &&
+    (text[n].to_int() == 46 || text[n].to_int() == 41) {
+    let marker_end = n + 1
+    let has_list_space = marker_end < text.length() &&
+      (text[marker_end].to_int() == 32 ||
+        (caption && text[marker_end].to_int() == 9))
+    if has_list_space || (caption && marker_end == text.length()) {
+      return text[:n].to_owned() + "\\" + text[n:].to_owned()
+    }
   }
   text
 }
@@ -445,6 +453,50 @@ fn render_node(
       }
     }
     "table" => {
+      let captions : Array[String] = []
+      for child in text_index.children(index) {
+        if content.nodes[child].kind != "caption" {
+          continue
+        }
+        let runs = text_index.runs_for(child, include_empty=true)
+        let mut trailing_cr = false
+        for index, run in runs {
+          // A CR and LF in adjacent runs still represent one break, even
+          // across a style or link boundary. A run separator breaks the pair.
+          let text = if trailing_cr && run.separator == 0 && run.text.has_prefix("\n") {
+            run.text[1:].to_owned()
+          } else {
+            run.text
+          }
+          if run.separator != 0 || run.text != "" {
+            trailing_cr = run.text.has_suffix("\r")
+          }
+          // Captions are inline text. Normalize line breaks before rendering
+          // spans so the original characters cannot start a Markdown block.
+          let text = markdown_code_text(text)
+          let (_, _, mono) = markdown_font_style(run)
+          let text = if !mono && (text.contains("!") || text.contains("&")) {
+            markdown_cell_literal_entities(text)
+          } else {
+            text
+          }
+          if text != run.text {
+            runs[index] = { ..run, text, }
+          }
+        }
+        let text = markdown_inline(
+          content,
+          runs,
+          options,
+          escape_table_destination=true,
+        )
+        if text != "" {
+          captions.push(text)
+        }
+      }
+      if !captions.is_empty() {
+        blocks.push(markdown_escape_start(captions.join(" "), caption=true))
+      }
       let table = table_markdown(text_index, index, options)
       if table != "" {
         blocks.push(table)
