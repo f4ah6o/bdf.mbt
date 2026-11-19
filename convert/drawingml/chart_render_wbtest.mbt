@@ -151,6 +151,25 @@ test "area and doughnut emit closed area and opposed ring paths" {
 }
 
 ///|
+test "area axes do not render a later doughnut plot as lines" {
+  let area = cr_test_model("area", false, "clustered")
+  let pie_labels = cr_test_node("dLbls", "", [cr_test_node("showVal", "1", [])])
+  let doughnut = {
+    ..cr_test_model("doughnut", false, "clustered").plots[0],
+    d_lbls: Some(pie_labels),
+  }
+  let combined = { ..area, plots: [area.plots[0], doughnut], }
+  let area_obj = @core.ObjectBuilder::new()
+  let combined_obj = @core.ObjectBuilder::new()
+  let area_labels = []
+  let combined_labels = []
+  render_chart(area, area_obj, 0, 0, 300, 200, cr_test_options(area_labels))
+  render_chart(combined, combined_obj, 0, 0, 300, 200, cr_test_options(combined_labels))
+  assert_eq(combined_obj.encode(), area_obj.encode())
+  assert_eq(combined_labels, area_labels)
+}
+
+///|
 test "shared chart nice axis finite and malformed custom units bounded" {
   let axis = cr_axis(-2, 4, None, 10)
   assert_eq(axis.lo, -3)

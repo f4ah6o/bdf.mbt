@@ -96,9 +96,9 @@ XLSX の未対応 chart は legacy SVG を残すため、全 chart の BDF 化�
 固定 Go と同じく area3D を area として扱い、通常・積み上げ・100% 積み上げの
 塗り、欠損点、doughnut の穴・開始角・ラベルを共有 BDF 経路で描く。
 
-`compat/shared_chart` の合成 16 件で、付帯する table と chart object を固定 Go と
-厳密比較する。従来の bar / line / pie 6 件の入力は同一で、追加 10 件は PPTX、
-XLSX 埋め込み、XLSX チャートシートを含む。
+`compat/shared_chart` の合成 18 件で、付帯する table と chart object を固定 Go と
+厳密比較する。従来の bar / line / pie 6 件の入力は同一で、追加 12 件は PPTX、
+XLSX 埋め込み、XLSX チャートシート、area に doughnut が続く混合プロットを含む。
 
 scatter とその他の alias／複合 plot、旧経路の互換差、公開 features と全文書の
 strict parity が残る。XLSX の全チャート BDF 化と該当 parity の受け入れ条件は

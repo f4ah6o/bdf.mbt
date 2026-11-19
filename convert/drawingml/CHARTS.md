@@ -13,6 +13,9 @@ The shared path supports bar, line, area, pie and doughnut charts. The fixed
 Go renderer treats `area3D` as a two-dimensional area plot. Stacked and
 percent-stacked area plots follow its sparse-series handling, and doughnut
 plots use its first-series ring, hole size, start angle and label placement.
+For mixed charts, the first plot selects the renderer. The axes path draws
+bar, line and area plots. A later pie or doughnut stays in the chart table
+and legend according to the fixed Go behavior.
 Unsupported chart
 kinds and complex rich text, gradients, picture/pattern fills and effects retain
 the pre-existing format-specific implementation. This is not full chart parity.

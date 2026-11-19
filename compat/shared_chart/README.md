@@ -2,7 +2,8 @@
 
 This probe generates the synthetic cases listed in `cases.json`. It covers
 bar, line, pie, area, 3D area and doughnut in PPTX and embedded XLSX, plus
-area and doughnut on XLSX chart sheets. It compares chart object paths,
+area and doughnut on XLSX chart sheets and mixed area/doughnut plots in
+both formats. It compares chart object paths,
 bounds, paint, fonts, strings, every decoded instruction and table
 metadata/content hashes with bdf-go
 `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`. It does not turn a chart-only PASS
