@@ -571,24 +571,33 @@ test "related list figure keeps its data and image inside the owning item" {
 }
 
 ///|
-test "related inline data preserves a standalone carriage return" {
+test "related table preview keeps carriage returns inside cells and CSV values intact" {
   let writer = @core.DocumentWriter::new()
   let table : @parquet.Table = {
-    columns: [{ name: "Value", kind: StringColumn, }],
-    rows: [[StringValue("one\rtwo\r\nthree\nfour")]],
+    columns: [{ name: "Value\rlabel", kind: StringColumn, }],
+    rows: [[StringValue("one\rtwo\r\nthree\nfour")], [StringValue("next")]],
   }
   let part = writer.add_part("table", @parquet.encode(table))
-  writer.add_table(csv_table_entry("data", part, "test", 1, rows=1))
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=2))
   let body = markdown_code_object()
   csv_data_figure(body, "data", "Related")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("After", 20, 96, 30)
   let object = writer.add_part("obj", body.encode())
-  let result = write_bytes(
-    figure_alt_document(writer, [object]),
-    MarkdownOptions::new(),
-  )
+  let input = figure_alt_document(writer, [object])
+  let result = write_bytes(input, MarkdownOptions::new())
   assert_eq(
     result.markdown,
-    "*Related*\n\n| Value |\n|---|\n| one\rtwo<br>three<br>four |\n",
+    "*Related*\n\n| Value<br>label |\n|---|\n| one<br>two<br>three<br>four |\n| next |\n\nAfter\n",
+  )
+  assert_eq(result.tables, 1)
+  assert_true(result.files.is_empty())
+  assert_true(result.warnings.is_empty())
+  let csv = write_bytes(input, { ..MarkdownOptions::new(), tables: "files" })
+  assert_eq(csv.files.length(), 1)
+  assert_eq(
+    @utf8.decode(csv.files[0].bytes),
+    "\"Value\rlabel\"\n\"one\rtwo\r\nthree\nfour\"\nnext\n",
   )
 }
 
