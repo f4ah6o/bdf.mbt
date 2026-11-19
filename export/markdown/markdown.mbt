@@ -489,7 +489,7 @@ fn collect_quoted_blocks(entries : Array[(Int32, String)]) -> Array[String] {
 fn structured_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
-  figures~ : Map[Int32, Array[String]] = Map([]),
+  overrides~ : Map[Int32, Array[String]] = Map([]),
 ) -> Array[String] {
   let entries : Array[(Int32, String)] = []
   let code_lines : Array[String] = []
@@ -512,18 +512,16 @@ fn structured_blocks(
       code_lines.push(line)
       continue
     }
-    let rendered = render_node(content, index, options)
-    if rendered.is_empty() {
+    let rendered = match overrides.get(index) {
+      Some(blocks) => blocks
+      None => render_node(content, index, options)
+    }
+    if rendered.is_empty() || node.kind == "figure" {
       entries.push((node.quote, ""))
     }
     for block in rendered {
-      entries.push((node.quote, block))
-    }
-    if figures.get(index) is Some(images) {
-      for image in images {
-        if image != "" {
-          entries.push((node.quote, image))
-        }
+      if block != "" {
+        entries.push((node.quote, block))
       }
     }
   }
