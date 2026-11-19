@@ -79,8 +79,38 @@ fn markdown_code_span(body : String) -> String {
 }
 
 ///|
+priv struct MarkdownInlineWriter {
+  output : StringBuilder
+  protect_links : Bool
+  mut pending_bang : Bool
+}
+
+///|
+fn MarkdownInlineWriter::append(
+  self : MarkdownInlineWriter,
+  fragment : StringView,
+  link~ : Bool = false,
+) -> Unit {
+  if fragment.is_empty() {
+    return
+  }
+  // Defer only the final literal !. Empty fragments cannot determine
+  // whether it is adjacent to an actual link or followed by visible text.
+  if self.pending_bang {
+    self.output.write_string(if link { "&#33;" } else { "!" })
+    self.pending_bang = false
+  }
+  if self.protect_links && !link && fragment[fragment.length() - 1] == '!' {
+    self.output.write_stringview(fragment[:fragment.length() - 1])
+    self.pending_bang = true
+  } else {
+    self.output.write_stringview(fragment)
+  }
+}
+
+///|
 fn markdown_flush_span(
-  output : StringBuilder,
+  output : MarkdownInlineWriter,
   raw : String,
   style : (String, Bool, Bool, Bool),
   heading : Bool,
@@ -92,7 +122,7 @@ fn markdown_flush_span(
   }
   let (url, bold, italic, mono) = style
   if !emphasis && url == "" {
-    output.write_string(markdown_escape(raw))
+    output.append(markdown_escape(raw)[:])
     return false
   }
   let (core, leading, trailing) = if emphasis {
@@ -111,10 +141,10 @@ fn markdown_flush_span(
     )
   }
   if !emphasis && core == "" {
-    output.write_string(raw)
+    output.append(raw[:])
     return false
   }
-  output.write_stringview(raw[:leading])
+  output.append(raw[:leading])
   // An empty style boundary can leave a preceding code delimiter adjacent.
   let code = mono && (url != "" || leading > 0 || !follows_code)
   if core != "" {
@@ -128,12 +158,18 @@ fn markdown_flush_span(
       markers + markdown_escape(core.to_owned()) + markers
     }
     if url == "" {
-      output.write_string(styled)
+      output.append(styled[:])
     } else {
-      output.write_string("[" + styled + "](" + url + ")")
+      let destination = if output.protect_links {
+        markdown_link_destination(url, in_table=false)
+      } else {
+        url
+      }
+      let link = "[" + styled + "](" + destination + ")"
+      output.append(link[:], link=true)
     }
   }
-  output.write_stringview(raw[raw.length() - trailing:])
+  output.append(raw[raw.length() - trailing:])
   if core == "" {
     follows_code && leading == 0 && trailing == 0
   } else {
@@ -142,15 +178,41 @@ fn markdown_flush_span(
 }
 
 ///|
-fn markdown_table_destination(destination : String) -> String {
+fn markdown_destination_entity(text : String, start : Int) -> Bool {
+  let limit = Int::min(start + 33, text.length())
+  let mut end = start + 1
+  if end < limit && text[end] == '#' {
+    end += 1
+  }
+  while end < limit {
+    let unit = text[end]
+    if !((unit >= 'a' && unit <= 'z') ||
+      (unit >= 'A' && unit <= 'Z') ||
+      (unit >= '0' && unit <= '9')) {
+      break
+    }
+    end += 1
+  }
+  if end > start + 1 && end < text.length() && text[end] == ';' {
+    let reference = text[start:end + 1].to_owned()
+    @htmlro.unescape_string(reference, attribute=true) != reference
+  } else {
+    false
+  }
+}
+
+///|
+fn markdown_link_destination(destination : String, in_table~ : Bool) -> String {
   let out = StringBuilder()
   let hex = "0123456789ABCDEF"
   let mut enclose = false
+  let mut depth = 0
+  let mut index = 0
   for character in destination {
     let code = character.to_int()
     if code <= 0x20 ||
       code == 0x7F ||
-      character == '|' ||
+      (in_table && character == '|') ||
       character == '\\' ||
       character == '<' ||
       character == '>' {
@@ -159,17 +221,26 @@ fn markdown_table_destination(destination : String) -> String {
       out.write_char('%')
       out.write_stringview(hex[high:high + 1])
       out.write_stringview(hex[low:low + 1])
-    } else if character == '&' {
+    } else if character == '&' &&
+      (in_table || markdown_destination_entity(destination, index)) {
       // CommonMark unescapes entities in destinations once.
       out.write_string("&amp;")
     } else {
-      // Angled destinations can contain literal (reserved) parentheses.
-      enclose = enclose || character == '(' || character == ')'
+      // Preserve balanced bare destinations. Angle brackets protect stray
+      // parentheses and nesting beyond CommonMark implementations' limits.
+      if character == '(' {
+        depth += 1
+        enclose = enclose || in_table || depth > 32
+      } else if character == ')' {
+        depth -= 1
+        enclose = enclose || in_table || depth < 0
+      }
       out.write_char(character)
     }
+    index += if code > 0xFFFF { 2 } else { 1 }
   }
   let url = out.to_string()
-  if enclose {
+  if enclose || depth != 0 {
     "<" + url + ">"
   } else {
     url
@@ -186,8 +257,11 @@ fn markdown_inline(
   heading~ : Bool = false,
   trim_output~ : Bool = true,
   escape_table_destination~ : Bool = false,
+  paragraph_links~ : Bool = false,
 ) -> String {
-  let output = StringBuilder()
+  let output : MarkdownInlineWriter = {
+    output: StringBuilder(), protect_links: paragraph_links, pending_bang: false,
+  }
   let segment = StringBuilder()
   let mut current = ("", false, false, false)
   let mut follows_code = false
@@ -200,7 +274,7 @@ fn markdown_inline(
     }
     let destination = markdown_run_link(content, run, options)
     let url = if escape_table_destination {
-      markdown_table_destination(destination)
+      markdown_link_destination(destination, in_table=true)
     } else {
       destination
     }
@@ -232,7 +306,7 @@ fn markdown_inline(
       )
       segment.reset()
       segment_ends_space = false
-      output.write_string(separator)
+      output.append(separator[:])
       if separator != "" {
         follows_code = false
       }
@@ -263,7 +337,10 @@ fn markdown_inline(
       follows_code,
     ),
   )
-  let text = output.to_string()
+  if output.pending_bang {
+    output.output.write_char('!')
+  }
+  let text = output.output.to_string()
   if !trim_output {
     text
   } else {
