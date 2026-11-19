@@ -341,7 +341,7 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
         if (markdownUrl) URL.revokeObjectURL(markdownUrl);
         const save = $('[data-export-md-save]', mdPanel);
         const files = result.files ?? [];
-        if (images === 'zip' && files.length > 0) {
+        if (files.length > 0) {
           const archive = zipFiles([
             { name: fileStem(document.name) + '.md', bytes: new TextEncoder().encode(result.markdown) },
             ...files.map(file => ({ name: file.name, bytes: fromBase64(file.bytes) })),
@@ -350,7 +350,7 @@ export function createExportUI({ root, getDocument, getViewer, loadApi, api: sup
           if (save) {
             save.href = markdownUrl;
             save.download = fileStem(document.name) + '.zip';
-            save.textContent = 'Markdown と画像を zip で保存';
+            save.textContent = 'Markdown と添付ファイルを zip で保存';
             save.hidden = false;
           }
         } else {

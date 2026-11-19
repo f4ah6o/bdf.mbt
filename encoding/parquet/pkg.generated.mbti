@@ -10,6 +10,8 @@ pub fn decode(Bytes) -> Table raise
 
 pub fn decode_csv(Bytes, max_bytes~ : Int32) -> (Bytes, Array[String]) raise
 
+pub fn decode_table_prefix(Bytes, Int32) -> (Table, Array[String]) raise
+
 pub fn decode_with_warnings(Bytes) -> (Table, Array[String]) raise
 
 pub fn encode(Table) -> Bytes raise
@@ -62,6 +64,8 @@ pub(all) enum Value {
   DateValue(Int64)
   DateTimeValue(Int64)
 } derive(Eq, @debug.Debug)
+
+pub fn Value::table_text(Self) -> String
 
 // Type aliases
 

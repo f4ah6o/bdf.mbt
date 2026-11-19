@@ -4,12 +4,13 @@ fn csv_table_entry(
   hash : String,
   view : String,
   page : Int32,
+  rows~ : Int32 = 5,
 ) -> Json {
   Json::object({
     "id": Json::string(id),
     "title": Json::string("Data [set]"),
     "part": Json::string(hash),
-    "rows": Json::number(5),
+    "rows": Json::number(rows.to_double()),
     "columns": Json::array([
       Json::object({
         "name": Json::string("Value"),
@@ -182,6 +183,98 @@ test "related CSV uses Go scalar formatting and keeps attachment bytes" {
 }
 
 ///|
+test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
+  for
+    (count, id) in [
+      (0, "data"),
+      (100, "data"),
+      (101, "data"),
+      (101, "../unsafe"),
+    ] {
+    let writer = @core.DocumentWriter::new()
+    let table : @parquet.Table = {
+      columns: [{ name: "Value | label", kind: StringColumn, }],
+      rows: [
+        for index in 0..<count => {
+          [StringValue("row-" + index.to_string() + "\nnext\r\nlast")]
+        }
+      ],
+    }
+    let part = writer.add_part("table", @parquet.encode(table))
+    writer.add_table(csv_table_entry(id, part, "test", 1, rows=count))
+    let body = markdown_code_object()
+    csv_data_figure(body, id, "First")
+    csv_data_figure(body, id, "Second")
+    let hash = writer.add_part("obj", body.encode())
+    let input = figure_alt_document(writer, [hash])
+    for mode in ["", "inline"] {
+      let result = write_bytes(input, {
+        ..MarkdownOptions::new(),
+        tables: mode,
+      })
+      assert_true(result.markdown.contains("| Value \\| label |\n|---|"))
+      assert_false(result.markdown.contains("row-100"))
+      if count > 0 {
+        assert_true(result.markdown.contains("row-99<br>next<br>last"))
+      }
+      assert_eq(result.tables, if count > 100 { 3 } else { 2 })
+      assert_eq(result.files.length(), if count > 100 { 1 } else { 0 })
+      if count > 100 {
+        let name = result.files[0].name
+        if id == "data" {
+          assert_eq(name, "data.csv")
+        } else {
+          assert_true(name.has_prefix("table-"))
+          assert_true(name.has_suffix(".csv"))
+          assert_false(name.contains("/"))
+        }
+        assert_true(
+          @utf8.decode(result.files[0].bytes).contains("row-100\nnext\r\nlast"),
+        )
+        assert_eq(
+          result.markdown.split("](" + name + ")").to_array().length(),
+          3,
+        )
+      }
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}
+
+///|
+test "nested related FIGURE uses outer content unless its alt hides it" {
+  for outer_alt in ["", "Outer alt"] {
+    let writer = @core.DocumentWriter::new()
+    let part = csv_related_part(writer)
+    writer.add_table(csv_table_entry("data", part, "test", 1))
+    let body = markdown_code_object()
+    body.mark(@core.MARK_FIGURE, outer_alt)
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Outer text", 10, 20, 40)
+    csv_data_figure(body, "data", "Inner figure")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 10, 50, 30)
+    let hash = writer.add_part("obj", body.encode())
+    let input = figure_alt_document(writer, [hash])
+    let result = write_bytes(input, MarkdownOptions::new())
+    if outer_alt == "" {
+      assert_true(
+        result.markdown.has_prefix(
+          "Outer text\n\n*Inner figure*\n\n| Value |\n",
+        ),
+      )
+      assert_eq(result.tables, 1)
+    } else {
+      assert_eq(result.markdown, "*Outer alt*\n\nAfter\n")
+      assert_eq(result.tables, 0)
+    }
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
 test "files DATA leaves unrelated drawn figure prose in place" {
   let writer = @core.DocumentWriter::new()
   let part = csv_related_part(writer)
@@ -246,6 +339,35 @@ test "files DATA places image and CSV together before later prose" {
     assert_eq(result.tables, 1)
     assert_eq(result.files.length(), if images == "zip" { 2 } else { 1 })
   }
+}
+
+///|
+test "inline overflow keeps preview when CSV budget is exhausted" {
+  let writer = @core.DocumentWriter::new()
+  let table : @parquet.Table = {
+    columns: [{ name: "Value", kind: IntegerColumn, }],
+    rows: [
+      for index in 0..<101 => [IntegerValue(index.to_int64())]
+    ],
+  }
+  let part = writer.add_part("table", @parquet.encode(table))
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=101))
+  let files : Array[MarkdownFile] = []
+  let warnings : Array[String] = []
+  let state = RelatedTables::new(
+    @core.open_single(writer.write_single()),
+    files,
+    warnings,
+    false,
+  )
+  state.remaining = 0
+  let blocks = state.blocks("data")
+  assert_eq(blocks.length(), 2)
+  assert_true(blocks[0].has_suffix("| 99 |"))
+  assert_eq(blocks[1], "(100 of 101 rows)")
+  assert_true(files.is_empty())
+  assert_eq(warnings, ["table data: CSV output exceeds the byte limit"])
+  assert_eq(state.count, 1)
 }
 
 ///|

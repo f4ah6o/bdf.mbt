@@ -54,7 +54,7 @@ fn related_figure_order(
   content : @render.TextContent,
   origins : Array[@render.FigureOrigin],
   images : Array[ImagePlacement],
-  related : RelatedCsv,
+  related : RelatedTables,
 ) -> RelatedFigureOrder? {
   if !content.nodes.any(node => {
       node.kind == "figure" &&
@@ -117,7 +117,7 @@ fn ordered_figure_blocks(
   images : Array[ImagePlacement],
   markdown : Array[String],
   options : MarkdownOptions,
-  related~ : RelatedCsv? = None,
+  related~ : RelatedTables? = None,
   figure_order~ : RelatedFigureOrder? = None,
 ) -> Array[String] {
   let grouped : Map[Int32, Array[String]] = Map([])

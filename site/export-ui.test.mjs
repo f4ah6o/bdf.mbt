@@ -10,6 +10,11 @@ const pageSource = `<!doctype html>
 <div id="export">
   <section id="panel-md" role="tabpanel">
     <button data-export-run="md">書き出す</button>
+    <select data-export-images aria-label="画像">
+      <option value="zip">ZIP</option>
+      <option value="embed">埋め込み</option>
+      <option value="none">含めない</option>
+    </select>
     <span data-export-status role="status"></span>
     <textarea data-export-markdown readonly></textarea>
     <a data-export-md-save hidden>保存</a>
@@ -40,6 +45,10 @@ const pageSource = `<!doctype html>
           respond = resolve;
           window.exportPending = true;
         });
+      }
+      if (marker === 4) {
+        return { ok: true, markdown: '[CSV](data.csv)', views: 1,
+          files: [{ name: 'data.csv', bytes: btoa('Value\\n100\\n') }] };
       }
       return marker === 1 && !window.failCurrent ? success : failure;
     } },
@@ -108,6 +117,49 @@ test('Markdown export discards previous output and ignores obsolete requests', a
     await page.waitForFunction(() => document.querySelector('#panel-md').getAttribute('aria-busy') === 'false');
     await assertCleared();
     assert.equal(await status.textContent(), '');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Markdown packages related CSV regardless of the image option', async () => {
+  const browser = await chromium.launch({
+    ...(process.env.BDF_CHROMIUM ? { executablePath: process.env.BDF_CHROMIUM } : {}),
+  });
+  try {
+    const page = await browser.newPage();
+    await page.route('https://export-ui.test/**', route => route.request().url().endsWith('export-ui.js')
+      ? route.fulfill({ contentType: 'text/javascript', body: source })
+      : route.fulfill({ contentType: 'text/html', body: pageSource }));
+    await page.goto('https://export-ui.test/');
+    await page.waitForFunction(() => window.ready);
+    const run = page.getByRole('button', { name: '書き出す' });
+    const images = page.getByRole('combobox', { name: '画像' });
+    const save = page.locator('[data-export-md-save]');
+    for (const mode of ['embed', 'none', 'zip']) {
+      await page.evaluate(() => window.selectDocument('data.bdf', 4));
+      await images.selectOption(mode);
+      await run.click();
+      await save.waitFor({ state: 'visible' });
+      assert.equal(await save.getAttribute('download'), 'data.zip', mode);
+      const url = await save.getAttribute('href');
+      const result = await page.evaluate(async url => {
+        const response = await fetch(url);
+        return { type: response.headers.get('content-type'), bytes: [...new Uint8Array(await response.arrayBuffer())] };
+      }, url);
+      assert.equal(result.type, 'application/zip');
+      const bytes = Buffer.from(result.bytes);
+      const entries = {};
+      for (let offset = 0; bytes.readUInt32LE(offset) === 0x04034b50;) {
+        const length = bytes.readUInt32LE(offset + 18);
+        const nameSize = bytes.readUInt16LE(offset + 26);
+        const dataOffset = offset + 30 + nameSize + bytes.readUInt16LE(offset + 28);
+        const name = bytes.toString('utf8', offset + 30, offset + 30 + nameSize);
+        entries[name] = bytes.toString('utf8', dataOffset, dataOffset + length);
+        offset = dataOffset + length;
+      }
+      assert.deepEqual(entries, { 'data.md': '[CSV](data.csv)', 'data.csv': 'Value\n100\n' }, mode);
+    }
   } finally {
     await browser.close();
   }
