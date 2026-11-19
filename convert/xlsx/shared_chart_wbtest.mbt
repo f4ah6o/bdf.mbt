@@ -626,7 +626,9 @@ test "XLSX chart tick and bar properties use qualified XML names" {
         "<c:tickLblPos val='nextTo' q:val='none'/></catAx>" +
         "<dateAx><c:tickLblPos q:val='none' val='nextTo'/></dateAx>" +
         "<valAx><tickLblPos c:val='none'/></valAx>" +
-        "<barChart><barDir " + attrs + "/></barChart></chartSpace>"
+        "<barChart><q:barDir val='bar'/><barDir " + attrs +
+        "/><q:barDir val='bar'/></barChart>" +
+        "<bar3DChart><q:barDir val='bar'/></bar3DChart></chartSpace>"
       let chart = book.xlsx_shared_chart_node(xlsx_draw_parse(xml))
       assert_eq(
         chart.child("catAx").unwrap().children_named("tickLblPos").length(),
@@ -638,8 +640,10 @@ test "XLSX chart tick and bar properties use qualified XML names" {
       }
       let tick = chart.child("valAx").unwrap().child("tickLblPos").unwrap()
       assert_eq(tick.attrs.get("val"), None)
-      let direction = chart.child("barChart").unwrap().child("barDir").unwrap()
-      assert_eq(direction.attrs.get("val"), bar)
+      let directions = chart.child("barChart").unwrap().children_named("barDir")
+      assert_eq(directions.length(), 1)
+      assert_eq(directions[0].attrs.get("val"), bar)
+      assert_true(chart.child("bar3DChart").unwrap().child("barDir") is None)
     }
   }
 }

@@ -2040,8 +2040,12 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
     let projected = self.xlsx_shared_chart_copy(
       child, parent=node.name, budget, allow_explosion,
     )
-    if node.name is ("catAx" | "dateAx" | "valAx") &&
-      child.name == "tickLblPos" &&
+    let chart_property = match (node.name, child.name) {
+      ("catAx" | "dateAx" | "valAx", "tickLblPos")
+      | ("barChart" | "bar3DChart", "barDir") => true
+      _ => false
+    }
+    if chart_property &&
       child.chart_property is Some({ chart_namespace: false, .. }) {
       continue
     }

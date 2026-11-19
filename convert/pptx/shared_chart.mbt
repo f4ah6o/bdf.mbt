@@ -128,9 +128,12 @@ fn pptx_shared_chart_copy(
     let projected = pptx_shared_chart_copy(
       child, depth + 1, allow_explosion, parent=name,
     )
-    if name is ("catAx" | "dateAx" | "valAx") &&
-      projected.name == "tickLblPos" &&
-      !pptx_is_chart_namespace(child.element) {
+    let chart_property = match (name, projected.name) {
+      ("catAx" | "dateAx" | "valAx", "tickLblPos")
+      | ("barChart" | "bar3DChart", "barDir") => true
+      _ => false
+    }
+    if chart_property && !pptx_is_chart_namespace(child.element) {
       continue
     }
     children.push(projected)
