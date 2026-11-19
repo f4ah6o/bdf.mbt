@@ -47,36 +47,62 @@ fn markdown_font_emphasis(run : @render.TextRun) -> (Bool, Bool) {
 }
 
 ///|
+// Unicode White_Space, as used by Go strings.TrimSpace.
+fn markdown_trim_prose(text : String) -> StringView {
+  text.trim(
+    chars="\u{0009}\u{000A}\u{000B}\u{000C}\u{000D}\u{0020}\u{0085}\u{00A0}\u{1680}" +
+      "\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}" +
+      "\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}",
+  )
+}
+
+///|
 fn markdown_flush_span(
   output : StringBuilder,
   raw : String,
   style : (String, Bool, Bool),
   heading : Bool,
+  emphasis : Bool,
 ) -> Unit {
+  if raw == "" {
+    return
+  }
   let (url, bold, italic) = style
-  let markers = (if bold && !heading { "**" } else { "" }) +
-    (if italic { "*" } else { "" })
-  if url == "" && markers == "" {
+  if !emphasis && url == "" {
     output.write_string(markdown_escape(raw))
     return
   }
-  let core = raw.trim().to_string()
-  if core == "" {
+  let (core, leading, trailing) = if emphasis {
+    // The span core trims Unicode whitespace, while the original ASCII
+    // spaces on either side stay outside the markup.
+    (
+      markdown_trim_prose(raw),
+      raw.length() - raw.trim_start(chars=" ").length(),
+      raw.length() - raw.trim_end(chars=" ").length(),
+    )
+  } else {
+    (
+      raw.trim(),
+      raw.length() - raw.trim_start().length(),
+      raw.length() - raw.trim_end().length(),
+    )
+  }
+  if !emphasis && core == "" {
     output.write_string(raw)
     return
   }
-  let leading = raw.length() - raw.trim_start().length()
-  let trailing = raw.length() - raw.trim_end().length()
-  output.write_string(raw[:leading].to_owned())
-  let styled = markers + markdown_escape(core) + markers
-  if url == "" {
-    output.write_string(styled)
-  } else {
-    output.write_string("[" + styled + "](" + url + ")")
+  output.write_stringview(raw[:leading])
+  if core != "" {
+    let markers = (if bold && !heading { "**" } else { "" }) +
+      (if italic { "*" } else { "" })
+    let styled = markers + markdown_escape(core.to_owned()) + markers
+    if url == "" {
+      output.write_string(styled)
+    } else {
+      output.write_string("[" + styled + "](" + url + ")")
+    }
   }
-  if trailing > 0 {
-    output.write_string(raw[raw.length() - trailing:].to_owned())
-  }
+  output.write_stringview(raw[raw.length() - trailing:])
 }
 
 ///|
@@ -106,7 +132,13 @@ fn markdown_inline(
       " "
     }
     if index > 0 && current != style {
-      markdown_flush_span(output, segment.to_string(), current, heading)
+      markdown_flush_span(
+        output,
+        segment.to_string(),
+        current,
+        heading,
+        emphasis,
+      )
       segment.reset()
       output.write_string(separator)
     } else {
@@ -121,6 +153,7 @@ fn markdown_inline(
       },
     )
   }
-  markdown_flush_span(output, segment.to_string(), current, heading)
-  output.to_string().trim().to_string()
+  markdown_flush_span(output, segment.to_string(), current, heading, emphasis)
+  let text = output.to_string()
+  (if emphasis { markdown_trim_prose(text) } else { text.trim() }).to_owned()
 }

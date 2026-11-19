@@ -23,3 +23,44 @@ test "Markdown writes explicit font emphasis with the same link boundaries" {
     assert_true(result.warnings.is_empty())
   }
 }
+
+///|
+test "Markdown emphasis follows Go span whitespace and preserves heading and code boundaries" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJwYWdlIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiZDViN2Q4MjA1ZGZmYmVmNjI5YmQyMmVmOGU4ZWE2YTAifV19XX1dLCJwYXJ0cyI6W3siaCI6ImQ1YjdkODIwNWRmZmJlZjYyOWJkMjJlZjhlOGVhNmEwIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjo0NTYsInNpemUiOjQ1Niwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAC0QgAAyEIAACBDDgAGUHJlZml4CsKgYWNjZW50wqAGU3VmZml4BUZpcnN0BnNlY29uZAVTdGFydAEgA0VuZAEzBlNlY29uZBRodHRwczovL2V4YW1wbGUub3JnLwRjb2RlCSAgKipyYXcqKgAABAEFc2VyaWaQAQABBXNlcmlmkAEBAQVzZXJpZlgCAAEFc2VyaWa8AgEAAKACcQAAGgAAACBBMAEAAKBBAAC0QgAA8EEaAQAAIEEwAgAASEIAALRCAAAgQhoAAAAgQTADAAC0QgAAtEIAAPBBcQsAcQAAGgIAACBBMAQAAKBBAAACQwAA8EEaAQAAIEEwAAAASEIAAAJDAAAAABoCAAAgQTAFAABIQgAAAkMAAPBBcQsAcQAAGgAAACBBMAYAAKBBAAAqQwAA8EEaAgAAIEEwBwAASEIAACpDAACgQBoBAAAgQTAIAABcQgAAKkMAAMhBcQsAcQYJGgAAACBBMAQAAKBBAABSQwAA8EEaAgAAIEEwCgAASEIAAFJDAADwQXAAAKBBAABIQwAAcEIAAKBBC3ELAHEADBoDAAAgQTANAACgQQAAekMAACBCcQsA",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "Prefix*accent*Suffix\n\n**First** **second**\n\nStart  *End*\n\n### [First](https://example.org/)[Second](https://example.org/)\n\n```\n  **raw**\n```\n",
+  )
+}
+
+///|
+test "Markdown emphasis keeps an empty style transition within a single text line" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJwYWdlIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiZTdiZTUwMjAwMGUxNGFiYmIyMzMxYzc1ZDA5MzhhN2YifV19XX1dLCJwYXJ0cyI6W3siaCI6ImU3YmU1MDIwMDBlMTRhYmJiMjMzMWM3NWQwOTM4YTdmIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoxMzEsInNpemUiOjEzMSwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAACQwAAcEIAAAAAAwAFRmlyc3QGc2Vjb25kAAACAQVzZXJpZpABAQEFc2VyaWZYAgAAAEJxAAAaAQAAIEEwAQAAoEEAAAJDAADwQRoAAAAgQTAAAABIQgAAAkMAAAAAGgEAACBBMAIAAEhCAAACQwAA8EFxCwA=",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(result.markdown, "**First** **second**\n")
+}
+
+///|
+test "Markdown prose trims exactly the Go Unicode whitespace boundaries" {
+  let spaces = [
+    "\u{0009}", "\u{000A}", "\u{000B}", "\u{000C}", "\u{000D}", "\u{0020}", "\u{0085}",
+    "\u{00A0}", "\u{1680}", "\u{2000}", "\u{2001}", "\u{2002}", "\u{2003}", "\u{2004}",
+    "\u{2005}", "\u{2006}", "\u{2007}", "\u{2008}", "\u{2009}", "\u{200A}", "\u{2028}",
+    "\u{2029}", "\u{202F}", "\u{205F}", "\u{3000}",
+  ]
+  for space in spaces {
+    assert_eq(markdown_trim_prose(space + "accent" + space), "accent")
+  }
+  for
+    boundary in [
+      "\u{0000}", "\u{001C}", "\u{180E}", "\u{200B}", "\u{202A}", "\u{FEFF}",
+    ] {
+    let text = boundary + "accent" + boundary
+    assert_eq(markdown_trim_prose(text), text)
+  }
+}

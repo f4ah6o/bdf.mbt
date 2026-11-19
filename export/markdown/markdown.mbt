@@ -148,10 +148,11 @@ fn node_contains(
 fn runs_for(
   content : @render.TextContent,
   target : Int32,
+  include_empty~ : Bool = false,
 ) -> Array[@render.TextRun] {
   let runs : Array[@render.TextRun] = []
   for run in content.runs {
-    if run.text == "" {
+    if !include_empty && run.text == "" {
       continue
     }
     if run.node >= 0 && node_contains(content.nodes, run.node, target) {
@@ -270,7 +271,7 @@ fn render_node(
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = markdown_inline(content, runs_for(content, index), options, heading=true)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options, heading=true)
       if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
@@ -284,7 +285,7 @@ fn render_node(
       }
     }
     "paragraph" => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
@@ -302,7 +303,7 @@ fn render_node(
       }
       for child in node_children(content.nodes, index) {
         if content.nodes[child].kind == "item" {
-          let text = markdown_inline(content, runs_for(content, child), options)
+          let text = markdown_inline(content, runs_for(content, child, include_empty=true), options)
           if text != "" {
             blocks.push(marker + " " + text)
           }
@@ -317,13 +318,13 @@ fn render_node(
     }
     "figure" => ()
     "cell" | "item" | "caption" => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       }
     }
     _ => {
-      let text = markdown_inline(content, runs_for(content, index), options)
+      let text = markdown_inline(content, runs_for(content, index, include_empty=true), options)
       if text != "" {
         blocks.push(markdown_escape_start(text))
       } else {
@@ -516,12 +517,7 @@ fn guess_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
 ) -> Array[String] {
-  let runs : Array[@render.TextRun] = []
-  for run in content.runs {
-    if run.text != "" {
-      runs.push(run)
-    }
-  }
+  let runs = content.runs.copy()
   if runs.length() == 0 {
     return []
   }
@@ -540,6 +536,10 @@ fn guess_blocks(
   let mut last_height = 0.0
   let mut line_start = 0
   while line_start < runs.length() {
+    if runs[line_start].text == "" {
+      line_start += 1
+      continue
+    }
     let line_y = runs[line_start].y
     let mut line_size = runs[line_start].size
     let mut line_end = line_start
@@ -548,7 +548,9 @@ fn guess_blocks(
       if (run.y - line_y).abs() > Double::max(run.size, line_size) * 0.5 {
         break
       }
-      line_size = Double::max(line_size, run.size)
+      if run.text != "" {
+        line_size = Double::max(line_size, run.size)
+      }
       line_end += 1
     }
     let line_runs : Array[@render.TextRun] = []
