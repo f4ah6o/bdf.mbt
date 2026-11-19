@@ -540,3 +540,66 @@ test "shared XLSX pie explosion attributes may not hide a qualified duplicate" {
   let root = book.xlsx_shared_chart_node(xlsx_draw_parse(xml))
   assert_eq(root.child("explosion").unwrap().attr("val"), "")
 }
+
+///|
+test "shared XLSX embedded bars recover only unrenderable data-label sizes" {
+  let book = shared_chart_fixture_book()
+  let options = xlsx_shared_chart_options(Map([]), "", None, None)
+  for (input_size, expected, expected_clips) in [
+    ("0", 10.0F, 2),
+    ("-100", 10.0F, 2),
+    ("1e-43", 10.0F, 2),
+    ("0.0001", 10.0F, 2),
+    ("0.00010000001", Float::from_double(0.00010000001 / 100.0), 0),
+    ("400000", 4000.0F, 0),
+    ("1200", 12.0F, 0),
+  ] {
+    let root = xlsx_draw_parse(
+      "<chartSpace><chart><plotArea><barChart><dLbls><showVal val='1'/><txPr><p><pPr><defRPr sz='" +
+      input_size +
+      "'/></pPr></p></txPr></dLbls><ser><cat><strRef><f>Data!A1:A2</f></strRef></cat><val><numRef><f>Data!B1:B2</f></numRef></val></ser></barChart></plotArea></chart></chartSpace>",
+    )
+    let chart = @drawingml.parse_chart(book.xlsx_shared_chart_node(root)).unwrap()
+    let writer = @core.DocumentWriter::new()
+    let object = xlsx_render_shared_chart_object(
+      chart, 340.0, 198.0, writer, "chart-1", "sheet1", options,
+      embedded=true, restore_label_size=true,
+    )
+    let resources = @core.decode_object_resources(object.encode())
+    let mut size = 0.0F
+    let actual = []
+    let mut clips = 0
+    for command in @render.compile_object(resources.object) {
+      match command {
+        Font(_, next) => size = Float::from_double(next)
+        ClipRect(0.0, 0.0, 340.0, 198.0) => clips += 1
+        FillText("12" | "23", _, _, _) => actual.push(size)
+        _ => ()
+      }
+    }
+    assert_eq(actual, [expected, expected])
+    assert_eq(clips, expected_clips)
+    assert_eq(writer.tables.length(), 1)
+  }
+}
+
+///|
+test "shared XLSX chart restores a zero-size label only when the whole line fits" {
+  let options = xlsx_shared_chart_options(Map([]), "", None, None)
+  let style : @drawingml.ChartTextStyle = {
+    family: "Calibri", size: 10.0, spacing: 0.0, weight: 400, italic: false,
+    color: 0x000000ff,
+  }
+  assert_true(xlsx_chart_label_fits_frame(
+    style, "東京, 2", 70.0, 30.0, "c", "b", 100.0, 50.0, options,
+  ))
+  assert_false(xlsx_chart_label_fits_frame(
+    style, "東京, 2", 70.0, 9.0, "c", "b", 100.0, 50.0, options,
+  ))
+  assert_false(xlsx_chart_label_fits_frame(
+    style, "東京, 2", 10.0, 30.0, "c", "b", 100.0, 50.0, options,
+  ))
+  assert_false(xlsx_chart_label_fits_frame(
+    style, "東京, 2", 95.0, 30.0, "c", "b", 100.0, 50.0, options,
+  ))
+}

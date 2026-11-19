@@ -29,7 +29,7 @@ pub fn layout(TextBody, TextRect) -> (Array[TextLine], Bool)
 
 pub fn parse_chart(ChartNode) -> ChartModel? raise
 
-pub fn render_chart(ChartModel, @core.ObjectBuilder, Double, Double, Double, Double, ChartRenderOptions) -> Unit raise
+pub fn render_chart(ChartModel, @core.ObjectBuilder, Double, Double, Double, Double, ChartRenderOptions, adapt_data_label? : (ChartTextStyle, String, Double, Double, String, String) -> ChartTextStyle) -> Unit raise
 
 pub fn store_chart_table(@core.DocumentWriter, @parquet.Table, String, String, String, Int32) -> Unit raise
 
