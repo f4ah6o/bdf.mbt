@@ -101,10 +101,27 @@ priv struct MarkdownSheetTextOwner {
 }
 
 ///|
+priv struct MarkdownSheetTextPosition {
+  tile : Int32
+  root : Int32
+  standalone_prose : Bool
+}
+
+///|
+priv struct MarkdownSheetTextOrder {
+  mut previous : MarkdownSheetTextPosition?
+  mut empty_separator : Bool
+}
+
+///|
 // Both structured and guessed output must account for the original text
 // before a gridless table can replace the legacy index. Table cells use
 // their own value and line-break rules.
-fn sheet_table_text_is_covered(content : @render.TextContent) -> Bool {
+fn sheet_table_text_is_covered(
+  content : @render.TextContent,
+  tile : Int32,
+  order : MarkdownSheetTextOrder,
+) -> Bool {
   let owners : Array[MarkdownSheetTextOwner?] = Array::make(
     content.nodes.length(), None,
   )
@@ -130,19 +147,35 @@ fn sheet_table_text_is_covered(content : @render.TextContent) -> Bool {
   }
   let mut previous_root = -1
   let mut previous_node = -1
-  for run in content.runs {
+  for index, run in content.runs {
     if run.text.is_empty() {
-      // A separator within a prose node can survive in the index even
-      // when the corresponding empty span emits no visible text.
-      if run.node == previous_node && run.separator != 0 &&
-        owners.get(run.node) is Some(Some({ table_cell: false, .. })) {
-        return false
+      // The legacy index starts every nonempty tile's run sequence with a
+      // break, even if its first run has no text. An empty tile with no
+      // runs contributes nothing. Keep the separator until visible text.
+      let separator = if index == 0 { 2 } else { run.separator }
+      let cell = owners.get(run.node) is Some(Some({ table_cell: true, .. }))
+      if order.previous is Some(_) && separator != 0 && !cell {
+        order.empty_separator = true
       }
       continue
     }
     guard owners.get(run.node) is Some(Some(owner)) && owner.root >= previous_root else {
       return false
     }
+    let root = content.nodes[owner.root]
+    let standalone_prose = is_root_prose_paragraph(root) ||
+      (root.kind == "heading" && root.quote == 0)
+    if order.empty_separator && order.previous is Some(previous) {
+      // Separate ordinary roots render as distinct blocks. A caption or
+      // list renderer can instead combine text from several leaf nodes.
+      // Do not select it when a separator may be absorbed by that block.
+      guard previous.standalone_prose && standalone_prose &&
+        (previous.tile != tile || previous.root != owner.root) else {
+        return false
+      }
+    }
+    order.previous = Some({ tile, root: owner.root, standalone_prose })
+    order.empty_separator = false
     if !owner.table_cell && (
         markdown_trim_prose(run.text).length() != run.text.length() ||
         run.text.contains("\r") || run.text.contains("\n") ||
@@ -205,10 +238,14 @@ fn markdown_sheet_blocks(
   let mut previous_tile_list : (Int, MarkdownListEdge)? = None
   let mut has_positioned_table = false
   let table_text_covered = Ref::new(true)
+  let text_order : MarkdownSheetTextOrder = {
+    previous: None,
+    empty_separator: false,
+  }
   let drawn_index : Array[@core.IndexRun] = []
   let table_rendered = Ref::new(false)
   let budget = @render.TextExtractionBudget::new()
-  for tile in tiles {
+  for tile_index, tile in tiles {
     let resources = match resolve(tile.object) {
       Some(value) => value
       None => raise SheetTileReadError(tile.object)
@@ -300,7 +337,7 @@ fn markdown_sheet_blocks(
       )
     }
     if table_text_covered.val && cells.is_empty() && !has_positioned_table {
-      table_text_covered.val = sheet_table_text_is_covered(clipped)
+      table_text_covered.val = sheet_table_text_is_covered(clipped, tile_index, text_order)
       if table_text_covered.val && view.text_index is Some(_) {
         for i, run in kept {
           drawn_index.push({

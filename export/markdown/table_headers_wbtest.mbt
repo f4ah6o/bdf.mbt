@@ -1125,3 +1125,49 @@ test "gridless sheet keeps embedded paragraph breaks and nonbreaking space in no
     assert_eq(result.markdown, "Cell\n" + raw + tail + "\n", msg=kind)
   }
 }
+
+///|
+test "gridless sheet keeps the paragraph boundary carried by an empty text node" {
+  for container in ["caption", "list", "prose"] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    if container == "caption" {
+      body.fill_text("Stop processing", 10, 15, 65)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("", 10, 30, 0)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Authorization required", 10, 45, 90)
+    }
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Cell", 10, 60, 30)
+    body.mark(@core.MARK_END, "")
+    if container != "caption" {
+      if container == "list" {
+        body.mark(@core.MARK_LIST, "bullet")
+        body.mark(@core.MARK_LIST_ITEM, "")
+      }
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Stop processing", 10, 90, 65)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("", 10, 105, 0)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Authorization required", 10, 120, 90)
+      body.mark(@core.MARK_END, "")
+    }
+    let hash = writer.add_part("obj", body.encode())
+    writer.add_view(Json::object({
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(160),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    let expected = match container {
+      "caption" => "Stop processing\n\nAuthorization required\nCell\n"
+      "list" => "Cell\nStop processing\n\nAuthorization required\n"
+      _ => "| |\n|---|\n| Cell |\n\nStop processing\n\nAuthorization required\n"
+    }
+    assert_eq(result.markdown, expected, msg=container)
+  }
+}

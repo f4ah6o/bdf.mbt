@@ -871,11 +871,6 @@ fn guess_blocks(
   options : MarkdownOptions,
   prose_preserved~ : Ref[Bool]? = None,
 ) -> Array[String] {
-  if prose_preserved is Some(check) && check.val {
-    // Guessing only carries empty runs that share a line with visible runs.
-    // A separator on an omitted run can carry a space or a break of its own.
-    check.val = !content.runs.any(run => run.text.is_empty() && run.separator != 0)
-  }
   let (runs, empty_between) = markdown_guess_runs(content.runs)
   if runs.length() == 0 {
     return []
