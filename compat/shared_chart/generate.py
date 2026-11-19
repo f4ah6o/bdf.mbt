@@ -168,6 +168,22 @@ def gradient_bar(point_override=False, angle=0, radial=''):
  return series.replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>') if point_override else series
 
 gradient_stop_cases = {
+ 'bar-gradient-system-explicit': (
+  '<a:gs pos="0"><a:sysClr val="window" lastClr="1020A0"><a:alpha val="50%"/></a:sysClr></a:gs>'
+  '<a:gs pos="100%"><a:sysClr val="windowText" lastClr="e05020"/></a:gs>',
+  '<a:lin ang="5400000" scaled="true"/>',
+ ),
+ 'bar-gradient-system-default': (
+  '<a:gs pos="0"><a:sysClr val="menu"/></a:gs>'
+  '<a:gs pos="100000"><a:sysClr val="windowText"><a:alpha val="75000"/></a:sysClr></a:gs>',
+  '<a:path path="circle"/>',
+ ),
+ 'bar-gradient-linear-rgb': (
+  '<a:gs pos="0"><a:scrgbClr r="0" g="313" b="0.314%"/></a:gs>'
+  '<a:gs pos="50%"><a:scrgbClr r="18%" g="50000" b="75%"><a:alpha val="25%"/></a:scrgbClr></a:gs>'
+  '<a:gs pos="100%"><a:scrgbClr r="100000" g="0" b="100%"/></a:gs>',
+  '<a:path path="rect"/>',
+ ),
  'bar-gradient-stop-order': (
   '<a:gs pos="100000"><a:srgbClr val="FF0000"/></a:gs>'
   '<a:gs pos="20%"><a:srgbClr val="00CC44"/></a:gs>'

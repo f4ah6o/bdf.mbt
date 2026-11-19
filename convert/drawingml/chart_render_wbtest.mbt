@@ -635,6 +635,30 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
 }
 
 ///|
+test "shared bar gradient stops resolve system and bounded linear RGB" {
+  fn stop(name : String, attrs : Map[String, String]) -> @core.ColorStop? {
+    let color = { ..cr_test_node(name, "", []), attrs, }
+    chart_gradient_stop({
+      ..cr_test_node("gs", "", [color]),
+      attrs: Map([("pos", "100000")]),
+    })
+  }
+  assert_eq(
+    stop("sysClr", Map([("val", "window"), ("lastClr", "1020A0")])).unwrap().color,
+    0x1020a0ff,
+  )
+  assert_eq(stop("sysClr", Map([("val", "menu")])).unwrap().color, -1)
+  assert_eq(stop("sysClr", Map([("val", "windowText")])).unwrap().color, 255)
+  assert_eq(
+    stop("scrgbClr", Map([("r", "0"), ("g", "50%"), ("b", "100000")])).unwrap().color,
+    0x00bcffff,
+  )
+  assert_true(stop("sysClr", Map([("val", "window"), ("lastClr", "invalid")])) is None)
+  assert_true(stop("scrgbClr", Map([("r", "-5%"), ("g", "0"), ("b", "0")])) is None)
+  assert_true(stop("schemeClr", Map([("val", "accent1")])) is None)
+}
+
+///|
 test "rotated chart titles must fit the chart and remain clear of its plot and legend" {
   let base = cr_test_model("bar", false, "clustered")
   fn model(angle : String, plot_x : String, legend : Bool) -> ChartModel {

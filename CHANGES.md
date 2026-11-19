@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- Native BDF bar gradients preserve DrawingML system colors and bounded linear
+  RGB colors, including stop opacity.
+
 - Worksheet views include the declared extent of embedded XLSX charts with
   absolute or one-cell anchors.
 
