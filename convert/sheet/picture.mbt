@@ -362,6 +362,7 @@ fn GridDrawContext::paint_picture(
   if picture.description != "" {
     object.mark(10, picture.description)
   }
+  let mut direct_child : Bytes? = None
   let mut draw_width = width
   let mut draw_height = height
   let mut origin_x = 0.0
@@ -760,24 +761,44 @@ fn GridDrawContext::paint_picture(
       sy.abs() > 1000000000000.0 {
       raise InvalidArgument("sheet: invalid shape object scale")
     }
-    let child_hash = writer.add_part("obj", data)
-    object.save()
-    if picture.alpha is Some(alpha) {
-      object.alpha(alpha)
-    }
-    object.transform(Float::from_double(sx), 0, 0, Float::from_double(sy), 0, 0)
     let box = child.bbox
-    let child_ref = object.add_object(
-      child_hash,
-      (
-        Float::from_double(box.0),
-        Float::from_double(box.1),
-        Float::from_double(box.2),
-        Float::from_double(box.3),
-      ),
+    let child_bbox = (
+      Float::from_double(box.0),
+      Float::from_double(box.1),
+      Float::from_double(box.2),
+      Float::from_double(box.3),
     )
-    object.use_object(child_ref)
-    object.restore()
+    // An unchanged child can be placed by the tile directly. Keep the
+    // wrapper if it carries graphics state, a figure mark or a different box.
+    if sx == 1 &&
+      sy == 1 &&
+      origin_x == 0 &&
+      origin_y == 0 &&
+      picture.rotation == 0 &&
+      !picture.flip_horizontal &&
+      !picture.flip_vertical &&
+      picture.alpha is None &&
+      picture.description == "" &&
+      child_bbox == bbox {
+      direct_child = Some(data)
+    } else {
+      let child_hash = writer.add_part("obj", data)
+      object.save()
+      if picture.alpha is Some(alpha) {
+        object.alpha(alpha)
+      }
+      object.transform(
+        Float::from_double(sx),
+        0,
+        0,
+        Float::from_double(sy),
+        0,
+        0,
+      )
+      let child_ref = object.add_object(child_hash, child_bbox)
+      object.use_object(child_ref)
+      object.restore()
+    }
   } else {
     object.save()
     object.clip_path(path_index, 0)
@@ -849,7 +870,10 @@ fn GridDrawContext::paint_picture(
   if picture.description != "" {
     object.mark(11, "")
   }
-  let encoded = object.encode()
+  let encoded = match direct_child {
+    Some(data) => data
+    None => object.encode()
+  }
   let hash = if pending is Some(_) {
     @core.DocumentWriter::new().add_part("obj", encoded)
   } else {
