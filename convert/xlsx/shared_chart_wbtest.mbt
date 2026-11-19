@@ -357,6 +357,7 @@ test "XLSX ChartEx preview uses its own frame-local placement" {
   let result = convert_plain_no_fonts(bytes)
   assert_true(result.warnings.is_empty())
   let doc = @core.open_single(result.bdf)
+  assert_eq(doc.manifest.views[0].cols.map(run => run.count), [13])
   assert_eq(doc.manifest.parts.filter(part => part.kind == "img").length(), 1)
   let mut found = false
   for part in doc.manifest.parts {
