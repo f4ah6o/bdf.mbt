@@ -4,6 +4,18 @@ test "scientific and fractional displays" {
   let (parts, _) = xlsx_format_numeric(scientific[0], 1000000000000000.0)
   assert_eq(parts.length(), 1)
   assert_eq(parts[0].text, "1000.0E+12")
+  // Upstream a5e4d7a6: rounding carry, multi-digit mantissa, and no carry.
+  for
+    (code, value, expected) in [
+      ("0.0E+0", 9.99, "1.0E+1"),
+      ("00.0E+0", 12.3, "12.3E+0"),
+      ("0.0E+0", 1.23, "1.2E+0"),
+    ] {
+    let parsed = xlsx_parse_number_format(code, xlsx_default_palette())
+    let formatted = xlsx_format_number(parsed, value, false)
+    assert_eq(formatted.text(), expected)
+    assert_eq(formatted.general, false)
+  }
   let fractional = xlsx_parse_number_format("# ?/?", xlsx_default_palette())
   let (parts, _) = xlsx_format_numeric(fractional[0], 1.5)
   let output = StringBuilder()
