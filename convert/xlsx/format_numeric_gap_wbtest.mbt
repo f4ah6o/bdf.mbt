@@ -29,6 +29,17 @@ test "numeric placeholder markers preserve gap and text pieces" {
     assert_eq(pieces[i].kind, expected.0)
     assert_eq(pieces[i].text, expected.1)
   }
+  let fractional = xlsx_parse_number_format(
+    "0.0#\"|\"?",
+    xlsx_default_palette(),
+  )
+  let (pieces, general) = xlsx_format_numeric(fractional[0], 1.0)
+  assert_eq(general, false)
+  assert_eq(pieces.length(), 2)
+  assert_eq(pieces[0].kind, 0)
+  assert_eq(pieces[0].text, "1.0|")
+  assert_eq(pieces[1].kind, 1)
+  assert_eq(pieces[1].text, "0")
 }
 
 ///|
