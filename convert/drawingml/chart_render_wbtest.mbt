@@ -635,6 +635,154 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
 }
 
 ///|
+test "shared chart admits only the supported bar series shadow DAG" {
+  fn node(name : String, children : Array[ChartNode]) -> ChartNode {
+    cr_test_node(name, "", children)
+  }
+  fn chart(
+    plot : String,
+    series : Array[ChartNode],
+    background : Array[ChartNode],
+  ) -> ChartNode {
+    let point = {
+      ..node("pt", [{ ..node("v", []), text: "5", }]),
+      attrs: Map([("idx", "0")]),
+    }
+    node(
+      "chartSpace",
+      [
+        node("chart", [
+          cr_test_node("autoTitleDeleted", "1", []),
+          node("plotArea", [
+            node(plot, [
+              node(
+                "ser",
+                [
+                  node("val", [
+                    node("numLit", [cr_test_node("ptCount", "1", []), point]),
+                  ]),
+                  ..series,
+                ],
+              ),
+            ]),
+          ]),
+        ]),
+        ..background,
+      ],
+    )
+  }
+  let shadow = {
+    ..node("outerShdw", [cr_test_node("srgbClr", "444444", [])]),
+    attrs: Map([("blurRad", "38100"), ("dist", "38100"), ("dir", "5400000")]),
+  }
+  let container = {
+    ..node("cont", [shadow]),
+    attrs: Map([("name", "shadow"), ("type", "sib")]),
+  }
+  let dag = node("effectDag", [shadow])
+  let nested = node("effectDag", [container])
+  for effect in [dag, nested] {
+    assert_true(
+      parse_chart(chart("barChart", [node("spPr", [effect])], [])) is Some(_),
+    )
+  }
+  for
+    invalid in [
+      node("effectLst", [shadow]),
+      node("effectDag", [node("glow", [])]),
+      node("effectDag", [shadow, node("effect", [])]),
+      { ..dag, attrs: Map([("ref", "shadow")]), },
+      node("effectDag", [{ ..container, children: [container], }]),
+      node("effectDag", [
+        {
+          ..shadow,
+          attrs: Map([("blurRad", "NaN"), ("dist", "38100"), ("dir", "5400000")]),
+        },
+      ]),
+      node("effectDag", [{ ..shadow, children: [node("schemeClr", [])], }]),
+    ] {
+    assert_true(
+      parse_chart(chart("barChart", [node("spPr", [invalid])], [])) is None,
+    )
+  }
+  assert_true(
+    parse_chart(chart("barChart", [node("spPr", [dag, dag])], [])) is None,
+  )
+  assert_true(
+    parse_chart(
+      chart("barChart", [node("spPr", [dag, node("effectLst", [])])], []),
+    )
+    is None,
+  )
+  assert_true(
+    parse_chart(chart("barChart", [node("dPt", [node("spPr", [dag])])], []))
+    is None,
+  )
+  assert_true(parse_chart(chart("barChart", [], [node("spPr", [dag])])) is None)
+  for plot in ["lineChart", "areaChart", "bar3DChart"] {
+    assert_true(parse_chart(chart(plot, [node("spPr", [dag])], [])) is None)
+  }
+  let visible = parse_chart(chart("barChart", [node("spPr", [dag])], [])).unwrap()
+  assert_true(chart_fits(visible, 432, cr_test_options([]), height=288))
+  assert_false(chart_fits(visible, 432, cr_test_options([]), height=10))
+  let plot = visible.plots[0]
+  let series = plot.series[0]
+  for horizontal in [false, true] {
+    let plot = { ..plot, horizontal, series: [series, series] }
+    for (gap, overlap, fits) in [
+      (-250.0, 0.0, false),
+      (-200.001, 0.0, false),
+      (-200.0, 0.0, false),
+      (-199.99999999, 0.0, false),
+      (-199.9, 0.0, true),
+      (0.0, 200.0, false),
+      (0.0, 199.9, true),
+      (0.0, 0.0, true),
+      (0.0 / 0.0, 0.0, false),
+      (0.0, 1.0 / 0.0, false),
+    ] {
+      let model = { ..visible, plots: [{ ..plot, gap, overlap, }] }
+      assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
+    }
+    let many = { ..plot, series: Array::make(32, series), overlap: 110.0, gap: 0.0, }
+    let model = { ..visible, plots: [many] }
+    assert_false(chart_fits(model, 432, cr_test_options([]), height=288))
+    let stacked = { ..many, grouping: "stacked", gap: 0.0, }
+    let model = { ..visible, plots: [stacked] }
+    assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
+  }
+  let no_fill = parse_chart(
+    chart("barChart", [node("spPr", [dag, node("noFill", [])])], []),
+  ).unwrap()
+  assert_false(chart_fits(no_fill, 432, cr_test_options([]), height=288))
+  let gradient = node("gradFill", [
+    node("gsLst", [
+      {
+        ..node("gs", [cr_test_node("srgbClr", "444444", [])]),
+        attrs: Map([("pos", "0")]),
+      },
+    ]),
+    node("lin", []),
+  ])
+  assert_true(
+    parse_chart(
+      chart(
+        "barChart",
+        [node("spPr", [dag]), node("dPt", [node("spPr", [gradient])])],
+        [],
+      ),
+    )
+    is Some(_),
+  )
+  assert_true(
+    parse_chart(
+      chart("bar3DChart", [node("dPt", [node("spPr", [gradient])])], []),
+    )
+    is Some(_),
+  )
+}
+
+///|
 test "shared bar gradients resolve bounded HSL stops and retain alpha" {
   fn color(hue : String, sat : String, lum : String, alpha : String) -> ChartNode {
     {

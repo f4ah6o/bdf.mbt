@@ -263,6 +263,53 @@ fn chart_cached_numbers(
 }
 
 ///|
+// Fixed Go paints a bar's fill and outline with no shadow argument. Only
+// admit the verified series shadow forms, leaving other effects on fallback.
+fn chart_supported_bar_shadow_dag(dag : ChartNode) -> Bool {
+  guard dag.attrs.is_empty() && dag.text.is_empty() && dag.children is [effect] else {
+    return false
+  }
+  let shadow = if effect.name == "cont" {
+    guard effect.attrs.length() == 2 &&
+      effect.attr("name") != "" &&
+      effect.attr("type") == "sib" &&
+      effect.text.is_empty() &&
+      effect.children is [shadow] else {
+      return false
+    }
+    shadow
+  } else {
+    effect
+  }
+  guard shadow.name == "outerShdw" &&
+    shadow.attrs.length() == 3 &&
+    shadow.text.is_empty() &&
+    shadow.children is [color] &&
+    color.name == "srgbClr" &&
+    color.attrs.length() == 1 &&
+    color.text.is_empty() &&
+    color.children.is_empty() &&
+    chart_gradient_hex_rgb(color.attr("val")) is Some(_) else {
+    return false
+  }
+  let blur = @string.parse_int64(shadow.attr("blurRad")) catch {
+    _ => return false
+  }
+  let distance = @string.parse_int64(shadow.attr("dist")) catch {
+    _ => return false
+  }
+  let direction = @string.parse_int(shadow.attr("dir")) catch {
+    _ => return false
+  }
+  blur >= 0L &&
+  blur <= 12700000000000L &&
+  distance >= 0L &&
+  distance <= 12700000000000L &&
+  direction >= 0 &&
+  direction < 21600000
+}
+
+///|
 pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let pending : Array[(ChartNode, Int32, Bool, String)] = [
     (root, 0, true, root.name),
@@ -279,7 +326,14 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     if nodes > 100000 || depth > 128 || text_bytes > 4194304 {
       raise DrawingmlInvalid("chart XML tree budget")
     }
-    if ["blipFill", "pattFill", "effectDag"].contains(node.name) ||
+    if ["blipFill", "pattFill"].contains(node.name) ||
+      (
+        node.name == "effectDag" &&
+        (
+          fill_path != "barSeriesEffect" ||
+          !chart_supported_bar_shadow_dag(node)
+        )
+      ) ||
       (node.name == "effectLst" && !node.children.is_empty()) {
       return None // Unsupported semantics retain the caller's existing route.
     }
@@ -304,10 +358,27 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
         return None
       }
     }
-    if fill_path == "barStyle" && node.child("grpFill") is Some(_) {
+    if fill_path == "barSeries" {
+      let styles = node.children_named("spPr")
+      if styles.length() > 1 &&
+        styles.any(style => style.child("effectDag") is Some(_)) {
+        return None
+      }
+    }
+    if fill_path == "barSeriesStyle" &&
+      node.child("effectDag") is Some(_) &&
+      (
+        node.children_named("effectDag").length() > 1 ||
+        node.child("effectLst") is Some(_)
+      ) {
+      return None
+    }
+    if fill_path is ("barSeriesStyle" | "barStyle") &&
+      node.child("grpFill") is Some(_) {
       has_bar_group_fill = true
     }
-    if fill_path == "barStyle" && node.child("gradFill") is Some(_) {
+    if fill_path is ("barSeriesStyle" | "barStyle") &&
+      node.child("gradFill") is Some(_) {
       let choices = node.children.filter(child => {
         ["gradFill", "solidFill", "noFill", "grpFill"].contains(child.name)
       })
@@ -801,6 +872,13 @@ pub fn chart_needs_legacy(
     }
   }
   has_leader_flag && (leader_lines || has_leader_style)
+}
+
+///|
+fn ChartModel::has_bar_shadow_dag(self : ChartModel) -> Bool {
+  self.plots.any(plot => {
+    plot.series.any(series => chart_child(series.sp_pr, "effectDag") is Some(_))
+  })
 }
 
 ///|

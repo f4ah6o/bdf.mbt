@@ -484,6 +484,10 @@ fn ChartRenderer::axes(
     true
   }
   if !paint {
+    if self.model.has_bar_shadow_dag() &&
+      plots.any(p => p.kind == "bar" && !chart_bar_layout_fits(p, ncat, band, center)) {
+      return false
+    }
     return title_bounds is None || axis_labels()
   }
   self.box(pa.child("spPr"), px, py, pw, ph)

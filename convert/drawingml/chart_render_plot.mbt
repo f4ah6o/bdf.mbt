@@ -1,6 +1,76 @@
 // Adapted from bdf-go a5e4d7a6 DrawingML chart.go (MIT).
 // Copyright and permission notice: ../../compat/shared_chart/UPSTREAM-LICENSE.
 ///|
+priv struct ChartBarLayout {
+  stacked : Bool
+  slots : Int32
+  overlap : Double
+  width : Double
+  group : Double
+}
+
+///|
+fn chart_bar_layout(plot : ChartPlot, band : Double) -> ChartBarLayout? {
+  let stacked = plot.grouping == "stacked" || plot.grouping == "percentStacked"
+  let slots = if stacked { 1 } else { plot.series.length() }
+  let overlap = plot.overlap / 100
+  let span = slots.to_double() - (slots - 1).to_double() * overlap
+  let denominator = span + plot.gap / 100
+  guard denominator > 0 && !denominator.is_inf() else { return None }
+  let width = band / denominator
+  let group = width * span
+  guard width > 0 && !width.is_inf() && !group.is_nan() && !group.is_inf() else {
+    return None
+  }
+  Some({ stacked, slots, overlap, width, group, })
+}
+
+///|
+fn ChartBarLayout::cross_start(
+  self : ChartBarLayout,
+  horizontal : Bool,
+  center : Double,
+  slot : Int32,
+) -> Double {
+  let offset = slot.to_double() * self.width * (1 - self.overlap)
+  if horizontal {
+    center + self.group / 2 - offset - self.width
+  } else {
+    center - self.group / 2 + offset
+  }
+}
+
+///|
+fn chart_bar_layout_fits(
+  plot : ChartPlot,
+  count : Int32,
+  band : Double,
+  center : (Int32) -> Double,
+) -> Bool {
+  // General chart parsing defaults non-finite values. Preserve the existing
+  // image route for a DAG chart with a non-finite explicit setting.
+  for key in ["gapWidth", "overlap"] {
+    let raw = chart_attr(plot.node.child(key), "val", "")
+    let value = @string.parse_double(raw) catch { _ => continue }
+    if value.is_nan() || value.is_inf() {
+      return false
+    }
+  }
+  guard count > 0 && chart_bar_layout(plot, band) is Some(layout) else {
+    return false
+  }
+  // Cross-axis positions vary linearly across category centers and slots.
+  cr_geometry([
+    layout.width,
+    layout.cross_start(plot.horizontal, center(0), 0),
+    layout.cross_start(plot.horizontal, center(0), layout.slots - 1),
+    layout.cross_start(plot.horizontal, center(count - 1), 0),
+    layout.cross_start(plot.horizontal, center(count - 1), layout.slots - 1),
+  ]) catch { _ => return false }
+  true
+}
+
+///|
 fn ChartRenderer::bars(
   self : ChartRenderer,
   p : ChartPlot,
@@ -10,15 +80,7 @@ fn ChartRenderer::bars(
   vpos : (Double) -> Double,
   axis : CrAxis,
 ) -> Unit raise {
-  let stacked = p.grouping == "stacked" || p.grouping == "percentStacked"
-  let slots = if stacked { 1.0 } else { p.series.length().to_double() }
-  let overlap = p.overlap / 100
-  let denominator = slots - (slots - 1) * overlap + p.gap / 100
-  if denominator <= 0 {
-    return
-  }
-  let bar_width = band / denominator
-  let group = bar_width * (slots - (slots - 1) * overlap)
+  guard chart_bar_layout(p, band) is Some(layout) else { return }
   let totals = Array::make(count, 0.0)
   if p.grouping == "percentStacked" {
     for se in p.series {
@@ -43,7 +105,7 @@ fn ChartRenderer::bars(
         v /= totals[i]
       }
       let mut v0 = base
-      if stacked {
+      if layout.stacked {
         if v >= 0 {
           v0 = pos[i]
           pos[i] += v
@@ -54,19 +116,14 @@ fn ChartRenderer::bars(
           v = neg[i]
         }
       }
-      let slot = if stacked { 0.0 } else { si.to_double() }
-      let c0 = center(i) - group / 2 + slot * bar_width * (1 - overlap)
+      let slot = if layout.stacked { 0 } else { si }
+      let cross = layout.cross_start(p.horizontal, center(i), slot)
       let a = vpos(v0)
       let b = vpos(v)
       let (x, y, w, h) = if p.horizontal {
-        (
-          a.min(b),
-          center(i) + group / 2 - slot * bar_width * (1 - overlap) - bar_width,
-          (b - a).abs(),
-          bar_width,
-        )
+        (a.min(b), cross, (b - a).abs(), layout.width)
       } else {
-        (c0, a.min(b), bar_width, (b - a).abs())
+        (cross, a.min(b), layout.width, (b - a).abs())
       }
       let point_style = se.d_pts.get(i)
       let gradient = if chart_child(point_style, "solidFill") is Some(_) ||

@@ -336,10 +336,11 @@ pub fn chart_fits(
     height <= 0 {
     return false
   }
-  if cr_flag(Some(model.chart), "autoTitleDeleted") {
-    return true
-  }
-  guard chart_path(model.chart.child("title"), ["tx", "rich"]) is Some(rich) else {
+  let title_deleted = cr_flag(Some(model.chart), "autoTitleDeleted")
+  let title = model.chart.child("title")
+  let rich = chart_path(title, ["tx", "rich"])
+  let check_shadow_plot = model.has_bar_shadow_dag()
+  if (title_deleted || rich is None) && !check_shadow_plot {
     return true
   }
   let ch : ChartRenderer = {
@@ -349,12 +350,25 @@ pub fn chart_fits(
     w: width,
     h: height,
   }
+  if check_shadow_plot &&
+    (!model.has_drawable_plot() || !chart_shadow_bar_fills_visible(model)) {
+    return false
+  }
+  if title_deleted {
+    return ch.chart_plot(7.0, paint=false)
+  }
+  guard rich is Some(rich) else {
+    // The verified no-title case has no implicit single-series title either.
+    return title is None &&
+      !(model.plots.length() == 1 && model.plots[0].series.length() == 1) &&
+      ch.chart_plot(7.0, paint=false)
+  }
   if chart_supported_rich_title(rich) {
     let (lines, title_height) = ch.rich_title_lines(rich) catch {
       _ => return false
     }
     if lines.is_empty() {
-      return true
+      return !check_shadow_plot || ch.chart_plot(7.0, paint=false)
     }
     // The title starts 7 points below the chart top even with manual plots.
     if 7.0 + title_height > height + 0.000001 {
@@ -368,8 +382,51 @@ pub fn chart_fits(
     return !model.has_drawable_plot() ||
       ch.chart_plot(7.0 + title_height, paint=false)
   }
-  let st=ch.style(Some(rich),ch.base_size()*1.2,true)
-  let measured=(options.measure)(st,model.title())
+  let st = ch.style(Some(rich), ch.base_size() * 1.2, true)
+  let measured = (options.measure)(st, model.title())
   cr_geometry([measured])
-  measured <= width*0.8-14.4+0.000001
+  measured <= width * 0.8 - 14.4 + 0.000001 &&
+  (
+    !check_shadow_plot ||
+    ch.chart_plot(7.0 + ch.line_height(st) + 7.2, paint=false)
+  )
+}
+
+///|
+// The worksheet SVG paints ordinary bars even when their shared fill is
+// suppressed. Keep that route for DAG charts with unverified visible fills.
+fn chart_shadow_bar_fills_visible(model : ChartModel) -> Bool {
+  fn visible(style : ChartNode?) -> Bool {
+    if chart_child(style, "noFill") is Some(_) ||
+      chart_child(style, "grpFill") is Some(_) {
+      return false
+    }
+    if chart_child(style, "solidFill") is Some(fill) {
+      return fill.children is [color] &&
+        color.name == "srgbClr" &&
+        color.children.is_empty() &&
+        chart_gradient_hex_rgb(color.attr("val")) is Some(_)
+    }
+    if chart_child(style, "gradFill") is Some(fill) {
+      return chart_gradient(fill) is Some(gradient) &&
+        gradient.stops.any(stop => (stop.color & 255) != 0)
+    }
+    true
+  }
+  for plot in model.plots {
+    if plot.kind != "bar" {
+      continue
+    }
+    for series in plot.series {
+      if !visible(series.sp_pr) {
+        return false
+      }
+      for _, style in series.d_pts {
+        if !visible(Some(style)) {
+          return false
+        }
+      }
+    }
+  }
+  true
 }
