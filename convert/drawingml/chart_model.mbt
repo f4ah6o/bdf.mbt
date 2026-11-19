@@ -731,13 +731,15 @@ pub fn chart_needs_legacy(
   root : ChartNode,
   axis_titles~ : Bool = true,
   leader_lines~ : Bool = true,
+  data_tables~ : Bool = true,
 ) -> Bool {
   let pending = [root]
   let mut has_leader_flag = false
   let mut has_leader_style = false
   while !pending.is_empty() {
     let n = pending.pop().unwrap()
-    if ["dTable", "separator", "dLblPos", "explosion"].contains(n.name) ||
+    if ["separator", "dLblPos", "explosion"].contains(n.name) ||
+      (data_tables && n.name == "dTable") ||
       (
         axis_titles &&
         ["catAx", "valAx", "dateAx", "serAx"].contains(n.name) &&
