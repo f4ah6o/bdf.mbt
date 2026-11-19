@@ -70,7 +70,9 @@ column series and individual points, including the series legend keys. Radial
 paths support circle, rectangle and shape with percentage insets. As in fixed
 Go, rectangle and shape use a radial approximation. Office's default
 `rotWithShape` and empty `tileRect` markers are accepted for radial fills.
-The shared path accepts 1–16 sRGB stops and up to 4,096 chart data entries.
+The shared path accepts 1–16 stops and up to 4,096 chart data entries.
+Stops can use sRGB, system colors with the stored RGB or the fixed Go default,
+or linear RGB with components between zero and one.
 It sorts stops by position, preserving source order at ties for hard edges,
 and uses a solid fill for a single stop. A stop can include an absolute alpha.
 Other gradient colors and positions, picture and pattern fills, and nonempty

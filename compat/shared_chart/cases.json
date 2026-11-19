@@ -125,5 +125,14 @@
   {"name": "bar-gradient-default-angle-sheet.xlsx"},
   {"name": "bar-gradient-default-geometry.pptx"},
   {"name": "bar-gradient-default-geometry.xlsx"},
-  {"name": "bar-gradient-default-geometry-sheet.xlsx"}
+  {"name": "bar-gradient-default-geometry-sheet.xlsx"},
+  {"name": "bar-gradient-system-explicit.pptx"},
+  {"name": "bar-gradient-system-explicit.xlsx"},
+  {"name": "bar-gradient-system-explicit-sheet.xlsx"},
+  {"name": "bar-gradient-system-default.pptx"},
+  {"name": "bar-gradient-system-default.xlsx"},
+  {"name": "bar-gradient-system-default-sheet.xlsx"},
+  {"name": "bar-gradient-linear-rgb.pptx"},
+  {"name": "bar-gradient-linear-rgb.xlsx"},
+  {"name": "bar-gradient-linear-rgb-sheet.xlsx"}
 ]
