@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown export restores explicitly marked blockquotes and their
+  nesting, including fenced code marked inside a top-level quote.
+
 - BDF-to-Markdown export reports when a selected page layer exceeds the
   repeated drawing limit instead of returning partial Markdown.
 

@@ -87,7 +87,7 @@ test "explicit Markdown code preserves literal text and reordered figures" {
 }
 
 ///|
-test "only unquoted root code is fenced and fences stop at page boundaries" {
+test "root code fences stop at page and quote boundaries" {
   let writer = @core.DocumentWriter::new()
   let first = markdown_code_object()
   markdown_code_paragraph(first, "one", 35)
@@ -106,7 +106,7 @@ test "only unquoted root code is fenced and fences stop at page boundaries" {
   })
   assert_eq(
     result.markdown,
-    "```\none\n```\n\n```\ntwo\n```\n\nquoted\n\n- nested\n",
+    "```\none\n```\n\n```\ntwo\n```\n\n> ```\n> quoted\n> ```\n\n- nested\n",
   )
 }
 
