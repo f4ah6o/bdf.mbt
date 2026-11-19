@@ -122,6 +122,12 @@
 - XLSX worksheet text indexes now include the visible titles, labels and
   tick text of embedded charts rendered as BDF objects.
 
+- Embedded XLSX ChartEx frames use their supplied preview image. Frames without
+  a preview report the upstream warning without adding a blank SVG.
+
+- Supported Han chart titles render as BDF text in PPTX and XLSX, including
+  styled runs and wrapping that preserves adjoining text in the worksheet index.
+
 - Embedded XLSX charts with data-table declarations use native BDF when the
   chart can use the shared renderer.
 

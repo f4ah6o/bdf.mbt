@@ -146,6 +146,7 @@ pub(all) struct ChartRenderOptions {
     String,
     String,
   ) -> Unit raise
+  title_vertical_metrics : (ChartTextStyle, Char) -> (Double, Double)
   title_runs : (@core.ObjectBuilder, ChartTextStyle, String) -> Array[
     (Int32, String, Double),
   ] raise

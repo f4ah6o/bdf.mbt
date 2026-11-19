@@ -82,6 +82,18 @@ def scatter_plot(fixture):
  return f'<c:scatterChart><c:scatterStyle val="{style}"/>' + ''.join(parts) + '</c:scatterChart>'
 
 title_cases = {
+ "title-han-wrapped": (
+  '<a:p><a:r><a:t>' + '四半期売上（国内分）、' * 8 + '</a:t></a:r></a:p>'
+ ),
+ "title-han-runs": (
+  '<a:p><a:r><a:t>四半期</a:t></a:r>'
+  '<a:r><a:rPr sz="1600" b="0"><a:solidFill><a:srgbClr val="226644"/></a:solidFill>'
+  '</a:rPr><a:t>売上速報</a:t></a:r></a:p>'
+ ),
+ "title-han-mixed": (
+  '<a:p><a:r><a:t>FY 2026 年度売上、地域別集計　国内部門</a:t></a:r>'
+  '<a:br/><a:r><a:t>東部、西部実績</a:t></a:r></a:p>'
+ ),
  "title-insets": (
   '<a:p><a:pPr algn="l"/><a:r><a:rPr spc="125" b="false"><a:latin typeface="Calibri"/>'
   '</a:rPr><a:t>North-west revenue</a:t></a:r></a:p>'

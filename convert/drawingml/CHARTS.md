@@ -39,15 +39,25 @@ Go and the previous worksheet SVG omit the worksheet's extra chart table
 drawing. The shared chart still exports the series as a BDF data table.
 
 Chart titles support wrapping, styled runs and multiple paragraphs for printable
-ASCII text. Supported styles include alignment, line breaks, text insets,
-Latin family, size, bold, italic, spacing and solid fills. The rich-title path
+ASCII and Han ideographs with common East Asian punctuation. Han line breaks
+follow East Asian punctuation rules, and wrapped lines join in the text index
+without an inserted space. Supported styles include alignment, line breaks,
+text insets, Latin family, size, bold, italic, spacing and solid fills. The rich-title path
 is limited to 16,384 characters and 16,384 nodes per title. Each rendered line
 must fit its text box, and the title must fit the chart even when the plot has a
 manual layout. The shared preflight uses the same legend, axis-label and plot
 layout as the renderer. Complex formatting and charts with no remaining plot
 area after layout retain format-specific rendering. Embedded XLSX preflights with the actual anchor
-dimensions and font before skipping SVG. Previously supported simple non-ASCII
-titles still use the existing single-line layout.
+dimensions and font before skipping SVG. Kana, Hangul and explicit East Asian
+language or font overrides retain the previous handling. Previously supported
+simple titles outside the shared wrapping path keep their single-line layout.
+
+XLSX worksheet ChartEx frames can display an embedded picture preview. Preview
+geometry comes from the picture transform when it specifies a positive extent.
+Stretched previews preserve destination insets, source cropping and opacity.
+An unusable image reference leaves the frame anchor in place. Frames without a
+preview report the upstream unsupported-frame warning and keep their extent.
+ChartEx series themselves have no fixed Go drawing implementation.
 
 The shared renderer paints bounded linear gradients on bar and column series
 and individual points, including corresponding series legend keys. It accepts

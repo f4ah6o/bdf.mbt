@@ -87,6 +87,7 @@ fn cr_test_options(
     label: (_obj, _style, text, x, y, ha, va) => {
       labels.push((text, x, y, ha, va))
     },
+    title_vertical_metrics: (_, _) => (0.8, 0.2),
     title_runs: (_, _, _) => [],
     figure: false,
     draw_axis_titles: false,
@@ -529,6 +530,43 @@ test "rich title preflight uses the same legend, axes and manual plot layout as 
     check(pos, 70, 120, true, "", false, true)
     check(pos, 70, 120, false, "valAx", false, true)
   }
+}
+
+///|
+test "Han chart title keeps closing punctuation and wraps without adding a space" {
+  let model = cr_test_model("bar", false, "clustered")
+  let options : ChartRenderOptions = {
+    ..cr_test_options([]),
+    measure: (_, text) => 10.0 * text.length().to_double(),
+  }
+  let renderer : ChartRenderer = {
+    model,
+    opt: options,
+    obj: @core.ObjectBuilder::new(),
+    w: 68,
+    h: 200,
+  }
+  fn rich(text : String) -> ChartNode {
+    cr_test_node("rich", "", [
+      cr_test_node("p", "", [
+        cr_test_node("r", "", [{ ..cr_test_node("t", "", []), text, }]),
+      ]),
+    ])
+  }
+  let han = rich("甲乙丙丁、戊己")
+  assert_true(chart_supported_rich_title(han))
+  let (lines, _) = renderer.rich_title_lines(han)
+  let texts = lines.map(line => {
+    let builder = StringBuilder()
+    for item in line.chars {
+      builder.write_char(item.char)
+    }
+    builder.to_string()
+  })
+  assert_eq(texts, ["甲乙丙", "丁、戊己"])
+  assert_eq(lines[1].mark, Some(@core.MARK_WRAP))
+  assert_false(chart_supported_rich_title(rich("売り上げ")))
+  assert_false(chart_supported_rich_title(rich("매출")))
 }
 
 ///|

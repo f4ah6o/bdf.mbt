@@ -216,6 +216,7 @@ pub fn draw_sized_grid_no_fonts(
   table_filters~ : Array[(Int32, Int32)] = [],
   pictures~ : Array[GridPicture] = [],
   hidden_pictures~ : Array[Bool] = [],
+  picture_placements~ : Map[Int32, GridPicturePlacement] = Map([]),
   shape_fills~ : Array[UInt32?] = [],
   shape_strokes~ : Array[(UInt32, Double)?] = [],
   shape_no_fills~ : Array[Bool] = [],
@@ -1111,6 +1112,14 @@ pub fn draw_sized_grid_no_fonts(
   if !shape_texts.is_empty() && shape_texts.length() != pictures.length() {
     raise InvalidArgument("sheet: invalid shape text list")
   }
+  for index, placement in picture_placements {
+    if index < 0 ||
+      index >= pictures.length() ||
+      !grid_picture_box_valid(placement.box) ||
+      (placement.frame is Some(frame) && !grid_picture_box_valid(frame)) {
+      raise InvalidArgument("sheet: invalid picture placement")
+    }
+  }
   for index, bytes in shape_objects {
     if index < 0 || index >= pictures.length() || bytes.length() > 16777216 {
       raise InvalidArgument("sheet: invalid shape object index or size")
@@ -1147,6 +1156,7 @@ pub fn draw_sized_grid_no_fonts(
         picture_children,
         room,
         shape_object=shape_objects.get(index),
+        placement=picture_placements.get(index),
         shape_adjustment=if shape_adjustments.is_empty() {
           None
         } else {

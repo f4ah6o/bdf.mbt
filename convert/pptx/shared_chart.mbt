@@ -320,6 +320,23 @@ fn pptx_emit_shared_chart(
         va,
       )
     },
+    title_vertical_metrics: fn(st, ch) {
+      let st = resolved(st)
+      let glyph = pptx_font_metrics(
+        ctx.font_ctx,
+        st.family,
+        "",
+        st.weight,
+        if st.italic {
+          1
+        } else {
+          0
+        },
+        1,
+        ch.to_int(),
+      )
+      (glyph.asc, glyph.desc)
+    },
     title_runs: fn(obj, st, text) {
       pptx_shared_chart_runs(ctx.font_ctx, obj, resolved(st), text)
     },
