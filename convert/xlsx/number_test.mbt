@@ -69,6 +69,9 @@ test "general formatting preserves its flag and guards recursive rounding" {
   let formatted = xlsx_format_number(general, 12.5, false)
   assert_eq(formatted.text(), "12.5")
   assert_eq(formatted.general, true)
+  let zero = xlsx_format_number(general, 0.0, false)
+  assert_eq(zero.text(), "0")
+  assert_eq(zero.general, true)
   assert_eq(
     xlsx_format_general(0x75154fdd7f73bf3fUL.reinterpret_as_double(), 6),
     "",
