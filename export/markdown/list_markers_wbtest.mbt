@@ -440,3 +440,52 @@ test "a page or layer boundary does not erase an adjacent list restart" {
     assert_eq(result.markdown, expected)
   }
 }
+
+///|
+test "non-cell sheet lists keep numbers and glyphs across tile boundaries" {
+  for (bullet, visible, expected) in [
+    (false, false, "1. 8. Eight\n\n1. 3. Three\n"),
+    (true, false, "- ○ Pending\n\n- ● Done\n"),
+    (false, true, "8. Eight\n\nBetween\n\n3. Three\n"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let tile_parts : Array[String] = []
+    for i, (number, label, glyph, status) in [
+      ("8.", "Eight", "○", "Pending"),
+      ("3.", "Three", "●", "Done"),
+    ] {
+      let body = markdown_code_object()
+      if i == 0 {
+        body.mark(@core.MARK_CELL, "A1 col")
+        body.fill_text("Grid header", 12, 23, 58)
+        body.mark(@core.MARK_END, "")
+      }
+      body.mark(@core.MARK_LIST, if bullet { "bullet" } else { "ordered" })
+      body.mark(@core.MARK_LIST_ITEM, "")
+      body.fill_text(if bullet { glyph } else { number }, 12, 60, 15)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text(if bullet { status } else { label }, 45, 60, 62)
+      body.mark(@core.MARK_END, "")
+      tile_parts.push(writer.add_part("obj", body.encode()))
+    }
+    let middle = markdown_code_object()
+    middle.mark(@core.MARK_PARAGRAPH, "")
+    middle.fill_text(if visible { "Between" } else { "" }, 34, 44, 41)
+    middle.mark(@core.MARK_END, "")
+    let mid_tile = writer.add_part("obj", middle.encode())
+    writer.add_view(Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(200),
+      "tiles": Json::object({
+        "0,0": Json::string(tile_parts[0]),
+        "1,0": Json::string(mid_tile),
+        "2,0": Json::string(tile_parts[1]),
+      }),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(result.markdown, "| Grid header |\n|---|\n\n" + expected)
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
+}

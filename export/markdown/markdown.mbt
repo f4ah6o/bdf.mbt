@@ -648,6 +648,29 @@ priv struct MarkdownLayerListEdges {
 }
 
 ///|
+fn append_markdown_block_group(
+  blocks : Array[String],
+  group : Array[String],
+  edges : MarkdownLayerListEdges,
+  previous : (Int, MarkdownListEdge)?,
+) -> (Int, MarkdownListEdge)? {
+  guard !group.is_empty() else { return previous }
+  if edges.first is Some(first) &&
+    previous is Some((index, last)) &&
+    first.ordered == last.ordered {
+    // An output boundary without a visible block does not separate lists.
+    if last.fallback is Some(text) {
+      blocks[index] = text
+    }
+    if first.fallback is Some(text) {
+      group[0] = text
+    }
+  }
+  blocks.append(group)
+  edges.last.map(last => (blocks.length() - 1, last))
+}
+
+///|
 fn markdown_list_edge(
   list : MarkdownVisibleList,
   text_index : MarkdownTextIndex,
@@ -1152,21 +1175,9 @@ fn view_blocks(
         figure_order~,
         list_edges=if track_list_edges { Some(list_edges) } else { None },
       )
-      if !layer_blocks.is_empty() {
-        if list_edges.first is Some(first) &&
-          previous_layer_list is Some((index, previous)) &&
-          first.ordered == previous.ordered {
-          // Pages and layers do not add visible Markdown separators.
-          if previous.fallback is Some(text) {
-            blocks[index] = text
-          }
-          if first.fallback is Some(text) {
-            layer_blocks[0] = text
-          }
-        }
-        blocks.append(layer_blocks)
-        previous_layer_list = list_edges.last.map(last => (blocks.length() - 1, last))
-      }
+      previous_layer_list = append_markdown_block_group(
+        blocks, layer_blocks, list_edges, previous_layer_list,
+      )
     }
   }
   (blocks, image_count)

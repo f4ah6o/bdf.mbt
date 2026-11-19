@@ -123,6 +123,8 @@ fn markdown_sheet_blocks(
   let positions : Map[(Int32, Int32), Int32] = Map([])
   let complete_positions : Map[(Int32, Int32), Bool] = Map([])
   let other : Array[String] = []
+  let track_list_edges = tiles.length() > 1
+  let mut previous_tile_list : (Int, MarkdownListEdge)? = None
   let mut has_table = false
   let budget = @render.TextExtractionBudget::new()
   for tile in tiles {
@@ -200,9 +202,15 @@ fn markdown_sheet_blocks(
       has_table = has_table || outside.nodes.any(node =>
         node.kind == "cell" && node.row is Some(_) && node.col is Some(_) &&
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
-      for block in content_blocks(MarkdownTextIndex::new(outside), options) {
-        other.push(block)
-      }
+      let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
+      let tile_blocks = content_blocks(
+        MarkdownTextIndex::new(outside),
+        options,
+        list_edges=if track_list_edges { Some(list_edges) } else { None },
+      )
+      previous_tile_list = append_markdown_block_group(
+        other, tile_blocks, list_edges, previous_tile_list,
+      )
     }
   }
   match markdown_sheet_grid(cells) {
