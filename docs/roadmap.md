@@ -326,8 +326,8 @@ See [the triage disposition](issue-triage-20261113.md).
 | Local | `20261110-jww-text-index-sample` | — | done |
 | Local | `20261110-pages-node24-actions` | — | done |
 | Local | `20261110-vlmkit-hono-advisory` | — | done |
-| Local | `20261113-local-font-display-names` | — | open: implementation integrated; device and Pages verification pending |
-| Local | `20261113-system-font-picker` | — | open: implementation integrated; device and Pages verification pending |
+| Local | `20261113-local-font-display-names` | — | done: Linux Chrome real-font and public Pages acceptance verified |
+| Local | `20261113-system-font-picker` | — | done: Linux Chrome real-font and public Pages acceptance verified |
 | Local | `20261115-moonbit-reserved-keywords` | — | done |
 | Local | `20261115-sheet-cell-copy-value-fidelity` | — | done |
 | Follow-up | `20261118-dxf-string-tag-decoding` | — | done |
@@ -393,18 +393,19 @@ See [the triage disposition](issue-triage-20261113.md).
   default6 pass, 14 other-document differences remain, and 11 unavailable
   sources are excluded. Visible-index/geometry/pixel parity is not claimed.
 
-## Local Font Access usability status (2026-11-13)
+## Local Font Access usability status (2026-11-19)
 
 These are shared Web UI improvements, separate from converter font-metrics parity.
-Both implementations are integrated in main; their issues remain open to track
-device and delivery verification. Preserve private font data.
+Both implementations are integrated in main and their issues are done after
+Linux Chrome and public Pages acceptance checks. Preserve private font data.
 
-1. [Display names after selection](../issues/open/20261113-local-font-display-names.md): integrated in [#33](https://github.com/f4ah6o/bdf.mbt/pull/33); display metadata is separate from internal filenames and TTC identifiers.
-2. [Cross-platform system font picker](../issues/open/20261113-system-font-picker.md): integrated in [#34](https://github.com/f4ah6o/bdf.mbt/pull/34); searchable selection, permission/support states and file fallback.
+1. [Display names after selection](../issues/done/20261113-local-font-display-names.md): integrated in [#33](https://github.com/f4ah6o/bdf.mbt/pull/33); display metadata is separate from internal filenames and TTC identifiers.
+2. [Cross-platform system font picker](../issues/done/20261113-system-font-picker.md): integrated in [#34](https://github.com/f4ah6o/bdf.mbt/pull/34); searchable selection, permission/support states and file fallback.
 
-The local actrun site gate passed on each fixed PR head. Tests used synthetic
-metadata and a redistributable test font; real OS font permission and rendering,
-the other actrun gates and deployment of the integrated version to Pages remain
-unverified. Record OS/browser checks actually performed; do not claim untested
-systems pass. Preserve existing conversion and font embedding limitations in
-`docs/local-fonts-ui.md`.
+The local actrun site gate passed on each fixed PR head. Synthetic browser tests
+passed 35/35 at `9412492c`. Live Linux x86_64 / Chrome 154.0.8037.57 with existing
+`granted` permission confirmed one-face selection, display-name equality, CSV
+rendering, clearing and reselection on public Pages. The deployed local-fonts.js
+asset matched that source; no whole-site commit identity is claimed. macOS,
+Windows, fresh permission/denial dialogs and a new full site suite remain untested.
+Preserve existing conversion and font embedding limitations in `docs/local-fonts-ui.md`.
