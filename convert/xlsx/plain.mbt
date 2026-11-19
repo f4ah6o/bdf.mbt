@@ -4197,6 +4197,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
         regions,
         sink,
         print_children,
+        shape_objects,
         "print" + (sheet_ref.index + 1).to_string(),
         title,
         request.no_text_index,
