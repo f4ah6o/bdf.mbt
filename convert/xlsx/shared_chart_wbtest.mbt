@@ -179,7 +179,13 @@ test "shared XLSX chartsheet paints white page before chart but embedded does no
     None,
     None,
   )
-  let ops = @render.compile_object(@core.decode_object(page.encode()))
+  let object = @core.decode_object(page.encode())
+  let (x, y, width, height) = object.bbox
+  // Numeric equality alone cannot distinguish -0.0 from +0.0.
+  assert_eq(x.reinterpret_as_uint64(), 0UL)
+  assert_eq(y.reinterpret_as_uint64(), 0UL)
+  assert_eq((width, height), (432.0, 288.0))
+  let ops = @render.compile_object(object)
   assert_true(ops[0] is FillColor(-1))
   assert_true(ops[1] is FillRect(0.0, 0.0, 432.0, 288.0))
   let embedded = book.xlsx_shared_chart_object(

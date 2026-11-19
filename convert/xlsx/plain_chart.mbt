@@ -2379,9 +2379,11 @@ fn xlsx_render_shared_chart_object(
   } else {
     0.0
   }
+  // The fixed Go chart-sheet wrapper serializes a positive-zero origin.
+  let origin = if embedded { Float::from_double(-margin) } else { 0.0F }
   object.set_bbox(
-    Float::from_double(-margin),
-    Float::from_double(-margin),
+    origin,
+    origin,
     Float::from_double(width + 2.0 * margin),
     Float::from_double(height + 2.0 * margin),
   )
