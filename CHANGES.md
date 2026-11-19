@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- PDF export skips CLEAR_RECT inside groups with a warning instead of painting
+  an incorrect white rectangle. Ordinary page clears and Save/Restore behavior
+  remain unchanged; this does not implement group compositing or soft masks.
+
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
   Complete values and the first nonempty value retain their precedence.

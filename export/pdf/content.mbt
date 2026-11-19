@@ -54,6 +54,7 @@ struct ContentState {
   mut gradient_warned : Bool
   mut mask_warned : Bool
   mut masking : Int32
+  mut group_depth : Int32
   /// Whether the text sits on a grid of fixed cells, as the text of a form
   /// does: each character is then drawn on the cell it fills.
   grid_text : Bool
@@ -1015,6 +1016,10 @@ fn write_object(
           state.op("Q")
         }
       @render.ClearRect(x, y, w, h) => {
+        if state.group_depth > 0 {
+          state.warnings.push("CLEAR_RECT in a group is not applied")
+          continue
+        }
         state.op("q")
         state.op("1 1 1 rg")
         state.op(num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re f")
@@ -1063,10 +1068,16 @@ fn write_object(
         state.restore()
       }
       @render.GroupBegin(alpha, _, _, _, _, _) => {
+        state.group_depth += 1
         state.save()
         state.gs.alpha = alpha
       }
-      @render.GroupEnd => state.restore()
+      @render.GroupEnd => {
+        if state.group_depth > 0 {
+          state.group_depth -= 1
+        }
+        state.restore()
+      }
       @render.MaskBegin(_, _, _) => {
         state.save()
         state.masking = 1
@@ -1185,6 +1196,7 @@ fn page_content(
     gradient_warned: false,
     mask_warned: false,
     masking: 0,
+    group_depth: 0,
     grid_text,
     ambiguous,
   }
