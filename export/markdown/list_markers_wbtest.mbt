@@ -136,3 +136,103 @@ test "a structured list keeps marker-like item text and a linked numeral" {
     "7. [7.](<https://example.com/a)b%7Cc>) is linked prose\n",
   )
 }
+
+///|
+test "root lists retain authored gaps, restarts and out-of-range markers" {
+  for (markers, empty_middle, expected) in [
+    (["4.", "8.", "9."], false, "1. 4. First\n\n1. 8. Middle\n\n1. 9. Last\n"),
+    (["7.", "1.", "2."], false, "1. 7. First\n\n1. 1. Middle\n\n1. 2. Last\n"),
+    (["4.", "", "6."], true, "1. 4. First\n\n1. 6. Last\n"),
+    (["4.", "2026.", "6."], false, "1. 4. First\n\n1. 2026. Middle\n\n1. 6. Last\n"),
+    (["9999.", "10000.", ""], false, "1. 9999. First\n\n1. 10000. Middle\n\n1. Last\n"),
+    (["000000004.", "5.", "6."], false, "1. 000000004. First\n\n1. 5. Middle\n\n1. 6. Last\n"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_LIST, "ordered")
+    for i, label in ["First", "Middle", "Last"] {
+      let y : Float = 20 + Float::from_int(i) * 23
+      body.mark(@core.MARK_LIST_ITEM, "")
+      if i == 1 && empty_middle {
+        continue
+      }
+      if markers[i] != "" {
+        body.fill_text(markers[i], 12, y, 28)
+        body.mark(@core.MARK_LINE, "")
+      }
+      body.fill_text(label, 55, y, 55)
+    }
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(result.markdown, expected)
+  }
+}
+
+///|
+test "root bullet lists retain checklist state and literal numeric signs" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_LIST, "bullet")
+  for i, (marker, label) in [
+    ("•", "Overview"),
+    ("☐", "Pending"),
+    ("☑", "Done"),
+    ("✓", "Checked"),
+    ("–", "14 °C"),
+  ] {
+    let y : Float = 20 + Float::from_int(i) * 20
+    body.mark(@core.MARK_LIST_ITEM, "")
+    body.fill_text(marker, 12, y, 12)
+    body.mark(@core.MARK_LINE, "")
+    body.fill_text(label, 42, y, 45)
+  }
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "- Overview\n- ☐ Pending\n- ☑ Done\n- ✓ Checked\n- – 14 °C\n",
+  )
+}
+
+///|
+test "a nested ordered list starting above one survives a preceding paragraph" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_LIST, "ordered")
+  body.mark(@core.MARK_LIST_ITEM, "")
+  body.fill_text("4.", 12, 20, 10)
+  body.mark(@core.MARK_LINE, "")
+  body.fill_text("Outer", 40, 20, 35)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Continuation", 40, 40, 62)
+  body.mark(@core.MARK_LIST, "ordered")
+  body.mark(@core.MARK_LIST_ITEM, "")
+  body.fill_text("8.", 38, 60, 12)
+  body.mark(@core.MARK_LINE, "")
+  body.fill_text("Nested", 65, 60, 45)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Tail", 40, 80, 34)
+  body.mark(@core.MARK_LIST_ITEM, "")
+  body.fill_text("5.", 12, 100, 10)
+  body.mark(@core.MARK_LINE, "")
+  body.fill_text("Sibling", 40, 100, 45)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "4. Outer\n\n   Continuation\n\n   8. Nested\n\n   Tail\n5. Sibling\n",
+  )
+}

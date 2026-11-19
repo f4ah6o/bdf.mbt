@@ -37,7 +37,7 @@ fn drawn_list_marker(
   let number = if ordered {
     let length = marker.length()
     if length < 2 ||
-      length > 5 ||
+      length > 10 ||
       !(marker.has_suffix(".") || marker.has_suffix(")")) {
       return None
     }
@@ -51,7 +51,8 @@ fn drawn_list_marker(
     }
     value
   } else {
-    let glyphs = "•◦▪▫●○■□◆◇‣⁃·-–—*►➢✓✔☐☑"
+    // Keep check states and punctuation that can be part of the item text.
+    let glyphs = "•◦▪▫●○■□◆◇‣⁃►➢"
     if marker.length() != 1 || !glyphs.contains(marker) {
       return None
     }
@@ -130,10 +131,14 @@ fn render_marked_list(
     let runs = index.runs_for(lead, include_empty=true)
     guard simple_list_runs(runs) else { return None }
     let marker = drawn_list_marker(content, runs, options, ordered)
-    if marker is Some(start) {
-      if ordered && items.is_empty() {
-        number = start
+    if ordered && marker is Some(start) {
+      // GFM counts from the first marker. Keep the existing layout if
+      // normalizing it would hide a drawn restart, gap, or larger marker.
+      if markdown_trim_prose(runs[0].text).length() > 5 ||
+        (!items.is_empty() && start != number) {
+        return None
       }
+      number = start
     }
     let head = markdown_inline(
       content,
@@ -177,6 +182,11 @@ fn render_marked_list(
           return None
         }
         if lines != "" {
+          // A list starting at a number other than 1 cannot interrupt
+          // a paragraph in CommonMark.
+          if part.list == Some("ordered") && !lines.has_prefix("1. ") {
+            out.write_char('\n')
+          }
           for line in lines.split("\n") {
             out.write_char('\n')
             if line != "" {
