@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- BDF-to-Markdown export can attach CSV files for related tables in
+  `tables: "files"` mode.
+
 ### Fixed
 
 - BDF-to-Markdown export restores bold and italic from explicit font attributes

@@ -1,14 +1,21 @@
 ///|
-fn csv_table_entry(id : String, hash : String, view : String, page : Int) -> Json {
+fn csv_table_entry(
+  id : String,
+  hash : String,
+  view : String,
+  page : Int32,
+) -> Json {
   Json::object({
     "id": Json::string(id),
     "title": Json::string("Data [set]"),
     "part": Json::string(hash),
     "rows": Json::number(5),
-    "columns": Json::array([Json::object({
-      "name": Json::string("Value"),
-      "type": Json::string("string"),
-    })]),
+    "columns": Json::array([
+      Json::object({
+        "name": Json::string("Value"),
+        "type": Json::string("string"),
+      }),
+    ]),
     "view": Json::string(view),
     "page": Json::number(page.to_double()),
   })
@@ -30,7 +37,11 @@ fn csv_related_part(writer : @core.DocumentWriter) -> String raise {
 }
 
 ///|
-fn csv_data_figure(body : @core.ObjectBuilder, id : String, alt : String) -> Unit {
+fn csv_data_figure(
+  body : @core.ObjectBuilder,
+  id : String,
+  alt : String,
+) -> Unit {
   body.mark(@core.MARK_FIGURE, alt)
   body.mark(@core.MARK_DATA, id)
   body.mark(@core.MARK_END, "")
@@ -53,12 +64,23 @@ test "files mode writes related CSV once and places the link at each figure" {
   let data = figure_alt_document(writer, [object])
   let result = write_bytes(data, { ..MarkdownOptions::new(), tables: "files", })
   let link = "[Data \\[set\\]: 5 rows × 1 columns](data.csv)"
-  assert_eq(result.markdown, "*Data \\*figure\\**\n\n" + link +
-    "\n\nBetween\n\n*Second*\n\n" + link + "\n")
+  assert_eq(
+    result.markdown,
+    "*Data \\*figure\\**\n\n" +
+    link +
+    "\n\nBetween\n\n*Second*\n\n" +
+    link +
+    "\n",
+  )
   assert_eq(result.tables, 1)
   assert_eq(result.files.length(), 1)
   assert_eq(result.files[0].name, "data.csv")
-  assert_eq(result.files[0].bytes, @utf8.encode("Value\n\"one, two\"\n\"quote \"\" and\r\nnext\"\n\"\u{0085}space\"\n\"\\.\"\n\n"))
+  assert_eq(
+    result.files[0].bytes,
+    @utf8.encode(
+      "Value\n\"one, two\"\n\"quote \"\" and\r\nnext\"\n\"\u{0085}space\"\n\"\\.\"\n\n",
+    ),
+  )
   assert_eq(result.warnings, [])
   for mode in ["", "inline", "none"] {
     let result = write_bytes(data, { ..MarkdownOptions::new(), tables: mode, })
@@ -71,7 +93,9 @@ test "sheet CSV names are safe and unique and table diagnostics are scoped" {
   let writer = @core.DocumentWriter::new()
   let part = csv_related_part(writer)
   let invalid = writer.add_part("table", b"not parquet")
-  let ids = ["TABLE", "table", "../escape](https://example.invalid/)", "NUL", "missing", "invalid"]
+  let ids = [
+    "TABLE", "table", "../escape](https://example.invalid/)", "NUL", "missing", "invalid",
+  ]
   for id in ids {
     let hash = match id {
       "invalid" => invalid
@@ -82,7 +106,9 @@ test "sheet CSV names are safe and unique and table diagnostics are scoped" {
   }
   writer.add_table(csv_table_entry("other-view", invalid, "other", 0))
   writer.add_table(csv_table_entry("paged", invalid, "sheet", 1))
-  writer.add_view(Json::object({ "id": Json::string("sheet"), "kind": Json::string("sheet") }))
+  writer.add_view(
+    Json::object({ "id": Json::string("sheet"), "kind": Json::string("sheet") }),
+  )
   let data = writer.write_single()
   let result = write_bytes(data, { ..MarkdownOptions::new(), tables: "files", })
   assert_eq(result.tables, 4)
@@ -101,11 +127,56 @@ test "sheet CSV names are safe and unique and table diagnostics are scoped" {
     assert_eq(file.bytes, result.files[0].bytes)
   }
   assert_eq(result.warnings, [
-    "table missing: its part is missing",
-    "table invalid: parquet: not a Parquet file",
+    "table missing: its part is missing", "table invalid: parquet: not a Parquet file",
   ])
   let none = write_bytes(data, { ..MarkdownOptions::new(), tables: "none", })
   assert_eq(none.tables, 0)
   assert_eq(none.files.length(), 0)
   assert_eq(none.warnings, [])
+}
+
+///|
+test "related CSV uses Go scalar formatting and keeps attachment bytes" {
+  let writer = @core.DocumentWriter::new()
+  let table : @parquet.Table = {
+    columns: [
+      { name: "Numeric", kind: NumberColumn, },
+      { name: "Boolean", kind: BooleanColumn, },
+      { name: "Day", kind: DateColumn, },
+      { name: "Timestamp", kind: DateTimeColumn, },
+    ],
+    rows: [
+      [
+        NumberValue(1000000),
+        BooleanValue(true),
+        DateValue(-1L),
+        DateTimeValue(-120L),
+      ],
+      [
+        NumberValue(0.0001),
+        BooleanValue(false),
+        DateValue(0L),
+        DateTimeValue(1L),
+      ],
+      [NumberValue(0.00001), Null, Null, Null],
+    ],
+  }
+  let part = writer.add_part("table", @parquet.encode(table))
+  writer.add_table(csv_table_entry("typed", part, "test", 1))
+  let body = markdown_code_object()
+  csv_data_figure(body, "typed", "Numbers")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), {
+    ..MarkdownOptions::new(),
+    tables: "files",
+  })
+  assert_eq(result.files.length(), 1)
+  assert_eq(result.files[0].name, "typed.csv")
+  assert_eq(
+    result.files[0].bytes,
+    @utf8.encode(
+      "Numeric,Boolean,Day,Timestamp\n1e+06,true,1969-12-31,1969-12-31T23:59:59.88Z\n0.0001,false,1970-01-01,1970-01-01T00:00:00.001Z\n1e-05,,,\n",
+    ),
+  )
+  assert_eq(result.warnings, [])
 }

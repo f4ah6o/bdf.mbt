@@ -2,29 +2,52 @@
 fn csv_space(ch : Char) -> Bool {
   let c = ch.to_int()
   (c >= 9 && c <= 13) ||
-  c == 32 || c == 0x85 || c == 0xa0 || c == 0x1680 ||
+  c == 32 ||
+  c == 0x85 ||
+  c == 0xa0 ||
+  c == 0x1680 ||
   (c >= 0x2000 && c <= 0x200a) ||
-  c == 0x2028 || c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000
+  c == 0x2028 ||
+  c == 0x2029 ||
+  c == 0x202f ||
+  c == 0x205f ||
+  c == 0x3000
 }
 
 ///|
-fn csv_write_bytes(out : @buffer.Buffer, data : Bytes, limit : Int) -> Unit raise {
+fn csv_write_bytes(
+  out : @buffer.Buffer,
+  data : Bytes,
+  limit : Int32,
+) -> Unit raise {
   if data.length() > limit - out.length() {
-    raise InvalidTable("CSV attachments exceed 64 MiB")
+    raise InvalidTable("CSV output exceeds the byte limit")
   }
   out.write_bytes(data)
 }
 
 ///|
-fn csv_write_field(out : @buffer.Buffer, field : String, limit : Int) -> Unit raise {
+fn csv_write_field(
+  out : @buffer.Buffer,
+  field : String,
+  limit : Int32,
+) -> Unit raise {
   let space = match field.iter().next() {
     Some(first) => csv_space(first)
     None => false
   }
-  if field == "\\." || space || field.contains(",") || field.contains("\"") ||
-    field.contains("\r") || field.contains("\n") {
+  if field == "\\." ||
+    space ||
+    field.contains(",") ||
+    field.contains("\"") ||
+    field.contains("\r") ||
+    field.contains("\n") {
     csv_write_bytes(out, b"\"", limit)
-    csv_write_bytes(out, @utf8.encode(field.replace(old="\"", new="\"\"")), limit)
+    csv_write_bytes(
+      out,
+      @utf8.encode(field.replace(old="\"", new="\"\"")),
+      limit,
+    )
     csv_write_bytes(out, b"\"", limit)
   } else {
     csv_write_bytes(out, @utf8.encode(field), limit)
@@ -40,7 +63,11 @@ fn csv_number(value : Double) -> String {
   if value.is_inf() {
     return if value < 0.0 { "-Inf" } else { "+Inf" }
   }
-  let sign = if value < 0.0 || (value == 0.0 && 1.0 / value < 0.0) { "-" } else { "" }
+  let sign = if value < 0.0 || (value == 0.0 && 1.0 / value < 0.0) {
+    "-"
+  } else {
+    ""
+  }
   if value == 0.0 {
     return sign + "0"
   }
@@ -48,7 +75,9 @@ fn csv_number(value : Double) -> String {
   let exp_pos = text.find("e").unwrap_or(text.length())
   let coefficient = text[:exp_pos].to_owned()
   let exponent = if exp_pos < text.length() {
-    @string.parse_int(text[exp_pos + 1:].to_owned()) catch { _ => 0 }
+    @string.parse_int(text[exp_pos + 1:].to_owned()) catch {
+      _ => 0
+    }
   } else {
     0
   }
@@ -66,7 +95,9 @@ fn csv_number(value : Double) -> String {
   let point = dot + exponent - start
   let exponent = point - 1
   if exponent < -4 || exponent >= 6 {
-    let mantissa = if digits.length() == 1 { digits } else {
+    let mantissa = if digits.length() == 1 {
+      digits
+    } else {
       digits[:1].to_owned() + "." + digits[1:].to_owned()
     }
     let exp_sign = if exponent < 0 { "-" } else { "+" }
@@ -94,7 +125,9 @@ fn csv_value_text(value : Value) -> String {
       let days = parquet_floor_div(seconds, 86400L)
       let nanos = (millis - seconds * 1000L) * 1000000L
       let fraction = parquet_frac_text(nanos, parquet_frac_digits(nanos))
-      let timestamp = parquet_date_text(days) + "T" + parquet_clock_text(seconds, 0L, 0)
+      let timestamp = parquet_date_text(days) +
+        "T" +
+        parquet_clock_text(seconds, 0L, 0)
       timestamp + fraction.trim_end(chars="0").to_string() + "Z"
     }
   }
@@ -103,7 +136,16 @@ fn csv_value_text(value : Value) -> String {
 ///|
 /// Decode a related table and write UTF-8 CSV with one header row.
 /// The caller supplies the remaining attachment byte budget.
-pub fn decode_csv(data : Bytes, max_bytes~ : Int) -> (Bytes, Array[String]) raise {
+pub fn decode_csv(
+  data : Bytes,
+  max_bytes~ : Int32,
+) -> (Bytes, Array[String]) raise {
+  if max_bytes <= 0 {
+    raise InvalidTable("CSV output exceeds the byte limit")
+  }
+  if data.length() > 67108864 {
+    raise InvalidTable("Parquet input exceeds 64 MiB")
+  }
   let (table, warnings) = parquet_decode(data, csv=true)
   let out = @buffer.new()
   for index, column in table.columns {
@@ -118,7 +160,11 @@ pub fn decode_csv(data : Bytes, max_bytes~ : Int) -> (Bytes, Array[String]) rais
       if index > 0 {
         csv_write_bytes(out, b",", max_bytes)
       }
-      csv_write_field(out, csv_value_text(row.get(index).unwrap_or(Null)), max_bytes)
+      csv_write_field(
+        out,
+        csv_value_text(row.get(index).unwrap_or(Null)),
+        max_bytes,
+      )
     }
     csv_write_bytes(out, b"\n", max_bytes)
   }

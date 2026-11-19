@@ -1056,7 +1056,11 @@ fn parquet_bits_needed(level : Int) -> Int {
 }
 
 ///|
-fn parquet_decode_column(data : Bytes, meta : ParquetMetaColumn) -> ParquetEntries raise {
+fn parquet_decode_column(
+  data : Bytes,
+  meta : ParquetMetaColumn,
+  csv_budget~ : Ref[Int]? = None,
+) -> ParquetEntries raise {
   let values : Array[ParquetScalar] = []
   let all_defs : Array[Int] = []
   let all_reps : Array[Int] = []
@@ -1064,9 +1068,30 @@ fn parquet_decode_column(data : Bytes, meta : ParquetMetaColumn) -> ParquetEntri
   let mut offset = if meta.has_dictionary { meta.dictionary_offset } else { meta.data_offset }
   let end = (data.length() - 8).to_int64()
   let mut pages = 0
+  if csv_budget is Some(_) && (offset < 4L || offset > end) {
+    raise Failure("parquet: invalid CSV column offset")
+  }
   while values.length() < meta.values.to_int() && offset < end && pages < 100000 {
     pages += 1
     let (header, next) = parquet_page_header(data, offset.to_int())
+    if csv_budget is Some(budget) {
+      let max_values = if header.typ == 2 {
+        1048576L
+      } else {
+        meta.values - values.length().to_int64()
+      }
+      if header.num_values < 0 ||
+        header.num_values.to_int64() > max_values ||
+        header.uncompressed < 0 ||
+        header.uncompressed > budget.val ||
+        header.compressed > data.length() - next {
+        raise Failure("parquet: CSV table exceeds page decode limits")
+      }
+      if header.compressed > 0 && header.uncompressed == 0 {
+        raise Failure("parquet: CSV table has an invalid page size")
+      }
+      budget.val -= header.uncompressed
+    }
     if header.compressed <= 0 { break }
     let body_start = next
     let body_end = Int::min(body_start + header.compressed, data.length())
@@ -1116,6 +1141,10 @@ fn parquet_decode_column(data : Bytes, meta : ParquetMetaColumn) -> ParquetEntri
           for _ in 0..<header.num_values { defs.push(0) }
         }
         let codec_data = raw[def_end:].to_owned()
+        if csv_budget is Some(_) && header.compressed_values &&
+          !codec_data.is_empty() && header.uncompressed <= def_end {
+          raise Failure("parquet: CSV table has an invalid page size")
+        }
         value_data = if header.compressed_values {
           parquet_decompress(
             codec_data,
@@ -1208,13 +1237,14 @@ fn parquet_row_starts(entries : ParquetEntries) -> Array[Int] {
 fn parquet_leaf_entries(
   data : Bytes,
   chunks : Array[ParquetMetaColumn],
+  csv_budget~ : Ref[Int]? = None,
 ) -> ParquetEntries raise {
   let values : Array[ParquetScalar] = []
   let defs : Array[Int] = []
   let reps : Array[Int] = []
   for chunk in chunks {
     let decoded = try {
-      parquet_decode_column(data, chunk)
+      parquet_decode_column(data, chunk, csv_budget~)
     } catch {
       Failure(message) => raise InvalidTable(message)
       _ => raise InvalidTable("parquet: invalid column data")
@@ -1364,6 +1394,7 @@ fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) r
       remaining -= chunk.values
     }
   }
+  let csv_budget = if csv { Some(Ref(67108864)) } else { None }
   if metadata.is_empty() {
     raise InvalidTable("parquet: the file has no columns")
   }
@@ -1396,7 +1427,7 @@ fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) r
       if chunks.is_empty() {
         continue
       }
-      let entries = parquet_leaf_entries(data, chunks)
+      let entries = parquet_leaf_entries(data, chunks, csv_budget~)
       let leaf_values = parquet_leaf_values(format, entries, row_count.to_int())
       for value in leaf_values {
         values.push(value)
@@ -1414,7 +1445,7 @@ fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) r
       }
       let leaf_entries : Array[ParquetEntries] = []
       for chunks in leaf_chunks {
-        leaf_entries.push(parquet_leaf_entries(data, chunks))
+        leaf_entries.push(parquet_leaf_entries(data, chunks, csv_budget~))
       }
       let leaf_starts : Array[Array[Int]] = []
       for entries in leaf_entries {

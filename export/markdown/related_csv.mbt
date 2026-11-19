@@ -4,10 +4,11 @@ priv struct RelatedCsv {
   tables : Map[String, @core.Table]
   links : Map[String, String]
   names : Map[String, Bool]
+  part_sizes : Map[String, Int32]
   files : Array[MarkdownFile]
   warnings : Array[String]
-  mut count : Int
-  mut remaining : Int
+  mut count : Int32
+  mut remaining : Int32
 }
 
 ///|
@@ -20,19 +21,50 @@ fn RelatedCsv::new(
   for table in document.manifest.tables {
     by_id[table.id] = table
   }
-  { document, tables: by_id, links: Map([]), names: Map([]), files, warnings, count: 0, remaining: 67108864 }
+  let part_sizes : Map[String, Int32] = Map([])
+  for part in document.manifest.parts {
+    part_sizes[part.hash] = Int32::max(part.size, part.length)
+  }
+  {
+    document,
+    tables: by_id,
+    links: Map([]),
+    names: Map([]),
+    part_sizes,
+    files,
+    warnings,
+    count: 0,
+    remaining: 67108864,
+  }
 }
 
 ///|
 fn RelatedCsv::filename(self : RelatedCsv, id : String) -> String {
   let first = id.split(".").next().unwrap_or("").to_string().to_lower()
-  let device = first == "con" || first == "prn" || first == "aux" || first == "nul" ||
-    (first.length() == 4 && (first.has_prefix("com") || first.has_prefix("lpt")) &&
-      first[3] >= 49 && first[3] <= 57)
-  let safe = id.length() <= 96 && !id.has_prefix(".") && !id.has_suffix(".") &&
-    !device && id.iter().all(ch =>
-      (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-      (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.')
+  let device = first == "con" ||
+    first == "prn" ||
+    first == "aux" ||
+    first == "nul" ||
+    (
+      first.length() == 4 &&
+      (first.has_prefix("com") || first.has_prefix("lpt")) &&
+      first[3] >= 49 &&
+      first[3] <= 57
+    )
+  let safe = id.length() <= 96 &&
+    !id.has_prefix(".") &&
+    !id.has_suffix(".") &&
+    !device &&
+    id
+    .iter()
+    .all(ch => {
+      (ch >= 'a' && ch <= 'z') ||
+      (ch >= 'A' && ch <= 'Z') ||
+      (ch >= '0' && ch <= '9') ||
+      ch == '_' ||
+      ch == '-' ||
+      ch == '.'
+    })
   let mut name = id + ".csv"
   if !safe || self.names.contains(name.to_lower()) {
     let stem = "table-" + @core.hash_of(@utf8.encode(id))
@@ -48,24 +80,21 @@ fn RelatedCsv::filename(self : RelatedCsv, id : String) -> String {
 }
 
 ///|
-fn RelatedCsv::write_file(
-  self : RelatedCsv,
-  table : @core.Table,
-) -> String {
+fn RelatedCsv::write_file(self : RelatedCsv, table : @core.Table) -> String {
   let prefix = "table " + table.id + ": "
+  if self.part_sizes.get(table.part).unwrap_or(0) > 67108864 {
+    self.warnings.push(prefix + "Parquet input exceeds 64 MiB")
+    return ""
+  }
+  if self.remaining <= 0 {
+    self.warnings.push(prefix + "CSV output exceeds the byte limit")
+    return ""
+  }
   let data = self.document.part(table.part) catch {
     _ => {
       self.warnings.push(prefix + "its part is missing")
       return ""
     }
-  }
-  if data.length() > 67108864 {
-    self.warnings.push(prefix + "Parquet input exceeds 64 MiB")
-    return ""
-  }
-  if self.remaining <= 0 {
-    self.warnings.push(prefix + "CSV attachments exceed 64 MiB")
-    return ""
   }
   let (bytes, warnings) = @parquet.decode_csv(data, max_bytes=self.remaining) catch {
     @parquet.InvalidTable(message) | Failure(message) => {
@@ -85,9 +114,19 @@ fn RelatedCsv::write_file(
   self.files.push({ name, bytes, })
   self.count += 1
   let title = if table.title == "" { table.id } else { table.title }
-  "[" + markdown_escape(clean_text(title).replace(old="\r", new=" ")) +
-  ": " + table.rows.to_string() + " rows × " +
-  table.columns.length().to_string() + " columns](" + name + ")"
+  let title = title
+    .replace(old="\r\n", new=" ")
+    .replace(old="\r", new=" ")
+    .replace(old="\n", new=" ")
+  "[" +
+  markdown_escape(title) +
+  ": " +
+  table.rows.to_string() +
+  " rows × " +
+  table.columns.length().to_string() +
+  " columns](" +
+  name +
+  ")"
 }
 
 ///|
@@ -130,7 +169,9 @@ fn related_figure_blocks(
   options : MarkdownOptions,
 ) -> Bool {
   let mut has_related = false
-  if !content.nodes.any(node => node.parent == -1 && node.kind == "figure" && node.data is Some(_)) {
+  if !content.nodes.any(node => {
+      node.parent == -1 && node.kind == "figure" && node.data is Some(_)
+    }) {
     return false
   }
   let occupied = Array::make(content.nodes.length(), false)
@@ -141,7 +182,8 @@ fn related_figure_blocks(
   }
   for index = content.nodes.length() - 1; index >= 0; index = index - 1 {
     let node = content.nodes[index]
-    if occupied[index] || (node.kind == "figure" && node.alt.unwrap_or("") != "") {
+    if occupied[index] ||
+      (node.kind == "figure" && node.alt.unwrap_or("") != "") {
       occupied[index] = true
       if node.parent >= 0 {
         occupied[node.parent] = true
@@ -149,8 +191,10 @@ fn related_figure_blocks(
     }
   }
   for index, node in content.nodes {
-    if node.parent == -1 && node.kind == "figure" &&
-      node.data is Some(id) && id != "" &&
+    if node.parent == -1 &&
+      node.kind == "figure" &&
+      node.data is Some(id) &&
+      id != "" &&
       (occupied[index] || matched_images.contains(index)) {
       let blocks = grouped.get(index).unwrap_or([])
       let alt = node.alt.unwrap_or("").trim().to_string()
