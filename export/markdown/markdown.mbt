@@ -633,6 +633,15 @@ fn view_blocks(
   let resolve = object_resolver(document)
   if view.kind == "sheet" {
     let sheet = markdown_sheet_blocks(document, view, options, resolve) catch {
+      SheetTileReadError(hash) => {
+        if !view.tiles.is_empty() {
+          raise MarkdownError(
+            "markdownbdf: object " + hash + " missing or invalid",
+          )
+        }
+        warnings.push("sheet tile object could not be read")
+        None
+      }
       MarkdownError(message) => {
         warnings.push(message)
         None

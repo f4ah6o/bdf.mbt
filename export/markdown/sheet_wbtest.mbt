@@ -208,3 +208,76 @@ test "markdown sheet differing complete label cannot be replaced by hyperlink" {
   )
   assert_false(empty.markdown.contains("docs"))
 }
+
+///|
+fn unreadable_sheet_tile_fixture(
+  missing : Bool,
+  cached~ : Bool,
+  reference~ : Bool = false,
+) -> (Bytes, String) raise {
+  let writer = @core.DocumentWriter::new()
+  let object = if missing {
+    "0123456789abcdef0123456789abcdef"
+  } else {
+    writer.add_part("obj", b"invalid object")
+  }
+  let view : Map[String, Json] = {
+    "id": Json::string("sheet"),
+    "kind": Json::string("sheet"),
+  }
+  if reference {
+    let tile : Array[Byte] = [ for _ in 0..<8 => b'\x00' ]
+    for i in 0..<16 {
+      let value = @string.parse_int(object[i * 2:i * 2 + 2], radix=16)
+      tile.push(value.to_byte())
+    }
+    view["tilesRef"] = Json::string(
+      writer.add_part("tile", Bytes::from_array(tile)),
+    )
+  } else {
+    view["tiles"] = Json::object({ "0,0": Json::string(object) })
+  }
+  if cached {
+    let text = @core.encode_text_index([
+      { a: 0, b: 0, ordinal: 0, separator: 0, text: "Cached partial text", },
+    ])
+    view["textIndex"] = Json::string(writer.add_part("idx", text))
+  }
+  writer.add_view(Json::object(view))
+  (writer.write_single(), object)
+}
+
+///|
+test "missing or invalid inline sheet tiles fail even with a text index" {
+  for missing in [true, false] {
+    for cached in [true, false] {
+      let (data, object) = unreadable_sheet_tile_fixture(missing, cached~)
+      let diagnostic = try {
+        ignore(write_bytes(data, MarkdownOptions::new()))
+        None
+      } catch {
+        MarkdownError(message) => Some(message)
+        error => Some(error.to_string())
+      }
+      assert_eq(
+        diagnostic,
+        Some("markdownbdf: object " + object + " missing or invalid"),
+        msg="missing=\{missing}, cached=\{cached}",
+      )
+    }
+  }
+}
+
+///|
+test "a referenced sheet tile still uses the text index fallback" {
+  for missing in [true, false] {
+    let (data, _) = unreadable_sheet_tile_fixture(
+      missing,
+      cached=true,
+      reference=true,
+    )
+    let result = write_bytes(data, MarkdownOptions::new())
+    assert_eq(result.markdown, "Cached partial text\n")
+    assert_eq(result.warnings, ["sheet tile object could not be read"])
+  }
+}

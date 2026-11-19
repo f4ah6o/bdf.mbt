@@ -7,6 +7,9 @@
 - BDF-to-Markdown export reports excessive object nesting on pages and inline
   sheet tiles as an error instead of returning partial text.
 
+- BDF-to-Markdown export reports missing or unreadable inline sheet tiles as
+  errors, even when a text index is present.
+
 - BDF-to-Markdown export reports a missing or unreadable selected page layer
   as an error. The viewer clears its Markdown preview and download link when
   switching documents or when an export fails.
