@@ -682,7 +682,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   // Suppress the legacy SVG only when the shared layout fits these dimensions
   // with the same font metrics as the renderer.
   let shared = self
-    .xlsx_shared_chart_model(target)
+    .xlsx_shared_chart_model(target, embedded=true)
     .filter(chart => {
       @drawingml.chart_fits(chart, width, chart_options, height~) catch {
         _ => false

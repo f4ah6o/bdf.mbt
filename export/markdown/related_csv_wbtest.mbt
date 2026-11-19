@@ -430,3 +430,94 @@ test "files DATA keeps nested images in order and hides them behind outer alt" {
     assert_eq(result.files.length(), if outer_alt == "" { 2 } else { 1 })
   }
 }
+
+///|
+test "files DATA uses Go whitespace to decide whether parent alt hides children" {
+  let whitespace = [
+    "", " ", "\t\n\u{000b}\u{000c}\r", "\u{0085}", "\u{00a0}", "\u{1680}", "\u{2000}",
+    "\u{2001}", "\u{2002}", "\u{2003}", "\u{2004}", "\u{2005}", "\u{2006}", "\u{2007}",
+    "\u{2008}", "\u{2009}", "\u{200a}", "\u{2028}", "\u{2029}", "\u{202f}", "\u{205f}",
+    "\u{3000}",
+  ]
+  let alternatives = [
+    // The BDF writer strips a leading BOM. Retain one after a space.
+    (" \u{feff} ", "\u{feff}"),
+    ("\u{200b}", "\u{200b}"),
+    ("\u{180e}", "\u{180e}"),
+    (" \u{0085}Outer alt\u{00a0} ", "Outer alt"),
+  ]
+  let cases = whitespace.map(raw => (raw, ""))
+  cases.append(alternatives)
+  for (outer_alt, expected) in cases {
+    let writer = @core.DocumentWriter::new()
+    let part = csv_related_part(writer)
+    writer.add_table(csv_table_entry("child", part, "test", 1))
+    writer.add_table(csv_table_entry("outer", part, "test", 1))
+    let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+    let body = markdown_code_object()
+    let image = body.add_image(hash)
+    body.mark(@core.MARK_FIGURE, outer_alt)
+    body.mark(@core.MARK_DATA, "outer")
+    body.mark(@core.MARK_FIGURE, "")
+    body.mark(@core.MARK_DATA, "child")
+    body.image(image, 10, 20, 20, 20)
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Child drawn text", 10, 45, 35)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), {
+      ..MarkdownOptions::new(),
+      tables: "files",
+    })
+    let link_label = "[Data \\[set\\]: 5 rows × 1 columns]"
+    let outer_link = link_label + "(outer.csv)"
+    if expected == "" {
+      assert_eq(
+        result.markdown,
+        "![](images/" +
+        hash[:16].to_owned() +
+        ".png)\n\nChild drawn text\n\n" +
+        link_label +
+        "(child.csv)\n\n" +
+        outer_link +
+        "\n",
+        msg=outer_alt,
+      )
+      assert_eq(result.images, 1)
+      assert_eq(result.tables, 2)
+      assert_eq(result.files.length(), 3)
+    } else {
+      assert_eq(
+        result.markdown,
+        "*" + expected + "*\n\n" + outer_link + "\n",
+        msg=outer_alt,
+      )
+      assert_eq(result.images, 0)
+      assert_eq(result.tables, 1)
+      assert_eq(result.files.length(), 1)
+    }
+  }
+}
+
+///|
+test "files DATA trims figure image alt with the same Go whitespace rules" {
+  let writer = @core.DocumentWriter::new()
+  let part = csv_related_part(writer)
+  writer.add_table(csv_table_entry("data", part, "test", 1))
+  let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+  let body = markdown_code_object()
+  let image = body.add_image(hash)
+  body.mark(@core.MARK_FIGURE, "\u{0085}\u{00a0}Image alt\u{00a0}\u{0085}")
+  body.mark(@core.MARK_DATA, "data")
+  body.image(image, 10, 20, 20, 20)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), {
+    ..MarkdownOptions::new(),
+    tables: "files",
+  })
+  assert_true(result.markdown.has_prefix("![Image alt](images/"))
+  assert_eq(result.images, 1)
+  assert_eq(result.tables, 1)
+}

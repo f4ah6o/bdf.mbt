@@ -76,7 +76,7 @@ fn related_figure_order(
         visible[index] = show_children[node.parent]
       }
       show_children[index] = visible[index] &&
-        node.alt.unwrap_or("").trim() == ""
+        markdown_trim_prose(node.alt.unwrap_or("")).is_empty()
     }
   }
   let image_nodes = figure_image_nodes(content, origins, images, true)
@@ -154,7 +154,7 @@ fn ordered_figure_blocks(
             ""
           } else {
             markdown_escape(
-              content.nodes[node_index].alt.unwrap_or("").trim().to_string(),
+              markdown_trim_prose(content.nodes[node_index].alt.unwrap_or("")).to_owned(),
             )
           }
           entry = "![" + alt + "]" + entry[prefix.length():].to_owned()

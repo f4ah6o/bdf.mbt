@@ -365,7 +365,7 @@ fn related_figure_blocks(
       let images = grouped.get(index).unwrap_or([])
       entries.append(images)
       pending.push((index, true))
-      let alt = current.alt.unwrap_or("").trim().to_string()
+      let alt = markdown_trim_prose(current.alt.unwrap_or("")).to_owned()
       if alt == "" {
         let group = children.get(index).unwrap_or([])
         for child = group.length() - 1; child >= 0; child = child - 1 {
