@@ -25,14 +25,14 @@ test "Markdown writes explicit font emphasis with the same link boundaries" {
 }
 
 ///|
-test "Markdown emphasis follows Go span whitespace and preserves heading and code boundaries" {
+test "Markdown emphasis keeps no-break spaces outside its markers and preserves heading and code boundaries" {
   let data = @base64.decode(
     "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJwYWdlIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiZDViN2Q4MjA1ZGZmYmVmNjI5YmQyMmVmOGU4ZWE2YTAifV19XX1dLCJwYXJ0cyI6W3siaCI6ImQ1YjdkODIwNWRmZmJlZjYyOWJkMjJlZjhlOGVhNmEwIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjo0NTYsInNpemUiOjQ1Niwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAC0QgAAyEIAACBDDgAGUHJlZml4CsKgYWNjZW50wqAGU3VmZml4BUZpcnN0BnNlY29uZAVTdGFydAEgA0VuZAEzBlNlY29uZBRodHRwczovL2V4YW1wbGUub3JnLwRjb2RlCSAgKipyYXcqKgAABAEFc2VyaWaQAQABBXNlcmlmkAEBAQVzZXJpZlgCAAEFc2VyaWa8AgEAAKACcQAAGgAAACBBMAEAAKBBAAC0QgAA8EEaAQAAIEEwAgAASEIAALRCAAAgQhoAAAAgQTADAAC0QgAAtEIAAPBBcQsAcQAAGgIAACBBMAQAAKBBAAACQwAA8EEaAQAAIEEwAAAASEIAAAJDAAAAABoCAAAgQTAFAABIQgAAAkMAAPBBcQsAcQAAGgAAACBBMAYAAKBBAAAqQwAA8EEaAgAAIEEwBwAASEIAACpDAACgQBoBAAAgQTAIAABcQgAAKkMAAMhBcQsAcQYJGgAAACBBMAQAAKBBAABSQwAA8EEaAgAAIEEwCgAASEIAAFJDAADwQXAAAKBBAABIQwAAcEIAAKBBC3ELAHEADBoDAAAgQTANAACgQQAAekMAACBCcQsA",
   )
   let result = write_bytes(data, MarkdownOptions::new())
   assert_eq(
     result.markdown,
-    "Prefix*accent*Suffix\n\n**First** **second**\n\nStart  *End*\n\n### [First](https://example.org/)[Second](https://example.org/)\n\n```\n  **raw**\n```\n",
+    "Prefix\u{00A0}*accent*\u{00A0}Suffix\n\n**First** **second**\n\nStart  *End*\n\n### [First](https://example.org/)[Second](https://example.org/)\n\n```\n  **raw**\n```\n",
   )
 }
 
@@ -93,4 +93,42 @@ test "Markdown guessed lines preserve adjacent empty styles and ignore empty par
   let result = write_bytes(data, MarkdownOptions::new())
   assert_eq(result.markdown, "**First**  **second**\n\nNext paragraph\n")
   assert_true(result.warnings.is_empty())
+}
+
+///|
+test "Markdown prose preserves no-break spaces at emphasis and link boundaries" {
+  for (mark, prefix) in [("", ""), ("quote", "> ")] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    let italic = body.add_font({
+      hash: None, family: "sans-serif", weight: 400, style: 1,
+    })
+    body.mark(@core.MARK_PARAGRAPH, mark)
+    body.fill_text("No\u{00A0}", 20, 41, 22)
+    body.mark(@core.MARK_WRAP, "")
+    body.font(italic, 10)
+    body.fill_text("charge\u{202F}", 50, 41, 30)
+    body.mark(@core.MARK_WRAP, "")
+    body.font(0, 10)
+    body.fill_text("today", 88, 41, 26)
+    body.link(87, 32, 30, 16, "https://example.com/terms")
+    body.mark(@core.MARK_PARAGRAPH, mark)
+    body.fill_text("First", 20, 75, 23)
+    body.mark(@core.MARK_WRAP, "")
+    body.font(italic, 10)
+    body.fill_text(" \u{00A0}\u{202F} ", 49, 75, 11)
+    body.mark(@core.MARK_WRAP, "")
+    body.font(0, 10)
+    body.fill_text("Second", 64, 75, 35)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+    assert_eq(
+      result.markdown,
+      prefix + "No\u{00A0}*charge*\u{202F}[today](https://example.com/terms)" +
+      (if mark == "" { "\n\n" } else { "\n>\n" }) +
+      prefix + "First \u{00A0}\u{202F} Second\n",
+    )
+    assert_true(result.warnings.is_empty())
+  }
 }

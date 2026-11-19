@@ -22,7 +22,7 @@ test "Markdown inline monospace keeps literal text and retains explicit fences" 
   for internal_links in [false, true] {
     let internal = if internal_links { "[`arg`](#dest)" } else { "`arg`" }
     let expected = "Use `value` now.\n\n" +
-      "Read  ``a`b``  now.\n\n" +
+      "Read  \u{00A0}``a`b``  now.\n\n" +
       "See [`name`](https://example.com/code) and " +
       internal +
       " **done**\n\n" +
