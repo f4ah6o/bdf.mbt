@@ -211,7 +211,7 @@ fn RelatedTables::read_preview(
     if index < 0 {
       bytes += fields.length() * 4 + 2
     }
-    if bytes > self.preview_remaining {
+    if bytes - 1 > self.preview_remaining {
       self.warnings.push(prefix + "inline output exceeds the byte limit")
       return None
     }

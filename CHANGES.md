@@ -5,7 +5,8 @@
 ### Added
 
 - BDF-to-Markdown export can attach CSV files for related tables in
-  `tables: "files"` mode.
+  `tables: "files"` mode. The default inline mode shows the first 100
+  rows and includes a CSV attachment when more rows are available.
 
 ### Fixed
 

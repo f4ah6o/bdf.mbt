@@ -4,12 +4,13 @@ fn csv_table_entry(
   hash : String,
   view : String,
   page : Int32,
+  rows~ : Int32 = 5,
 ) -> Json {
   Json::object({
     "id": Json::string(id),
     "title": Json::string("Data [set]"),
     "part": Json::string(hash),
-    "rows": Json::number(5),
+    "rows": Json::number(rows.to_double()),
     "columns": Json::array([
       Json::object({
         "name": Json::string("Value"),
@@ -183,7 +184,13 @@ test "related CSV uses Go scalar formatting and keeps attachment bytes" {
 
 ///|
 test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
-  for count in [0, 100, 101] {
+  for
+    (count, id) in [
+      (0, "data"),
+      (100, "data"),
+      (101, "data"),
+      (101, "../unsafe"),
+    ] {
     let writer = @core.DocumentWriter::new()
     let table : @parquet.Table = {
       columns: [{ name: "Value | label", kind: StringColumn, }],
@@ -194,10 +201,10 @@ test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
       ],
     }
     let part = writer.add_part("table", @parquet.encode(table))
-    writer.add_table(csv_table_entry("data", part, "test", 1))
+    writer.add_table(csv_table_entry(id, part, "test", 1, rows=count))
     let body = markdown_code_object()
-    csv_data_figure(body, "data", "First")
-    csv_data_figure(body, "data", "Second")
+    csv_data_figure(body, id, "First")
+    csv_data_figure(body, id, "Second")
     let hash = writer.add_part("obj", body.encode())
     let input = figure_alt_document(writer, [hash])
     for mode in ["", "inline"] {
@@ -213,11 +220,21 @@ test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
       assert_eq(result.tables, if count > 100 { 3 } else { 2 })
       assert_eq(result.files.length(), if count > 100 { 1 } else { 0 })
       if count > 100 {
-        assert_eq(result.files[0].name, "data.csv")
+        let name = result.files[0].name
+        if id == "data" {
+          assert_eq(name, "data.csv")
+        } else {
+          assert_true(name.has_prefix("table-"))
+          assert_true(name.has_suffix(".csv"))
+          assert_false(name.contains("/"))
+        }
         assert_true(
           @utf8.decode(result.files[0].bytes).contains("row-100\nnext\r\nlast"),
         )
-        assert_eq(result.markdown.split("](data.csv)").to_array().length(), 3)
+        assert_eq(
+          result.markdown.split("](" + name + ")").to_array().length(),
+          3,
+        )
       }
       assert_true(result.warnings.is_empty())
     }
@@ -334,7 +351,7 @@ test "inline overflow keeps preview when CSV budget is exhausted" {
     ],
   }
   let part = writer.add_part("table", @parquet.encode(table))
-  writer.add_table(csv_table_entry("data", part, "test", 1))
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=101))
   let files : Array[MarkdownFile] = []
   let warnings : Array[String] = []
   let state = RelatedTables::new(
@@ -347,7 +364,7 @@ test "inline overflow keeps preview when CSV budget is exhausted" {
   let blocks = state.blocks("data")
   assert_eq(blocks.length(), 2)
   assert_true(blocks[0].has_suffix("| 99 |"))
-  assert_eq(blocks[1], "(100 of 5 rows)")
+  assert_eq(blocks[1], "(100 of 101 rows)")
   assert_true(files.is_empty())
   assert_eq(warnings, ["table data: CSV output exceeds the byte limit"])
   assert_eq(state.count, 1)
