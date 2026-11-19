@@ -1060,6 +1060,7 @@ fn parquet_decode_column(
   data : Bytes,
   meta : ParquetMetaColumn,
   csv_budget~ : Ref[Int]? = None,
+  prefix_rows~ : Int? = None,
 ) -> ParquetEntries raise {
   let values : Array[ParquetScalar] = []
   let all_defs : Array[Int] = []
@@ -1068,17 +1069,22 @@ fn parquet_decode_column(
   let mut offset = if meta.has_dictionary { meta.dictionary_offset } else { meta.data_offset }
   let end = (data.length() - 8).to_int64()
   let mut pages = 0
+  let mut rows = 0
   if csv_budget is Some(_) && (offset < 4L || offset > end) {
     raise Failure("parquet: invalid CSV column offset")
   }
-  while values.length() < meta.values.to_int() && offset < end && pages < 100000 {
+  while values.length().to_int64() < meta.values && offset < end && pages < 100000 {
+    if meta.max_rep == 0 && prefix_rows is Some(limit) && rows >= limit {
+      break
+    }
     pages += 1
     let (header, next) = parquet_page_header(data, offset.to_int())
     if csv_budget is Some(budget) {
       let max_values = if header.typ == 2 {
         1048576L
       } else {
-        meta.values - values.length().to_int64()
+        let remaining = meta.values - values.length().to_int64()
+        if prefix_rows is Some(_) { Int64::min(remaining, 1048576L) } else { remaining }
       }
       if header.num_values < 0 ||
         header.num_values.to_int64() > max_values ||
@@ -1210,7 +1216,14 @@ fn parquet_decode_column(
       let mut at = 0
       for index in 0..<header.num_values {
         let def = defs[index]
-        if reps.length() > index { all_reps.push(reps[index]) } else { all_reps.push(0) }
+        let rep = reps.get(index).unwrap_or(0)
+        if rep == 0 && prefix_rows is Some(limit) {
+          if rows >= limit {
+            return { values, defs: all_defs, reps: all_reps }
+          }
+          rows += 1
+        }
+        all_reps.push(rep)
         all_defs.push(def)
         if def == meta.max_def && at < plain.length() {
           values.push(plain[at])
@@ -1243,13 +1256,21 @@ fn parquet_leaf_entries(
   data : Bytes,
   chunks : Array[ParquetMetaColumn],
   csv_budget~ : Ref[Int]? = None,
+  prefix_rows~ : Int? = None,
 ) -> ParquetEntries raise {
   let values : Array[ParquetScalar] = []
   let defs : Array[Int] = []
   let reps : Array[Int] = []
+  let mut remaining = prefix_rows
   for chunk in chunks {
+    if remaining is Some(limit) && limit <= 0 {
+      break
+    }
+    if csv_budget is Some(_) && chunk.values < 0L {
+      raise InvalidTable("parquet: negative column value count")
+    }
     let decoded = try {
-      parquet_decode_column(data, chunk, csv_budget~)
+      parquet_decode_column(data, chunk, csv_budget~, prefix_rows=remaining)
     } catch {
       Failure(message) => raise InvalidTable(message)
       _ => raise InvalidTable("parquet: invalid column data")
@@ -1259,6 +1280,13 @@ fn parquet_leaf_entries(
     }
     for value in decoded.defs {
       defs.push(value)
+    }
+    if remaining is Some(limit) {
+      let mut rows = 0
+      for rep in decoded.reps {
+        if rep == 0 { rows += 1 }
+      }
+      remaining = Some(limit - rows)
     }
     for value in decoded.reps {
       reps.push(value)
@@ -1378,28 +1406,38 @@ pub fn decode_with_warnings(data : Bytes) -> (Table, Array[String]) raise {
 }
 
 ///|
-fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) raise {
+fn parquet_decode(
+  data : Bytes,
+  csv~ : Bool = false,
+  prefix_rows~ : Int? = None,
+) -> (Table, Array[String]) raise {
   let (root, metadata, row_count, _, _, _) = try {
     parquet_footer(data)
   } catch {
     Failure(message) => raise InvalidTable(message)
     _ => raise InvalidTable("parquet: invalid metadata")
   }
-  if csv {
+  let wanted = match prefix_rows {
+    Some(limit) => Int64::min(row_count, limit.to_int64())
+    None => row_count
+  }
+  if csv || prefix_rows is Some(_) {
     let max_cells = 8388608L
-    if row_count < 0L || row_count > 1048576L ||
-      row_count * root.children.length().to_int64() > max_cells {
+    if wanted < 0L || wanted > 1048576L ||
+      wanted * root.children.length().to_int64() > max_cells {
       raise InvalidTable("parquet: CSV table exceeds the row or cell limit")
     }
-    let mut remaining = max_cells
-    for chunk in metadata {
-      if chunk.values < 0L || chunk.values > remaining {
-        raise InvalidTable("parquet: CSV table exceeds the value limit")
+    if prefix_rows is None {
+      let mut remaining = max_cells
+      for chunk in metadata {
+        if chunk.values < 0L || chunk.values > remaining {
+          raise InvalidTable("parquet: CSV table exceeds the value limit")
+        }
+        remaining -= chunk.values
       }
-      remaining -= chunk.values
     }
   }
-  let csv_budget = if csv { Some(Ref(67108864)) } else { None }
+  let csv_budget = if csv || prefix_rows is Some(_) { Some(Ref(67108864)) } else { None }
   if metadata.is_empty() {
     raise InvalidTable("parquet: the file has no columns")
   }
@@ -1432,8 +1470,8 @@ fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) r
       if chunks.is_empty() {
         continue
       }
-      let entries = parquet_leaf_entries(data, chunks, csv_budget~)
-      let leaf_values = parquet_leaf_values(format, entries, row_count.to_int())
+      let entries = parquet_leaf_entries(data, chunks, csv_budget~, prefix_rows~)
+      let leaf_values = parquet_leaf_values(format, entries, wanted.to_int())
       for value in leaf_values {
         values.push(value)
       }
@@ -1450,14 +1488,14 @@ fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) r
       }
       let leaf_entries : Array[ParquetEntries] = []
       for chunks in leaf_chunks {
-        leaf_entries.push(parquet_leaf_entries(data, chunks, csv_budget~))
+        leaf_entries.push(parquet_leaf_entries(data, chunks, csv_budget~, prefix_rows~))
       }
       let leaf_starts : Array[Array[Int]] = []
       for entries in leaf_entries {
         leaf_starts.push(parquet_row_starts(entries))
       }
       let leaf_paths = node_paths
-      for row in 0..<row_count.to_int() {
+      for row in 0..<wanted.to_int() {
         let cell = Ref(NodeNull)
         for leaf_index in 0..<leaves.length() {
           let entries = leaf_entries[leaf_index]
@@ -1504,7 +1542,7 @@ fn parquet_decode(data : Bytes, csv~ : Bool = false) -> (Table, Array[String]) r
     column_values.push(values)
   }
   let rows : Array[Array[Value]] = []
-  for index in 0..<row_count.to_int() {
+  for index in 0..<wanted.to_int() {
     let row : Array[Value] = []
     for values in column_values {
       row.push(if index < values.length() { values[index] } else { Null })

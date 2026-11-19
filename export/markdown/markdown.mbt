@@ -780,7 +780,7 @@ fn view_blocks(
   files : Array[MarkdownFile],
   warnings : Array[String],
   emitted : Map[String, String],
-  related : RelatedCsv?,
+  related : RelatedTables?,
 ) -> (Array[String], Int32) raise {
   let blocks : Array[String] = []
   let mut image_count = 0
@@ -918,8 +918,8 @@ pub fn write_document(
   let warnings : Array[String] = []
   let files : Array[MarkdownFile] = []
   let mut image_count = 0
-  let related = if options.tables == "files" && !document.manifest.tables.is_empty() {
-    Some(RelatedCsv::new(document, files, warnings))
+  let related = if options.tables != "none" && !document.manifest.tables.is_empty() {
+    Some(RelatedTables::new(document, files, warnings, options.tables == "files"))
   } else {
     None
   }
@@ -936,7 +936,7 @@ pub fn write_document(
     for block in view_blocks {
       blocks.push(block)
     }
-    if view.kind == "sheet" && related is Some(csv) {
+    if view.kind == "sheet" && options.tables == "files" && related is Some(csv) {
       csv.sheet_links(view, blocks)
     }
   }

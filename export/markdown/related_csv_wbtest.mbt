@@ -180,3 +180,68 @@ test "related CSV uses Go scalar formatting and keeps attachment bytes" {
   )
   assert_eq(result.warnings, [])
 }
+
+///|
+test "inline DATA shows up to 100 rows and attaches overflow CSV once" {
+  for count in [0, 100, 101] {
+    let writer = @core.DocumentWriter::new()
+    let table : @parquet.Table = {
+      columns: [{ name: "Value | label", kind: StringColumn, }],
+      rows: [
+        for index in 0..<count => [StringValue("row-" + index.to_string() + "\nnext\r\nlast")]
+      ],
+    }
+    let part = writer.add_part("table", @parquet.encode(table))
+    writer.add_table(csv_table_entry("data", part, "test", 1))
+    let body = markdown_code_object()
+    csv_data_figure(body, "data", "First")
+    csv_data_figure(body, "data", "Second")
+    let hash = writer.add_part("obj", body.encode())
+    let input = figure_alt_document(writer, [hash])
+    for mode in ["", "inline"] {
+      let result = write_bytes(input, { ..MarkdownOptions::new(), tables: mode, })
+      assert_true(result.markdown.contains("| Value \\| label |\n|---|"))
+      assert_false(result.markdown.contains("row-100"))
+      if count > 0 {
+        assert_true(result.markdown.contains("row-99<br>next<br>last"))
+      }
+      assert_eq(result.tables, if count > 100 { 3 } else { 2 })
+      assert_eq(result.files.length(), if count > 100 { 1 } else { 0 })
+      if count > 100 {
+        assert_eq(result.files[0].name, "data.csv")
+        assert_true(@utf8.decode(result.files[0].bytes).contains("row-100\nnext\r\nlast"))
+        assert_eq(result.markdown.split("](data.csv)").to_array().length(), 3)
+      }
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}
+
+///|
+test "nested related FIGURE uses outer content unless its alt hides it" {
+  for outer_alt in ["", "Outer alt"] {
+    let writer = @core.DocumentWriter::new()
+    let part = csv_related_part(writer)
+    writer.add_table(csv_table_entry("data", part, "test", 1))
+    let body = markdown_code_object()
+    body.mark(@core.MARK_FIGURE, outer_alt)
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Outer text", 10, 20, 40)
+    csv_data_figure(body, "data", "Inner figure")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 10, 50, 30)
+    let hash = writer.add_part("obj", body.encode())
+    let input = figure_alt_document(writer, [hash])
+    let result = write_bytes(input, MarkdownOptions::new())
+    if outer_alt == "" {
+      assert_true(result.markdown.has_prefix("Outer text\n\n*Inner figure*\n\n| Value |\n"))
+      assert_eq(result.tables, 1)
+    } else {
+      assert_eq(result.markdown, "*Outer alt*\n\nAfter\n")
+      assert_eq(result.tables, 0)
+    }
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
+}

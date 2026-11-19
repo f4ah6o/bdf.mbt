@@ -17,7 +17,7 @@ fn ordered_figure_blocks(
   images : Array[ImagePlacement],
   markdown : Array[String],
   options : MarkdownOptions,
-  related~ : RelatedCsv? = None,
+  related~ : RelatedTables? = None,
 ) -> Array[String] {
   let roots : Map[String, Int32] = {}
   let ambiguous : Map[String, Bool] = {}

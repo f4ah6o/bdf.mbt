@@ -1,6 +1,9 @@
 ///|
-priv struct RelatedCsv {
+priv struct RelatedTables {
   document : @core.Document
+  files_only : Bool
+  previews : Map[String, (String, Bool)?]
+  mut preview_remaining : Int
   tables : Map[String, @core.Table]
   links : Map[String, String]
   names : Map[String, Bool]
@@ -12,11 +15,12 @@ priv struct RelatedCsv {
 }
 
 ///|
-fn RelatedCsv::new(
+fn RelatedTables::new(
   document : @core.Document,
   files : Array[MarkdownFile],
   warnings : Array[String],
-) -> RelatedCsv {
+  files_only : Bool,
+) -> RelatedTables {
   let by_id : Map[String, @core.Table] = Map([])
   for table in document.manifest.tables {
     by_id[table.id] = table
@@ -27,6 +31,9 @@ fn RelatedCsv::new(
   }
   {
     document,
+    files_only,
+    previews: Map([]),
+    preview_remaining: 67108864,
     tables: by_id,
     links: Map([]),
     names: Map([]),
@@ -39,7 +46,7 @@ fn RelatedCsv::new(
 }
 
 ///|
-fn RelatedCsv::filename(self : RelatedCsv, id : String) -> String {
+fn RelatedTables::filename(self : RelatedTables, id : String) -> String {
   let first = id.split(".").next().unwrap_or("").to_string().to_lower()
   let device = first == "con" ||
     first == "prn" ||
@@ -80,22 +87,31 @@ fn RelatedCsv::filename(self : RelatedCsv, id : String) -> String {
 }
 
 ///|
-fn RelatedCsv::write_file(self : RelatedCsv, table : @core.Table) -> String {
+fn RelatedTables::read_data(
+  self : RelatedTables,
+  table : @core.Table,
+) -> Bytes? {
   let prefix = "table " + table.id + ": "
   if self.part_sizes.get(table.part).unwrap_or(0) > 67108864 {
     self.warnings.push(prefix + "Parquet input exceeds 64 MiB")
-    return ""
+    return None
   }
+  Some(self.document.part(table.part)) catch {
+    _ => {
+      self.warnings.push(prefix + "its part is missing")
+      None
+    }
+  }
+}
+
+///|
+fn RelatedTables::write_file(self : RelatedTables, table : @core.Table) -> String {
+  let prefix = "table " + table.id + ": "
   if self.remaining <= 0 {
     self.warnings.push(prefix + "CSV output exceeds the byte limit")
     return ""
   }
-  let data = self.document.part(table.part) catch {
-    _ => {
-      self.warnings.push(prefix + "its part is missing")
-      return ""
-    }
-  }
+  guard self.read_data(table) is Some(data) else { return "" }
   let (bytes, warnings) = @parquet.decode_csv(data, max_bytes=self.remaining) catch {
     @parquet.InvalidTable(message) | Failure(message) => {
       self.warnings.push(prefix + message)
@@ -130,7 +146,7 @@ fn RelatedCsv::write_file(self : RelatedCsv, table : @core.Table) -> String {
 }
 
 ///|
-fn RelatedCsv::link(self : RelatedCsv, id : String) -> String {
+fn RelatedTables::link(self : RelatedTables, id : String) -> String {
   if self.links.get(id) is Some(link) {
     return link
   }
@@ -143,8 +159,86 @@ fn RelatedCsv::link(self : RelatedCsv, id : String) -> String {
 }
 
 ///|
-fn RelatedCsv::sheet_links(
-  self : RelatedCsv,
+const INLINE_TABLE_ROWS = 100
+
+///|
+fn related_table_cell(cell : String) -> String {
+  markdown_escape(cell).replace_all(old="\r\n", new="<br>")
+    .replace_all(old="\n", new="<br>")
+    .replace_all(old="\r", new="<br>")
+}
+
+///|
+fn RelatedTables::read_preview(
+  self : RelatedTables,
+  table : @core.Table,
+) -> (String, Bool)? {
+  let prefix = "table " + table.id + ": "
+  guard self.read_data(table) is Some(data) else { return None }
+  let (decoded, warnings) = @parquet.decode_table_prefix(data, INLINE_TABLE_ROWS + 1) catch {
+    @parquet.InvalidTable(message) | Failure(message) => {
+      self.warnings.push(prefix + message)
+      return None
+    }
+    _ => {
+      self.warnings.push(prefix + "parquet: could not decode table")
+      return None
+    }
+  }
+  for warning in warnings {
+    self.warnings.push(prefix + warning)
+  }
+  if decoded.columns.is_empty() {
+    return None
+  }
+  let out = StringBuilder()
+  let names = decoded.columns.map(column => related_table_cell(column.name))
+  out.write_string("| " + names.join(" | ") + " |\n")
+  write_table_header_separator(out, names.length())
+  for index in 0..<Int::min(INLINE_TABLE_ROWS, decoded.rows.length()) {
+    let row = decoded.rows[index].map(value => related_table_cell(value.table_text()))
+    out.write_string("| " + row.join(" | ") + " |\n")
+  }
+  Some((out.to_string().trim_end(chars="\n").to_string(), decoded.rows.length() > INLINE_TABLE_ROWS))
+}
+
+///|
+fn RelatedTables::blocks(self : RelatedTables, id : String) -> Array[String] {
+  if self.files_only {
+    let link = self.link(id)
+    return if link == "" { [] } else { [link] }
+  }
+  guard self.tables.get(id) is Some(table) else { return [] }
+  let preview = match self.previews.get(id) {
+    Some(result) => result
+    None => {
+      let result = self.read_preview(table)
+      self.previews[id] = result
+      result
+    }
+  }
+  guard preview is Some((markdown, more)) else { return [] }
+  let bytes = @utf8.encode(markdown).length()
+  if bytes > self.preview_remaining {
+    self.warnings.push("table " + id + ": inline output exceeds the byte limit")
+    return []
+  }
+  self.preview_remaining -= bytes
+  self.count += 1
+  if !more {
+    return [markdown]
+  }
+  let link = self.link(id)
+  if link != "" {
+    [markdown, link]
+  } else {
+    [markdown, "(100 of " + table.rows.to_string() + " rows)"]
+  }
+}
+
+///|
+fn RelatedTables::sheet_links(
+  self : RelatedTables,
   view : @core.View,
   blocks : Array[String],
 ) -> Unit {
@@ -162,7 +256,7 @@ fn RelatedCsv::sheet_links(
 // Go prunes figures that have no runs, images, or alternative text before
 // consulting MARK DATA. A drawing bound or a DATA mark alone is insufficient.
 fn related_figure_blocks(
-  related : RelatedCsv,
+  related : RelatedTables,
   content : @render.TextContent,
   matched_images : Map[Int32, Bool],
   grouped : Map[Int32, Array[String]],
@@ -209,9 +303,8 @@ fn related_figure_blocks(
           }
         }
       }
-      let link = related.link(id)
-      if link != "" {
-        blocks.push(link)
+      for block in related.blocks(id) {
+        blocks.push(block)
       }
       if !blocks.is_empty() {
         grouped[index] = blocks
