@@ -346,17 +346,17 @@ fn is_explicit_root_code(node : @render.TextNode) -> Bool {
 ///|
 fn explicit_code_line(content : @render.TextContent, index : Int32) -> String? {
   let line = StringBuilder()
-  let mut has_text = false
+  let mut has_run = false
   for run in content.runs {
-    if run.node == index && run.text != "" {
-      if has_text && run.separator != 0 {
+    if run.node == index {
+      if has_run && run.separator != 0 {
         line.write_char(' ')
       }
       line.write_string(run.text)
-      has_text = true
+      has_run = true
     }
   }
-  if has_text {
+  if has_run {
     Some(line.to_string().trim_end(chars=" ").to_owned())
   } else {
     None

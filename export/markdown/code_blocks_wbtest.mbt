@@ -123,3 +123,20 @@ test "unmarked text remains a paragraph before explicit code" {
   )
   assert_eq(result.markdown, "unmarked\n\n```\ncode\n```\n")
 }
+
+///|
+test "an empty code run keeps its line in a single fence" {
+  let writer = @core.DocumentWriter::new()
+  let b = markdown_code_object()
+  markdown_code_paragraph(b, "before", 20, mark="")
+  markdown_code_paragraph(b, "first", 30)
+  markdown_code_paragraph(b, "", 40)
+  markdown_code_paragraph(b, "last", 50)
+  markdown_code_paragraph(b, "after", 60, mark="")
+  let object = writer.add_part("obj", b.encode())
+  let result = write_bytes(figure_alt_document(writer, [object]), {
+    ..MarkdownOptions::new(),
+    keep_running: true,
+  })
+  assert_eq(result.markdown, "before\n\n```\nfirst\n\nlast\n```\n\nafter\n")
+}
