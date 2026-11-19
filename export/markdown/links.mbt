@@ -149,6 +149,7 @@ fn markdown_inline(
   preserve_newlines~ : Bool = false,
   emphasis~ : Bool = true,
   heading~ : Bool = false,
+  trim_output~ : Bool = true,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
@@ -221,5 +222,9 @@ fn markdown_inline(
     ),
   )
   let text = output.to_string()
-  (if emphasis { markdown_trim_prose(text) } else { text.trim() }).to_owned()
+  if !trim_output {
+    text
+  } else {
+    (if emphasis { markdown_trim_prose(text) } else { text.trim() }).to_owned()
+  }
 }

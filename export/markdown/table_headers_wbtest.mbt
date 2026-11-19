@@ -281,3 +281,143 @@ test "sheet renders complete explicit TABLE values without a sheet grid or runs"
   let result = write_bytes(writer.write_single(), MarkdownOptions::new())
   assert_eq(result.markdown, "| Header |\n|---|\n|  |\n")
 }
+
+///|
+test "positioned Markdown table preserves occupied sparse rows and original cell values" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "B6")
+  body.fill_text("Last [row]", 20, 130, 45)
+  body.link(20, 120, 45, 20, "https://example.com/last")
+  body.mark(@core.MARK_CELL, "B6")
+  body.fill_text("tail", 90, 130, 20)
+  body.mark(@core.MARK_CELL, "B2:D4 col")
+  body.fill_text("Merged | head", 20, 30, 60)
+  body.mark(@core.MARK_CELL, "C3")
+  body.fill_text("Inside", 65, 70, 30)
+  body.mark(@core.MARK_CELL, "D4")
+  body.cell_value("")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("After the table", 20, 160, 60)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "| Merged \\| head |  |  |\n|---|---|---|\n" +
+    "|  | Inside |  |\n|  |  |  |\n" +
+    "| [Last \\[row\\]](https://example.com/last) tail |  |  |\n\nAfter the table\n",
+  )
+  assert_true(result.files.is_empty())
+  assert_true(result.warnings.is_empty())
+  assert_eq(result.tables, 0)
+}
+
+///|
+test "positioned Markdown table preserves sparse large row and column anchors" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "ZZZZ2147483647")
+  body.fill_text("Last", 20, 50, 40)
+  body.mark(@core.MARK_CELL, "ZZZZ2147483640 col")
+  body.fill_text("Head", 20, 30, 40)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(result.markdown, "| Head |\n|---|\n| Last |\n")
+}
+
+///|
+test "positioned Markdown table retains values when the column extent exceeds grid limits" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "XFE4:XFF5")
+  body.fill_text("Far", 100, 55, 20)
+  body.link(100, 45, 30, 20, "https://example.com/far")
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.fill_text("Head", 20, 35, 40)
+  body.mark(@core.MARK_CELL, "XFF4")
+  body.cell_value("")
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "| Cell | Value |\n|---|---|\n| R1C1 | Head |\n" +
+    "| R4C16385:R5C16386 | [Far](https://example.com/far) |\n" +
+    "| R4C16386 |  |\n",
+  )
+  assert_true(result.files.is_empty())
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "positioned Markdown tables leave empty scopes and invalid neighbor ranges inert" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "B2:C0")
+  body.mark(@core.MARK_CELL, "B2 col")
+  body.fill_text("Head", 20, 30, 40)
+  body.mark(@core.MARK_CELL, "D9:B7")
+  body.fill_text("Retained", 40, 55, 45)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("After the table", 20, 75, 60)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "| Head |  |  |\n|---|---|---|\n|  |  | Retained |\n\nAfter the table\n",
+  )
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "sparse explicit TABLE and the sheet grid retain separate row and column extents" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_CELL, "A9")
+  body.fill_text("Outer grid", 10, 12, 30)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "B6")
+  body.fill_text("Last", 20, 70, 30)
+  body.mark(@core.MARK_CELL, "B2:D4 col")
+  body.fill_text("Head", 20, 30, 30)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  writer.add_view(
+    Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+      "tiles": Json::object({ "0,0": Json::string(object) }),
+    }),
+  )
+  let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| |\n|---|\n| Outer grid |\n\n" +
+    "| Head |  |  |\n|---|---|---|\n| Last |  |  |\n",
+  )
+}

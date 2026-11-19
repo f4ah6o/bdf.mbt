@@ -207,58 +207,61 @@ fn table_markdown(
   index : Int32,
   options : MarkdownOptions,
 ) -> String {
-  let cells = @render.table_cells(content, table=index)
-  if cells.length() == 0 {
-    return ""
-  }
-  let mut first_row = cells[0].row
-  let mut max_row = 0
-  let mut max_col = 0
-  for cell in cells {
-    first_row = Int32::min(first_row, cell.row)
-    max_row = Int32::max(max_row, cell.row + cell.rows)
-    max_col = Int32::max(max_col, cell.col + cell.cols)
-  }
-  let row_count = max_row - first_row
-  if row_count <= 0 || max_col <= 0 {
-    return ""
-  }
-  let header = cells.any(cell => cell.row == first_row && cell.scope == Some("col"))
-  let grid : Array[Array[String]] = []
-  for _ in 0..<row_count {
-    let row : Array[String] = []
-    for _ in 0..<max_col {
-      row.push("")
-    }
-    grid.push(row)
-  }
-  let linked = markdown_table_links(content, index, options)
-  for cell in cells {
-    if cell.row >= first_row &&
-      cell.row < max_row &&
-      cell.col >= 0 &&
-      cell.col < max_col {
-      let value = linked
-        .get((cell.row, cell.col))
-        .unwrap_or(markdown_escape(cell.text))
-      grid[cell.row - first_row][cell.col] = value.replace(old="\n", new="<br>")
+  let entries = @render.table_cell_values(content, table=index)
+  guard !entries.is_empty() else { return "" }
+  let complete_values : Map[(Int32, Int32), String] = Map([])
+  if !content.links.is_empty() {
+    for entry in entries {
+      if entry.complete {
+        let cell = entry.cell
+        complete_values[(cell.row, cell.col)] = cell.text
+      }
     }
   }
+  let linked = markdown_table_links(content, index, options, complete_values~)
+  let grid : Array[MarkdownSheetCell] = entries.map(entry => {
+    let cell = entry.cell
+    let inline = match linked.get((cell.row, cell.col)) {
+      Some(value) => value
+      None =>
+        markdown_escape(
+          if entry.complete {
+            markdown_cell_literal_entities(cell.text)
+          } else {
+            cell.text
+          },
+        )
+    }
+    let text = if entry.complete {
+      markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
+    } else {
+      inline.replace(old="\n", new="<br>")
+    }
+    { row: cell.row, col: cell.col, cols: cell.cols, scope: cell.scope, text, }
+  })
+  if markdown_sheet_grid(grid) is Some(markdown) {
+    return markdown
+  }
+
+  // Preserve values and ranges when the column extent is too wide for GFM.
+  // The usual grid limits also apply to explicit tables outside sheet views.
   let out = StringBuilder()
-  if !header {
-    write_table_header_separator(out, max_col, empty_header=true)
-  }
-  for row in 0..<row_count {
-    out.write_string("|")
-    for col in 0..<max_col {
-      out.write_string(" ")
-      out.write_string(grid[row][col])
-      out.write_string(" |")
+  out.write_string("| Cell | Value |\n|---|---|\n")
+  for index, entry in entries {
+    let cell = entry.cell
+    out.write_string("| R")
+    out.write_string((cell.row.to_int64() + 1L).to_string())
+    out.write_string("C")
+    out.write_string((cell.col.to_int64() + 1L).to_string())
+    if cell.rows > 1 || cell.cols > 1 {
+      out.write_string(":R")
+      out.write_string((cell.row.to_int64() + cell.rows.to_int64()).to_string())
+      out.write_string("C")
+      out.write_string((cell.col.to_int64() + cell.cols.to_int64()).to_string())
     }
-    out.write_string("\n")
-    if row == 0 && header {
-      write_table_header_separator(out, max_col)
-    }
+    out.write_string(" | ")
+    out.write_string(grid[index].text)
+    out.write_string(" |\n")
   }
   out.to_string().trim_end(chars="\n").to_owned()
 }
