@@ -2084,12 +2084,19 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
 fn XlsxWorkbook::xlsx_shared_chart_model(
   self : XlsxWorkbook,
   part : String,
+  embedded~ : Bool = false,
 ) -> @drawingml.ChartModel? raise {
   let bytes = self.package.read(part)
   if bytes.length() > 8388608 { raise InvalidXlsxInput("xlsx: chart part byte limit") }
   let node = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true))
   let root = self.xlsx_shared_chart_node(node)
-  if @drawingml.chart_needs_legacy(root, axis_titles=false, leader_lines=false) {
+  // Worksheet SVG never draws a dTable. Keep the guard for other callers.
+  if @drawingml.chart_needs_legacy(
+      root,
+      axis_titles=false,
+      leader_lines=false,
+      data_tables=!embedded,
+    ) {
     return None
   }
   guard @drawingml.parse_chart(root) is Some(model) else { return None }
