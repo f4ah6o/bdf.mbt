@@ -263,20 +263,41 @@ fn chart_cached_numbers(
 
 ///|
 pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
-  let pending : Array[(ChartNode, Int32, Bool)] = [(root, 0, true)]
+  let pending : Array[(ChartNode, Int32, Bool, String)] = [
+    (root, 0, true, root.name),
+  ]
   let chart_title_path = ["chart", "title", "tx", "rich"]
   let mut nodes = 0
   let mut text_bytes = 0
+  let mut has_gradient = false
+  let mut has_bar_group_fill = false
   while !pending.is_empty() {
-    let (node, depth, title_path) = pending.pop().unwrap()
+    let (node, depth, title_path, fill_path) = pending.pop().unwrap()
     nodes += 1
     text_bytes += node.text.length()
     if nodes > 100000 || depth > 128 || text_bytes > 4194304 {
       raise DrawingmlInvalid("chart XML tree budget")
     }
-    if ["gradFill", "blipFill", "pattFill", "effectDag"].contains(node.name) ||
+    if ["blipFill", "pattFill", "effectDag"].contains(node.name) ||
       (node.name == "effectLst" && !node.children.is_empty()) {
       return None // Unsupported semantics retain the caller's existing route.
+    }
+    if node.name == "gradFill" {
+      guard fill_path == "linear" && chart_linear_gradient(node) is Some(_) else {
+        return None
+      }
+      has_gradient = true
+    }
+    if fill_path == "barStyle" && node.child("grpFill") is Some(_) {
+      has_bar_group_fill = true
+    }
+    if fill_path == "barStyle" && node.child("gradFill") is Some(_) {
+      let choices = node.children.filter(child => {
+        ["gradFill", "solidFill", "noFill", "grpFill"].contains(child.name)
+      })
+      if choices.length() != 1 {
+        return None
+      }
     }
     if node.name == "rich" &&
       !chart_simple_rich(node) &&
@@ -287,7 +308,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let in_title = title_path &&
         depth < chart_title_path.length() &&
         child.name == chart_title_path[depth]
-      pending.push((child, depth + 1, in_title))
+      pending.push(
+        (child, depth + 1, in_title, chart_gradient_path(fill_path, child.name)),
+      )
     }
   }
   guard root.child("chart") is Some(chart) else { return None }
@@ -406,7 +429,10 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   }
   // Finite scatter X values outside the shared range may use a legacy
   // renderer once all series have passed validation.
-  if scatter_x_requires_legacy {
+  // Bound the number of paint resources and their stops. Solid charts keep
+  // their previous budget, and the series are validated before any fallback.
+  if scatter_x_requires_legacy ||
+    (has_gradient && (has_bar_group_fill || total_points > 4096)) {
     return None
   }
   if plots.is_empty() && warnings.is_empty() {

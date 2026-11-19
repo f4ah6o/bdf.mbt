@@ -112,7 +112,23 @@ def pie_with_leader_flag(enabled):
            f'<c:showLeaderLines val="{enabled}"/></c:dLbls>')
  return category_plot('pie').replace('<c:varyColors val="1"/>', '<c:varyColors val="1"/>' + labels)
 
+def gradient_bar(point_override=False):
+ def gradient(angle, scaled, stops):
+  colors = ''.join(f'<a:gs pos="{pos}"><a:srgbClr val="{rgb}"/></a:gs>' for pos, rgb in stops)
+  return f'<a:gradFill><a:gsLst>{colors}</a:gsLst><a:lin ang="{angle}" scaled="{scaled}"/></a:gradFill>'
+ base = gradient(0, 1, [(0, 'FF0000'), (100000, '0000FF')])
+ paint = f'<c:spPr>{base}</c:spPr>'
+ if point_override:
+  point = gradient(2700000, 0, [('0%', '123456'), ('35%', '008800'), ('100%', 'FFFF00')])
+  paint += f'<c:dPt><c:idx val="0"/><c:spPr>{point}</c:spPr></c:dPt>'
+  paint += '<c:dPt><c:idx val="1"/><c:spPr><a:solidFill><a:srgbClr val="112233"/></a:solidFill></c:spPr></c:dPt>'
+  paint += '<c:dPt><c:idx val="2"/><c:spPr><a:noFill/></c:spPr></c:dPt>'
+ series = category_plot('bar').replace(series_start(0), series_start(0) + paint, 1)
+ return series.replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>') if point_override else series
+
 def plot_area(fixture):
+ if fixture in ['bar-gradient', 'bar-gradient-override']:
+  return gradient_bar(fixture == 'bar-gradient-override')
  if fixture == 'axis-title':
   return category_plot('bar') + axis_with_title('cat', 'b', 'Fiscal period') + axis_with_title('val', 'l', 'Volume sold')
  if fixture == 'leader-on' or fixture == 'leader-off':

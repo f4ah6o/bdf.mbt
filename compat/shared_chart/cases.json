@@ -62,5 +62,11 @@
   {"name": "leader-off-sheet.xlsx"},
   {"name": "title-insets.pptx"},
   {"name": "title-insets.xlsx"},
-  {"name": "title-insets-sheet.xlsx"}
+  {"name": "title-insets-sheet.xlsx"},
+  {"name": "bar-gradient.pptx"},
+  {"name": "bar-gradient.xlsx"},
+  {"name": "bar-gradient-sheet.xlsx"},
+  {"name": "bar-gradient-override.pptx"},
+  {"name": "bar-gradient-override.xlsx"},
+  {"name": "bar-gradient-override-sheet.xlsx"}
 ]
