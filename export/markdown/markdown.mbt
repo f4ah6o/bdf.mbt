@@ -636,15 +636,70 @@ fn collect_quoted_blocks(entries : Array[(Int32, String)]) -> Array[String] {
 }
 
 ///|
+priv struct MarkdownVisibleList {
+  normalized : (Int, Int)?
+}
+
+///|
+priv struct MarkdownListEdge {
+  fallback : String?
+}
+
+///|
+priv struct MarkdownLayerListEdges {
+  mut first : MarkdownListEdge?
+  mut last : MarkdownListEdge?
+}
+
+///|
+fn append_markdown_block_group(
+  blocks : Array[String],
+  group : Array[String],
+  edges : MarkdownLayerListEdges,
+  previous : (Int, MarkdownListEdge)?,
+) -> (Int, MarkdownListEdge)? {
+  guard !group.is_empty() else { return previous }
+  if edges.first is Some(first) &&
+    previous is Some((index, last)) {
+    // An output boundary without a visible block does not separate lists.
+    if last.fallback is Some(text) {
+      blocks[index] = text
+    }
+    if first.fallback is Some(text) {
+      group[0] = text
+    }
+  }
+  blocks.append(group)
+  edges.last.map(last => (blocks.length() - 1, last))
+}
+
+///|
+fn markdown_list_edge(
+  list : MarkdownVisibleList,
+  text_index : MarkdownTextIndex,
+  options : MarkdownOptions,
+) -> MarkdownListEdge {
+  let fallback = list.normalized.map(location => {
+    let (root, _) = location
+    render_node(text_index, root, options).join("\n\n")
+  })
+  { fallback, }
+}
+
+///|
 fn structured_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
   overrides~ : Map[Int32, Array[String]] = Map([]),
+  list_edges~ : MarkdownLayerListEdges? = None,
 ) -> Array[String] {
   let content = text_index.content
   let entries : Array[(Int32, String)] = []
   let code_lines : Array[String] = []
   let mut code_depth = 0
+  let mut previous_list : MarkdownVisibleList? = None
+  let mut first_list : MarkdownVisibleList? = None
+  let mut has_visible = false
   for index, node in content.nodes {
     if node.parent != -1 {
       continue
@@ -657,15 +712,62 @@ fn structured_blocks(
     if !code_lines.is_empty() && (code_line is None || node.quote != code_depth) {
       entries.push((code_depth, code_block(code_lines)))
       code_lines.clear()
+      previous_list = None
     }
     if code_line is Some(line) {
+      has_visible = true
+      previous_list = None
       code_depth = node.quote
       code_lines.push(line)
       continue
     }
-    let rendered = match overrides.get(index) {
-      Some(blocks) => blocks
-      None => render_node(text_index, index, options)
+    let override = overrides.get(index)
+    let root_list = node.kind == "list" && node.quote == 0
+    let marked = if root_list && override is None {
+      render_marked_list(text_index, index, options)
+    } else {
+      None
+    }
+    let mut rendered = match (override, marked) {
+      (Some(blocks), _) => blocks
+      (_, Some(list)) => [list]
+      _ => render_node(text_index, index, options)
+    }
+    if override is None && is_root_prose_paragraph(node) &&
+      rendered.length() == 1 && escaped_list_marker(rendered[0]) is Some(literal) {
+      rendered[0] = literal
+    }
+    if rendered.any(block => block != "") {
+      // Bullet glyphs are preserved by the list renderer. Only ordered lists
+      // need fallback labels when adjacent Markdown blocks would renumber them.
+      if root_list && node.list == Some("ordered") {
+        let normalized = if previous_list is Some(previous) {
+          // Empty structures between these blocks do not separate CommonMark
+          // lists. Restore source labels on both sides before joining them.
+          if previous.normalized is Some((root, entry)) {
+            let legacy = render_node(text_index, root, options)
+            entries[entry] = (0, legacy.join("\n\n"))
+            if first_list is Some(first) && first.normalized == Some((root, entry)) {
+              first_list = Some({ ..first, normalized: None, })
+            }
+          }
+          if marked is Some(_) {
+            rendered = render_node(text_index, index, options)
+          }
+          None
+        } else if marked is Some(_) {
+          Some((index, entries.length()))
+        } else {
+          None
+        }
+        previous_list = Some({ normalized, })
+      } else {
+        previous_list = None
+      }
+      if !has_visible {
+        first_list = previous_list
+        has_visible = true
+      }
     }
     if rendered.is_empty() || node.kind == "figure" {
       entries.push((node.quote, ""))
@@ -678,6 +780,15 @@ fn structured_blocks(
   }
   if !code_lines.is_empty() {
     entries.push((code_depth, code_block(code_lines)))
+  }
+  if list_edges is Some(edges) {
+    edges.first = first_list.map(list => markdown_list_edge(list, text_index, options))
+    edges.last = match (first_list, previous_list) {
+      (Some(first), Some(last)) if first.normalized is Some(_) &&
+        first.normalized == last.normalized => edges.first
+      (_, Some(last)) => Some(markdown_list_edge(last, text_index, options))
+      _ => None
+    }
   }
   collect_quoted_blocks(entries)
 }
@@ -851,6 +962,7 @@ fn guess_blocks(
 fn content_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
+  list_edges~ : MarkdownLayerListEdges? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -868,12 +980,18 @@ fn content_blocks(
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(text_index, options)
+    let blocks = structured_blocks(text_index, options, list_edges~)
     if blocks.length() > 0 {
       return blocks
     }
   }
-  guess_blocks(content, options)
+  let blocks = guess_blocks(content, options)
+  for index, block in blocks {
+    if escaped_list_marker(block) is Some(literal) {
+      blocks[index] = literal
+    }
+  }
+  blocks
 }
 
 ///|
@@ -994,6 +1112,9 @@ fn view_blocks(
     Map([])
   }
   let mut layer_index = 0
+  let track_list_edges = view.pages.length() > 1 ||
+    view.pages.any(page => page.layers.length() > 1)
+  let mut previous_layer_list : (Int, MarkdownListEdge)? = None
   for page in view.pages {
     for layer in page.layers {
       if role_skipped(options, layer.role) {
@@ -1061,12 +1182,20 @@ fn view_blocks(
           }
         }
       }
-      for
-        block in ordered_figure_blocks(
-          content, origins, images, image_blocks, options, related~, figure_order~,
-        ) {
-        blocks.push(block)
-      }
+      let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
+      let layer_blocks = ordered_figure_blocks(
+        content,
+        origins,
+        images,
+        image_blocks,
+        options,
+        related~,
+        figure_order~,
+        list_edges=if track_list_edges { Some(list_edges) } else { None },
+      )
+      previous_layer_list = append_markdown_block_group(
+        blocks, layer_blocks, list_edges, previous_layer_list,
+      )
     }
   }
   (blocks, image_count)
