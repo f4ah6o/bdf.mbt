@@ -10,6 +10,7 @@ struct ChartRenderer {
   w : Double
   h : Double
   validate_only : Bool
+  adapt_data_label : ((ChartTextStyle, String, Double, Double, String, String) -> ChartTextStyle)?
 }
 
 ///|
@@ -118,6 +119,7 @@ pub fn render_chart(
   width : Double,
   height : Double,
   options : ChartRenderOptions,
+  adapt_data_label? : (ChartTextStyle, String, Double, Double, String, String) -> ChartTextStyle,
 ) -> Unit raise {
   let ch = {
     model,
@@ -126,6 +128,7 @@ pub fn render_chart(
     w: width,
     h: height,
     validate_only: false,
+    adapt_data_label,
   }
   ch.draw_chart(x, y)
 }
@@ -136,7 +139,7 @@ fn ChartRenderer::draw_chart(
   x : Double,
   y : Double,
 ) -> Unit raise {
-  let { model, obj: object, opt: options, w: width, h: height, validate_only, } = ch
+  let { model, obj: object, opt: options, w: width, h: height, validate_only, .. } = ch
   for v in [x, y, width, height] {
     if v.is_nan() || v.is_inf() || v.abs() > 1000000000 {
       raise DrawingmlInvalid("chart geometry out of range")
@@ -400,6 +403,7 @@ fn chart_drawing_fits(
     w: width,
     h: height,
     validate_only: true,
+    adapt_data_label: None,
   }
   // Walk the actual drawing branches without allocating paths or
   // registering fonts, text, or other resources in the caller's object.
@@ -437,6 +441,7 @@ fn chart_layout_fits(
     w: width,
     h: height,
     validate_only: true,
+    adapt_data_label: None,
   }
   if (check_plot && !model.has_drawable_plot()) ||
     (check_shadow_plot && !chart_shadow_bar_fills_visible(model)) {
