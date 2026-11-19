@@ -97,3 +97,41 @@ test "related Parquet INT96 output retains pre-epoch nanoseconds" {
     @utf8.encode("ts\n" + values.join("\n") + "\n"),
   )
 }
+
+
+///|
+test "related Parquet INT96 uses a signed year in Markdown and CSV before year zero" {
+  // Uncompressed PLAIN INT96 values for years -1, 0 and 1970, and a null.
+  let table = @base64.decode(
+    "UEFSMRUAFXAVcCwVChUAFQYVBgAABAAAAAgBAgAAAAAAAAAAAHdBGgAAAAAAAAAAAORCGgC8zFsHAAAAAIw9JQAANrRV" +
+    "lE4AAIw9JQAVAhksSAZzY2hlbWEVAgAVBiUCGAJ0cwAWChkcGRwmCBwVBhklAAYZGAJ0cxUAFgoWkgEWkgEmCAAAFpIB" +
+    "FgoAKAlzeW50aGV0aWMATAAAAFBBUjE=",
+  )
+  let writer = @core.DocumentWriter::new()
+  let part = writer.add_part("table", table)
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=5))
+  let body = markdown_code_object()
+  csv_data_figure(body, "data", "INT96")
+  let object = writer.add_part("obj", body.encode())
+  let input = figure_alt_document(writer, [object])
+  let values = [
+    "-0001-01-01T00:00:00Z", "0000-01-01T00:00:00Z", "1970-01-01T00:00:00.1234567Z",
+    "1970-01-01T23:59:59Z", "",
+  ]
+  let inline = write_bytes(input, MarkdownOptions::new())
+  assert_eq(
+    inline.markdown,
+    "*INT96*\n\n| ts |\n|---|\n" +
+    values.map(value => "| " + value + " |").join("\n") +
+    "\n",
+  )
+  assert_true(inline.files.is_empty())
+  assert_true(inline.warnings.is_empty())
+  let files = write_bytes(input, { ..MarkdownOptions::new(), tables: "files", })
+  assert_eq(files.files.map(file => file.name), ["data.csv"])
+  assert_eq(
+    files.files[0].bytes,
+    @utf8.encode("ts\n" + values.join("\n") + "\n"),
+  )
+  assert_true(files.warnings.is_empty())
+}

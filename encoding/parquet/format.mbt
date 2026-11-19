@@ -285,9 +285,14 @@ fn parquet_pad4(value : Int64) -> String {
 }
 
 ///|
-fn parquet_date_text(days : Int64) -> String {
+fn parquet_date_text(days : Int64, signed_year~ : Bool = false) -> String {
   let (year, month, day) = parquet_civil_from_days(days)
-  parquet_pad4(year) + "-" + parquet_pad2(month) + "-" + parquet_pad2(day)
+  let year_text = if signed_year && year < 0L {
+    "-" + parquet_pad4(-year)
+  } else {
+    parquet_pad4(year)
+  }
+  year_text + "-" + parquet_pad2(month) + "-" + parquet_pad2(day)
 }
 
 ///|
@@ -798,7 +803,7 @@ fn parquet_utc_timestamp_text(
   let fraction = parquet_frac_text(nanos, parquet_frac_digits(nanos))
     .trim_end(chars="0")
     .to_owned()
-  parquet_date_text(days) +
+  parquet_date_text(days, signed_year=true) +
   "T" +
   parquet_clock_text(seconds, 0L, 0) +
   fraction +
