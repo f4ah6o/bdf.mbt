@@ -28,6 +28,7 @@ priv struct ParquetSchemaNode {
   scale : Int
   precision : Int
   logical : ParquetLogicalType
+  annotated : Bool
   geo : Bool
   geo_kind : Int
   def_level : Int
@@ -276,12 +277,16 @@ fn parquet_schema_element(reader : ParquetCompact) -> ParquetSchemaNode {
   let mut scale = 0
   let mut precision = 0
   let mut logical = parquet_logical_none()
+  let mut annotated = false
   let save = reader.last
   reader.last = 0
   while true {
     let (id, typ) = reader.field()
     if id == 0 {
       break
+    }
+    if id == 6 || id == 10 {
+      annotated = true
     }
     match id {
       1 => physical = reader.zigzag().to_int()
@@ -307,6 +312,7 @@ fn parquet_schema_element(reader : ParquetCompact) -> ParquetSchemaNode {
     scale,
     precision,
     logical,
+    annotated,
     geo: false,
     geo_kind: 0,
     def_level: 0,
@@ -328,6 +334,7 @@ fn parquet_schema_placeholder() -> ParquetSchemaNode {
     scale: 0,
     precision: 0,
     logical: parquet_logical_none(),
+    annotated: true,
     geo: false,
     geo_kind: 0,
     def_level: 0,
@@ -565,9 +572,12 @@ fn parquet_schema_mark_geo(
 }
 
 ///|
-fn parquet_key_value(reader : ParquetCompact) -> (String, String) {
+fn parquet_key_value(
+  reader : ParquetCompact,
+  related_csv : Bool,
+) -> (String, String, Bool) {
   let mut key = ""
-  let mut value = ""
+  let mut value = b""
   let save = reader.last
   reader.last = 0
   while true {
@@ -578,13 +588,20 @@ fn parquet_key_value(reader : ParquetCompact) -> (String, String) {
     if id == 1 {
       key = @utf8.decode_lossy(reader.binary())
     } else if id == 2 {
-      value = @utf8.decode_lossy(reader.binary())
+      value = reader.binary()
     } else {
       reader.skip(typ)
     }
   }
   reader.last = save
-  (key, value)
+  if related_csv && key == "geo" {
+    let decoded = @utf8.decode(value) catch {
+      _ => return (key, @utf8.decode_lossy(value), false)
+    }
+    (key, decoded, true)
+  } else {
+    (key, @utf8.decode_lossy(value), true)
+  }
 }
 
 ///|
@@ -628,8 +645,45 @@ fn parquet_geo_columns(values : Map[String, String]) -> Map[String, Int] {
 }
 
 ///|
+fn parquet_csv_plain_binary(
+  node : ParquetSchemaNode,
+  format : ParquetFormat,
+) -> Bool {
+  node.num_children == 0 &&
+  (node.repetition == 0 || node.repetition == 1) &&
+  (node.physical == 6 || (node.physical == 7 && node.type_length > 0)) &&
+  !node.annotated &&
+  !node.geo &&
+  format is FormatBinary
+}
+
+///|
+/// Track designation, including unsupported encodings. Ambiguous document
+/// metadata cannot establish the absence of a designation on any column.
+fn parquet_csv_geo_names(
+  text : String,
+  ambiguous : Bool,
+) -> Map[String, Json]? {
+  if ambiguous {
+    return None
+  }
+  let root = @json.parse(text, reject_duplicate_keys=true) catch {
+    _ => return None
+  }
+  match root {
+    Object(fields) =>
+      match fields.get("columns") {
+        Some(Object(columns)) => Some(columns)
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
 fn parquet_footer(
   data : Bytes,
+  related_csv~ : Bool = false,
 ) -> (ParquetSchemaNode, Array[ParquetMetaColumn], Int64, Int, String, Map[String, String]) raise {
   if data.length() < 12 || !data.has_prefix(b"PAR1") || !data.has_suffix(b"PAR1") {
     raise Failure("parquet: not a Parquet file")
@@ -646,6 +700,7 @@ fn parquet_footer(
   let columns : Array[ParquetMetaColumn] = []
   let schema : Array[ParquetSchemaNode] = []
   let key_values : Map[String, String] = Map([])
+  let mut ambiguous_geo = false
   let mut rows = 0L
   let mut row_groups = 0
   let mut created_by = ""
@@ -689,7 +744,10 @@ fn parquet_footer(
     } else if id == 5 {
       let (count, element) = reader.list_header()
       for _ in 0..<count {
-        let (key, value) = parquet_key_value(reader)
+        let (key, value, valid) = parquet_key_value(reader, related_csv)
+        if related_csv && key == "geo" && (!valid || key_values.contains(key)) {
+          ambiguous_geo = true
+        }
         key_values[key] = value
       }
       let _ = element
@@ -702,6 +760,19 @@ fn parquet_footer(
   let tree = parquet_schema_tree(schema)
   let geo_columns = parquet_geo_columns(key_values)
   let root = parquet_schema_mark_geo(tree, 0, geo_columns)
+  let root = if related_csv && key_values.get("geo") is Some(text) {
+    let names = parquet_csv_geo_names(text, ambiguous_geo)
+    let children = root.children.map(child => {
+      let designated = match names {
+        Some(columns) => columns.contains(child.name)
+        None => true
+      }
+      { ..child, annotated: child.annotated || designated }
+    })
+    { ..root, children, }
+  } else {
+    root
+  }
   let leaves : Array[ParquetMetaColumn] = []
   for child in root.children {
     parquet_schema_leaves(child, [], leaves)
@@ -1355,7 +1426,9 @@ fn parquet_leaf_values(
   entries : ParquetEntries,
   row_count : Int,
   utc_timestamp~ : Bool = false,
-) -> Array[Value] {
+  binary_csv~ : RelatedCsvBinary? = None,
+  column~ : Int = 0,
+) -> Array[Value] raise {
   let digits = if utc_timestamp { -1 } else { parquet_column_digits(format, entries.values) }
   let starts = parquet_row_starts(entries)
   let values : Array[Value] = []
@@ -1364,6 +1437,15 @@ fn parquet_leaf_values(
       entries.values[starts[row]]
     } else {
       ScalarNull
+    }
+    if binary_csv is Some(binary) && scalar is ScalarBytes(data) && data.length() > 32 {
+      let hex = !parquet_binary_printable(data)
+      binary.record(row, column, data, hex)
+      if hex {
+        // The related CSV writer emits the raw bytes from its private index.
+        values.push(Null)
+        continue
+      }
     }
     values.push(parquet_scalar_value(format, scalar, digits~, utc_timestamp~))
   }
@@ -1462,9 +1544,10 @@ fn parquet_decode(
   csv~ : Bool = false,
   prefix_rows~ : Int? = None,
   presentation~ : TablePresentation = Standard,
+  binary_csv~ : RelatedCsvBinary? = None,
 ) -> (Table, Array[String]) raise {
   let (root, metadata, row_count, _, _, _) = try {
-    parquet_footer(data)
+    parquet_footer(data, related_csv=binary_csv is Some(_))
   } catch {
     Failure(message) => raise InvalidTable(message)
     _ => raise InvalidTable("parquet: invalid metadata")
@@ -1526,7 +1609,19 @@ fn parquet_decode(
       let entries = parquet_leaf_entries(data, chunks, csv_budget~, prefix_rows~, prefix_values~)
       let utc_timestamp = presentation is MarkdownUtc &&
         parquet_markdown_utc_timestamp(child, format)
-      let leaf_values = parquet_leaf_values(format, entries, wanted.to_int(), utc_timestamp~)
+      let binary_csv = if parquet_csv_plain_binary(child, format) {
+        binary_csv
+      } else {
+        None
+      }
+      let leaf_values = parquet_leaf_values(
+        format,
+        entries,
+        wanted.to_int(),
+        utc_timestamp~,
+        binary_csv~,
+        column=columns.length(),
+      )
       for value in leaf_values {
         values.push(value)
       }

@@ -27,21 +27,26 @@ fn csv_write_bytes(
 }
 
 ///|
+fn csv_field_quoted(field : String) -> Bool {
+  let space = match field.iter().next() {
+    Some(first) => csv_space(first)
+    None => false
+  }
+  field == "\\." ||
+  space ||
+  field.contains(",") ||
+  field.contains("\"") ||
+  field.contains("\r") ||
+  field.contains("\n")
+}
+
+///|
 fn csv_write_field(
   out : @buffer.Buffer,
   field : String,
   limit : Int32,
 ) -> Unit raise {
-  let space = match field.iter().next() {
-    Some(first) => csv_space(first)
-    None => false
-  }
-  if field == "\\." ||
-    space ||
-    field.contains(",") ||
-    field.contains("\"") ||
-    field.contains("\r") ||
-    field.contains("\n") {
+  if csv_field_quoted(field) {
     csv_write_bytes(out, b"\"", limit)
     csv_write_bytes(
       out,
@@ -210,4 +215,172 @@ pub fn TablePresentation::decode_table_prefix(
     raise InvalidTable("Parquet input exceeds 64 MiB")
   }
   parquet_decode(data, prefix_rows=Some(Int32::max(0, rows)), presentation=self)
+}
+
+///|
+/// Extra raw values and an early lower bound used only by related Markdown CSV.
+priv struct RelatedCsvBinary {
+  fields : Map[(Int32, Int32), Bytes]
+  mut remaining : Int64
+}
+
+///|
+fn related_csv_hex_size(size : Int32) -> Int64 {
+  // Widen an Int32 byte length before multiplication.
+  2L + 2L * size.to_int64()
+}
+
+///|
+fn RelatedCsvBinary::record(
+  self : RelatedCsvBinary,
+  row : Int32,
+  column : Int32,
+  data : Bytes,
+  hex : Bool,
+) -> Unit raise {
+  let size = if hex {
+    related_csv_hex_size(data.length())
+  } else {
+    data.length().to_int64()
+  }
+  if size > self.remaining {
+    raise InvalidTable("CSV output exceeds the byte limit")
+  }
+  self.remaining -= size
+  if hex {
+    self.fields[(row, column)] = data
+  }
+}
+
+///|
+fn related_csv_write_hex(out : @buffer.Buffer, data : Bytes) -> Unit {
+  let digits = b"0123456789abcdef"
+  out.write_bytes(b"0x")
+  for byte in data {
+    let i = byte.to_int()
+    out.write_byte(digits[i >> 4])
+    out.write_byte(digits[i & 0x0f])
+  }
+}
+
+///|
+fn related_csv_char_size(ch : Char) -> Int64 {
+  let code = ch.to_int()
+  if code < 0x80 {
+    1L
+  } else if code < 0x800 {
+    2L
+  } else if code < 0x10000 {
+    3L
+  } else {
+    4L
+  }
+}
+
+///|
+/// Use the same field walk for measuring and emitting. The measuring pass
+/// has no buffer and never constructs an escaped field or a hex string.
+fn related_csv_field(field : String, out : @buffer.Buffer?) -> Int64 {
+  let quoted = csv_field_quoted(field)
+  let mut size = if quoted { 2L } else { 0L }
+  if quoted && out is Some(buffer) {
+    buffer.write_byte(b'"')
+  }
+  for ch in field {
+    size += related_csv_char_size(ch)
+    if quoted && ch == '"' {
+      size += 1L
+      if out is Some(buffer) {
+        buffer.write_byte(b'"')
+      }
+    }
+    if out is Some(buffer) {
+      buffer.write_char_utf8(ch)
+    }
+  }
+  if quoted && out is Some(buffer) {
+    buffer.write_byte(b'"')
+  }
+  size
+}
+
+///|
+fn related_csv_size_add(
+  total : Int64,
+  size : Int64,
+  limit : Int64,
+) -> Int64 raise {
+  if size > limit - total {
+    raise InvalidTable("CSV output exceeds the byte limit")
+  }
+  total + size
+}
+
+///|
+fn related_csv_pass(
+  table : Table,
+  binary : RelatedCsvBinary,
+  limit : Int64,
+  out : @buffer.Buffer?,
+) -> Int64 raise {
+  let mut total = 0L
+  let frame_size = Int32::max(1, table.columns.length()).to_int64()
+  for index in -1..<table.rows.length() {
+    total = related_csv_size_add(total, frame_size, limit)
+    for column, header in table.columns {
+      if column > 0 && out is Some(buffer) {
+        buffer.write_byte(b',')
+      }
+      let size = match binary.fields.get((index, column)) {
+        Some(data) => {
+          if out is Some(buffer) {
+            related_csv_write_hex(buffer, data)
+          }
+          related_csv_hex_size(data.length())
+        }
+        None => {
+          let field = if index < 0 {
+            header.name
+          } else {
+            table.rows[index][column].table_text()
+          }
+          related_csv_field(field, out)
+        }
+      }
+      total = related_csv_size_add(total, size, limit)
+    }
+    if out is Some(buffer) {
+      buffer.write_byte(b'\n')
+    }
+  }
+  total
+}
+
+///|
+/// Export a related Markdown DATA attachment, retaining eligible binary cells.
+pub fn decode_related_markdown_csv(
+  data : Bytes,
+  max_bytes~ : Int32,
+) -> (Bytes, Array[String]) raise {
+  let limit = Int32::min(max_bytes, 67108864).to_int64()
+  if limit <= 0L {
+    raise InvalidTable("CSV output exceeds the byte limit")
+  }
+  if data.length() > 67108864 {
+    raise InvalidTable("Parquet input exceeds 64 MiB")
+  }
+  let binary : RelatedCsvBinary = { fields: Map([]), remaining: limit, }
+  let (table, warnings) = parquet_decode(
+    data,
+    csv=true,
+    presentation=MarkdownUtc,
+    binary_csv=Some(binary),
+  )
+  let measured = related_csv_pass(table, binary, limit, None)
+  let out = @buffer.Buffer(capacity=measured.to_int())
+  ignore(related_csv_pass(table, binary, measured, Some(out)))
+  if out.length().to_int64() != measured {
+    raise InvalidTable("CSV output size does not match its measurement")
+  }
+  (out.to_bytes(), warnings)
 }

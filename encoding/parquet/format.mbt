@@ -442,6 +442,51 @@ fn parquet_binary_text(data : Bytes) -> String {
 }
 
 ///|
+/// Match the printable branch of parquet_binary_text without allocating a
+/// decoded string for a value that will be written as hex.
+fn parquet_binary_printable(data : Bytes) -> Bool {
+  let mut index = 0
+  while index < data.length() {
+    let first = data[index].to_int()
+    if first < 0x80 {
+      if (first < 0x20 && first != 9 && first != 10 && first != 13) ||
+        first == 0x7f {
+        return false
+      }
+      index += 1
+      continue
+    }
+    let width = if first >= 0xc2 && first <= 0xdf {
+      2
+    } else if first >= 0xe0 && first <= 0xef {
+      3
+    } else if first >= 0xf0 && first <= 0xf4 {
+      4
+    } else {
+      return false
+    }
+    if width > data.length() - index {
+      return false
+    }
+    let second = data[index + 1].to_int()
+    if (first == 0xe0 && second < 0xa0) ||
+      (first == 0xed && second >= 0xa0) ||
+      (first == 0xf0 && second < 0x90) ||
+      (first == 0xf4 && second >= 0x90) {
+      return false
+    }
+    for offset in 1..<width {
+      let byte = data[index + offset].to_int()
+      if byte < 0x80 || byte > 0xbf {
+        return false
+      }
+    }
+    index += width
+  }
+  true
+}
+
+///|
 fn parquet_text_text(data : BytesView) -> String {
   @utf8.decode_lossy(data)
 }

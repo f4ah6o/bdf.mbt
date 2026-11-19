@@ -151,14 +151,14 @@ remaining checks use source-backed values, including DECIMAL scale, nested
 values, timestamps, and UUID, interval and geometry projections. Formatted
 CSV equality alone cannot prove that a binary value or CRS is recoverable.
 
-One binary value remains incomplete. In the third data row of `types`, the
-`bin` field is 40 bytes (`00` through `27` in hex). Both the current CSV and
-the full Go reference emit only the first 32 bytes and the original length.
-The normal check allows that exact source-derived prefix and length for this
-cell and reports the incomplete value separately. Blank cells, wrong
-prefixes and wrong lengths fail the normal check. The full 40-byte hex
-value passes both checks. Add `--strict-binary` to have the existing
-incompleteness fail the command.
+In the third data row of `types`, `bin` holds 40 bytes (`00` through `27`
+in hex). The full Go reference and the former CSV export show the first
+32 bytes and the length. Related DATA CSV emits the complete lowercase hex
+with a `0x` prefix for eligible unannotated binary values. The preview can
+retain the abbreviated display. The audit still recognizes the exact old
+prefix and length when comparing earlier builds. Blank cells, wrong prefixes
+and wrong lengths fail the normal check. Use `--strict-binary` to require
+all 40 bytes in the attachment.
 
 The original BDF table part still contains the full value. To recover it
 with the pinned upstream Go CLI, run

@@ -33,6 +33,7 @@ fn variant_test_node(
     } else {
       { ..parquet_logical_none(), kind: logical_kind }
     },
+    annotated: converted != -1 || logical_kind != 0,
     geo: false,
     geo_kind: 0,
     def_level: 0,
