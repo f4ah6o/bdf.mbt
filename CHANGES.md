@@ -16,6 +16,10 @@
 - Embedded XLSX ChartEx previews with an empty stretch crop retain the figure
   metadata and image resource in BDF without emitting an image draw command.
 
+- Native BDF bar charts retain linear gradient fills with standard Office
+  metadata, including a tile rectangle without geometry attributes or the
+  default linear direction.
+
 - BDF-to-Markdown tables use the marked first column-header row, or an empty
   header when no column header is marked. Empty page cell marks and empty
   figures no longer take the place of populated header cells. Page and sheet
