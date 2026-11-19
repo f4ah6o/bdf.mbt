@@ -51,6 +51,7 @@ titles still use the existing single-line layout.
 
 XLSX worksheet ChartEx frames can display an embedded picture preview. Preview
 geometry comes from the picture transform when it specifies a positive extent.
+Stretched previews preserve destination insets, source cropping and opacity.
 An unusable image reference leaves the frame anchor in place. Frames without a
 preview report the upstream unsupported-frame warning and keep their extent.
 ChartEx series themselves have no fixed Go drawing implementation.

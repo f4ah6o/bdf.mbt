@@ -650,6 +650,10 @@ fn xlsx_draw_chart_preview(data : XlsxDrawNode) -> XlsxDrawNode? {
 ///|
 priv struct XlsxChartPreview {
   image : Bytes
+  alpha : Float?
+  fill : (Double, Double, Double, Double)
+  crop : (Double, Double, Double, Double)
+  image_size : (Double, Double)
   description : String
   draw_box : (Double, Double, Double, Double)?
   rotation : Int32
@@ -676,6 +680,17 @@ fn xlsx_preview_box(xf : XlsxDrawNode) -> (Double, Double, Double, Double)? {
   } else {
     Some((x, y, w, h))
   }
+}
+
+///|
+fn xlsx_preview_insets(
+  rect : XlsxDrawNode?,
+) -> (Double, Double, Double, Double) {
+  guard rect is Some(rect) else { return (0.0, 0.0, 0.0, 0.0) }
+  let inset = side => {
+    xlsx_drawing_fraction(xlsx_draw_attr(rect, side)).unwrap_or(0.0)
+  }
+  (inset("l"), inset("t"), inset("r"), inset("b"))
 }
 
 ///|
@@ -712,6 +727,37 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
     )
     return None
   }
+  let alpha = xlsx_draw_child(blip, "alphaModFix").map(node => {
+    let amount = xlsx_drawing_fraction(xlsx_draw_attr(node, "amt")).unwrap_or(
+      1.0,
+    )
+    Float::from_double(amount.max(0.0).min(1.0))
+  })
+  let insets = xlsx_preview_insets(
+    xlsx_draw_child(fill, "stretch").bind(node => {
+      xlsx_draw_child(node, "fillRect")
+    }),
+  )
+  let (l, t, r, b) = insets
+  guard l >= 0 && t >= 0 && r >= 0 && b >= 0 && l + r <= 1 && t + b <= 1 else {
+    return None
+  }
+  let crop = xlsx_preview_insets(xlsx_draw_child(fill, "srcRect"))
+  let (crop, image_size) = if crop == (0.0, 0.0, 0.0, 0.0) {
+    (crop, (0.0, 0.0))
+  } else if xlsx_crop_image_size(image) is Some(size) {
+    let (l, t, r, b) = crop
+    // A disjoint source window cannot contribute pixels. Keep the anchor.
+    guard [l, t, r, b].all(value => value >= -1 && value < 1) &&
+      l + r < 1 &&
+      t + b < 1 else {
+      return None
+    }
+    (crop, size)
+  } else {
+    // Without intrinsic dimensions (for example AVIF), draw the full image.
+    ((0.0, 0.0, 0.0, 0.0), (0.0, 0.0))
+  }
   let description = match xlsx_draw_child(pic, "nvPicPr") {
     Some(props) =>
       match xlsx_draw_child(props, "cNvPr") {
@@ -740,6 +786,10 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
   }
   Some({
     image,
+    alpha,
+    fill: insets,
+    crop,
+    image_size,
     description,
     draw_box,
     rotation,
@@ -835,6 +885,15 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
       frame: xlsx_draw_child(frame, "xfrm").bind(xlsx_preview_box),
     }
   }
+  let (fill_left, fill_top, fill_right, fill_bottom) = preview
+    .map(pic => pic.fill)
+    .unwrap_or((0.0, 0.0, 0.0, 0.0))
+  let (crop_left, crop_top, crop_right, crop_bottom) = preview
+    .map(pic => pic.crop)
+    .unwrap_or((0.0, 0.0, 0.0, 0.0))
+  let (image_width, image_height) = preview
+    .map(pic => pic.image_size)
+    .unwrap_or((width, height))
   drawing.pictures.push({
     kind,
     from_row,
@@ -865,17 +924,17 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
       None => "Chart"
     },
     image,
-    alpha: None,
-    fill_left: 0.0,
-    fill_top: 0.0,
-    fill_right: 0.0,
-    fill_bottom: 0.0,
-    crop_left: 0.0,
-    crop_top: 0.0,
-    crop_right: 0.0,
-    crop_bottom: 0.0,
-    image_width: width,
-    image_height: height,
+    alpha: preview.bind(pic => pic.alpha),
+    fill_left,
+    fill_top,
+    fill_right,
+    fill_bottom,
+    crop_left,
+    crop_top,
+    crop_right,
+    crop_bottom,
+    image_width,
+    image_height,
     flip_horizontal: preview.map(pic => pic.flip_horizontal).unwrap_or(false),
     flip_vertical: preview.map(pic => pic.flip_vertical).unwrap_or(false),
     rotation: preview.map(pic => pic.rotation).unwrap_or(0),
