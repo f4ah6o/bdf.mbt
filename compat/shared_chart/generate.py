@@ -81,7 +81,44 @@ def scatter_plot(fixture):
  style = 'marker' if fixture == 'scatter-text' else 'lineMarker'
  return f'<c:scatterChart><c:scatterStyle val="{style}"/>' + ''.join(parts) + '</c:scatterChart>'
 
+title_cases = {
+ "title-insets": (
+  '<a:p><a:pPr algn="l"/><a:r><a:rPr spc="125" b="false"><a:latin typeface="Calibri"/>'
+  '</a:rPr><a:t>North-west revenue</a:t></a:r></a:p>'
+ ),
+ "title-wrapped": '<a:p><a:r><a:t>' + ' '.join(['Units per category and quarter'] * 8) + '</a:t></a:r></a:p>',
+ "title-runs": (
+  '<a:p><a:r><a:t>Quarterly </a:t></a:r>'
+  '<a:r><a:rPr sz="1600" b="0" i="1"><a:solidFill><a:srgbClr val="226644"/></a:solidFill>'
+  '</a:rPr><a:t>revenue</a:t></a:r><a:r><a:t> by region</a:t></a:r></a:p>'
+ ),
+ "title-paragraphs": (
+  '<a:p><a:r><a:t>Revenue</a:t></a:r><a:br/><a:r><a:t>Fiscal year</a:t></a:r></a:p>'
+  '<a:p><a:pPr algn="r"><a:defRPr sz="900"/></a:pPr><a:r><a:t>North region</a:t></a:r></a:p>'
+ ),
+}
+def chart_title(fixture):
+ if fixture not in title_cases:
+  return '<c:autoTitleDeleted val="1"/>'
+ body = '<a:bodyPr lIns="127000" tIns="25400" rIns="63500" bIns="38100" wrap="none"/>' if fixture == 'title-insets' else '<a:bodyPr/>'
+ return '<c:title><c:tx><c:rich>' + body + title_cases[fixture] + '</c:rich></c:tx></c:title>'
+
+def axis_with_title(kind, position, text):
+ return (f'<c:{kind}Ax><c:axPos val="{position}"/><c:title><c:tx><c:rich><a:bodyPr/>'
+         f'<a:p><a:r><a:t>{text}</a:t></a:r></a:p></c:rich></c:tx></c:title></c:{kind}Ax>')
+
+def pie_with_leader_flag(enabled):
+ labels = ('<c:dLbls><c:showCatName val="1"/><c:showPercent val="1"/>'
+           f'<c:showLeaderLines val="{enabled}"/></c:dLbls>')
+ return category_plot('pie').replace('<c:varyColors val="1"/>', '<c:varyColors val="1"/>' + labels)
+
 def plot_area(fixture):
+ if fixture == 'axis-title':
+  return category_plot('bar') + axis_with_title('cat', 'b', 'Fiscal period') + axis_with_title('val', 'l', 'Volume sold')
+ if fixture == 'leader-on' or fixture == 'leader-off':
+  return pie_with_leader_flag('1' if fixture == 'leader-on' else '0')
+ if fixture in title_cases:
+  return category_plot('bar')
  if fixture == 'area-doughnut':
   return category_plot('area') + category_plot('doughnut')
  if fixture == 'unsupported':
@@ -102,7 +139,7 @@ for case in cases:
  stem, ext = name.rsplit('.', 1)
  sheet = stem.endswith('-sheet')
  fixture = stem.removesuffix('-sheet')
- chart=(f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart><c:autoTitleDeleted val="1"/>'
+ chart=(f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart>{chart_title(fixture)}'
         f'<c:plotArea>{plot_area(fixture)}</c:plotArea><c:legend><c:legendPos val="r"/>'
         '</c:legend></c:chart></c:chartSpace>')
  def frame(p):return f'<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id="2" name="Synthetic"/><{p}:cNvGraphicFramePr/></{p}:nvGraphicFramePr><{p}:xfrm><a:off x="457200" y="457200"/><a:ext cx="5486400" cy="3657600"/></{p}:xfrm><a:graphic><a:graphicData uri="{C}"><c:chart xmlns:c="{C}" r:id="rId1"/></a:graphicData></a:graphic></{p}:graphicFrame>'

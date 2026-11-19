@@ -34,7 +34,9 @@ test "PPTX shared chart routing keeps legacy additional features" {
       "<chartSpace><chart><plotArea><barChart><dLbls><dLbl><tx/></dLbl></dLbls></barChart></plotArea></chart></chartSpace>",
     ] {
     assert_true(
-      pptx_chart_preserve_legacy(pptx_shared_chart_node(pptx_parse_xml(xml), 0)),
+      @drawingml.chart_needs_legacy(
+        pptx_shared_chart_node(pptx_parse_xml(xml), 0),
+      ),
     )
   }
 }

@@ -80,7 +80,7 @@ test "shared XLSX chart renders BDF marks text fonts and keeps unsupported legac
 ///|
 test "shared XLSX embedded chart uses child BDF and registers table and font" {
   let book = shared_chart_fixture_book()
-  let options = xlsx_shared_chart_options(Map([]), "", None, None, embedded=true)
+  let options = xlsx_shared_chart_options(Map([]), "", None, None)
   let drawing = book
     .xlsx_plain_drawing("xl/drawings/drawing1.xml", Map([]), Map([]), [], options)
     .unwrap()
@@ -275,4 +275,22 @@ test "shared XLSX chart table fixed page is absent for embedded and one for char
       _ => abort("table metadata")
     }
   }
+}
+
+///|
+test "XLSX worksheet text index includes native chart text once" {
+  let bytes = fixture_workbook(embedded_chart_titles_fixture)
+  let document = @core.open_single(convert_plain_no_fonts(bytes, pages="1").bdf)
+  let view = document.manifest.views[0]
+  let runs = @core.decode_text_index(document.part(view.text_index.unwrap()))
+  assert_eq(runs.filter(run => run.text == "Units").length(), 1)
+  let categories = runs.filter(run => ["A", "B", "C"].contains(run.text))
+  assert_eq(categories.map(run => run.text), ["A", "B", "C"])
+  assert_true(runs.any(run => run.text == "Series 1"))
+  assert_true(runs.any(run => run.text == "Series 2"))
+  assert_true(runs.all(run => run.text != "Column chart: Units"))
+  let unindexed = @core.open_single(
+    convert_plain_no_fonts(bytes, pages="1", no_text_index=true).bdf,
+  )
+  assert_true(unindexed.manifest.views[0].text_index is None)
 }

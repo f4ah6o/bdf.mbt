@@ -13,9 +13,9 @@ pub fn chart_child(ChartNode?, String) -> ChartNode?
 
 pub fn chart_content(ChartNode?) -> String
 
-pub fn chart_fits(ChartModel, Double, ChartRenderOptions) -> Bool raise
+pub fn chart_fits(ChartModel, Double, ChartRenderOptions, height? : Double) -> Bool raise
 
-pub fn chart_needs_legacy(ChartNode, axis_titles? : Bool) -> Bool
+pub fn chart_needs_legacy(ChartNode, axis_titles? : Bool, leader_lines? : Bool) -> Bool
 
 pub fn chart_numbers(ChartNode?) -> (Array[Double], String) raise
 
@@ -52,6 +52,7 @@ pub(all) struct ChartModel {
   warnings : Array[String]
 }
 pub fn ChartModel::describe(Self, Bool) -> String raise
+pub fn ChartModel::has_drawable_plot(Self) -> Bool
 pub fn ChartModel::table(Self) -> @parquet.Table?
 pub fn ChartModel::title(Self) -> String raise
 
@@ -88,6 +89,7 @@ pub(all) struct ChartRenderOptions {
   ascent : (ChartTextStyle) -> Double
   descent : (ChartTextStyle) -> Double
   label : (@core.ObjectBuilder, ChartTextStyle, String, Double, Double, String, String) -> Unit raise
+  title_runs : (@core.ObjectBuilder, ChartTextStyle, String) -> Array[(Int32, String, Double)] raise
   figure : Bool
   axis_title_embedded : Bool
   draw_axis_titles : Bool
