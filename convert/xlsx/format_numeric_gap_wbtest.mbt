@@ -58,6 +58,21 @@ test "numeric placeholder markers preserve gap and text pieces" {
     assert_eq(pieces[i].kind, expected.0)
     assert_eq(pieces[i].text, expected.1)
   }
+  // Whole values reserve fraction positions even with mandatory zero digits.
+  let whole_fraction = xlsx_parse_number_format("# 0/0", xlsx_default_palette())
+  let (pieces, general) = xlsx_format_numeric(whole_fraction[0], 1.0)
+  assert_eq(general, false)
+  assert_eq(pieces.length(), 4)
+  for
+    (i, expected) in [
+      (0, (0, "1 ")),
+      (1, (1, "0")),
+      (2, (1, "/")),
+      (3, (1, "0")),
+    ] {
+    assert_eq(pieces[i].kind, expected.0)
+    assert_eq(pieces[i].text, expected.1)
+  }
   // A literal before the slash must not stop the numerator scan.
   let fractional = xlsx_parse_number_format("# ? /?", xlsx_default_palette())
   let (pieces, general) = xlsx_format_numeric(fractional[0], 0.5)
