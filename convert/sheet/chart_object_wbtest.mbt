@@ -281,3 +281,31 @@ test "sheet index keeps chart runs in their owning tiles through a child wrapper
     [(0, 0, 0, 2, "Left"), (1, 0, 1, 2, "Right")],
   )
 }
+
+///|
+test "sheet uses an unchanged chart child directly in the tile" {
+  let writer = @core.DocumentWriter::new()
+  let context = chart_object_context()
+  let chart = @core.ObjectBuilder::new()
+  chart.set_bbox(-28, -28, 96, 86)
+  chart.fill_rect(0, 0, 40, 30)
+  let data = chart.encode()
+  let pending : Array[(Int32, Int32, Bytes)] = []
+  ignore(
+    context.paint_picture(
+      writer,
+      { ..chart_object_picture(), image_width: 40, image_height: 30, },
+      [0, 80],
+      [0, 100],
+      100,
+      Some(pending),
+      100,
+      shape_object=Some(data),
+    ),
+  )
+  assert_eq(pending.length(), 1)
+  assert_eq(pending[0].2, data)
+  let child_hash = @core.sha256_hex(data).unsafe_substring(start=0, end=32)
+  let tile = @core.decode_object(context.tiles[0].object.encode())
+  assert_eq(tile.objects, [child_hash])
+}

@@ -15,7 +15,7 @@ pub fn chart_content(ChartNode?) -> String
 
 pub fn chart_fits(ChartModel, Double, ChartRenderOptions, height? : Double) -> Bool raise
 
-pub fn chart_needs_legacy(ChartNode, axis_titles? : Bool, leader_lines? : Bool) -> Bool
+pub fn chart_needs_legacy(ChartNode, axis_titles? : Bool, leader_lines? : Bool, data_tables? : Bool) -> Bool
 
 pub fn chart_numbers(ChartNode?) -> (Array[Double], String) raise
 
