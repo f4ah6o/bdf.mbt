@@ -125,6 +125,9 @@
   text. The shared renderer follows Go by omitting axis titles and pie leader
   lines while retaining the plots and data labels.
 
+- PPTX and XLSX charts render rotated rich titles as native BDF text when
+  the title fits inside the chart and stays clear of the plot and legend.
+
 - XLSX worksheet text indexes now include the visible titles, labels and
   tick text of embedded charts rendered as BDF objects.
 

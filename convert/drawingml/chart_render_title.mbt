@@ -14,7 +14,7 @@ fn chart_supported_rich_title(rich : ChartNode) -> Bool {
     }
     let (attrs, children) = match node.name {
       "rich" => ([], ["bodyPr", "lstStyle", "p"])
-      "bodyPr" => (["lIns", "tIns", "rIns", "bIns", "wrap"], [])
+      "bodyPr" => (["lIns", "tIns", "rIns", "bIns", "wrap", "rot"], [])
       "lstStyle" => ([], [])
       "p" => ([], ["pPr", "r", "br", "endParaRPr"])
       "pPr" => (["algn"], ["defRPr"])
@@ -31,6 +31,12 @@ fn chart_supported_rich_title(rich : ChartNode) -> Bool {
     for attr, value in node.attrs {
       if !attrs.contains(attr) {
         return false
+      }
+      if attr == "rot" {
+        let angle = @string.parse_int(value) catch { _ => return false }
+        if angle < -21600000 || angle > 21600000 {
+          return false
+        }
       }
       if attr == "algn" && !["l", "ctr", "r"].contains(value) {
         return false
@@ -98,6 +104,9 @@ priv struct ChartTitleLine {
   chars : ArrayView[ChartTitleChar]
   x : Double
   baseline : Double
+  advance : Double
+  ascent : Double
+  descent : Double
   mark : Byte?
 }
 
@@ -253,6 +262,9 @@ fn ChartRenderer::rich_title_lines(
           chars: chars[start:visible_end],
           x,
           baseline,
+          advance: visible_width,
+          ascent: asc,
+          descent: desc,
           mark: if lines.is_empty() {
             None
           } else if start == 0 {
@@ -283,6 +295,148 @@ fn ChartRenderer::rich_title_lines(
 }
 
 ///|
+priv struct ChartTitleRotation {
+  cosine : Double
+  sine : Double
+  dx : Double
+  dy : Double
+}
+
+///|
+priv struct ChartTitleBounds {
+  left : Double
+  right : Double
+  top : Double
+  bottom : Double
+}
+
+///|
+fn ChartTitleBounds::overlaps(
+  self : ChartTitleBounds,
+  left : Double,
+  top : Double,
+  right : Double,
+  bottom : Double,
+) -> Bool {
+  self.left < right &&
+  self.right > left &&
+  self.top < bottom &&
+  self.bottom > top
+}
+
+///|
+fn ChartRenderer::title_clears_axis_label(
+  self : ChartRenderer,
+  title : ChartTitleBounds,
+  style : ChartTextStyle,
+  text : String,
+  x : Double,
+  y : Double,
+  left_side : Bool,
+) -> Bool raise {
+  guard text != "" else { return true }
+  let width = (self.opt.measure)(style, text)
+  let nominal_ascent = (self.opt.ascent)(style) * style.size
+  let nominal_descent = (self.opt.descent)(style) * style.size
+  // Use the same anchors as the XLSX and PPTX label emitters, then allow
+  // for the tallest fallback face among the glyphs they actually draw.
+  let left = x - (if left_side { width } else { width / 2 })
+  let baseline = y +
+    (if left_side {
+      (nominal_ascent - nominal_descent) / 2
+    } else {
+      nominal_ascent
+    })
+  let mut ascent = nominal_ascent
+  let mut descent = nominal_descent
+  for char in text {
+    let (a, d) = (self.opt.title_vertical_metrics)(style, char)
+    ascent = ascent.max(a * style.size)
+    descent = descent.max(d * style.size)
+  }
+  let top = baseline - ascent
+  let bottom = baseline + descent
+  cr_geometry([left, left + width, top, bottom])
+  width >= 0 && !title.overlaps(left, top, left + width, bottom)
+}
+
+///|
+fn ChartRenderer::title_rotation(
+  self : ChartRenderer,
+  rich : ChartNode,
+  top : Double,
+) -> ChartTitleRotation? {
+  let angle = chart_int(rich.child("bodyPr"), "rot", 0)
+  guard angle != 0 else { return None }
+  let radians = angle.to_double() / 60000.0 * @math.PI / 180.0
+  let cosine = @math.cos(radians)
+  let sine = @math.sin(radians)
+  // Go rotates the full title frame about its center before reducing its
+  // height to the laid-out paragraphs.
+  let cx = self.w * 0.1 + self.w * 0.8 / 2
+  let cy = top + self.h / 2
+  Some({
+    cosine,
+    sine,
+    dx: -cosine * cx + sine * cy + cx,
+    dy: -sine * cx - cosine * cy + cy,
+  })
+}
+
+///|
+fn ChartTitleRotation::bounds(
+  self : ChartTitleRotation,
+  lines : Array[ChartTitleLine],
+  top : Double,
+) -> ChartTitleBounds {
+  let mut left = 1.0 / 0.0
+  let mut right = -1.0 / 0.0
+  let mut upper = 1.0 / 0.0
+  let mut lower = -1.0 / 0.0
+  for line in lines {
+    if line.chars.is_empty() {
+      continue
+    }
+    for x in [line.x, line.x + line.advance] {
+      let baseline = top + line.baseline
+      for y in [baseline - line.ascent, baseline + line.descent] {
+        let tx = self.cosine * x - self.sine * y + self.dx
+        let ty = self.sine * x + self.cosine * y + self.dy
+        left = left.min(tx)
+        right = right.max(tx)
+        upper = upper.min(ty)
+        lower = lower.max(ty)
+      }
+    }
+  }
+  { left, right, top: upper, bottom: lower, }
+}
+
+///|
+fn ChartRenderer::rotated_title_fits(
+  self : ChartRenderer,
+  rotation : ChartTitleRotation,
+  lines : Array[ChartTitleLine],
+  top : Double,
+  height : Double,
+) -> Bool raise {
+  if top + height > self.h + 0.000001 ||
+    !self.model.has_drawable_plot() ||
+    !self.model.warnings.is_empty() {
+    return false
+  }
+  let bounds = rotation.bounds(lines, top)
+  cr_geometry([bounds.left, bounds.right, bounds.top, bounds.bottom])
+  if bounds.left < 0 ||
+    bounds.right > self.w ||
+    bounds.top < 0 ||
+    bounds.bottom > self.h {
+    return false
+  }
+  self.chart_plot(top + height, paint=false, title_bounds=Some(bounds))
+}
+
+///|
 fn ChartRenderer::draw_rich_title(
   self : ChartRenderer,
   rich : ChartNode,
@@ -292,8 +446,25 @@ fn ChartRenderer::draw_rich_title(
   if lines.is_empty() {
     return 0
   }
+  let rotation = self.title_rotation(rich, top)
+  if rotation is Some(rotation) &&
+    !self.rotated_title_fits(rotation, lines, top, height) {
+    raise DrawingmlInvalid("rotated chart title does not fit")
+  }
   let obj = self.obj
   obj.save()
+  if rotation is Some(rotation) {
+    let cosine = Float::from_double(rotation.cosine)
+    let sine = Float::from_double(rotation.sine)
+    obj.transform(
+      cosine,
+      sine,
+      -sine,
+      cosine,
+      Float::from_double(rotation.dx),
+      Float::from_double(rotation.dy),
+    )
+  }
   obj.mark(@core.MARK_BOX, "")
   let mut current_font : (Int32, Double)? = None
   let mut current_color : UInt32? = None

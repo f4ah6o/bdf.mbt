@@ -52,6 +52,12 @@ dimensions and font before skipping SVG. Kana, Hangul and explicit East Asian
 language or font overrides retain the previous handling. Previously supported
 simple titles outside the shared wrapping path keep their single-line layout.
 
+Rich chart titles can use explicit horizontal text rotation. The renderer uses
+the full title frame as the rotation pivot and checks each laid-out line against
+the chart, plot and the visible axis labels. A rotated title that leaves the
+chart, overlaps the plot or visible axis labels, or extends into the legend
+region keeps its format-specific rendering.
+
 XLSX worksheet ChartEx frames can display an embedded picture preview. Preview
 geometry comes from the picture transform when it specifies a positive extent.
 Stretched previews preserve destination insets, source cropping and opacity.
