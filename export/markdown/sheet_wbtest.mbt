@@ -81,7 +81,7 @@ test "markdown sheet export combines tiles into a linked table" {
   let result = write_bytes(markdown_sheet_fixture(), MarkdownOptions::new())
   assert_eq(
     result.markdown,
-    "| Name | Site |\n| --- | --- |\n| Alice | [docs](https://example.com/) |\n|  | local |\n\nNote outside\n",
+    "| Name | Site |\n|---|---|\n| Alice | [docs](https://example.com/) |\n|  | local |\n\nNote outside\n",
   )
   assert_false(result.markdown.contains("ghost"))
   let reference = write_bytes(
@@ -104,7 +104,7 @@ test "markdown sheet grid adds a header and bounds sparse output" {
   ]
   assert_eq(
     markdown_sheet_grid(data),
-    Some("|  |  |\n| --- | --- |\n| value |  |\n|  | last |"),
+    Some("| | |\n|---|---|\n| value |  |\n|  | last |"),
   )
   let wide : Array[MarkdownSheetCell] = [
     { row: 0, col: 0, cols: 20000, scope: None, text: "wide", },

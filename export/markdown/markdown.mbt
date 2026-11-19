@@ -203,6 +203,55 @@ fn node_text(content : @render.TextContent, index : Int32) -> String {
 }
 
 ///|
+fn write_table_header_separator(
+  out : StringBuilder,
+  width : Int32,
+  empty_header~ : Bool = false,
+) -> Unit {
+  if empty_header {
+    out.write_string("|" + " |".repeat(width) + "\n")
+  }
+  out.write_string("|" + "---|".repeat(width) + "\n")
+}
+
+///|
+// Drop unused cell marks before the positioned cells are merged. Empty runs
+// and authoritative empty values still count as cell content.
+fn populated_table_cells(
+  content : @render.TextContent,
+  image_containers : Map[Int32, Bool],
+) -> @render.TextContent {
+  if !content.nodes.any(node => node.kind == "table") {
+    return content
+  }
+  let occupied = Array::make(content.nodes.length(), false)
+  for run in content.runs {
+    if run.node >= 0 && run.node < occupied.length() {
+      occupied[run.node] = true
+    }
+  }
+  let nodes = content.nodes.copy()
+  // Extraction always places a parent before its descendants.
+  let mut index = nodes.length()
+  while index > 0 {
+    index -= 1
+    let node = nodes[index]
+    let value = node.kind == "cell" && node.data is Some(_)
+    let figure = node.kind == "figure" && node.alt.unwrap_or("") != ""
+    if occupied[index] || value || figure || image_containers.contains(index) {
+      if node.parent >= 0 && node.parent < index {
+        occupied[node.parent] = true
+      }
+    } else if node.kind == "cell" &&
+      node.parent >= 0 &&
+      nodes[node.parent].kind == "table" {
+      nodes[index] = { ..node, row: None, col: None, }
+    }
+  }
+  { ..content, nodes, }
+}
+
+///|
 fn table_markdown(
   content : @render.TextContent,
   index : Int32,
@@ -212,17 +261,21 @@ fn table_markdown(
   if cells.length() == 0 {
     return ""
   }
+  let mut first_row = cells[0].row
   let mut max_row = 0
   let mut max_col = 0
   for cell in cells {
+    first_row = Int32::min(first_row, cell.row)
     max_row = Int32::max(max_row, cell.row + cell.rows)
     max_col = Int32::max(max_col, cell.col + cell.cols)
   }
-  if max_row == 0 || max_col == 0 {
+  let row_count = max_row - first_row
+  if row_count <= 0 || max_col <= 0 {
     return ""
   }
+  let header = cells.any(cell => cell.row == first_row && cell.scope == Some("col"))
   let grid : Array[Array[String]] = []
-  for _ in 0..<max_row {
+  for _ in 0..<row_count {
     let row : Array[String] = []
     for _ in 0..<max_col {
       row.push("")
@@ -231,18 +284,21 @@ fn table_markdown(
   }
   let linked = markdown_table_links(content, index, options)
   for cell in cells {
-    if cell.row >= 0 &&
+    if cell.row >= first_row &&
       cell.row < max_row &&
       cell.col >= 0 &&
       cell.col < max_col {
       let value = linked
         .get((cell.row, cell.col))
         .unwrap_or(markdown_escape(cell.text))
-      grid[cell.row][cell.col] = value.replace(old="\n", new="<br>")
+      grid[cell.row - first_row][cell.col] = value.replace(old="\n", new="<br>")
     }
   }
   let out = StringBuilder()
-  for row in 0..<max_row {
+  if !header {
+    write_table_header_separator(out, max_col, empty_header=true)
+  }
+  for row in 0..<row_count {
     out.write_string("|")
     for col in 0..<max_col {
       out.write_string(" ")
@@ -250,15 +306,11 @@ fn table_markdown(
       out.write_string(" |")
     }
     out.write_string("\n")
-    if row == 0 {
-      out.write_string("|")
-      for _ in 0..<max_col {
-        out.write_string(" --- |")
-      }
-      out.write_string("\n")
+    if row == 0 && header {
+      write_table_header_separator(out, max_col)
     }
   }
-  out.to_string()
+  out.to_string().trim_end(chars="\n").to_owned()
 }
 
 ///|
@@ -788,11 +840,11 @@ fn view_blocks(
             "markdownbdf: object " + layer.object + " missing or invalid",
           )
       }
-      let (extracted, origins) = @render.extract_text_with_figure_origins(
+      let (extracted, origins, image_containers) = @render.extract_text_with_media_origins(
         resources, resolve,
       ) catch {
-        @render.InvalidOperands(message) if
-          message == "objects draw objects too deep" ||
+        @render.InvalidOperands(message) if message ==
+          "objects draw objects too deep" ||
           message == "objects are drawn too many times" =>
           raise MarkdownError("bdf: " + message)
         _ => {
@@ -800,7 +852,10 @@ fn view_blocks(
           continue
         }
       }
-      let content = markdown_without_running(extracted, layer_index, drop)
+      let content = populated_table_cells(
+        markdown_without_running(extracted, layer_index, drop),
+        image_containers,
+      )
       layer_index += 1
       let images : Array[ImagePlacement] = []
       for

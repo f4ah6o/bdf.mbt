@@ -1,0 +1,283 @@
+///|
+// Synthetic BDF and expected output verified with the pinned Go exporter.
+test "page table without a column-header row keeps its first data row" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJtYWluIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiODQ3ODE5NDZiNzBjMjc0OGIxMzRlZWEwZDg0ZDUzZWYifV19XX1dLCJwYXJ0cyI6W3siaCI6Ijg0NzgxOTQ2YjcwYzI3NDhiMTM0ZWVhMGQ4NGQ1M2VmIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoyMDksInNpemUiOjIwOSwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAA0QwAADEMAALRCCgAGQTIgcm93BUZpcnN0AkIyBlNlY29uZAZBMyBjb2wFVGhpcmQCQjMGRm91cnRoD0FmdGVyIHRoZSB0YWJsZQAAAQEKc2Fucy1zZXJpZpABAAAAZBoAAAAgQXEJAHECATACAACgQQAANEMAAPBBcQIDMAQAAPBCAAA0QwAAIEJxAgUwBgAAoEEAAFJDAADwQXECBzAIAADwQgAAUkMAACBCcQsAcQAAMAkAAKBBAACHQwAAvkJxCwA=",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| | |\n|---|---|\n| First | Second |\n| Third | Fourth |\n\nAfter the table\n",
+  )
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+// Synthetic BDF and expected output verified with the pinned Go exporter.
+test "page table recognizes column scope in the first populated row" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJtYWluIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiMWY4YWU5ZGQ3ZTIxNDM1YmZiOWI2MGMwMzJiN2ExNGQifV19XX1dLCJwYXJ0cyI6W3siaCI6IjFmOGFlOWRkN2UyMTQzNWJmYjliNjBjMDMyYjdhMTRkIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoyMDksInNpemUiOjIwOSwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAA0QwAADEMAALRCCgAGQTIgY29sBUZpcnN0AkIyBlNlY29uZAZBMyBjb2wFVGhpcmQCQjMGRm91cnRoD0FmdGVyIHRoZSB0YWJsZQAAAQEKc2Fucy1zZXJpZpABAAAAZBoAAAAgQXEJAHECATACAACgQQAANEMAAPBBcQIDMAQAAPBCAAA0QwAAIEJxAgUwBgAAoEEAAFJDAADwQXECBzAIAADwQgAAUkMAACBCcQsAcQAAMAkAAKBBAACHQwAAvkJxCwA=",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| First | Second |\n|---|---|\n| Third | Fourth |\n\nAfter the table\n",
+  )
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "page table ignores a leading CELL mark without content" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJtYWluIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiZjk0MWE5YmY2NTNjYmMyZDc3ZDdjYThhMDFkODc2ZWIifV19XX1dLCJwYXJ0cyI6W3siaCI6ImY5NDFhOWJmNjUzY2JjMmQ3N2Q3Y2E4YTAxZDg3NmViIiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoyMjgsInNpemUiOjIyOCwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAA0QwAAEUMAALRCCwAGQTEgY29sBkEyIGNvbA9BY3R1YWwgfCBoZWFkZXIGQjIgY29sBlNlY29uZAJBMwVEYXR1bQJCMwVPdGhlcg9BZnRlciB0aGUgdGFibGUAAAEBCnNhbnMtc2VyaWaQAQAAAGcaAAAAIEFxCQBxAgFxAgIwAwAAoEEAADRDAABwQnECBDAFAADwQgAANEMAADRCcQIGMAcAAKBBAABSQwAAIEJxAggwCQAA8EIAAFJDAAAgQnELAHEAADAKAACgQQAAh0MAAL5CcQsA",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| Actual \\| header | Second |\n|---|---|\n| Datum | Other |\n\nAfter the table\n",
+  )
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "page table keeps a header cell containing an explicit empty run" {
+  let data = @base64.decode(
+    "YmRmAAEAAAAgAAAAAAAAADMBAAAAAAAAAAAAAAAAAAB7ImJkZiI6MSwib3BzZXQiOjEsInVuaXQiOiJwdCIsIm1ldGEiOnsiZ2VuZXJhdG9yIjoiYmRmLWdvLzAuMSJ9LCJ2aWV3cyI6W3siaWQiOiJtYWluIiwia2luZCI6ImZpeGVkIiwicGFnZXMiOlt7InciOjQwMCwiaCI6NTAwLCJsYXllcnMiOlt7InJvbGUiOiJib2R5Iiwib2JqIjoiNzE5MTdhNDA0NzFkNDEwNmJkODljZWU1ZmNkZWMxYTcifV19XX1dLCJwYXJ0cyI6W3siaCI6IjcxOTE3YTQwNDcxZDQxMDZiZDg5Y2VlNWZjZGVjMWE3IiwidCI6Im9iaiIsImVuYyI6ImlkZW50aXR5IiwibGVuIjoyNDIsInNpemUiOjI0Miwib2ZmIjowfV19Qk9CSgEAAAAAAKBBAAAWQwAAEUMAAPBCCwAGQTEgY29sBkEyIGNvbA9BY3R1YWwgfCBoZWFkZXIGQjIgY29sBlNlY29uZAJBMwVEYXR1bQJCMwVPdGhlcg9BZnRlciB0aGUgdGFibGUAAAEBCnNhbnMtc2VyaWaQAQAAAHUaAAAAIEFxCQBxAgEwAAAAoEEAABZDAAAAAHECAjADAACgQQAANEMAAHBCcQIEMAUAAPBCAAA0QwAANEJxAgYwBwAAoEEAAFJDAAAgQnECCDAJAADwQgAAUkMAACBCcQsAcQAAMAoAAKBBAACHQwAAvkJxCwA=",
+  )
+  let result = write_bytes(data, MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "|  |  |\n|---|---|\n| Actual \\| header | Second |\n| Datum | Other |\n\nAfter the table\n",
+  )
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "page table keeps complete header values without text runs" {
+  for
+    (value, expected) in [("", ""), ("Complete | value", "Complete \\| value")] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    body.cell_value(value)
+    body.mark(@core.MARK_CELL, "A2")
+    body.fill_text("Datum", 20, 45, 30)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [object]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(result.markdown, "| " + expected + " |\n|---|\n| Datum |\n")
+  }
+}
+
+///|
+test "page table ignores empty structures and keeps nested text" {
+  for
+    (kind, expected) in [
+      ("figure", "| Actual | Second |\n|---|---|\n"),
+      ("painted figure", "| Actual | Second |\n|---|---|\n"),
+      ("paragraph", "| Actual | Second |\n|---|---|\n"),
+      ("nested text", "| Nested |  |\n|---|---|\n| Actual | Second |\n"),
+      ("nested empty run", "|  |  |\n|---|---|\n| Actual | Second |\n"),
+      ("figure alt", "|  |  |\n|---|---|\n| Actual | Second |\n"),
+    ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    match kind {
+      "figure" => {
+        body.mark(@core.MARK_FIGURE, "")
+        body.mark(@core.MARK_END, "")
+      }
+      "painted figure" => {
+        body.mark(@core.MARK_FIGURE, "")
+        body.fill_rect(10, 10, 20, 20)
+        body.mark(@core.MARK_END, "")
+      }
+      "nested text" => {
+        body.mark(@core.MARK_FIGURE, "")
+        body.mark(@core.MARK_PARAGRAPH, "")
+        body.fill_text("Nested", 20, 20, 30)
+        body.mark(@core.MARK_END, "")
+      }
+      "figure alt" => {
+        body.mark(@core.MARK_FIGURE, "Illustration")
+        body.mark(@core.MARK_END, "")
+      }
+      _ => {
+        body.mark(@core.MARK_PARAGRAPH, "")
+        if kind == "nested empty run" {
+          body.fill_text("", 20, 20, 0)
+        }
+      }
+    }
+    body.mark(@core.MARK_CELL, "A2 col")
+    body.fill_text("Actual", 20, 45, 30)
+    body.mark(@core.MARK_CELL, "B2 col")
+    body.fill_text("Second", 60, 45, 30)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), {
+      ..MarkdownOptions::new(),
+      images: "none",
+    })
+    assert_eq(result.markdown, expected, msg=kind)
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "page table keeps cells with images when image output is disabled" {
+  for kind in ["direct", "zero-area figure", "child subimage", "masked"] {
+    let writer = @core.DocumentWriter::new()
+    let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    if kind == "child subimage" {
+      let child = @core.ObjectBuilder::new()
+      let image = child.add_image(hash)
+      child.image_sub(image, 0, 0, 1, 1, 0, 0, 1, 1)
+      let index = body.add_object(
+        writer.add_part("obj", child.encode()),
+        (0, 0, 1, 1),
+      )
+      body.use_object(index)
+    } else {
+      let image = body.add_image(hash)
+      match kind {
+        "zero-area figure" => {
+          body.mark(@core.MARK_FIGURE, "")
+          body.image(image, 10, 10, 0, 0)
+          body.mark(@core.MARK_END, "")
+        }
+        "masked" => {
+          body.mask_begin(0, 0, b"")
+          body.image(image, 10, 10, 1, 1)
+          body.mask_end()
+        }
+        _ => body.image(image, 10, 10, 1, 1)
+      }
+    }
+    body.mark(@core.MARK_CELL, "A2 col")
+    body.fill_text("Actual", 20, 45, 30)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), {
+      ..MarkdownOptions::new(),
+      images: "none",
+    })
+    let expected = if kind == "masked" {
+      "| Actual |\n|---|\n"
+    } else {
+      "|  |\n|---|\n| Actual |\n"
+    }
+    assert_eq(result.markdown, expected, msg=kind)
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+fn table_structure_fixture(view : String, first : String) -> Bytes raise {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  if view == "hybrid" {
+    body.mark(@core.MARK_CELL, "A9")
+    body.fill_text("Outer grid", 10, 12, 30)
+    body.mark(@core.MARK_END, "")
+  }
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  match first {
+    "empty figure" => {
+      body.mark(@core.MARK_FIGURE, "")
+      body.mark(@core.MARK_END, "")
+    }
+    "child text" => {
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Nested header", 10, 22, 25)
+    }
+    "empty run" => body.fill_text("", 10, 22, 0)
+    "complete" => body.cell_value("Complete header")
+    "image" => {
+      let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+      let image = body.add_image(hash)
+      body.image(image, 10, 22, 0, 0)
+    }
+    _ => ()
+  }
+  body.mark(@core.MARK_CELL, "A2 col")
+  body.fill_text("Actual", 10, 32, 25)
+  body.mark(@core.MARK_CELL, "B2 col")
+  body.fill_text("Second", 55, 32, 25)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.mark(@core.MARK_FIGURE, "")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_CELL, "A2 col")
+  body.fill_text("Second table", 10, 50, 30)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  if view == "page" {
+    return figure_alt_document(writer, [object])
+  }
+  writer.add_view(Json::object({
+    "id": Json::string("sheet"),
+    "kind": Json::string("sheet"),
+    "tile": Json::number(100),
+    "tiles": Json::object({ "0,0": Json::string(object), }),
+  }))
+  writer.write_single()
+}
+
+///|
+test "explicit tables have the same header rules on pages and sheets" {
+  for view in ["page", "sheet", "hybrid"] {
+    for first in ["empty mark", "empty figure", "child text", "empty run", "complete", "image"] {
+      let result = write_bytes(
+        table_structure_fixture(view, first),
+        { ..MarkdownOptions::new(), images: "none", },
+      )
+      let grid = if view == "hybrid" { "| |\n|---|\n| Outer grid |\n\n" } else { "" }
+      let first_table = match first {
+        "child text" => "| Nested header |  |\n|---|---|\n| Actual | Second |"
+        "empty run" | "image" => "|  |  |\n|---|---|\n| Actual | Second |"
+        "complete" => "| Complete header |  |\n|---|---|\n| Actual | Second |"
+        _ => "| Actual | Second |\n|---|---|"
+      }
+      assert_eq(
+        result.markdown,
+        grid + first_table + "\n\n| Second table |\n|---|\n",
+        msg=view + " / " + first,
+      )
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}
+
+///|
+test "sheet renders complete explicit TABLE values without a sheet grid or runs" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.mark(@core.MARK_CELL, "A2 col")
+  body.cell_value("Header")
+  body.mark(@core.MARK_CELL, "A3")
+  body.cell_value("")
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  writer.add_view(Json::object({
+    "id": Json::string("sheet"),
+    "kind": Json::string("sheet"),
+    "tile": Json::number(100),
+    "tiles": Json::object({ "0,0": Json::string(object), }),
+  }))
+  let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+  assert_eq(result.markdown, "| Header |\n|---|\n|  |\n")
+}
