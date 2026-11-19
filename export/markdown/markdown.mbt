@@ -274,7 +274,7 @@ fn render_node(
       if text != "" {
         let level = match node.level {
           Some(value) if value >= 1 && value <= 6 => value
-          _ => 2
+          _ => 1
         }
         let marks = StringBuilder()
         for _ in 0..<level {
