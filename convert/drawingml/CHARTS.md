@@ -75,8 +75,10 @@ Stops can use sRGB, system colors with the stored RGB or the fixed Go default,
 or linear RGB with components between zero and one.
 It sorts stops by position, preserving source order at ties for hard edges,
 and uses a solid fill for a single stop. A stop can include an absolute alpha.
-Other gradient colors and positions, picture and pattern fills, and nonempty
-effect lists use their format-specific routes.
+Chart-area and plot-area backgrounds also accept the bounded sRGB gradients,
+with an optional simple solid RGB outline. Other gradient colors and positions,
+picture and pattern fills, and nonempty effect lists use their format-specific
+routes.
 
 ## Resource and integration boundaries
 

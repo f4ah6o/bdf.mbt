@@ -659,6 +659,53 @@ test "shared bar gradient stops resolve system and bounded linear RGB" {
 }
 
 ///|
+test "chart background gradients keep unsupported styles on the legacy routes" {
+  fn node(name : String, children : Array[ChartNode]) -> ChartNode {
+    cr_test_node(name, "", children)
+  }
+  fn gradient(color : ChartNode, count : Int32) -> ChartNode {
+    let stop = { ..node("gs", [color]), attrs: Map([("pos", "50000")]), }
+    node("gradFill", [node("gsLst", Array::make(count, stop)), node("lin", [])])
+  }
+  fn chart(styles : Array[ChartNode], plot_background : Bool, count : String) -> ChartNode {
+    let cache = node("numLit", [
+      cr_test_node("ptCount", count, []),
+      { ..node("pt", [{ ..node("v", []), text: "5", }]), attrs: Map([("idx", "0")]), },
+    ])
+    let plot = node("barChart", [node("ser", [node("val", [cache])])])
+    let area = node("plotArea", if plot_background { [plot] + styles } else { [plot] })
+    let root = node("chart", [cr_test_node("autoTitleDeleted", "1", []), area])
+    node("chartSpace", if plot_background { [root] } else { [root] + styles })
+  }
+  let color = cr_test_node("srgbClr", "112233", [])
+  let grad = gradient(color, 2)
+  let simple_line = {
+    ..node("ln", [node("solidFill", [color])]),
+    attrs: Map([("w", "12700")]),
+  }
+  let style = node("spPr", [grad, simple_line])
+  for plot_background in [false, true] {
+    let model = parse_chart(chart([style], plot_background, "1")).unwrap()
+    let obj = @core.ObjectBuilder::new()
+    render_chart(model, obj, 0, 0, 432, 288, cr_test_options([]))
+    let paints = @core.decode_object_resources(obj.encode()).paints
+    assert_true(paints is [@core.Gradient(0, _, _)])
+  }
+  for rejected in [
+    node("spPr", [grad, node("noFill", [])]),
+    node("spPr", [grad, node("ln", [])]),
+    node("spPr", [gradient(cr_test_node("schemeClr", "accent1", []), 2)]),
+    node("spPr", [gradient(cr_test_node("sysClr", "window", []), 2)]),
+    node("spPr", [gradient(color, 17)]),
+  ] {
+    assert_true(parse_chart(chart([rejected], false, "1")) is None)
+    assert_true(parse_chart(chart([rejected], true, "1")) is None)
+  }
+  assert_true(parse_chart(chart([style, style], false, "1")) is None)
+  assert_true(parse_chart(chart([style], true, "4097")) is None)
+}
+
+///|
 test "rotated chart titles must fit the chart and remain clear of its plot and legend" {
   let base = cr_test_model("bar", false, "clustered")
   fn model(angle : String, plot_x : String, legend : Bool) -> ChartModel {
