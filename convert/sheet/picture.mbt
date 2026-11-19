@@ -111,6 +111,7 @@ fn GridDrawContext::paint_picture(
   shape_text~ : Array[GridShapeTextLine] = [],
   shape_object~ : Bytes? = None,
   placement~ : GridPicturePlacement? = None,
+  image_reference_only~ : Bool = false,
 ) -> Int32 raise {
   if picture.kind < 0 ||
     picture.kind > 2 ||
@@ -853,63 +854,66 @@ fn GridDrawContext::paint_picture(
     if picture.alpha is Some(alpha) {
       object.alpha(alpha)
     }
-    let dx = picture.fill_left * draw_width
-    let dy = picture.fill_top * draw_height
-    let dw = draw_width * (1.0 - picture.fill_left - picture.fill_right)
-    let dh = draw_height * (1.0 - picture.fill_top - picture.fill_bottom)
-    if cropped {
-      let u0 = picture.crop_left * picture.image_width
-      let u1 = (1.0 - picture.crop_right) * picture.image_width
-      let v0 = picture.crop_top * picture.image_height
-      let v1 = (1.0 - picture.crop_bottom) * picture.image_height
-      let cu0 = Double::max(u0, 0.0)
-      let cu1 = Double::min(u1, picture.image_width)
-      let cv0 = Double::max(v0, 0.0)
-      let cv1 = Double::min(v1, picture.image_height)
-      // Go fuses the products and sums while computing destination coordinates.
-      let dx0 = @core.fused_multiply_add(
-        @core.fused_multiply_add(-picture.crop_left, picture.image_width, cu0) /
-        (u1 - u0),
-        dw,
-        dx,
-      )
-      let dx1 = @core.fused_multiply_add(
-        @core.fused_multiply_add(-picture.crop_left, picture.image_width, cu1) /
-        (u1 - u0),
-        dw,
-        dx,
-      )
-      let dy0 = @core.fused_multiply_add(
-        @core.fused_multiply_add(-picture.crop_top, picture.image_height, cv0) /
-        (v1 - v0),
-        dh,
-        dy,
-      )
-      let dy1 = @core.fused_multiply_add(
-        @core.fused_multiply_add(-picture.crop_top, picture.image_height, cv1) /
-        (v1 - v0),
-        dh,
-        dy,
-      )
-      object.image_sub(
-        image_index,
-        Float::from_double(cu0),
-        Float::from_double(cv0),
-        Float::from_double(cu1 - cu0),
-        Float::from_double(cv1 - cv0),
-        Float::from_double(dx0),
-        Float::from_double(dy0),
-        Float::from_double(dx1 - dx0),
-        Float::from_double(dy1 - dy0),
-      )
-    } else {
-      object.image(
-        image_index,
-        Float::from_double(dx),
-        Float::from_double(dy),
-        Float::from_double(dw),
-        Float::from_double(dh),
-      )
+    // An empty source crop retains the image resource and graphics state.
+    if !image_reference_only {
+      let dx = picture.fill_left * draw_width
+      let dy = picture.fill_top * draw_height
+      let dw = draw_width * (1.0 - picture.fill_left - picture.fill_right)
+      let dh = draw_height * (1.0 - picture.fill_top - picture.fill_bottom)
+      if cropped {
+        let u0 = picture.crop_left * picture.image_width
+        let u1 = (1.0 - picture.crop_right) * picture.image_width
+        let v0 = picture.crop_top * picture.image_height
+        let v1 = (1.0 - picture.crop_bottom) * picture.image_height
+        let cu0 = Double::max(u0, 0.0)
+        let cu1 = Double::min(u1, picture.image_width)
+        let cv0 = Double::max(v0, 0.0)
+        let cv1 = Double::min(v1, picture.image_height)
+        // Go fuses the products and sums while computing destination coordinates.
+        let dx0 = @core.fused_multiply_add(
+          @core.fused_multiply_add(-picture.crop_left, picture.image_width, cu0) /
+          (u1 - u0),
+          dw,
+          dx,
+        )
+        let dx1 = @core.fused_multiply_add(
+          @core.fused_multiply_add(-picture.crop_left, picture.image_width, cu1) /
+          (u1 - u0),
+          dw,
+          dx,
+        )
+        let dy0 = @core.fused_multiply_add(
+          @core.fused_multiply_add(-picture.crop_top, picture.image_height, cv0) /
+          (v1 - v0),
+          dh,
+          dy,
+        )
+        let dy1 = @core.fused_multiply_add(
+          @core.fused_multiply_add(-picture.crop_top, picture.image_height, cv1) /
+          (v1 - v0),
+          dh,
+          dy,
+        )
+        object.image_sub(
+          image_index,
+          Float::from_double(cu0),
+          Float::from_double(cv0),
+          Float::from_double(cu1 - cu0),
+          Float::from_double(cv1 - cv0),
+          Float::from_double(dx0),
+          Float::from_double(dy0),
+          Float::from_double(dx1 - dx0),
+          Float::from_double(dy1 - dy0),
+        )
+      } else {
+        object.image(
+          image_index,
+          Float::from_double(dx),
+          Float::from_double(dy),
+          Float::from_double(dw),
+          Float::from_double(dh),
+        )
+      }
     }
     object.restore()
   }
