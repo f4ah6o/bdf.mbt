@@ -82,7 +82,8 @@ fn words(text : String) -> Array[String] {
   let out : Array[String] = []
   let word = StringBuilder()
   for ch in text {
-    if text_space(ch) {
+    // Match Go strings.Fields here while keeping cell-reference spacing intact.
+    if ch == '\u{0085}' || (ch != '\u{FEFF}' && text_space(ch)) {
       if !word.is_empty() {
         out.push(word.to_string())
         word.reset()
