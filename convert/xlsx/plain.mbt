@@ -2482,7 +2482,10 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_texts : Array[Array[@sheet.GridShapeTextLine]] = []
   let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
   let chart_options = xlsx_shared_chart_options(
-    xlsx_shared_chart_theme(theme_colors), "", font, hash, embedded=true,
+    xlsx_shared_chart_theme(theme_colors),
+    "",
+    font,
+    hash,
   )
   let (
     links,

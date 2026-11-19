@@ -115,16 +115,25 @@ test "chart simple rich subset does not silently flatten rich formatting" {
 
 ///|
 test "chart explicit advanced labels remain on format-specific legacy route" {
-  for name in ["dTable", "separator", "dLblPos", "showLeaderLines", "explosion"] {
+  for name in ["dTable", "separator", "dLblPos", "explosion"] {
     let root = cr_test_node("chartSpace", "", [cr_test_node(name, "", [])])
     assert_true(chart_needs_legacy(root))
-    assert_true(chart_needs_legacy(root, axis_titles=false))
+    assert_true(chart_needs_legacy(root, axis_titles=false, leader_lines=false))
   }
   let axis = cr_test_node("chartSpace", "", [
     cr_test_node("valAx", "", [cr_test_node("title", "", [])]),
   ])
   assert_true(chart_needs_legacy(axis))
   assert_false(chart_needs_legacy(axis, axis_titles=false))
+  let leader = cr_test_node("chartSpace", "", [
+    cr_test_node("showLeaderLines", "1", []),
+  ])
+  assert_true(chart_needs_legacy(leader))
+  assert_false(chart_needs_legacy(leader, leader_lines=false))
+  let style = cr_test_node("leaderLines", "", [])
+  let styled = { ..leader, children: [leader.children[0], style] }
+  assert_true(chart_needs_legacy(styled, leader_lines=false))
+  assert_false(chart_needs_legacy({ ..leader, children: [style] }))
 }
 
 ///|
