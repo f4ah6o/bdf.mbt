@@ -107,6 +107,9 @@
 - Supported PPTX and XLSX bar charts retain linear gradient fills on bars
   and legend keys when rendered as native BDF.
 
+- Supported PPTX and XLSX bar charts retain radial gradients on bars and
+  legend keys when rendered as native BDF.
+
 - PPTX and XLSX now use the shared BDF chart renderer for supported area,
   3D area and doughnut charts. The area and ring geometry follows fixed Go
   behavior, and supported embedded XLSX charts use child BDF objects.

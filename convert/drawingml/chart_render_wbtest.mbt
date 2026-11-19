@@ -595,7 +595,12 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
   assert_true(parse_chart(chart("areaChart", gradient, "1")) is None)
   assert_true(parse_chart(chart("barChart", gradient, "4097")) is None)
   let radial = node("gradFill", [stops, node("path", [])])
-  assert_true(parse_chart(chart("barChart", radial, "1")) is None)
+  assert_true(parse_chart(chart("barChart", radial, "1")) is Some(_))
+  let invalid_path = { ..node("path", []), attrs: Map([("path", "unknown")]), }
+  assert_true(
+    parse_chart(chart("barChart", node("gradFill", [stops, invalid_path]), "1"))
+    is None,
+  )
   let invalid_stops = node("gsLst", [stop("0", "FF0000"), stop("0", "0000FF")])
   assert_true(
     parse_chart(

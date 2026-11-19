@@ -284,7 +284,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       return None // Unsupported semantics retain the caller's existing route.
     }
     if node.name == "gradFill" {
-      guard fill_path == "linear" && chart_linear_gradient(node) is Some(_) else {
+      guard fill_path == "gradient" && chart_gradient(node) is Some(_) else {
         return None
       }
       has_gradient = true

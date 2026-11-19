@@ -130,14 +130,29 @@ gradient_angles = {
  "bar-gradient-270": 16200000,
  "bar-gradient-315": 18900000,
 }
-def gradient_bar(point_override=False, angle=0):
- def gradient(angle, scaled, stops):
-  colors = ''.join(f'<a:gs pos="{pos}"><a:srgbClr val="{rgb}"/></a:gs>' for pos, rgb in stops)
-  return f'<a:gradFill><a:gsLst>{colors}</a:gsLst><a:lin ang="{angle}" scaled="{scaled}"/></a:gradFill>'
- base = gradient(angle, 1, [(0, 'FF0000'), (100000, '0000FF')])
+radial_paths = {
+ "bar-radial-circle": '<a:path path="circle"/>',
+ "bar-radial-rect": '<a:path path="rect"><a:fillToRect l="12.5%" t="35000" r="7500" b="15%"/></a:path>',
+ "bar-radial-shape": '<a:path path="shape"><a:fillToRect r="30%" b="55%"/></a:path>',
+}
+def gradient_paint(geometry, stops, attrs='', tail=''):
+ colors = ''.join(f'<a:gs pos="{pos}"><a:srgbClr val="{rgb}"/></a:gs>' for pos, rgb in stops)
+ return f'<a:gradFill{attrs}><a:gsLst>{colors}</a:gsLst>{geometry}{tail}</a:gradFill>'
+
+def gradient_bar(point_override=False, angle=0, radial=''):
+ def linear(angle, scaled, stops):
+  return gradient_paint(f'<a:lin ang="{angle}" scaled="{scaled}"/>', stops)
+ colors = [(0, 'FF0000'), (100000, '0000FF')]
+ base = linear(angle, 1, colors)
+ if radial == 'bar-radial-circle':
+  base = gradient_paint(radial_paths[radial], colors, ' rotWithShape="1"', '<a:tileRect/>')
+ elif radial == 'bar-radial-rect':
+  base = gradient_paint(radial_paths[radial], colors)
  paint = f'<c:spPr>{base}</c:spPr>'
  if point_override:
-  point = gradient(2700000, 0, [('0%', '123456'), ('35%', '008800'), ('100%', 'FFFF00')])
+  stops = [('0%', '123456'), ('35%', '008800'), ('100%', 'FFFF00')]
+  point = (gradient_paint(radial_paths[radial], stops) if radial == 'bar-radial-shape'
+           else linear(2700000, 0, stops))
   paint += f'<c:dPt><c:idx val="0"/><c:spPr>{point}</c:spPr></c:dPt>'
   paint += '<c:dPt><c:idx val="1"/><c:spPr><a:solidFill><a:srgbClr val="112233"/></a:solidFill></c:spPr></c:dPt>'
   paint += '<c:dPt><c:idx val="2"/><c:spPr><a:noFill/></c:spPr></c:dPt>'
@@ -145,6 +160,8 @@ def gradient_bar(point_override=False, angle=0):
  return series.replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>') if point_override else series
 
 def plot_area(fixture):
+ if fixture in radial_paths:
+  return gradient_bar(point_override=fixture == 'bar-radial-shape', radial=fixture)
  if fixture in gradient_angles:
   return gradient_bar(angle=gradient_angles[fixture])
  if fixture in ['bar-gradient', 'bar-gradient-override']:
