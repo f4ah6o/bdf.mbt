@@ -102,6 +102,11 @@ fn markdown_sheet_grid(cells : Array[MarkdownSheetCell]) -> String? {
 }
 
 ///|
+suberror SheetTileReadError {
+  SheetTileReadError(String)
+}
+
+///|
 fn markdown_sheet_blocks(
   document : @core.Document,
   view : @core.View,
@@ -134,7 +139,7 @@ fn markdown_sheet_blocks(
   for tile in tiles {
     let resources = match resolve(tile.object) {
       Some(value) => value
-      None => raise MarkdownError("sheet tile object could not be read")
+      None => raise SheetTileReadError(tile.object)
     }
     let content = @render.extract_text_with_budget(resources, resolve, budget)
     let kept : Array[@render.TextRun] = []
