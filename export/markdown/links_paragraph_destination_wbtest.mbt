@@ -62,3 +62,51 @@ test "single marked and inferred paragraphs keep a literal bang before a link" {
     assert_eq(result.markdown, "&#33;[Read this](<https://example.com/a(b>)\n")
   }
 }
+
+///|
+test "a drawn exclamation remains text across empty styled and linked runs" {
+  for (empty_styles, separator) in [
+    (["italic"], false),
+    (["bold"], false),
+    (["mono"], false),
+    (["linked"], false),
+    (["italic", "linked", "bold", "mono"], false),
+    (["italic", "mono"], true),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    let italic = body.add_font({
+      hash: None, family: "sans-serif", weight: 400, style: 1,
+    })
+    let bold = body.add_font({
+      hash: None, family: "sans-serif", weight: 700, style: 0,
+    })
+    let mono = body.add_font({
+      hash: None, family: "Courier New", weight: 400, style: 0,
+    })
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("!", 16, 45, 5)
+    for i, style in empty_styles {
+      let x : Float = 30 + Float::from_int(i) * 10
+      body.mark(@core.MARK_WRAP, "")
+      let font = match style {
+        "italic" => italic
+        "bold" => bold
+        "mono" => mono
+        _ => 0
+      }
+      body.font(font, 10)
+      body.fill_text("", x, 45, 0)
+      if style == "linked" { body.link(x - 1, 36, 9, 16, "#empty") }
+    }
+    body.mark(if separator { @core.MARK_LINE } else { @core.MARK_WRAP }, "")
+    body.font(0, 10)
+    body.fill_text("Read", 90, 45, 30)
+    body.link(89, 36, 35, 16, "../a(b")
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [hash]), MarkdownOptions::new())
+    let prefix = if separator { "! " } else { "&#33;" }
+    assert_eq(result.markdown, prefix + "[Read](<../a(b>)\n")
+  }
+}

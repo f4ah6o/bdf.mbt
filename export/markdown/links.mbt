@@ -79,21 +79,50 @@ fn markdown_code_span(body : String) -> String {
 }
 
 ///|
+priv struct MarkdownInlineWriter {
+  output : StringBuilder
+  protect_links : Bool
+  mut pending_bang : Bool
+}
+
+///|
+fn MarkdownInlineWriter::append(
+  self : MarkdownInlineWriter,
+  fragment : StringView,
+  link~ : Bool = false,
+) -> Unit {
+  if fragment.is_empty() {
+    return
+  }
+  // Defer only the final literal !. Empty fragments cannot determine
+  // whether it is adjacent to an actual link or followed by visible text.
+  if self.pending_bang {
+    self.output.write_string(if link { "&#33;" } else { "!" })
+    self.pending_bang = false
+  }
+  if self.protect_links && !link && fragment[fragment.length() - 1] == '!' {
+    self.output.write_stringview(fragment[:fragment.length() - 1])
+    self.pending_bang = true
+  } else {
+    self.output.write_stringview(fragment)
+  }
+}
+
+///|
 fn markdown_flush_span(
-  output : StringBuilder,
+  output : MarkdownInlineWriter,
   raw : String,
   style : (String, Bool, Bool, Bool),
   heading : Bool,
   emphasis : Bool,
   follows_code : Bool,
-  paragraph_links : Bool,
 ) -> Bool {
   if raw == "" {
     return follows_code
   }
   let (url, bold, italic, mono) = style
   if !emphasis && url == "" {
-    output.write_string(markdown_escape(raw))
+    output.append(markdown_escape(raw)[:])
     return false
   }
   let (core, leading, trailing) = if emphasis {
@@ -112,10 +141,10 @@ fn markdown_flush_span(
     )
   }
   if !emphasis && core == "" {
-    output.write_string(raw)
+    output.append(raw[:])
     return false
   }
-  output.write_stringview(raw[:leading])
+  output.append(raw[:leading])
   // An empty style boundary can leave a preceding code delimiter adjacent.
   let code = mono && (url != "" || leading > 0 || !follows_code)
   if core != "" {
@@ -129,17 +158,18 @@ fn markdown_flush_span(
       markers + markdown_escape(core.to_owned()) + markers
     }
     if url == "" {
-      output.write_string(styled)
+      output.append(styled[:])
     } else {
-      let destination = if paragraph_links {
+      let destination = if output.protect_links {
         markdown_link_destination(url, in_table=false)
       } else {
         url
       }
-      output.write_string("[" + styled + "](" + destination + ")")
+      let link = "[" + styled + "](" + destination + ")"
+      output.append(link[:], link=true)
     }
   }
-  output.write_stringview(raw[raw.length() - trailing:])
+  output.append(raw[raw.length() - trailing:])
   if core == "" {
     follows_code && leading == 0 && trailing == 0
   } else {
@@ -229,7 +259,9 @@ fn markdown_inline(
   escape_table_destination~ : Bool = false,
   paragraph_links~ : Bool = false,
 ) -> String {
-  let output = StringBuilder()
+  let output : MarkdownInlineWriter = {
+    output: StringBuilder(), protect_links: paragraph_links, pending_bang: false,
+  }
   let segment = StringBuilder()
   let mut current = ("", false, false, false)
   let mut follows_code = false
@@ -254,7 +286,7 @@ fn markdown_inline(
     } else {
       " "
     }
-    let (previous_url, previous_bold, previous_italic, previous_mono) = current
+    let (previous_url, _, _, previous_mono) = current
     let (url, _, _, _) = style
     let merge_code = previous_mono &&
       mono &&
@@ -264,28 +296,17 @@ fn markdown_inline(
       !segment_ends_space &&
       !run.text.has_prefix(" ")
     if index > 0 && current != style && !merge_code {
-      let raw = segment.to_string()
-      // A drawn exclamation mark next to a separately linked run is text,
-      // even when the now-valid destination could otherwise make it an image.
-      let raw = if paragraph_links &&
-        previous_url == "" && !previous_bold && !previous_italic && !previous_mono &&
-        url != "" && separator == "" && raw.has_suffix("!") {
-        raw[:raw.length() - 1].to_owned() + "&#33;"
-      } else {
-        raw
-      }
       follows_code = markdown_flush_span(
         output,
-        raw,
+        segment.to_string(),
         current,
         heading,
         emphasis,
         follows_code,
-        paragraph_links,
       )
       segment.reset()
       segment_ends_space = false
-      output.write_string(separator)
+      output.append(separator[:])
       if separator != "" {
         follows_code = false
       }
@@ -314,10 +335,12 @@ fn markdown_inline(
       heading,
       emphasis,
       follows_code,
-      paragraph_links,
     ),
   )
-  let text = output.to_string()
+  if output.pending_bang {
+    output.output.write_char('!')
+  }
+  let text = output.output.to_string()
   if !trim_output {
     text
   } else {
