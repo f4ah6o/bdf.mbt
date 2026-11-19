@@ -226,11 +226,18 @@ test "shared XLSX preserves nonzero text spacing and checks XML before recursive
   let mut deep : XlsxDrawNode = {
     name: "v",
     attrs: [],
+    has_qualified_explosion_attribute: false,
     children: [],
     text: "",
   }
   for _ in 0..<130 {
-    deep = { name: "node", attrs: [], children: [deep], text: "", }
+    deep = {
+      name: "node",
+      attrs: [],
+      has_qualified_explosion_attribute: false,
+      children: [deep],
+      text: "",
+    }
   }
   assert_true(
     try {
@@ -510,5 +517,21 @@ test "ChartEx tile offsets accept strict units and bound resolved points" {
   }
   for raw in ["", "bad", "1ex", "NaN", "1e500", "9223372036854775808", "1e12in"] {
     assert_true(xlsx_chart_preview_offset(raw) is None)
+  }
+}
+
+///|
+test "shared XLSX pie explosion attributes may not hide a qualified duplicate" {
+  let book = shared_chart_fixture_book()
+  for (fragment, legacy, shared) in [
+    ("val=\"0\"", "0", "0"),
+    ("val=\"25\" q:val=\"0\"", "25", ""),
+    ("q:val=\"25\" val=\"0\"", "25", ""),
+    ("q:val=\"0\"", "0", ""),
+    ("val=\"0\" q:other=\"1\"", "0", ""),
+  ] {
+    let node = xlsx_draw_parse("<explosion xmlns:q=\"urn:audit\" " + fragment + "/>")
+    assert_eq(xlsx_draw_attr(node, "val"), legacy)
+    assert_eq(book.xlsx_shared_chart_node(node).attr("val"), shared)
   }
 }

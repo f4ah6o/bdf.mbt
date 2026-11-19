@@ -461,6 +461,11 @@ fn ChartRenderer::pie(
   let se = p.series[0]
   let mut total = 0.0
   for v in se.vals {
+    // The legacy pie includes negative values in its total and sweep.
+    // Moving that input to the positive-only shared pie changes the slices.
+    if self.validate_only && v < 0 {
+      raise DrawingmlInvalid("chart pie has negative values")
+    }
     if !v.is_nan() && !v.is_inf() && v > 0 {
       total += v
     }
@@ -489,13 +494,19 @@ fn ChartRenderer::pie(
       continue
     }
     let sweep = v / total * 2 * @math.PI
+    let end = angle + sweep
+    // BDF stores ellipse angles as Float32. An equal pair encodes no arc.
+    if self.validate_only &&
+      Float::from_double(end) <= Float::from_double(angle) {
+      raise DrawingmlInvalid("chart pie slice collapses at stored precision")
+    }
     let path = CrPath::new()
     if p.hole > 0 {
-      path.ellipse(cx, cy, radius, angle, angle + sweep, false)
-      path.ellipse(cx, cy, radius * p.hole, angle + sweep, angle, true)
+      path.ellipse(cx, cy, radius, angle, end, false)
+      path.ellipse(cx, cy, radius * p.hole, end, angle, true)
     } else {
       path.move(cx, cy)
-      path.ellipse(cx, cy, radius, angle, angle + sweep, false)
+      path.ellipse(cx, cy, radius, angle, end, false)
     }
     path.close()
     let fill = self.series_fill(varied, se, i)
@@ -544,7 +555,7 @@ fn ChartRenderer::pie(
       cx + lr * @math.cos(mid),
       cy + lr * @math.sin(mid),
     )
-    angle += sweep
+    angle = end
   }
 }
 

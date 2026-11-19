@@ -3,6 +3,7 @@
 struct XlsxDrawNode {
   name : String
   attrs : Array[(String, String)]
+  has_qualified_explosion_attribute : Bool
   children : Array[XlsxDrawNode]
   mut text : String
 }
@@ -23,6 +24,8 @@ fn xlsx_draw_parse(source : String) -> XlsxDrawNode raise {
         let node : XlsxDrawNode = {
           name: element.name.local_name,
           attrs,
+          has_qualified_explosion_attribute: element.name.local_name == "explosion" &&
+            element.attributes.any(attr => attr.name.namespace_uri is Some(_)),
           children: [],
           text: "",
         }
@@ -1438,5 +1441,11 @@ fn xlsx_omml_inline(node : XlsxDrawNode) -> (String, Int32) {
 
 ///|
 fn placeholder_node() -> XlsxDrawNode {
-  { name: "", attrs: [], children: [], text: "", }
+  {
+    name: "",
+    attrs: [],
+    has_qualified_explosion_attribute: false,
+    children: [],
+    text: "",
+  }
 }

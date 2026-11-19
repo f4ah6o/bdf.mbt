@@ -344,6 +344,19 @@ test "only canonical zero explosion on a valid first-series 2D pie point is shar
   let model = parse_chart(allowed).unwrap()
   assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
   assert_false(chart_fits(model, 432, cr_test_options([]), height=10))
+  let plot = model.plots[0]
+  let series = plot.series[0]
+  for (values, fits) in [
+    ([2.0, 0.00001, 3.0], true),
+    ([2.0, 0.000000001, 3.0], false),
+    ([2.0, -1.0, 3.0], false),
+    ([2.0, 0.0, 3.0], true),
+  ] {
+    let series = { ..series, vals: values, }
+    let plot = { ..plot, first_ang: 90, series: [series], }
+    let model = { ..model, plots: [plot], }
+    assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
+  }
   for kind in ["pie3DChart", "doughnutChart", "barChart", "ofPieChart"] {
     assert_true(chart_needs_legacy(root(kind, "2", [zero], "3", [])))
   }

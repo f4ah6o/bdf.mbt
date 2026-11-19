@@ -10,3 +10,18 @@ test "PPTX pie data point explosions are parsed" {
   assert_eq(explosions[0], 25.0)
   assert_eq(explosions[1], 50.0)
 }
+
+///|
+test "shared PPTX pie explosion attributes may not hide a qualified duplicate" {
+  for (fragment, legacy, shared) in [
+    ("val=\"0\"", "0", "0"),
+    ("val=\"25\" q:val=\"0\"", "25", ""),
+    ("q:val=\"25\" val=\"0\"", "25", ""),
+    ("q:val=\"0\"", "0", ""),
+    ("val=\"0\" q:other=\"1\"", "0", ""),
+  ] {
+    let node = pptx_parse_xml("<explosion xmlns:q=\"urn:audit\" " + fragment + "/>")
+    assert_eq(pptx_attribute(node.element, "val", ""), legacy)
+    assert_eq(pptx_shared_chart_node(node, 0).attr("val"), shared)
+  }
+}

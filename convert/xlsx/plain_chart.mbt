@@ -1999,8 +1999,11 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
   budget[0] -= 1
   if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
   let attrs : Map[String, String] = Map([])
-  for (key, value) in node.attrs {
-    attrs[key] = value
+  // Leave the original attribute order and lookup intact for legacy XLSX.
+  if !node.has_qualified_explosion_attribute {
+    for (key, value) in node.attrs {
+      attrs[key] = value
+    }
   }
   let name = if node.name == "numRef" &&
     (parent == "cat" || parent == "xVal") &&

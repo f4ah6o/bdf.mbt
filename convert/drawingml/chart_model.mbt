@@ -894,6 +894,16 @@ fn chart_zero_pie_explosions(root : ChartNode) -> Int32 {
   if !points.any(point => point.child("explosion") is Some(_)) {
     return 0
   }
+  let angles = plot.children_named("firstSliceAng")
+  if angles.length() > 1 {
+    return 0
+  }
+  if angles.get(0) is Some(angle) {
+    let degrees = @string.parse_double(angle.attr("val")) catch { _ => return 0 }
+    if !(degrees >= 0 && degrees <= 360) {
+      return 0
+    }
+  }
   let indices : Map[Int32, Bool] = Map([])
   let zero_points : Map[Int32, Bool] = Map([])
   for point in points {

@@ -45,12 +45,19 @@ fn pptx_shared_chart_node(
   if depth > 128 {
     raise PptxInvalid("chart XML depth limit")
   }
+  let name = node.element.name.local_name
   let attrs : Map[String, String] = Map([])
-  for a in node.element.attributes {
-    attrs[a.name.local_name] = a.value
+  // Preserve the legacy XML node. A qualified attribute must never be
+  // flattened into the unqualified zero required for the shared route.
+  let qualified_explosion = name == "explosion" &&
+    node.element.attributes.any(a => a.name.namespace_uri is Some(_))
+  if !qualified_explosion {
+    for a in node.element.attributes {
+      attrs[a.name.local_name] = a.value
+    }
   }
   {
-    name: node.element.name.local_name,
+    name,
     attrs,
     text: node.text.to_string(),
     children: node.children.map(child => {
