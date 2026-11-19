@@ -119,6 +119,7 @@ fn render_marked_list(
     return None
   }
   let mut number = 1
+  let mut bullet_glyph : String? = None
   let items : Array[String] = []
   for item in children_of_list {
     guard content.nodes[item].kind == "item" else { return None }
@@ -131,14 +132,24 @@ fn render_marked_list(
     let runs = index.runs_for(lead, include_empty=true)
     guard simple_list_runs(runs) else { return None }
     let marker = drawn_list_marker(content, runs, options, ordered)
-    if ordered && marker is Some(start) {
-      // GFM counts from the first marker. Keep the existing layout if
-      // normalizing it would hide a drawn restart, gap, or larger marker.
-      if markdown_trim_prose(runs[0].text).length() > 5 ||
-        (!items.is_empty() && start != number) {
-        return None
+    if marker is Some(start) {
+      let glyph = markdown_trim_prose(runs[0].text)
+      if ordered {
+        // GFM counts from the first marker. Keep the existing layout if
+        // normalizing it would hide a drawn restart, gap, or larger marker.
+        if glyph.length() > 5 || (!items.is_empty() && start != number) {
+          return None
+        }
+        number = start
+      } else {
+        // A single conventional glyph can become a Markdown bullet.
+        // Different glyphs at this level may carry state or category.
+        let glyph = glyph.to_owned()
+        if bullet_glyph is Some(previous) && previous != glyph {
+          return None
+        }
+        bullet_glyph = Some(glyph)
       }
-      number = start
     }
     let head = markdown_inline(
       content,
@@ -159,6 +170,7 @@ fn render_marked_list(
     let out = StringBuilder()
     out.write_string(prefix)
     out.write_string(literal_list_label(head))
+    let mut previous_nested : String? = None
     for child in children[1:] {
       let part = content.nodes[child]
       if plain_list_paragraph(part) {
@@ -176,12 +188,21 @@ fn render_marked_list(
         } else {
           literal_list_label(fragment)
         }
+        if fragment != "" {
+          previous_nested = None
+        }
         render_list_fragment(out, fragment, indent)
       } else if part.kind == "list" && !nested {
         guard render_marked_list(index, child, options, nested=true) is Some(lines) else {
           return None
         }
         if lines != "" {
+          // A blank line alone does not separate adjacent lists using the
+          // same marker. Keep the source labels if their groups would merge.
+          if previous_nested == part.list {
+            return None
+          }
+          previous_nested = part.list
           // A list starting at a number other than 1 cannot interrupt
           // a paragraph in CommonMark.
           if part.list == Some("ordered") && !lines.has_prefix("1. ") {

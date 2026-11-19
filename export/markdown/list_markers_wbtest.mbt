@@ -2,7 +2,7 @@
 test "explicit root list uses its independent drawn markers exactly once" {
   for (kind, markers, expected) in [
     ("ordered", ["4.", "5."], "4. First topic\n5. Second topic\n"),
-    ("bullet", ["•", "◦"], "- First topic\n- Second topic\n"),
+    ("bullet", ["•", "•"], "- First topic\n- Second topic\n"),
   ] {
     let writer = @core.DocumentWriter::new()
     let body = markdown_code_object()
@@ -235,4 +235,85 @@ test "a nested ordered list starting above one survives a preceding paragraph" {
     result.markdown,
     "4. Outer\n\n   Continuation\n\n   8. Nested\n\n   Tail\n5. Sibling\n",
   )
+}
+
+///|
+test "different drawn bullet glyphs remain distinct within one list" {
+  for (marks, expected) in [
+    (["○", "●"], "- ○ First\n\n- ● Second\n"),
+    (["■", "□"], "- ■ First\n\n- □ Second\n"),
+    (["•", "◦"], "- • First\n\n- ◦ Second\n"),
+    (["●", "●"], "- First\n- Second\n"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_LIST, "bullet")
+    for index, label in ["First", "Second"] {
+      let y : Float = 20 + Float::from_int(index) * 22
+      body.mark(@core.MARK_LIST_ITEM, "")
+      body.fill_text(marks[index], 12, y, 10)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text(label, 40, y, 35)
+    }
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [object]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(result.markdown, expected)
+  }
+}
+
+///|
+test "adjacent ordered sublists keep independently drawn restart numbers" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_LIST, "ordered")
+  body.mark(@core.MARK_LIST_ITEM, "")
+  body.fill_text("4.", 12, 20, 10)
+  body.mark(@core.MARK_LINE, "")
+  body.fill_text("Outer", 40, 20, 35)
+  for index, (number, label) in [("8.", "Eight"), ("3.", "Restart")] {
+    let y : Float = 42 + Float::from_int(index) * 25
+    body.mark(@core.MARK_LIST, "ordered")
+    body.mark(@core.MARK_LIST_ITEM, "")
+    body.fill_text(number, 38, y, 10)
+    body.mark(@core.MARK_LINE, "")
+    body.fill_text(label, 65, y, 35)
+    body.mark(@core.MARK_END, "")
+  }
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [object]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(result.markdown, "1. 4. Outer 8. Eight 3. Restart\n")
+}
+
+///|
+test "adjacent root lists retain their own numbers and glyphs" {
+  for (kind, markers, expected) in [
+    ("ordered", ["8.", "3."], "1. 8. First\n\n1. 3. Second\n"),
+    ("bullet", ["○", "●"], "- ○ First\n\n- ● Second\n"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    for i, label in ["First", "Second"] {
+      let y : Float = 20 + Float::from_int(i) * 27
+      body.mark(@core.MARK_LIST, kind)
+      body.mark(@core.MARK_LIST_ITEM, "")
+      body.fill_text(markers[i], 12, y, 14)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text(label, 40, y, 38)
+      body.mark(@core.MARK_END, "")
+    }
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [object]),
+      MarkdownOptions::new(),
+    )
+    assert_eq(result.markdown, expected)
+  }
 }
