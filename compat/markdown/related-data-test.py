@@ -75,16 +75,19 @@ def binary_values():
     return complete, preview
 
 
-def check_preview(preview, table, name):
-    markdown_lines = preview["markdown"].split("\n")
-    positions = [index for index, line in enumerate(markdown_lines) if line.startswith("|")]
+def check_preview(preview, table, name, rendered_tables):
     shown = table[1:101]
-    assert len(positions) == len(shown) + 2, name
-    start = positions[0]
-    assert positions == list(range(start, start + len(positions))), (name, "related table lines are not consecutive")
-    lines = markdown_lines[start:start + len(positions)]
-    assert lines[0] == preview_row(table[0]), name
-    assert lines[1] == "|" + "---|" * len(table[0]), name
+    expected_columns = [len(table[0])] * (len(shown) + 1)
+    assert len(rendered_tables) == 1 and rendered_tables[0]["columns"] == expected_columns, (
+        name, "GFM table shape", rendered_tables, expected_columns
+    )
+    # The parsed table selects the source block to compare, not the other way around.
+    start = rendered_tables[0]["header_line"]
+    markdown_lines = preview["markdown"].split("\n")
+    lines = markdown_lines[start:start + len(shown) + 2]
+    assert start >= 0 and len(lines) == len(shown) + 2, (name, "GFM table source block")
+    assert lines[0] == preview_row(table[0]), (name, "GFM table header at parsed location", start)
+    assert lines[1] == "|" + "---|" * len(table[0]), (name, "GFM table separator at parsed location", start)
     for index, (line, row) in enumerate(zip(lines[2:], shown, strict=True), start=1):
         expected = [preview_row(row)]
         if name == "types" and index == 3:
@@ -93,7 +96,6 @@ def check_preview(preview, table, name):
             expected = [preview_row(row[:column] + [value] + row[column + 1:])
                         for value in binary_values()]
         assert line in expected, (name, index, line, expected)
-    return [[len(table[0])] * (len(shown) + 1)]
 
 
 def matches_cells(table, expected):
@@ -153,8 +155,12 @@ GO_WARNINGS = {
 def validate(actual, sources, go_outputs, gfm_shapes):
     assert all(result['ok'] and result['warnings'] == [] for result in actual.values())
     gaps = []
-    markdown = {}
-    expected_shapes = {}
+    markdown = {name: actual["associated", name, "default"]["markdown"] for name in sources}
+    for size in BOUNDARIES:
+        name = f"rows{size}"
+        markdown[name] = actual["boundary", name, "default"]["markdown"]
+    shapes = gfm_shapes(markdown)
+    assert shapes.keys() == markdown.keys(), "GFM shape result keys"
     for name, manifest in sources.items():
         columns = [column["name"] for column in manifest["columns"]]
         rows = manifest["rows"]
@@ -192,8 +198,7 @@ def validate(actual, sources, go_outputs, gfm_shapes):
                 reference[3][column] = emitted
             assert table == reference, (name, "CSV differs from the source value projection")
 
-        markdown[name] = preview["markdown"]
-        expected_shapes[name] = check_preview(preview, table, name)
+        check_preview(preview, table, name, shapes[name])
         assert preview['tables'] == (2 if rows > 100 else 1), name
         if rows > 100:
             assert attachment(preview) == payload and "(data.csv)" in preview["markdown"], name
@@ -231,8 +236,7 @@ def validate(actual, sources, go_outputs, gfm_shapes):
         files = actual["boundary", name, "tables-files"]
         none = actual["boundary", name, "tables-none"]
         values = [[f"row-{index}\rnext", f"right-{index}"] for index in range(1, size + 1)]
-        markdown[name] = inline["markdown"]
-        expected_shapes[name] = check_preview(inline, [["Header", "Right"], *values], name)
+        check_preview(inline, [["Header", "Right"], *values], name, shapes[name])
         payload = attachment(files)
         assert load_csv(payload) == [["Header", "Right"], *values], name
         assert files["tables"] == 1 and not table_lines(files) and "(data.csv)" in files["markdown"], name
@@ -242,10 +246,6 @@ def validate(actual, sources, go_outputs, gfm_shapes):
             assert attachment(inline) == payload and "(data.csv)" in inline["markdown"], name
         else:
             assert not inline["files"] and "(data.csv)" not in inline["markdown"], name
-    shapes = gfm_shapes(markdown)
-    assert shapes.keys() == expected_shapes.keys(), "GFM shape result keys"
-    for name, expected in expected_shapes.items():
-        assert shapes[name] == expected, (name, "GFM table shape", shapes[name], expected)
     return gaps
 
 
@@ -289,14 +289,22 @@ def validate_mutations(actual, validate_results):
     original = actual["associated", "geo", "default"]
     header, separator, first, *rows = table_lines(original)
     block = "\n".join((header, separator, first, *rows))
+    decoy = "\n".join(("Other | columns", "--- | ---", *(["Unrelated | values"] * (len(rows) + 1))))
+    fenced = "```markdown\n" + block + "\n```"
     for replacement, error in (
-        ("\n".join((header, "", separator, first, *rows)), "related table lines are not consecutive"),
-        ("\n".join((header, separator, first, "", *rows)), "related table lines are not consecutive"),
+        ("\n".join((header, "", separator, first, *rows)), "GFM table shape"),
+        ("\n".join((header, separator, first, "", *rows)), "GFM table shape"),
         ("\n".join((header, separator, first, "", "A separate paragraph.", "", *rows)),
-         "related table lines are not consecutive"),
-        ("```markdown\n" + block + "\n```", "GFM table shape"),
+         "GFM table shape"),
+        (fenced, "GFM table shape"),
         ("~~~\n\n" + block + "\n~~~", "GFM table shape"),
         ("<!--\n" + block + "\n-->", "GFM table shape"),
+        ("\n".join("    " + line for line in block.split("\n")), "geo"),
+        ("\n".join("\t" + line for line in block.split("\n")), "geo"),
+        ("\n".join("> " + line for line in block.split("\n")), "geo"),
+        ("<div>\n" + block + "\n</div>", "GFM table shape"),
+        (fenced + "\n\n" + decoy, "GFM table header at parsed location"),
+        (decoy + "\n\n<!--\n" + block + "\n-->", "GFM table header at parsed location"),
     ):
         changed = deepcopy(actual)
         changed["associated", "geo", "default"]["markdown"] = original["markdown"].replace(block, replacement, 1)
@@ -400,7 +408,7 @@ def main():
     args.go = str(Path(args.go).resolve())
     with TemporaryDirectory(prefix="bdf-related-data-") as scratch:
         cases, gaps = run(args, Path(scratch))
-    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 16,
+    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 22,
                       "lossless_binary": "FAIL" if gaps else "PASS", "known_fidelity_gaps": gaps},
                      ensure_ascii=False, indent=2))
     return 1 if args.strict_binary and gaps else 0

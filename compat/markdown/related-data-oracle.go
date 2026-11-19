@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/shibukawa/bdf"
 	fullparquet "github.com/shibukawa/bdf/converter/parquet"
@@ -73,23 +74,29 @@ func writeRelated(path string, table bdf.Table, data []byte) {
 	check(out.Close())
 }
 
+type tableShape struct {
+	HeaderLine int   `json:"header_line"`
+	Columns    []int `json:"columns"`
+}
+
 func writeTableShapes() {
 	var previews map[string]string
 	check(json.NewDecoder(os.Stdin).Decode(&previews))
 	parser := goldmark.New(goldmark.WithExtensions(extension.Table)).Parser()
-	shapes := make(map[string][][]int, len(previews))
+	shapes := make(map[string][]tableShape, len(previews))
 	for name, markdown := range previews {
 		document := parser.Parse(text.NewReader([]byte(markdown)))
-		tables := [][]int{}
+		tables := []tableShape{}
 		for block := document.FirstChild(); block != nil; block = block.NextSibling() {
 			if _, ok := block.(*gfm.Table); !ok {
 				continue
 			}
-			var columns []int
-			for row := block.FirstChild(); row != nil; row = row.NextSibling() {
-				columns = append(columns, row.ChildCount())
+			header := block.FirstChild()
+			shape := tableShape{HeaderLine: strings.Count(markdown[:header.Pos()], "\n")}
+			for row := header; row != nil; row = row.NextSibling() {
+				shape.Columns = append(shape.Columns, row.ChildCount())
 			}
-			tables = append(tables, columns)
+			tables = append(tables, shape)
 		}
 		shapes[name] = tables
 	}

@@ -120,16 +120,17 @@ python3 compat/markdown/related-data-test.py /path/to/verified/upstream \
 Use `--candidate /path/to/export-audit.mjs` to reuse an audit build with the
 identical product runtime, or to compare a local candidate. The regular run
 checks 54 public conditions, 27 related conditions, nine boundary conditions
-and sixteen mutation controls. It compares headers and row counts against the
+and twenty-two mutation controls. It compares headers and row counts against the
 source table manifest, and representative logical values against the pinned
 input values. Every CSV cell is checked against the source generator or the
 full Parquet decoder projection, accounting for the explicit UTC and number
 format differences in `basic`, `legacy`, and `types`. The verifier checks all
-preview cells against the verified table values. It requires consecutive
-header, separator and data lines in the original Markdown, and checks that
-the pinned Go module's Goldmark GFM parser sees a top-level table with the
-expected row and column counts. The structural controls include blank lines,
-a separate paragraph, code fences and an HTML comment. The preview may
+preview cells against the verified table values. It selects the top-level
+table using the pinned Go module's Goldmark GFM parser, checks the parsed row
+and column counts, and compares the consecutive header, separator and data
+lines at that table's source position. The structural
+controls include blank lines, a separate paragraph, code fences, indentation,
+a block quote, raw HTML, and a different same-sized table next to the preview. The preview may
 retain its accurate binary abbreviation when CSV supplies the full field.
 The 101-row
 case requires the first 100
