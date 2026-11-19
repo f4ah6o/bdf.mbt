@@ -318,9 +318,9 @@ fn XlsxWorkbook::xlsx_draw_anchor(
       )
     } else if child.name == "graphicFrame" {
       self.xlsx_draw_chart_frame(
-        part, child, kind, from_row, from_column, to_row, to_column,
-        from_x_offset, from_y_offset, to_x_offset, to_y_offset, x, y, width, height,
-        drawing, chart_options,
+        part, child, kind, from_row, from_column, to_row, to_column, from_x_offset,
+        from_y_offset, to_x_offset, to_y_offset, x, y, width, height, drawing, events,
+        chart_options,
       )
     }
   }
@@ -632,6 +632,20 @@ fn XlsxWorkbook::xlsx_draw_shape(
 }
 
 ///|
+fn xlsx_draw_chart_preview(data : XlsxDrawNode) -> XlsxDrawNode? {
+  let pending = [data]
+  while pending.pop() is Some(node) {
+    if node.name == "pic" {
+      return Some(node)
+    }
+    for index in 0..<node.children.length() {
+      pending.push(node.children[node.children.length() - index - 1])
+    }
+  }
+  None
+}
+
+///|
 fn XlsxWorkbook::xlsx_draw_chart_frame(
   self : XlsxWorkbook,
   part : String,
@@ -650,6 +664,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   width : Double,
   height : Double,
   drawing : XlsxPlainDrawing,
+  events : Array[(String, String)],
   chart_options : @drawingml.ChartRenderOptions,
 ) -> Unit raise {
   let graphic = match xlsx_draw_child(frame, "graphic") {
@@ -659,6 +674,21 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   let data = match xlsx_draw_child(graphic, "graphicData") {
     Some(value) => value
     None => return
+  }
+  let uri = xlsx_draw_attr(data, "uri")
+  let chart_ex = uri ==
+    "http://schemas.microsoft.com/office/drawing/2014/chartex"
+  if chart_ex {
+    if xlsx_draw_chart_preview(data) is Some(preview) {
+      self.xlsx_draw_picture(
+        part, preview, kind, from_row, from_column, to_row, to_column, from_x_offset,
+        from_y_offset, to_x_offset, to_y_offset, x, y, width, height, drawing,
+      )
+      return
+    }
+    events.push(
+      ("frame:" + uri, "graphic frame content " + uri + " is not supported"),
+    )
   }
   let chart = match xlsx_draw_child(data, "chart") {
     Some(value) => value
@@ -681,18 +711,24 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   let height = if height <= 0.0 { 198.0 } else { height }
   // Suppress the legacy SVG only when the shared layout fits these dimensions
   // with the same font metrics as the renderer.
-  let shared = self
+  let shared = if chart_ex {
+    None
+  } else {
+    self
     .xlsx_shared_chart_model(target)
     .filter(chart => {
       @drawingml.chart_fits(chart, width, chart_options, height~) catch {
         _ => false
       }
     })
+  }
   let image = match shared {
     Some(model) => {
       drawing.chart_models[drawing.pictures.length()] = model
       b""
     }
+    // Keep the anchor's extent without creating an empty SVG image part.
+    None if chart_ex => b""
     None => {
       let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
       @utf8.encode(svg)
@@ -712,7 +748,11 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     y,
     width,
     height,
-    description: if shared is Some(_) { "" } else { "Chart" },
+    description: if chart_ex || shared is Some(_) {
+      ""
+    } else {
+      "Chart"
+    },
     image,
     alpha: None,
     fill_left: 0.0,
@@ -731,7 +771,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     frame_width: 0.0,
     frame_height: 0.0,
   })
-  drawing.hidden.push(false)
+  drawing.hidden.push(chart_ex)
   drawing.fills.push(None)
   drawing.strokes.push(None)
   drawing.no_fills.push(false)
@@ -740,7 +780,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   drawing.adjustments.push(None)
   drawing.extra_adjustments.push(Map([]))
   drawing.texts.push(
-    if shared is Some(_) {
+    if chart_ex || shared is Some(_) {
       []
     } else {
       self.xlsx_chart_labels(target)

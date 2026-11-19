@@ -113,6 +113,9 @@
 - XLSX worksheet text indexes now include the visible titles, labels and
   tick text of embedded charts rendered as BDF objects.
 
+- Embedded XLSX ChartEx frames use their supplied preview image. Frames without
+  a preview report the upstream warning without adding a blank SVG.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))

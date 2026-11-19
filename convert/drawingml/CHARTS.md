@@ -45,6 +45,11 @@ area after layout retain format-specific rendering. Embedded XLSX preflights wit
 dimensions and font before skipping SVG. Previously supported simple non-ASCII
 titles still use the existing single-line layout.
 
+XLSX worksheet ChartEx frames use their embedded picture preview when present.
+Without a preview the converter reports the upstream unsupported-frame warning
+and retains the anchor extent without emitting an SVG image. ChartEx series
+themselves have no fixed Go drawing implementation.
+
 ## Resource and integration boundaries
 
 Parsing caps each and aggregate cache at 1,048,576 entries, series at 256,
