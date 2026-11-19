@@ -901,3 +901,273 @@ test "a CRLF split across caption runs is one literal space" {
     assert_eq(result.markdown, expected + "\n\n| Cell value |\n|---|\n")
   }
 }
+
+///|
+test "gridless sheet keeps rendered unpositioned table values and links" {
+  for reference in [false, true] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.fill_text("Table caption", 15, 22, 65)
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Read | more", 20, 45, 60)
+    body.link(20, 35, 60, 20, "https://example.com/table")
+    body.mark(@core.MARK_CELL, "")
+    body.cell_value("Complete | value")
+    body.fill_text("Clipped", 125, 60, 35)
+    body.mark(@core.MARK_CELL, "")
+    body.cell_value("")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 85, 30)
+    let object = writer.add_part("obj", body.encode())
+    let view : Map[String, Json] = {
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+    }
+    if reference {
+      let entry = Array::make(8, b'\x00')
+      for i in 0..<16 {
+        entry.push(@string.parse_int(object[i * 2:i * 2 + 2].to_owned(), radix=16).to_byte())
+      }
+      view["tilesRef"] = Json::string(writer.add_part("tile", Bytes::from_array(entry)))
+    } else {
+      view["tiles"] = Json::object({ "0,0": Json::string(object) })
+    }
+    writer.add_view(Json::object(view))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(
+      result.markdown,
+      "Table caption\n\n| |\n|---|\n" +
+      "| [Read \\| more](https://example.com/table) |\n" +
+      "| Complete \\| value |\n|  |\n\nAfter\n",
+    )
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+    assert_eq(result.tables, 0)
+  }
+}
+
+///|
+test "gridless sheet keeps cached text when its drawing does not account for the index" {
+  let expected_runs : Array[@core.IndexRun] = [
+    { a: 0, b: 0, ordinal: 0, separator: 2, text: "Read | more" },
+    { a: 1, b: 0, ordinal: 0, separator: 2, text: "Same note" },
+    { a: 2, b: 0, ordinal: 0, separator: 2, text: "Same note" },
+  ]
+  for (kind, runs) in [
+    ("match", expected_runs),
+    ("extra", [..expected_runs, { a: 3, b: 0, ordinal: 0, separator: 2, text: "Index-only text" }]),
+    ("repeat at another tile", [expected_runs[0], expected_runs[1], { ..expected_runs[2], a: 3 }]),
+    ("repeat at another ordinal", [expected_runs[0], expected_runs[1], { ..expected_runs[2], ordinal: 4 }]),
+    ("different line boundary", [expected_runs[0], expected_runs[1], { ..expected_runs[2], separator: 1 }]),
+    ("significant whitespace", [expected_runs[0], expected_runs[1], { ..expected_runs[2], text: "Same  note" }]),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let table = markdown_code_object()
+    table.mark(@core.MARK_TABLE, "")
+    table.mark(@core.MARK_CELL, "")
+    table.fill_text("Read | more", 20, 45, 60)
+    table.link(20, 35, 60, 20, "https://example.com/table")
+    table.mark(@core.MARK_END, "")
+    let table_hash = writer.add_part("obj", table.encode())
+    let body = markdown_code_object()
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Same note", 10, 35, 40)
+    let body_hash = writer.add_part("obj", body.encode())
+    let text_index = writer.add_part("idx", @core.encode_text_index(runs))
+    writer.add_view(Json::object({
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+      "tiles": Json::object({
+        "0,0": Json::string(table_hash),
+        "1,0": Json::string(body_hash),
+        "2,0": Json::string(body_hash),
+      }),
+      "textIndex": Json::string(text_index),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    let expected = if kind == "match" {
+      "| |\n|---|\n| [Read \\| more](https://example.com/table) |\n\nSame note\n\nSame note\n"
+    } else {
+      @core.index_plain_text(runs) + "\n"
+    }
+    assert_eq(result.markdown, expected, msg=kind)
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "gridless sheet retains text that the explicit table path cannot render" {
+  for cached in [false, true] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_FIGURE, "")
+    body.fill_text("Drawing before", 10, 20, 60)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Cell", 10, 45, 20)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_FIGURE, "")
+    body.fill_text("Drawing after", 10, 70, 60)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let view : Map[String, Json] = {
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }
+    if cached {
+      let runs : Array[@core.IndexRun] = [
+        for ordinal, text in ["Drawing before", "Cell", "Drawing after"] =>
+          { a: 0, b: 0, ordinal, separator: 2, text }
+      ]
+      view["textIndex"] = Json::string(
+        writer.add_part("idx", @core.encode_text_index(runs)),
+      )
+    }
+    writer.add_view(Json::object(view))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(result.markdown, "Drawing before\nCell\nDrawing after\n")
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "gridless sheet retains the index when guessing changes prose order or boundaries" {
+  for (kind, x1, y1, x2, y2, preserves_prose) in [
+    ("same line", 10.0F, 30.0F, 100.0F, 30.0F, true),
+    ("reverse x", 100.0F, 30.0F, 10.0F, 30.0F, false),
+    ("reverse y", 10.0F, 70.0F, 10.0F, 30.0F, false),
+    ("new paragraph", 10.0F, 30.0F, 10.0F, 70.0F, false),
+    ("continues paragraph", 10.0F, 30.0F, 10.0F, 42.0F, true),
+  ] {
+    for cached in [false, true] {
+      let writer = @core.DocumentWriter::new()
+      let table = markdown_code_object()
+      table.mark(@core.MARK_TABLE, "")
+      table.mark(@core.MARK_CELL, "")
+      table.fill_text("Value", 10, 25, 30)
+      table.mark(@core.MARK_END, "")
+      let body = markdown_code_object()
+      body.fill_text("Do not approve", x1, y1, 70)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text("until reviewed", x2, y2, 60)
+      let view : Map[String, Json] = {
+        "id": Json::string("test"),
+        "kind": Json::string("sheet"),
+        "tile": Json::number(160),
+        "tiles": Json::object({
+          "0,0": Json::string(writer.add_part("obj", table.encode())),
+          "1,0": Json::string(writer.add_part("obj", body.encode())),
+        }),
+      }
+      if cached {
+        let runs : Array[@core.IndexRun] = [
+          { a: 0, b: 0, ordinal: 0, separator: 2, text: "Value" },
+          { a: 1, b: 0, ordinal: 0, separator: 2, text: "Do not approve" },
+          { a: 1, b: 0, ordinal: 1, separator: 1, text: "until reviewed" },
+        ]
+        view["textIndex"] = Json::string(
+          writer.add_part("idx", @core.encode_text_index(runs)),
+        )
+      }
+      writer.add_view(Json::object(view))
+      let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+      assert_eq(
+        result.markdown,
+        if preserves_prose {
+          "| |\n|---|\n| Value |\n\nDo not approve until reviewed\n"
+        } else {
+          "Value\nDo not approve until reviewed\n"
+        },
+        msg=kind,
+      )
+    }
+  }
+}
+
+///|
+test "gridless sheet keeps embedded paragraph breaks and nonbreaking space in non-table text" {
+  for (kind, raw, other) in [
+    ("blank line", "Stop processing\n\nApproval required", None),
+    ("CRLF", "Stop processing\r\n\r\nApproval required", None),
+    ("space before link", "Same\u{00A0}", Some("note")),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Cell", 10, 25, 30)
+    body.mark(@core.MARK_END, "")
+    body.fill_text(raw, 10, 60, 60)
+    let tail = match other {
+      Some(text) => {
+        body.mark(@core.MARK_WRAP, "")
+        body.fill_text(text, 75, 60, 22)
+        body.link(74, 50, 25, 17, "https://example.com/note")
+        text
+      }
+      None => ""
+    }
+    let hash = writer.add_part("obj", body.encode())
+    writer.add_view(Json::object({
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(160),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(result.markdown, "Cell\n" + raw + tail + "\n", msg=kind)
+  }
+}
+
+///|
+test "gridless sheet keeps the paragraph boundary carried by an empty text node" {
+  for container in ["caption", "list", "prose"] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    if container == "caption" {
+      body.fill_text("Stop processing", 10, 15, 65)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("", 10, 30, 0)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Authorization required", 10, 45, 90)
+    }
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Cell", 10, 60, 30)
+    body.mark(@core.MARK_END, "")
+    if container != "caption" {
+      if container == "list" {
+        body.mark(@core.MARK_LIST, "bullet")
+        body.mark(@core.MARK_LIST_ITEM, "")
+      }
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Stop processing", 10, 90, 65)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("", 10, 105, 0)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Authorization required", 10, 120, 90)
+      body.mark(@core.MARK_END, "")
+    }
+    let hash = writer.add_part("obj", body.encode())
+    writer.add_view(Json::object({
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(160),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    let expected = match container {
+      "caption" => "Stop processing\n\nAuthorization required\nCell\n"
+      "list" => "Cell\nStop processing\n\nAuthorization required\n"
+      _ => "| |\n|---|\n| Cell |\n\nStop processing\n\nAuthorization required\n"
+    }
+    assert_eq(result.markdown, expected, msg=container)
+  }
+}
