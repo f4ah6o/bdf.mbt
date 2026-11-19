@@ -449,6 +449,9 @@ fn render_node(
       }
     }
     "list" => {
+      if node.parent < 0 && render_marked_list(text_index, index, options) is Some(list) {
+        return [list]
+      }
       let marker = match node.list {
         Some(value) if value == "ordered" => "1."
         _ => "-"
