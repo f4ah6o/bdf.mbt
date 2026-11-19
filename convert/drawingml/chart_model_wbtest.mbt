@@ -222,3 +222,87 @@ test "scatter switches to legacy only for finite X outside the shared range" {
     )
   }
 }
+
+///|
+test "scatter legacy selection still validates every numeric point and series" {
+  fn point(index : String, value : String) -> ChartNode {
+    {
+      name: "pt",
+      text: "",
+      attrs: Map([("idx", index)]),
+      children: [cm_text("v", value)],
+    }
+  }
+  fn series(x : Array[ChartNode], y : ChartNode) -> ChartNode {
+    cr_test_node("ser", "", [
+      cr_test_node("xVal", "", [cr_test_node("numLit", "", x)]),
+      y,
+    ])
+  }
+  fn parse(series : Array[ChartNode]) -> ChartModel? raise {
+    parse_chart(
+      cr_test_node("chartSpace", "", [
+        cr_test_node("chart", "", [
+          cr_test_node("plotArea", "", [
+            cr_test_node("scatterChart", "", series),
+          ]),
+        ]),
+      ]),
+    )
+  }
+  for
+    (first, second) in [
+      ("1000000000001", "Infinity"),
+      ("Infinity", "1000000000001"),
+    ] {
+    assert_true(
+      try {
+        ignore(
+          parse([
+            series([point("0", first), point("1", second)], {
+              ..cm_cache("2"),
+              name: "yVal",
+            }),
+          ]),
+        )
+        false
+      } catch {
+        DrawingmlInvalid("chart numeric value bound") => true
+        _ => false
+      },
+    )
+  }
+  let legacy = series([point("0", "1000000000001")], {
+    ..cm_cache("2"),
+    name: "yVal",
+  })
+  let invalid_y = series([], { ..cm_cache("1000000000001"), name: "yVal", })
+  for input in [[legacy, invalid_y], [invalid_y, legacy]] {
+    assert_true(
+      try {
+        ignore(parse(input))
+        false
+      } catch {
+        DrawingmlInvalid("chart numeric value bound") => true
+        _ => false
+      },
+    )
+  }
+  let oversized = series(
+    [],
+    cr_test_node("yVal", "", [
+      cr_test_node("numLit", "", [cr_test_node("ptCount", "1048576", [])]),
+    ]),
+  )
+  for input in [[legacy, oversized], [oversized, legacy]] {
+    assert_true(
+      try {
+        ignore(parse(input))
+        false
+      } catch {
+        DrawingmlInvalid("chart aggregate points limit") => true
+        _ => false
+      },
+    )
+  }
+}

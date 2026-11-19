@@ -218,26 +218,23 @@ pub fn chart_strings(node : ChartNode?) -> Array[String] raise {
 }
 
 ///|
-priv suberror ScatterXRangeError {
-  ScatterXOutsideSharedRange
-}
-
-///|
 pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
-  chart_cached_numbers(node)
+  let (values, format, _) = chart_cached_numbers(node)
+  (values, format)
 }
 
 ///|
 fn chart_cached_numbers(
   node : ChartNode?,
   scatter_x~ : Bool = false,
-) -> (Array[Double], String) raise {
+) -> (Array[Double], String, Bool) raise {
   let cache = match chart_child(node, "numRef") {
     Some(ref) => ref.child("numCache")
     None => chart_child(node, "numLit")
   }
-  guard cache is Some(cache) else { return ([], "") }
+  guard cache is Some(cache) else { return ([], "", false) }
   let out = Array::make(chart_count(cache), 0.0 / 0.0)
+  let mut outside_shared_range = false
   for pt in cache.children_named("pt") {
     let i = chart_int(Some(pt), "idx", -1)
     if i >= 0 && i < out.length() {
@@ -251,13 +248,14 @@ fn chart_cached_numbers(
       }
       if out[i].abs() > 1000000000000.0 {
         if scatter_x {
-          raise ScatterXOutsideSharedRange
+          outside_shared_range = true
+        } else {
+          raise DrawingmlInvalid("chart numeric value bound")
         }
-        raise DrawingmlInvalid("chart numeric value bound")
       }
     }
   }
-  (out, chart_content(cache.child("formatCode")))
+  (out, chart_content(cache.child("formatCode")), outside_shared_range)
 }
 
 ///|
@@ -289,6 +287,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let warnings : Array[String] = []
   let mut nseries = 0
   let mut total_points = 0
+  let mut scatter_x_requires_legacy = false
   for node in plot_area.children {
     if !node.name.has_suffix("Chart") {
       continue
@@ -332,17 +331,16 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let scatter = kind == "scatter"
       let x_node = sn.child("xVal")
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
-      let (vals, format) = chart_numbers(sn.child(if scatter { "yVal" } else { "val" }))
-      let (x_values, _) = if scatter {
-        chart_cached_numbers(x_node, scatter_x=true) catch {
-          // A finite X value can be valid input for a format-specific renderer
-          // even when it exceeds the shared renderer's numeric budget.
-          ScatterXOutsideSharedRange => return None
-          error => raise error
-        }
+      let (vals, format) = chart_numbers(
+        sn.child(if scatter { "yVal" } else { "val" }),
+      )
+      let (x_values, _, outside_shared_range) = if scatter {
+        chart_cached_numbers(x_node, scatter_x=true)
       } else {
-        ([], "")
+        ([], "", false)
       }
+      scatter_x_requires_legacy = scatter_x_requires_legacy ||
+        outside_shared_range
       let point_count = cats.length() + vals.length() + x_values.length()
       if point_count > 1048576 - total_points {
         raise DrawingmlInvalid("chart aggregate points limit")
@@ -396,6 +394,11 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       (kind == "line" && chart_attr(node.child("marker"), "val", "1") != "0"),
       node,
     })
+  }
+  // Finite scatter X values outside the shared range may use a legacy
+  // renderer once all series have passed validation.
+  if scatter_x_requires_legacy {
+    return None
   }
   if plots.is_empty() && warnings.is_empty() {
     return None
