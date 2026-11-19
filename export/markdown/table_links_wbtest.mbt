@@ -51,10 +51,10 @@ test "markdown table cells preserve links, line breaks and duplicate cells" {
       internal_links: true,
     }).markdown
   assert_eq(
-    normal, "| Name | Destination |\n| --- | --- |\n| [A \\| B](https://example.com/)<br>more | internal tail |\n",
+    normal, "| Name | Destination |\n|---|---|\n| [A \\| B](https://example.com/)<br>more | internal tail |\n",
   )
   assert_eq(
-    internal, "| Name | Destination |\n| --- | --- |\n| [A \\| B](https://example.com/)<br>more | [internal](#page=2) tail |\n",
+    internal, "| Name | Destination |\n|---|---|\n| [A \\| B](https://example.com/)<br>more | [internal](#page=2) tail |\n",
   )
 }
 
@@ -66,13 +66,12 @@ test "markdown table links match the upstream synthetic fixture" {
       ..MarkdownOptions::new(),
       internal_links: true,
     }).markdown
-  // The existing table exporter pads its delimiter cells with spaces.
   assert_eq(
-    normal.replace(old="| --- | --- |", new="|---|---|"),
+    normal,
     TABLE_LINKS_UPSTREAM_DEFAULT,
   )
   assert_eq(
-    internal.replace(old="| --- | --- |", new="|---|---|"),
+    internal,
     TABLE_LINKS_UPSTREAM_INTERNAL,
   )
 }
