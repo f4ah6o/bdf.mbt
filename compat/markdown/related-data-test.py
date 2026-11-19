@@ -75,16 +75,22 @@ def binary_values():
     return complete, preview
 
 
-def check_preview(preview, table, name, rendered_tables):
+def normalize_markdown_newlines(markdown):
+    return markdown.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def check_preview(markdown, table, name, rendered_tables):
     shown = table[1:101]
     expected_columns = [len(table[0])] * (len(shown) + 1)
     assert len(rendered_tables) == 1 and rendered_tables[0]["columns"] == expected_columns, (
         name, "GFM table shape", rendered_tables, expected_columns
     )
     # The parsed table selects the source block to compare, not the other way around.
-    start = rendered_tables[0]["header_line"]
-    markdown_lines = preview["markdown"].split("\n")
-    lines = markdown_lines[start:start + len(shown) + 2]
+    row_lines = rendered_tables[0]["row_lines"]
+    start = row_lines[0]
+    end = start + len(shown) + 2
+    assert row_lines == [start, *range(start + 2, end)], (name, "GFM table row positions", row_lines)
+    lines = markdown.split("\n")[start:end]
     assert start >= 0 and len(lines) == len(shown) + 2, (name, "GFM table source block")
     assert lines[0] == preview_row(table[0]), (name, "GFM table header at parsed location", start)
     assert lines[1] == "|" + "---|" * len(table[0]), (name, "GFM table separator at parsed location", start)
@@ -155,10 +161,11 @@ GO_WARNINGS = {
 def validate(actual, sources, go_outputs, gfm_shapes):
     assert all(result['ok'] and result['warnings'] == [] for result in actual.values())
     gaps = []
-    markdown = {name: actual["associated", name, "default"]["markdown"] for name in sources}
+    markdown = {name: normalize_markdown_newlines(actual["associated", name, "default"]["markdown"])
+                for name in sources}
     for size in BOUNDARIES:
         name = f"rows{size}"
-        markdown[name] = actual["boundary", name, "default"]["markdown"]
+        markdown[name] = normalize_markdown_newlines(actual["boundary", name, "default"]["markdown"])
     shapes = gfm_shapes(markdown)
     assert shapes.keys() == markdown.keys(), "GFM shape result keys"
     for name, manifest in sources.items():
@@ -198,7 +205,7 @@ def validate(actual, sources, go_outputs, gfm_shapes):
                 reference[3][column] = emitted
             assert table == reference, (name, "CSV differs from the source value projection")
 
-        check_preview(preview, table, name, shapes[name])
+        check_preview(markdown[name], table, name, shapes[name])
         assert preview['tables'] == (2 if rows > 100 else 1), name
         if rows > 100:
             assert attachment(preview) == payload and "(data.csv)" in preview["markdown"], name
@@ -236,7 +243,7 @@ def validate(actual, sources, go_outputs, gfm_shapes):
         files = actual["boundary", name, "tables-files"]
         none = actual["boundary", name, "tables-none"]
         values = [[f"row-{index}\rnext", f"right-{index}"] for index in range(1, size + 1)]
-        check_preview(inline, [["Header", "Right"], *values], name, shapes[name])
+        check_preview(markdown[name], [["Header", "Right"], *values], name, shapes[name])
         payload = attachment(files)
         assert load_csv(payload) == [["Header", "Right"], *values], name
         assert files["tables"] == 1 and not table_lines(files) and "(data.csv)" in files["markdown"], name
@@ -309,6 +316,18 @@ def validate_mutations(actual, validate_results):
         changed = deepcopy(actual)
         changed["associated", "geo", "default"]["markdown"] = original["markdown"].replace(block, replacement, 1)
         reject(changed, error)
+
+    for opener, closer in (("<!--", "-->"), ("```markdown", "```")):
+        changed = deepcopy(actual)
+        changed["associated", "geo", "default"]["markdown"] = (
+            "先行文 🧪\r" + opener + "\n\n" + original["markdown"] + "\n" + closer + "\n"
+        )
+        reject(changed, "GFM table shape")
+
+    for newline in ("\r\n", "\r"):
+        changed = deepcopy(actual)
+        changed["associated", "geo", "default"]["markdown"] = original["markdown"].replace("\n", newline)
+        assert validate_results(changed) == validate_results(actual), newline
 
     changed = deepcopy(actual)
     preview = changed["boundary", "rows101", "default"]
@@ -408,7 +427,7 @@ def main():
     args.go = str(Path(args.go).resolve())
     with TemporaryDirectory(prefix="bdf-related-data-") as scratch:
         cases, gaps = run(args, Path(scratch))
-    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 22,
+    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 26,
                       "lossless_binary": "FAIL" if gaps else "PASS", "known_fidelity_gaps": gaps},
                      ensure_ascii=False, indent=2))
     return 1 if args.strict_binary and gaps else 0

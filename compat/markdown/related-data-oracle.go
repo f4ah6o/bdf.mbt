@@ -75,8 +75,8 @@ func writeRelated(path string, table bdf.Table, data []byte) {
 }
 
 type tableShape struct {
-	HeaderLine int   `json:"header_line"`
-	Columns    []int `json:"columns"`
+	RowLines []int `json:"row_lines"`
+	Columns  []int `json:"columns"`
 }
 
 func writeTableShapes() {
@@ -91,9 +91,12 @@ func writeTableShapes() {
 			if _, ok := block.(*gfm.Table); !ok {
 				continue
 			}
-			header := block.FirstChild()
-			shape := tableShape{HeaderLine: strings.Count(markdown[:header.Pos()], "\n")}
-			for row := header; row != nil; row = row.NextSibling() {
+			var shape tableShape
+			line, offset := 0, 0
+			for row := block.FirstChild(); row != nil; row = row.NextSibling() {
+				line += strings.Count(markdown[offset:row.Pos()], "\n")
+				offset = row.Pos()
+				shape.RowLines = append(shape.RowLines, line)
 				shape.Columns = append(shape.Columns, row.ChildCount())
 			}
 			tables = append(tables, shape)
