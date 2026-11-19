@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/sign/jcs"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn canonical(BytesView) -> Bytes raise CanonicalError
+
+pub fn canonical_value(@json.Json) -> Bytes raise CanonicalError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror CanonicalError {
+  InputTooLarge
+  OutputTooLarge
+  DepthLimitExceeded
+  InvalidUtf8
+  InvalidJson(@json.ParseError)
+  InvalidUnicode
+  NonFiniteNumber
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

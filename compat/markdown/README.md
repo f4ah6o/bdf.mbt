@@ -122,3 +122,125 @@ image once per document with an `images/<hash-prefix>.<extension>` path;
 embed mode also counts unique images. A full hash is used on a filename
 prefix collision. The current default alt label for an unmarked image
 remains `image`, unlike upstream's empty alt text.
+
+## Inline hard-break comparison and remaining Unicode boundary
+
+`hard-break-oracle.mjs` compares the actual JS Worker with the pinned
+`@bdfkit/convert-all` 0.2.1 WASM (SHA-256
+`6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5`).
+It checks both extracted text and per-line text for CJK soft breaks, two-space
+and backslash hard breaks, LF/CRLF, code spans, and escaped backslashes. To
+preserve the prior join behavior, paragraphs containing a backtick or any `<`
+retain the exact old join (raw previous line ending in space/tab joins with one
+space; otherwise with a newline, including CRLF). Only ordinary paragraphs
+without either character or preprocessed math/SVG receive the new two-space
+hard-break handling. Math/SVG placeholders also keep the old join because
+preprocessing can hide those source characters.
+No HTML-tag scanner or new HTML joining behavior is introduced. Angle-containing
+paragraphs are baseline-preservation cases, not new upstream-parity successes.
+Blockquote lines also retain their existing gap: `> A  \n> B` loses the
+trailing spaces before paragraph joining and remains one line. Build
+`browser` and `native_converter_worker` for JS first. Set `BDF_CHROME_PATH`
+when using an installed browser in place of Playwright's bundled Chromium.
+The comparison asserts line grouping, not exact glyph coordinates or full
+Markdown parity.
+
+Supplementary Unicode remains unresolved. On base `287ae8b5`, the inline
+parser drops `𠀀😀` from `X𠀀😀X`, while preserving the same characters inside a
+code span; `A  \nB` becomes a Text / SoftBreak / Text sequence and the old
+paragraph join removes the two spaces. The parser does return HardBreak for a
+backslash followed by a newline. Independently, block marker checks can panic
+when a line begins with a surrogate pair, and some preprocessing uses string
+search offsets as character-array indexes. A safe replacement must preserve
+literal private-use characters and restore text, code, URLs and other inline
+fields without interfering with existing math/SVG placeholders. This hard-break
+change does not claim to fix those Unicode paths or close the parent issue.
+
+For a separate old-join preservation check, build the immutable `287ae8b5`
+`native_converter_worker` under a localhost-served path and set
+`BDF_MARKDOWN_BASELINE_WORKER` to that worker URL path. The optional 28
+angle/HTML/math/SVG/link-title cases compare candidate text, line grouping, warnings
+and image drawing counts to this baseline;
+upstream observations are reported separately, not counted as parity passes.
+
+Source protection is captured before footnote rewriting as per-line Boolean metadata.
+Removed definitions remove their metadata too; list/blockquote slicing carries the
+corresponding flags, and only the current paragraph combines them. No new inline
+control markers or document-wide disabling are used. Space and tab task-marker
+padding are distinguished from an explicit backslash hard break.
+
+Task-prefix compatibility is transferred by Unicode-scalar content offsets,
+not run indexes: only ASCII space/tab/CR/LF are ignored for alignment. Image
+bytes, dimensions, fill mode and their positions remain significant anchors.
+The complete old/new token sequences and every deletion interval must validate
+before any edit is applied. Otherwise the entire selected paragraph uses the
+legacy runs and legacy task trimming; no partial deletion is applied. NBSP is
+not normalized. This conservative fallback may forgo a new hard break when
+content or anchors differ, rather than deleting unrelated text. Original run
+styles, links and images survive successful mapping, including split markers.
+
+Two-space promotion is authorized only by the ordinary paragraph join and only
+for LF/CRLF source boundaries. The inline collector defaults to no promotion,
+including the legacy comparison parse. A paragraph containing an internal bare
+CR conservatively retains legacy behavior; the terminal CR of a CRLF source
+line is not such a guard. This does not disable promotion in another paragraph.
+If task mapping fails, the fallback restores the legacy task classification and
+list marker as well as the legacy runs, rather than trimming a newly inferred task.
+
+The authorized new hard-break path uses the local `inline_hardbreak` package,
+which scopes the changed emphasis closer condition to a two-space newline
+boundary. Ordinary soft newlines in the same paragraph keep the pinned rule.
+Link/image destination and title boundaries retain the legacy join, including
+the legacy CRLF distinction. Legacy and protected paths still use the original dependency. See the local package README
+for license, exact upstream source hash, patch scope, and removal criteria.
+
+Known pre-existing emphasis grouping difference: for `*A  \n*B*`, the base
+MoonMarkdown parser emits `A *B` on one line; the scoped patch preserves that
+literal/format grouping while emitting `A` / `*B` on two lines. The fixed
+upstream emits `*A` / `B`. The browser oracle records this three-way result
+separately and does not count it as upstream parity. Replacing the parser's
+greedy delimiter matching with a full delimiter-stack implementation is outside
+this bounded patch; the two whitespace corrections do not claim to resolve it.
+The local inline alias is selected only when the paragraph contains at least one
+actual authorized two-space LF/CRLF boundary. Soft-break-only paragraphs retain
+the original parser, even if they have no other protection flags.
+
+Task paragraph alternatives now stage their image metadata and warnings before
+selection. Only the selected parse publishes effects, before subsequent blocks
+are parsed; fallback does not recursively reparse the item. Legacy/protected
+task finalization keeps its existing empty-image-run omission. Mixed soft/hard
+emphasis, LF/CRLF link/image titles, positive multiline labels and discarded
+image effects have focused and Worker regression coverage. Full Markdown parity
+and supplementary Unicode remain outside this change.
+
+Task finalization requires an actual promoted break in paragraph text runs,
+not merely a source boundary in nonrendered alternative text. Multiline
+metadata paragraphs now use the conservative fallback described below.
+
+## Conservative scope after independent review
+
+Ambiguous inline destinations are now paragraph-wide legacy fallback: any `](`
+combined with `*`, `_`, or `~`, or any multiline/unclosed destination. Escaped
+markers and URL underscores intentionally also fall back. A plain multiline
+link label with a single-line destination remains in scope. Other two-space
+boundaries in a fallback paragraph do not become new hard breaks.
+
+The earlier orphan-destination, metadata-plus-text, and image-like mixed-boundary
+expectations were changed to legacy preservation under this explicit scope
+choice. Baseline Worker comparisons cover those same inputs, warnings and image
+counts included. Truncated strikethrough destination syntax remains unsupported.
+Speculative metadata ownership code was removed, not claimed fixed. The issue
+remains open. All block emission origins now share first-paragraph task selection.
+
+Nested-list continuation paragraphs that can be flattened into a receiving list
+retain legacy join and effects before emission. LF/CRLF, task markers, and inline
+GIF omission are baseline-tested. The oracle also checks 120k-character nested
+destinations with and without an eligible break under a 10-second per-case budget.
+
+Footnote rewrites retain conservative source evidence. If rewriting a footnote
+removes a line containing an emphasis/strike marker or inline-destination opener,
+the receiving paragraph keeps its legacy join (also when a link is on another
+line). This deliberately includes marker-bearing footnotes without links.
+Padded CRLF boundaries ending in an odd backslash preserve their existing
+backslash hard break; other eligible boundaries still promote. Even backslash
+runs retain the ordinary two-space behavior.

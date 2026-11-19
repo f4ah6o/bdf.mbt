@@ -102,9 +102,10 @@ try {
   if (process.env.BDF_SOFTBREAK_RECORD !== '1') {
     // These parser gaps predate this patch and must not be called parity passes.
     const existing = new Map([
-      ['space-before-break', '日本 語'], ['two-space-break', '日本 語'],
+      ['space-before-break', '日本 語'],
       ['code-break', '日本語'], ['supplementary', { error: true }], ['emoji', '語'],
     ]);
+    if (process.env.BDF_SOFTBREAK_ROOT) existing.set('two-space-break', '日本 語');
     for (const row of result) {
       if (existing.has(row.name)) assert.deepEqual(row.moon, existing.get(row.name), row.name + ' baseline preservation');
       else { assert.equal(typeof row.moon, 'string', row.name); assert.equal(row.moon, row.upstream, row.name); }

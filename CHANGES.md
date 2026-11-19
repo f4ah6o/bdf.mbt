@@ -4,9 +4,19 @@
 
 ### Fixed
 
-- PDF Image and Form XObjects in hidden optional-content groups are skipped
-  before image/form decoding and drawing, using the existing group visibility
-  rules. Text flushing and soft-mask setup before XObject dispatch are unchanged.
+- PPTX first-line height and baseline account for resolved text-bullet ascent
+  and descent. Leading break-created empty lines retain the larger of bullet
+  and paragraph-end metrics. Image-bullet layout and bullet-style selection
+  remain unchanged.
+
+- PDF optional-content membership dictionaries support AnyOn, AllOn, AnyOff,
+  and AllOff for registered indirect groups in named marked content and
+  annotations. Unsupported members and non-null visibility expressions remain
+  visible; full optional-content parity remains incomplete.
+
+- PDF Image and Form XObjects with hidden optional content are skipped
+  before image/form decoding and drawing, using the existing OCG and bounded
+  OCMD visibility rules. Text flushing and soft-mask setup before XObject dispatch are unchanged.
 
 - BDF-to-Markdown sheet export preserves nonempty cell values at tile boundaries
   when an earlier clipped tile contributed only an incomplete empty placeholder.
@@ -42,6 +52,10 @@
 
 
 ### Added
+
+- Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
+  or MoonBit values. The raw entry point rejects duplicate property names.
+  ([issue](issues/open/20261109-sign.md))
 
 - Separate upstream, fresh-process and browser benchmark groups; add generated Office fixtures and native conversion; the macOS power harness fails closed until sample coverage and domains can be proven.
 
@@ -98,7 +112,11 @@
   unwanted spaces, including across emphasis and links. Explicit whitespace,
   and hard-break nodes retain their existing handling. Inline code with trailing
   whitespace before a source newline now keeps a separating space; other
-  code-span newline normalization gaps remain.
+  code-span newline normalization gaps remain. Two-space breaks are scoped to
+  unprotected paragraphs; ambiguous link/image destinations keep the legacy
+  paragraph join, including other breaks in the same paragraph. List task
+  selection uses the first emitted paragraph consistently across nested lists
+  and HTML. Full Markdown parity remains open.
 
 - Metafile conversion corrects stock pen null/cosmetic flags and renders
   supported bitmap-less BITBLT/STRETCHBLT raster operations as fill-only paths,

@@ -76,3 +76,23 @@ Markdown の 6 ケースが pass する。
 - 独立した実Worker比較は21例で終了コード0。16例の上流テキスト完全一致と5例の明示した既存差保持を確認した。5例をparity成功には含めない。
 - 独立したMarkdown6fixture比較はbaseline modeで終了コード0だが、結果は0 PASS / 6 DIFF / 0 ERROR。旧検証の各case record（生成BDF、digest、差分数を含む）は6件すべて完全一致し、reportのgeneratedAtだけが変わった。比較器・閾値・fixture・goldenは変更していない。
 - 固定候補の独立差分レビューはAPPROVE。layout、font、canvasの変更はこの統合に含めない。元の3受け入れ条件は未達のままなので本issueはopenを維持する。公開push、mainへのmerge、npm公開、deployはこの検証に含まない。
+
+## 2026-11-18 explicit hard-break scoped correction
+
+- 新規の2space hard breakはbacktickも`<`も含まない通常段落に限定。独自HTML scannerは採用しない。いずれかを含む段落はraw前行のspace/tab末尾なら1space、それ以外はnewlineという旧joinを厳密維持（CRLFも旧挙動）。HTML互換性向上・補助Unicode解決は主張しない。
+- task marker直後のpadding境界修正は維持。angle/HTMLの既存差は固定base `287ae8b5` との比較に分離し、upstream parity成功には加算しない。親issueはopenのまま。
+
+- math/SVG前処理で`<`やbacktickがplaceholderへ置換される場合も旧joinを保護するため、それらplaceholderを含む段落も保守経路に限定。通常8ケースのupstream比較とは別に、math/SVGを含む11ケースで旧Workerのtext/line grouping維持を検証する。
+
+## PR #108 の保守的な部分対応範囲
+
+- source-only CJK soft break と限定的な two-space hard break を検証する。Issue は open を維持し、全体パリティの完了とはしない。
+- `](` を含む段落に `*`、`_`、`~` のいずれかがある場合、または destination が複数行・未閉鎖の場合は、段落全体を旧 parser と旧 join に戻す。URL 内の underscore や escape 済み marker も保守的に対象外。
+- destination が単一行の単純な multiline link label、plain/CJK、LF/CRLF の単純な hard break は対象に残す。
+- `*[x*](u  \nZ)`、`~~[x](u  \nY~~)` などの literal destination-shaped text の hard break は未対応。曖昧な段落内の別の hard break も旧挙動となる。
+- 独立レビューで不安定だった speculative metadata ownership 実装は除去する。task 判定は、通常・HTML・入れ子 list 由来を問わず list が実際に選ぶ最初の paragraph と同一にする。
+- 今後は未対応 inline 構文の仕様を整理し、段落の一部だけを変更して他部分を壊さない parser 設計・上流比較を別途行う。
+
+- 入れ子 list から親 list に平坦化され得る継続 paragraph も、生成時から旧 join・旧 parser を使用する。この範囲の新しい two-space break は未対応として残す。
+
+- footnote 書換で消える marker / destination の元行情報も保護する。marker を含む書換対象 footnote は、同じ段落の別行のリンクを含め旧 join を維持し、リンクがない場合も保守的に対象外とする。CRLF 行末の空白前に奇数個の backslash がある既存 hard break は、backslash を可視化せず維持する。

@@ -1,9 +1,9 @@
 # パリティ: PDF の構造とフォームフィールド
 
 Status: open
-Model: deepseek-v4-1-flash-1017
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-18
+Updated: 2026-11-19
 Branch: fix/20261109-parity-pdf-structure
 
 ## 概要
@@ -76,10 +76,19 @@ JPX の残差（別 Issue）。
 - 同一 OCG を ON/OFF の両方へ列挙する競合 configuration、OCMD／VE、未登録・direct OCG の完全対応、StructTree／フォーム再構成は含めない。PDF 全パリティは未達のため本 Issue は open を維持する。
 
 
+## 2026-11-18: OCMD membership の限定対応
+
+- `optional_content.mbt` に AnyOn / AllOn / AnyOff / AllOff を追加。直接・間接 OCMD、named property と `/OC` wrapper を経由する本文、および既存 gate を使う Link / appearance が対象。
+- 対応範囲は `/OCProperties` が辞書で存在し、解析後の OCMD に `/VE` がなく、全メンバーが登録済み間接 OCG の場合。P 欠落・不明は AnyOn、空・欠落 membership は表示する。D 欠落時は既存の ON default を維持。
+- 非 null VE、直接・未登録・解決不能・非辞書メンバー、nested OCMD、参照チェーン・cycle は全体を表示したままにする。membership を再帰評価しない。既存 parser は辞書の null entry を除去するため `/VE null` は欠落と同等で policy 評価になる。parser 自体は変更しない。
+- 既存 OCG map 構築・ON/OFF 競合時の優先順、ActualText stack、annotation flags/座標は変更しない。この変更の対象は本文と annotation に限る。VE evaluator、direct/unregistered OCG、完全な構造・フォームパリティは未対応のまま。
+- 根拠: 公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `converter/pdf/optional.go`。正常 membership の60条件を原文実行 oracle（最小 dereference stub、full renderer ではない）と照合する。異常入力の保守的 fallback は upstream との意図的な差である。
+- 検証: 修正前は専用2テストが失敗、既存707テストは成功。truth table、本文の nested BDC 復帰、Link/AP・flags/座標、不変 byte controls、default、非対応入力の停止を専用回帰テストで扱う。JS / wasm-gc / native は各713/713成功。独立レビューは別途確定する。full-repository / corpus / pixel parity は未実行。元 issue は open を維持する。
+
 ## 2026-11-18: XObject の optional-content gate
 
 - `draw_graphics.mbt` の `draw_xobject` に既存 `pdf_oc_visible` を使う gate を追加。Image / Form の `/OC` が非表示なら、decode・描画・画像登録・Form内のtext/mark生成前にreturnする。
-- 根拠は公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `converter/pdf/interp.go`、`doXObject`。既存のOCG map/helper、ActualText、annotation、上位dispatchは変更しない。OCMDの別変更はこの差分に含めない。
+- 根拠は公開 upstream `a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22` の `converter/pdf/interp.go`、`doXObject`。既存のOCG map/helper、ActualText、annotation、上位dispatchは変更しない。別変更で追加された限定的な OCMD membership 判定も同じ helper 経由で適用する。
 - 専用synthetic PDFで、修正前はhidden Image/Formの2テストが失敗（既存707とvisible controlの1テストは成功）。OFF/BaseState、ON/override、D/OCProperties/OC欠落、未知OC、nested Form、marked-content復帰、CTM、壊れたhidden streamのdecode回避を検証する。単純hidden出力はDo省略control、visible出力はOCなしcontrolとBDF全体・warningsを比較する。
 - 境界制限: text object内のhidden Doは既存の事前flushによってtext commandの分割が変わる。textの内容・始点・終端・総advanceは保持するが、完全byte一致ではない。soft maskだけのコンテキストは既存の事前setupによる空group/maskが残り、省略controlとbyte不一致。group外のpaintは発生しない。後続drawがあるmask controlはbyte一致。不要な上位dispatch再設計は行わない。
-- 最終 JS / wasm-gc / native は各712/712成功。独立レビューは別途確定する。VE/direct/unregistered OCGの意味拡張、OCMD、full-repository/corpus/pixel parityは今回対象外。元issueはopenを維持する。
+- 最終 JS / wasm-gc / native は各712/712成功。独立レビューは別途確定する。VE/direct/unregistered OCGの意味拡張、OCMD 判定自体の変更、full-repository/corpus/pixel parityは今回対象外。元issueはopenを維持する。
