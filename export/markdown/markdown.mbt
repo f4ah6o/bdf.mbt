@@ -939,9 +939,7 @@ fn guess_blocks(
       for index in line_start..<line_end {
         let run = runs[index]
         if run.ordinal <= previous_ordinal ||
-          (index > line_start && run.separator != 0 && run.separator != 1) ||
-          markdown_trim_prose(run.text).length() != run.text.length() ||
-          run.text.contains("\r") || run.text.contains("\n") {
+          (index > line_start && run.separator != 0 && run.separator != 1) {
           check.val = false
           break
         }

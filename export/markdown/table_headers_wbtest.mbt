@@ -1090,3 +1090,38 @@ test "gridless sheet retains the index when guessing changes prose order or boun
     }
   }
 }
+
+///|
+test "gridless sheet keeps embedded paragraph breaks and nonbreaking space in non-table text" {
+  for (kind, raw, other) in [
+    ("blank line", "Stop processing\n\nApproval required", None),
+    ("CRLF", "Stop processing\r\n\r\nApproval required", None),
+    ("space before link", "Same\u{00A0}", Some("note")),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("Cell", 10, 25, 30)
+    body.mark(@core.MARK_END, "")
+    body.fill_text(raw, 10, 60, 60)
+    let tail = match other {
+      Some(text) => {
+        body.mark(@core.MARK_WRAP, "")
+        body.fill_text(text, 75, 60, 22)
+        body.link(74, 50, 25, 17, "https://example.com/note")
+        text
+      }
+      None => ""
+    }
+    let hash = writer.add_part("obj", body.encode())
+    writer.add_view(Json::object({
+      "id": Json::string("test"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(160),
+      "tiles": Json::object({ "0,0": Json::string(hash) }),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(result.markdown, "Cell\n" + raw + tail + "\n", msg=kind)
+  }
+}

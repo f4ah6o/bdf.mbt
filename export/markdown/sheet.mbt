@@ -95,26 +95,66 @@ suberror SheetTileReadError {
 }
 
 ///|
-// The new gridless table path may only replace the index when its other
-// content has an owning Markdown block. In particular, sheet rendering
-// does not project drawn FIGURE text into a block alongside a TABLE.
+priv struct MarkdownSheetTextOwner {
+  root : Int32
+  table_cell : Bool
+}
+
+///|
+// Both structured and guessed output must account for the original text
+// before a gridless table can replace the legacy index. Table cells use
+// their own value and line-break rules.
 fn sheet_table_text_is_covered(content : @render.TextContent) -> Bool {
-  let covered = Array::make(content.nodes.length(), false)
+  let owners : Array[MarkdownSheetTextOwner?] = Array::make(
+    content.nodes.length(), None,
+  )
   for index, node in content.nodes {
     if node.parent == -1 {
-      covered[index] = match node.kind {
-        "paragraph" | "heading" | "table" | "list" => true
-        _ => false
+      owners[index] = match node.kind {
+        "paragraph" | "heading" | "table" | "list" =>
+          Some({ root: index, table_cell: false })
+        _ => None
       }
-    } else if node.parent >= 0 && node.parent < index && covered[node.parent] {
-      covered[index] = match content.nodes[node.parent].kind {
-        "table" => node.kind == "caption" || node.kind == "cell"
-        "list" => node.kind == "item"
-        _ => node.kind != "figure"
+    } else if node.parent >= 0 && node.parent < index &&
+      owners[node.parent] is Some(owner) {
+      owners[index] = match content.nodes[node.parent].kind {
+        "table" if node.kind == "cell" =>
+          Some({ ..owner, table_cell: content.nodes[owner.root].kind == "table" })
+        "table" if node.kind == "caption" => Some(owner)
+        "list" if node.kind == "item" => Some(owner)
+        "table" | "list" => None
+        _ if node.kind != "figure" => Some(owner)
+        _ => None
       }
     }
   }
-  content.runs.all(run => run.text.is_empty() || covered.get(run.node) == Some(true))
+  let mut previous_root = -1
+  let mut previous_node = -1
+  for run in content.runs {
+    if run.text.is_empty() {
+      // A separator within a prose node can survive in the index even
+      // when the corresponding empty span emits no visible text.
+      if run.node == previous_node && run.separator != 0 &&
+        owners.get(run.node) is Some(Some({ table_cell: false, .. })) {
+        return false
+      }
+      continue
+    }
+    guard owners.get(run.node) is Some(Some(owner)) && owner.root >= previous_root else {
+      return false
+    }
+    if !owner.table_cell && (
+        markdown_trim_prose(run.text).length() != run.text.length() ||
+        run.text.contains("\r") || run.text.contains("\n") ||
+        (owner.root == previous_root && run.node < previous_node) ||
+        (run.node == previous_node && run.separator != 0 && run.separator != 1)
+      ) {
+      return false
+    }
+    previous_root = owner.root
+    previous_node = run.node
+  }
+  true
 }
 
 ///|
