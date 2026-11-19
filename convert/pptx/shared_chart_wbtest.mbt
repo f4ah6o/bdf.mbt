@@ -40,3 +40,40 @@ test "PPTX shared chart routing keeps legacy additional features" {
     )
   }
 }
+
+///|
+test "PPTX chart tick and bar properties use qualified XML names" {
+  for uri in [
+    "http://schemas.openxmlformats.org/drawingml/2006/chart",
+    "http://purl.oclc.org/ooxml/drawingml/chart",
+  ] {
+    for (attrs, bar) in [
+      ("val='col' q:val='bar'", Some("col")),
+      ("q:val='bar' val='col'", Some("col")),
+      ("c:val='bar'", None),
+      ("q:val='bar'", None),
+      ("val='bar'", Some("bar")),
+    ] {
+      let xml =
+        "<chartSpace xmlns='" + uri + "' xmlns:c='" + uri +
+        "' xmlns:q='urn:foreign'><catAx><q:tickLblPos val='none'/>" +
+        "<c:tickLblPos val='nextTo' q:val='none'/></catAx>" +
+        "<dateAx><c:tickLblPos q:val='none' val='nextTo'/></dateAx>" +
+        "<valAx><tickLblPos c:val='none'/></valAx>" +
+        "<barChart><barDir " + attrs + "/></barChart></chartSpace>"
+      let chart = pptx_shared_chart_node(pptx_parse_xml(xml), 0)
+      assert_eq(
+        chart.child("catAx").unwrap().children_named("tickLblPos").length(),
+        1,
+      )
+      for axis in ["catAx", "dateAx"] {
+        let tick = chart.child(axis).unwrap().child("tickLblPos").unwrap()
+        assert_eq(tick.attrs.get("val"), Some("nextTo"))
+      }
+      let tick = chart.child("valAx").unwrap().child("tickLblPos").unwrap()
+      assert_eq(tick.attrs.get("val"), None)
+      let direction = chart.child("barChart").unwrap().child("barDir").unwrap()
+      assert_eq(direction.attrs.get("val"), bar)
+    }
+  }
+}

@@ -2001,12 +2001,21 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
 ) -> @drawingml.ChartNode raise {
   budget[0] -= 1
   if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
+  let chart_value =
+    (node.name == "tickLblPos" && parent is ("catAx" | "dateAx" | "valAx")) ||
+    (node.name == "barDir" && parent is ("barChart" | "bar3DChart"))
   let attrs : Map[String, String] = Map([])
   // Leave the original attribute order and lookup intact for legacy XLSX.
   if node.name != "explosion" || allow_explosion {
     for (key, value) in node.attrs {
-      attrs[key] = value
+      if !chart_value || key != "val" {
+        attrs[key] = value
+      }
     }
+  }
+  if chart_value && node.chart_property is Some(property) &&
+    property.unqualified_value is Some(value) {
+    attrs["val"] = value
   }
   let name = if node.name == "numRef" &&
     (parent == "cat" || parent == "xVal") &&
@@ -2026,9 +2035,18 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
   } else {
     node.name
   }
-  let mut children = node.children.map(child => {
-    self.xlsx_shared_chart_copy(child, parent=node.name, budget, allow_explosion)
-  })
+  let mut children = []
+  for child in node.children {
+    let projected = self.xlsx_shared_chart_copy(
+      child, parent=node.name, budget, allow_explosion,
+    )
+    if node.name is ("catAx" | "dateAx" | "valAx") &&
+      child.name == "tickLblPos" &&
+      child.chart_property is Some({ chart_namespace: false, .. }) {
+      continue
+    }
+    children.push(projected)
+  }
   if name == "numRef" || name == "strRef" {
     let cache_name = if name == "numRef" { "numCache" } else { "strCache" }
     let populated = match xlsx_draw_child(node, cache_name) {
