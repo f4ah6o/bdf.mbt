@@ -646,6 +646,9 @@ fn view_blocks(
         warnings.push(message)
         None
       }
+      @render.InvalidOperands(message) if
+        !view.tiles.is_empty() && message == "objects draw objects too deep" =>
+        raise MarkdownError("bdf: " + message)
       _ => {
         warnings.push("sheet cells could not be extracted")
         None
@@ -687,6 +690,8 @@ fn view_blocks(
       let (extracted, origins) = @render.extract_text_with_figure_origins(
         resources, resolve,
       ) catch {
+        @render.InvalidOperands(message) if message == "objects draw objects too deep" =>
+          raise MarkdownError("bdf: " + message)
         _ => {
           warnings.push("text layer could not be extracted")
           continue
