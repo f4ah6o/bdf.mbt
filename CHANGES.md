@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown export reports when a selected page layer exceeds the
+  repeated drawing limit instead of returning partial Markdown.
+
 - BDF-to-Markdown export reports excessive object nesting on pages and inline
   sheet tiles as an error instead of returning partial text.
 

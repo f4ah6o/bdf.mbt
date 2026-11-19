@@ -690,7 +690,9 @@ fn view_blocks(
       let (extracted, origins) = @render.extract_text_with_figure_origins(
         resources, resolve,
       ) catch {
-        @render.InvalidOperands(message) if message == "objects draw objects too deep" =>
+        @render.InvalidOperands(message) if
+          message == "objects draw objects too deep" ||
+          message == "objects are drawn too many times" =>
           raise MarkdownError("bdf: " + message)
         _ => {
           warnings.push("text layer could not be extracted")
