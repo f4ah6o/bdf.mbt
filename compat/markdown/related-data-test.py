@@ -76,9 +76,14 @@ def binary_values():
 
 
 def check_preview(preview, table, name):
-    lines = table_lines(preview)
+    markdown_lines = preview["markdown"].split("\n")
+    positions = [index for index, line in enumerate(markdown_lines) if line.startswith("|")]
     shown = table[1:101]
-    assert len(lines) == len(shown) + 2 and lines[0] == preview_row(table[0]), name
+    assert len(positions) == len(shown) + 2, name
+    start = positions[0]
+    assert positions == list(range(start, start + len(positions))), (name, "related table lines are not consecutive")
+    lines = markdown_lines[start:start + len(positions)]
+    assert lines[0] == preview_row(table[0]), name
     assert lines[1] == "|" + "---|" * len(table[0]), name
     for index, (line, row) in enumerate(zip(lines[2:], shown, strict=True), start=1):
         expected = [preview_row(row)]
@@ -88,6 +93,7 @@ def check_preview(preview, table, name):
             expected = [preview_row(row[:column] + [value] + row[column + 1:])
                         for value in binary_values()]
         assert line in expected, (name, index, line, expected)
+    return [[len(table[0])] * (len(shown) + 1)]
 
 
 def matches_cells(table, expected):
@@ -144,9 +150,11 @@ GO_WARNINGS = {
     "types": 'column "i8": the Zstandard codec',
 }
 
-def validate(actual, sources, go_outputs):
+def validate(actual, sources, go_outputs, gfm_shapes):
     assert all(result['ok'] and result['warnings'] == [] for result in actual.values())
     gaps = []
+    markdown = {}
+    expected_shapes = {}
     for name, manifest in sources.items():
         columns = [column["name"] for column in manifest["columns"]]
         rows = manifest["rows"]
@@ -184,7 +192,8 @@ def validate(actual, sources, go_outputs):
                 reference[3][column] = emitted
             assert table == reference, (name, "CSV differs from the source value projection")
 
-        check_preview(preview, table, name)
+        markdown[name] = preview["markdown"]
+        expected_shapes[name] = check_preview(preview, table, name)
         assert preview['tables'] == (2 if rows > 100 else 1), name
         if rows > 100:
             assert attachment(preview) == payload and "(data.csv)" in preview["markdown"], name
@@ -222,7 +231,8 @@ def validate(actual, sources, go_outputs):
         files = actual["boundary", name, "tables-files"]
         none = actual["boundary", name, "tables-none"]
         values = [[f"row-{index}\rnext", f"right-{index}"] for index in range(1, size + 1)]
-        check_preview(inline, [["Header", "Right"], *values], name)
+        markdown[name] = inline["markdown"]
+        expected_shapes[name] = check_preview(inline, [["Header", "Right"], *values], name)
         payload = attachment(files)
         assert load_csv(payload) == [["Header", "Right"], *values], name
         assert files["tables"] == 1 and not table_lines(files) and "(data.csv)" in files["markdown"], name
@@ -232,6 +242,10 @@ def validate(actual, sources, go_outputs):
             assert attachment(inline) == payload and "(data.csv)" in inline["markdown"], name
         else:
             assert not inline["files"] and "(data.csv)" not in inline["markdown"], name
+    shapes = gfm_shapes(markdown)
+    assert shapes.keys() == expected_shapes.keys(), "GFM shape result keys"
+    for name, expected in expected_shapes.items():
+        assert shapes[name] == expected, (name, "GFM table shape", shapes[name], expected)
     return gaps
 
 
@@ -242,10 +256,10 @@ def edit_csv(result, old, new):
     file["bytes"] = base64.b64encode(raw.replace(old, new, 1)).decode("ascii")
 
 
-def validate_mutations(actual, sources, go_outputs):
+def validate_mutations(actual, validate_results):
     def reject(case, expected_error=None):
         try:
-            validate(case, sources, go_outputs)
+            validate_results(case)
         except AssertionError as error:
             if expected_error:
                 assert expected_error in str(error), error
@@ -272,6 +286,22 @@ def validate_mutations(actual, sources, go_outputs):
     preview["markdown"] = preview["markdown"].replace("POINT (139.767 35.681)", "", 1)
     reject(changed, "geo")
 
+    original = actual["associated", "geo", "default"]
+    header, separator, first, *rows = table_lines(original)
+    block = "\n".join((header, separator, first, *rows))
+    for replacement, error in (
+        ("\n".join((header, "", separator, first, *rows)), "related table lines are not consecutive"),
+        ("\n".join((header, separator, first, "", *rows)), "related table lines are not consecutive"),
+        ("\n".join((header, separator, first, "", "A separate paragraph.", "", *rows)),
+         "related table lines are not consecutive"),
+        ("```markdown\n" + block + "\n```", "GFM table shape"),
+        ("~~~\n\n" + block + "\n~~~", "GFM table shape"),
+        ("<!--\n" + block + "\n-->", "GFM table shape"),
+    ):
+        changed = deepcopy(actual)
+        changed["associated", "geo", "default"]["markdown"] = original["markdown"].replace(block, replacement, 1)
+        reject(changed, error)
+
     changed = deepcopy(actual)
     preview = changed["boundary", "rows101", "default"]
     line = "| row-100<br>next | right-100 |\n"
@@ -291,10 +321,10 @@ def validate_mutations(actual, sources, go_outputs):
             edit_csv(changed[kind, "types", "tables-files"], original.encode(), value.encode())
         return changed
 
-    assert len(validate(binary_case(truncated), sources, go_outputs)) == 1
+    assert len(validate_results(binary_case(truncated))) == 1
     for value in ("", prefix[:-1] + "0… (40 bytes)", prefix + "… (41 bytes)"):
         reject(binary_case(value), "types/bin differs from the source prefix or length")
-    assert validate(binary_case(complete), sources, go_outputs) == []
+    assert validate_results(binary_case(complete)) == []
 
 
 def invoke(command, cwd=None, env=None, stdin=None, timeout=30):
@@ -345,8 +375,14 @@ def run(args, scratch):
             key = (item["kind"], item["name"], item["profile"])
             go_outputs[key] = json.loads(invoke([go["export-audit-oracle"], item["path"], item["profile"]]))
     assert all(result["ok"] for result in go_outputs.values())
-    gaps = validate(actual, sources, go_outputs)
-    validate_mutations(actual, sources, go_outputs)
+    def gfm_shapes(markdown):
+        return json.loads(invoke([go["related-data-oracle"], "table-shapes"], stdin=json.dumps(markdown)))
+
+    def validate_results(results):
+        return validate(results, sources, go_outputs, gfm_shapes)
+
+    gaps = validate_results(actual)
+    validate_mutations(actual, validate_results)
     return len(actual), gaps
 
 
@@ -364,7 +400,7 @@ def main():
     args.go = str(Path(args.go).resolve())
     with TemporaryDirectory(prefix="bdf-related-data-") as scratch:
         cases, gaps = run(args, Path(scratch))
-    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 10,
+    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 16,
                       "lossless_binary": "FAIL" if gaps else "PASS", "known_fidelity_gaps": gaps},
                      ensure_ascii=False, indent=2))
     return 1 if args.strict_binary and gaps else 0

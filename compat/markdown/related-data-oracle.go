@@ -15,6 +15,10 @@ import (
 	"github.com/shibukawa/bdf"
 	fullparquet "github.com/shibukawa/bdf/converter/parquet"
 	"github.com/shibukawa/bdf/encoding/parquet"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+	gfm "github.com/yuin/goldmark/extension/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 type sourceTable struct {
@@ -69,7 +73,34 @@ func writeRelated(path string, table bdf.Table, data []byte) {
 	check(out.Close())
 }
 
+func writeTableShapes() {
+	var previews map[string]string
+	check(json.NewDecoder(os.Stdin).Decode(&previews))
+	parser := goldmark.New(goldmark.WithExtensions(extension.Table)).Parser()
+	shapes := make(map[string][][]int, len(previews))
+	for name, markdown := range previews {
+		document := parser.Parse(text.NewReader([]byte(markdown)))
+		tables := [][]int{}
+		for block := document.FirstChild(); block != nil; block = block.NextSibling() {
+			if _, ok := block.(*gfm.Table); !ok {
+				continue
+			}
+			var columns []int
+			for row := block.FirstChild(); row != nil; row = row.NextSibling() {
+				columns = append(columns, row.ChildCount())
+			}
+			tables = append(tables, columns)
+		}
+		shapes[name] = tables
+	}
+	check(json.NewEncoder(os.Stdout).Encode(shapes))
+}
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "table-shapes" {
+		writeTableShapes()
+		return
+	}
 	if len(os.Args) < 4 {
 		log.Fatal("usage: related-data-oracle UPSTREAM OUTPUT NAME [NAME...]")
 	}
