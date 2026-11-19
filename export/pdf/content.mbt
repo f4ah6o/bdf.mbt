@@ -226,8 +226,16 @@ fn pdf_arc_point(
 ///|
 fn path_ops(path : @core.Path) -> String {
   let out = StringBuilder()
-  let a = path.coordinates
   let has_ellipse = path.verbs.iter().any(verb => verb == b'\x06')
+  // Match the pinned pen before any operand establishes a current point.
+  let coordinates = path.coordinates
+  let a = if has_ellipse &&
+    coordinates.iter().any(x => x.is_nan() || x.is_inf()) {
+    coordinates.map(x => if x.is_nan() || x.is_inf() { 0.0 } else { x })
+  } else {
+    coordinates
+  }
+  let operand = if has_ellipse { pdf_decimal_operand } else { num }
   let mut i = 0
   let mut cx = 0.0
   let mut cy = 0.0
@@ -277,7 +285,7 @@ fn path_ops(path : @core.Path) -> String {
         cy = a[i + 1]
         sx = cx
         sy = cy
-        out.write_string(num(cx) + " " + num(cy) + " m\n")
+        out.write_string(operand(cx) + " " + operand(cy) + " m\n")
         i += 2
       }
       1 => {
@@ -286,7 +294,7 @@ fn path_ops(path : @core.Path) -> String {
         closed = false
         cx = a[i]
         cy = a[i + 1]
-        out.write_string(num(cx) + " " + num(cy) + " l\n")
+        out.write_string(operand(cx) + " " + operand(cy) + " l\n")
         i += 2
       }
       2 => {
@@ -302,17 +310,17 @@ fn path_ops(path : @core.Path) -> String {
         let c2x = x + (qx - x) * 2.0 / 3.0
         let c2y = y + (qy - y) * 2.0 / 3.0
         out.write_string(
-          num(c1x) +
+          operand(c1x) +
           " " +
-          num(c1y) +
+          operand(c1y) +
           " " +
-          num(c2x) +
+          operand(c2x) +
           " " +
-          num(c2y) +
+          operand(c2y) +
           " " +
-          num(x) +
+          operand(x) +
           " " +
-          num(y) +
+          operand(y) +
           " c\n",
         )
         cx = x
@@ -324,17 +332,17 @@ fn path_ops(path : @core.Path) -> String {
         has_segment = true
         closed = false
         out.write_string(
-          num(a[i]) +
+          operand(a[i]) +
           " " +
-          num(a[i + 1]) +
+          operand(a[i + 1]) +
           " " +
-          num(a[i + 2]) +
+          operand(a[i + 2]) +
           " " +
-          num(a[i + 3]) +
+          operand(a[i + 3]) +
           " " +
-          num(a[i + 4]) +
+          operand(a[i + 4]) +
           " " +
-          num(a[i + 5]) +
+          operand(a[i + 5]) +
           " c\n",
         )
         cx = a[i + 4]
@@ -357,7 +365,14 @@ fn path_ops(path : @core.Path) -> String {
         let w = a[i + 2]
         let h = a[i + 3]
         out.write_string(
-          num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n",
+          operand(x) +
+          " " +
+          operand(y) +
+          " " +
+          operand(w) +
+          " " +
+          operand(h) +
+          " re\n",
         )
         cx = x
         cy = y
@@ -371,22 +386,13 @@ fn path_ops(path : @core.Path) -> String {
         i += 4
       }
       6 => {
-        // Match the pinned pen's treatment of malformed ellipse operands.
-        let arg = fn(offset : Int32) {
-          let value = a[i + offset]
-          if value.is_nan() || value.is_inf() {
-            0.0
-          } else {
-            value
-          }
-        }
-        let ex = arg(0)
-        let ey = arg(1)
-        let rx = arg(2)
-        let ry = arg(3)
-        let rotation = arg(4)
-        let start = arg(5)
-        let sweep = pdf_ellipse_sweep(start, arg(6), arg(7) != 0.0)
+        let ex = a[i]
+        let ey = a[i + 1]
+        let rx = a[i + 2]
+        let ry = a[i + 3]
+        let rotation = a[i + 4]
+        let start = a[i + 5]
+        let sweep = pdf_ellipse_sweep(start, a[i + 6], a[i + 7] != 0.0)
         i += 8
         if rx < 0.0 || ry < 0.0 {
           continue
@@ -445,7 +451,7 @@ fn path_ops(path : @core.Path) -> String {
         closed = false
         let x = a[i + 2]
         let y = a[i + 3]
-        out.write_string(num(x) + " " + num(y) + " l\n")
+        out.write_string(operand(x) + " " + operand(y) + " l\n")
         cx = x
         cy = y
         i += 5
@@ -456,7 +462,14 @@ fn path_ops(path : @core.Path) -> String {
         let w = a[i + 2]
         let h = a[i + 3]
         out.write_string(
-          num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n",
+          operand(x) +
+          " " +
+          operand(y) +
+          " " +
+          operand(w) +
+          " " +
+          operand(h) +
+          " re\n",
         )
         cx = x
         cy = y

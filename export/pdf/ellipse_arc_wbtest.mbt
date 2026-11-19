@@ -102,6 +102,8 @@ test "pdf ellipse handles degenerate and nonfinite operands without invalid numb
 ///|
 test "pdf ellipse fills, strokes and clips from the implicit subpath origin" {
   let arc = [50.0, 50.0, 10.0, 6.0, 0.0, 0.0, @math.PI / 2.0, 0.0]
+  let nan = 0.0 / 0.0
+  let inf = 1.0 / 0.0
   let object = @core.ObjectBuilder::new()
   let paths = []
   for
@@ -123,6 +125,20 @@ test "pdf ellipse fills, strokes and clips from the implicit subpath origin" {
         "40 48 m\n40 48 l\n60 50 l\n",
       ),
       (b"\x07\x06", [40.0, 48.0, 46.0, 54.0, -4.0], "60 50 m\n"),
+      (b"\x07\x06", [nan, 48.0, 46.0, 54.0, 4.0], "0 48 m\n0 48 l\n60 50 l\n"),
+      (b"\x07\x06", [inf, -inf, 46.0, 54.0, inf], "0 0 m\n0 0 l\n60 50 l\n"),
+      (b"\x01\x06", [inf, nan], "0 0 m\n60 50 l\n"),
+      (
+        b"\x02\x06",
+        [inf, 48.0, nan, -inf],
+        "0 48 m\n0 48 0 32 0 0 c\n60 50 l\n",
+      ),
+      (
+        b"\x03\x06",
+        [nan, 48.0, 42.0, inf, -inf, 54.0],
+        "0 48 m\n0 48 42 0 0 54 c\n60 50 l\n",
+      ),
+      (b"\x00\x01\x06", [inf, 48.0, 46.0, nan], "0 48 m\n46 0 l\n60 50 l\n"),
       (b"\x04\x06", [], "60 50 m\n"),
       (
         b"\x06\x01\x06",
@@ -163,6 +179,8 @@ test "pdf ellipse fills, strokes and clips from the implicit subpath origin" {
   let result = write_bytes(writer.write_single(), PdfOptions::new())
   assert_eq(result.warnings.length(), 0)
   let pdf = @utf8.decode_lossy(result.bytes)
+  assert_false(pdf.contains("NaN"))
+  assert_false(pdf.contains("Infinity"))
   for ops in paths {
     assert_true(pdf.contains(ops + "f\n"))
     assert_true(pdf.contains(ops + "S\n"))
