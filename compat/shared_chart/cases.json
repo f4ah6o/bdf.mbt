@@ -98,5 +98,14 @@
   {"name": "bar-radial-rect-sheet.xlsx"},
   {"name": "bar-radial-shape.pptx"},
   {"name": "bar-radial-shape.xlsx"},
-  {"name": "bar-radial-shape-sheet.xlsx"}
+  {"name": "bar-radial-shape-sheet.xlsx"},
+  {"name": "title-rotate-clockwise.pptx"},
+  {"name": "title-rotate-clockwise.xlsx"},
+  {"name": "title-rotate-clockwise-sheet.xlsx"},
+  {"name": "title-rotate-han.pptx"},
+  {"name": "title-rotate-han.xlsx"},
+  {"name": "title-rotate-han-sheet.xlsx"},
+  {"name": "title-rotate-quarter.pptx"},
+  {"name": "title-rotate-quarter.xlsx"},
+  {"name": "title-rotate-quarter-sheet.xlsx"}
 ]

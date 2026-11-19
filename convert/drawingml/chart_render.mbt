@@ -196,9 +196,16 @@ fn ChartRenderer::chart_plot(
   self : ChartRenderer,
   top : Double,
   paint~ : Bool,
+  title_bounds~ : ChartTitleBounds? = None,
 ) -> Bool raise {
   guard self.model.plots.get(0) is Some(first) else { return false }
-  let (top, bottom, left, right) = match self.model.chart.child("legend") {
+  let legend = self.model.chart.child("legend")
+  // Rotated titles crossing the ordinary title band can overlap a legend,
+  // including an overlay legend. The existing fallback retains that case.
+  if title_bounds is Some(title) && legend is Some(_) && title.bottom > top {
+    return false
+  }
+  let (top, bottom, left, right) = match legend {
     Some(legend) => self.legend(legend, top, self.h - 7, 7, self.w - 7, paint~)
     None => (top, self.h - 7, 7, self.w - 7)
   }
@@ -217,6 +224,9 @@ fn ChartRenderer::chart_plot(
     inner = chart_attr(chart_child(manual, "layoutTarget"), "val", "outer") ==
       "inner"
   }
+  if title_bounds is Some(title) && title.overlaps(px, py, px + pw, py + ph) {
+    return false
+  }
   if first.kind == "pie" || first.kind == "doughnut" {
     if !paint {
       return pw > 0 && ph > 0
@@ -225,7 +235,7 @@ fn ChartRenderer::chart_plot(
     self.pie(first, px, py, pw, ph)
     true
   } else {
-    self.axes(px, py, pw, ph, inner, paint~)
+    self.axes(px, py, pw, ph, inner, paint~, title_bounds~)
   }
 }
 
@@ -349,6 +359,11 @@ pub fn chart_fits(
     // The title starts 7 points below the chart top even with manual plots.
     if 7.0 + title_height > height + 0.000001 {
       return false
+    }
+    if ch.title_rotation(rich, 7.0) is Some(rotation) {
+      return ch.rotated_title_fits(rotation, lines, 7.0, title_height) catch {
+        _ => false
+      }
     }
     return !model.has_drawable_plot() ||
       ch.chart_plot(7.0 + title_height, paint=false)

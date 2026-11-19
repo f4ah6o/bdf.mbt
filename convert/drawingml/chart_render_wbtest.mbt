@@ -609,3 +609,98 @@ test "shared chart accepts bounded bar gradients and keeps other gradient routes
     is None,
   )
 }
+
+///|
+test "rotated chart titles must fit the chart and remain clear of its plot and legend" {
+  let base = cr_test_model("bar", false, "clustered")
+  fn model(angle : String, plot_x : String, legend : Bool) -> ChartModel {
+    let body = {
+      ..cr_test_node("bodyPr", "", []),
+      attrs: Map([("rot", angle)]),
+    }
+    let paragraph = cr_test_node("p", "", [
+      cr_test_node("r", "", [{ ..cr_test_node("t", "", []), text: "Sales", }]),
+    ])
+    let rich = cr_test_node("rich", "", [body, paragraph])
+    let title = cr_test_node("title", "", [cr_test_node("tx", "", [rich])])
+    let area = if plot_x == "" {
+      base.plot_area
+    } else {
+      let manual = cr_test_node("manualLayout", "", [
+        cr_test_node("x", plot_x, []),
+        cr_test_node("y", "0.2", []),
+        cr_test_node("w", "0.4", []),
+        cr_test_node("h", "0.65", []),
+      ])
+      let layout = cr_test_node("layout", "", [manual])
+      { ..base.plot_area, children: [..base.plot_area.children, layout], }
+    }
+    let children = [title, area]
+    if legend {
+      children.push(
+        cr_test_node("legend", "", [
+          cr_test_node("legendPos", "r", []),
+          cr_test_node("overlay", "1", []),
+        ]),
+      )
+    }
+    { ..base, chart: cr_test_node("chart", "", children), plot_area: area, }
+  }
+  let options = cr_test_options([])
+  assert_true(chart_fits(model("300000", "", true), 432, options, height=288))
+  assert_true(chart_fits(model("-300000", "", true), 432, options, height=288))
+  assert_true(
+    chart_fits(model("5400000", "0.08", false), 432, options, height=288),
+  )
+  assert_false(
+    chart_fits(model("5400000", "", false), 432, options, height=288),
+  )
+  assert_false(
+    chart_fits(model("5400000", "0.5", false), 432, options, height=288),
+  )
+  assert_false(
+    chart_fits(model("5400000", "0.08", true), 432, options, height=288),
+  )
+  assert_false(
+    chart_fits(model("5400000", "0.08", false), 432, options, height=26),
+  )
+  fn inner_plot(x : String, hide_value_ticks : Bool) -> ChartModel {
+    let initial = model("5400000", "0.08", false)
+    let manual = cr_test_node("manualLayout", "", [
+      cr_test_node("layoutTarget", "inner", []),
+      cr_test_node("x", x, []),
+      cr_test_node("y", "0.2", []),
+      cr_test_node("w", "0.12", []),
+      cr_test_node("h", "0.65", []),
+    ])
+    let area = {
+      ..initial.plot_area,
+      children: [
+        cr_test_node("layout", "", [manual]),
+        cr_test_node("valAx", "", [
+          cr_test_node(
+            "tickLblPos",
+            if hide_value_ticks {
+              "none"
+            } else {
+              "nextTo"
+            },
+            [],
+          ),
+        ]),
+        cr_test_node("catAx", "", []),
+      ],
+    }
+    {
+      ..initial,
+      chart: {
+        ..initial.chart,
+        children: [initial.chart.child("title").unwrap(), area],
+      },
+      plot_area: area,
+    }
+  }
+  assert_false(chart_fits(inner_plot("0.83", false), 432, options, height=288))
+  assert_true(chart_fits(inner_plot("0.86", false), 432, options, height=288))
+  assert_true(chart_fits(inner_plot("0.83", true), 432, options, height=288))
+}

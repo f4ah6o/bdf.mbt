@@ -229,6 +229,7 @@ fn ChartRenderer::axes(
   initial_h : Double,
   inner : Bool,
   paint~ : Bool,
+  title_bounds~ : ChartTitleBounds?,
 ) -> Bool raise {
   let plots = self.model.plots
   let first = plots[0]
@@ -398,10 +399,6 @@ fn ChartRenderer::axes(
   if pw <= 0 || ph <= 0 {
     return false
   }
-  if !paint {
-    return true
-  }
-  self.box(pa.child("spPr"), px, py, pw, ph)
   fn vpos(v : Double) -> Double {
     if horizontal {
       px + va.pos(v) * pw
@@ -409,46 +406,10 @@ fn ChartRenderer::axes(
       py + ph - va.pos(v) * ph
     }
   }
-  if chart_child(val_node, "majorGridlines") is Some(grid) {
-    let line = self.line_style(
-      chart_path(Some(grid), ["spPr", "ln"]),
-      Some({
-        color: 0xd9d9d9ffU,
-        width: 0.75,
-        cap: 0,
-        join: 0,
-        miter: 8,
-        dash: [],
-      }),
-    )
-    for v in ticks {
-      if horizontal {
-        self.stroke(line, vpos(v), py, vpos(v), py + ph)
-      } else {
-        self.stroke(line, px, vpos(v), px + pw, vpos(v))
-      }
-    }
-  }
   fn xpos(v : Double) -> Double {
     match xa {
       Some(axis) => px + axis.pos(v) * pw
       None => px
-    }
-  }
-  if scatter && chart_child(cat_node, "majorGridlines") is Some(grid) {
-    let line = self.line_style(
-      chart_path(Some(grid), ["spPr", "ln"]),
-      Some({
-        color: 0xd9d9d9ffU,
-        width: 0.75,
-        cap: 0,
-        join: 0,
-        miter: 8,
-        dash: [],
-      }),
-    )
-    for value in cat_ticks {
-      self.stroke(line, xpos(value), py, xpos(value), py + ph)
     }
   }
   let band = if ncat > 0 {
@@ -475,6 +436,92 @@ fn ChartRenderer::axes(
       i.to_double() * band
     }
     (if horizontal { py } else { px }) + off
+  }
+  fn axis_label(
+    style : ChartTextStyle,
+    text : String,
+    x : Double,
+    y : Double,
+    left_side : Bool,
+  ) -> Bool raise {
+    if title_bounds is Some(title) &&
+      !self.title_clears_axis_label(title, style, text, x, y, left_side) {
+      return false
+    }
+    if paint {
+      let (ha, va) = if left_side { ("r", "m") } else { ("c", "t") }
+      self.label(style, text, x, y, ha, va)
+    }
+    true
+  }
+  fn axis_labels() -> Bool raise {
+    if show_val {
+      for i, v in ticks {
+        let fits = if horizontal {
+          axis_label(vs, labels[i], vpos(v), py + ph + 3, false)
+        } else {
+          axis_label(vs, labels[i], px - 4, vpos(v), true)
+        }
+        if !fits {
+          return false
+        }
+      }
+    }
+    if show_cat {
+      for i, text in categories {
+        let fits = if scatter {
+          axis_label(cs, text, xpos(cat_ticks[i]), py + ph + 3, false)
+        } else if horizontal {
+          axis_label(cs, text, px - 4, center(i), true)
+        } else {
+          axis_label(cs, text, center(i), py + ph + 3, false)
+        }
+        if !fits {
+          return false
+        }
+      }
+    }
+    true
+  }
+  if !paint {
+    return title_bounds is None || axis_labels()
+  }
+  self.box(pa.child("spPr"), px, py, pw, ph)
+  if chart_child(val_node, "majorGridlines") is Some(grid) {
+    let line = self.line_style(
+      chart_path(Some(grid), ["spPr", "ln"]),
+      Some({
+        color: 0xd9d9d9ffU,
+        width: 0.75,
+        cap: 0,
+        join: 0,
+        miter: 8,
+        dash: [],
+      }),
+    )
+    for v in ticks {
+      if horizontal {
+        self.stroke(line, vpos(v), py, vpos(v), py + ph)
+      } else {
+        self.stroke(line, px, vpos(v), px + pw, vpos(v))
+      }
+    }
+  }
+  if scatter && chart_child(cat_node, "majorGridlines") is Some(grid) {
+    let line = self.line_style(
+      chart_path(Some(grid), ["spPr", "ln"]),
+      Some({
+        color: 0xd9d9d9ffU,
+        width: 0.75,
+        cap: 0,
+        join: 0,
+        miter: 8,
+        dash: [],
+      }),
+    )
+    for value in cat_ticks {
+      self.stroke(line, xpos(value), py, xpos(value), py + ph)
+    }
   }
   for p in plots {
     match p.kind {
@@ -519,26 +566,7 @@ fn ChartRenderer::axes(
       self.stroke(line, x, py, x, py + ph)
     }
   }
-  if show_val {
-    for i, v in ticks {
-      if horizontal {
-        self.label(vs, labels[i], vpos(v), py + ph + 3, "c", "t")
-      } else {
-        self.label(vs, labels[i], px - 4, vpos(v), "r", "m")
-      }
-    }
-  }
-  if show_cat {
-    for i, text in categories {
-      if scatter {
-        self.label(cs, text, xpos(cat_ticks[i]), py + ph + 3, "c", "t")
-      } else if horizontal {
-        self.label(cs, text, px - 4, center(i), "r", "m")
-      } else {
-        self.label(cs, text, center(i), py + ph + 3, "c", "t")
-      }
-    }
-  }
+  ignore(axis_labels())
   if self.opt.draw_axis_titles {
     self.axis_titles(val_node, cat_node)
   }

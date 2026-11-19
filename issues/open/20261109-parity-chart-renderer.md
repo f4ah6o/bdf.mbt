@@ -156,3 +156,17 @@ BDF paint で描画する。矩形・形状は固定 Go と同じ円形近似を
 漢字・一部の東アジア句読点と ASCII の組み合わせを共有 BDF で描画する。
 閉じ句読点の行頭を避ける折り返し、装飾付きラン、検索時の改行連結を確認した。
 仮名やハングルの言語処理、回転タイトル、塗りの残差と全文書 strict parity は残る。
+
+### 2026-11-19 回転タイトルと ChartEx の受け入れ残差
+
+通常の rich title に指定された回転は、回転後の行がチャート内に収まり、
+プロットと凡例に干渉しない場合に共有 BDF で描画する。従来経路は残す。
+
+固定 Go の ChartEx は、waterfall、treemap、sunburst、funnel、boxWhisker、
+paretoLine、regionMap、clusteredColumn の合成入力で系列やチャート表を生成しない。
+drawingml の drawFrame は ChartEx URI を汎用埋込プレビューとして扱う。
+有効なプレビューがあれば画像を描き、プレビューがなければ URI の警告を返す。
+#158 の空の source crop では可視画像は両者ともない。固定 Go は FIGURE、
+ローカル変換、透明度命令と未使用画像パーツを保持し、構造差が残る。
+固定 Go に系列描画の比較対象がないため、ChartEx 系列まで求める場合の
+受け入れ基準は別途確定が必要。元の受け入れ条件は維持する。
