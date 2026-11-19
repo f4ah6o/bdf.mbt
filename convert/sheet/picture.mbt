@@ -38,6 +38,42 @@ pub(all) struct GridPicture {
 }
 
 ///|
+/// Places a picture within a grid anchor. Boxes use points. When a source
+/// frame is present, map its coordinate space onto the resolved anchor.
+pub(all) struct GridPicturePlacement {
+  box : (Double, Double, Double, Double)
+  frame : (Double, Double, Double, Double)?
+}
+
+///|
+fn grid_picture_box_valid(box : (Double, Double, Double, Double)) -> Bool {
+  let (x, y, w, h) = box
+  w > 0 &&
+  h > 0 &&
+  [x, y, w, h].all(v => !v.is_nan() && !v.is_inf() && v.abs() <= 1000000000000.0)
+}
+
+///|
+fn GridPicturePlacement::resolve(
+  self : GridPicturePlacement,
+  width : Double,
+  height : Double,
+  rotation : Int32,
+) -> (Double, Double, Double, Double) {
+  guard self.frame is Some((fx, fy, fw, fh)) else { return self.box }
+  let (x, y, w, h) = self.box
+  let sx = width / fw
+  let sy = height / fh
+  let cx = (x - fx + w / 2.0) * sx
+  let cy = (y - fy + h / 2.0) * sy
+  let angle = rotation.abs() % 10800000
+  let sideways = angle > 2700000 && angle < 8100000
+  let w = w * (if sideways { sy } else { sx })
+  let h = h * (if sideways { sx } else { sy })
+  (cx - w / 2.0, cy - h / 2.0, w, h)
+}
+
+///|
 /// One styled text run drawn inside a shape.
 pub(all) struct GridShapeTextRun {
   text : String
@@ -74,6 +110,7 @@ fn GridDrawContext::paint_picture(
   shape_extra_adjustments~ : Map[String, Int64] = Map([]),
   shape_text~ : Array[GridShapeTextLine] = [],
   shape_object~ : Bytes? = None,
+  placement~ : GridPicturePlacement? = None,
 ) -> Int32 raise {
   if picture.kind < 0 ||
     picture.kind > 2 ||
@@ -337,7 +374,12 @@ fn GridDrawContext::paint_picture(
     }
     tile_count = (nx * ny).to_int()
   }
-  if hidden || (shape_no_fill && shape_stroke is None) {
+  let draw_box = placement.map(value => {
+    value.resolve(width, height, picture.rotation)
+  })
+  if hidden ||
+    (shape_no_fill && shape_stroke is None) ||
+    (draw_box is Some(box) && !grid_picture_box_valid(box)) {
     let empty = @core.ObjectBuilder::new().encode()
     if pending is Some(pending) {
       pending.push((-1 - self.tiles.length(), -1, empty))
@@ -367,7 +409,12 @@ fn GridDrawContext::paint_picture(
   let mut draw_height = height
   let mut origin_x = 0.0
   let mut origin_y = 0.0
-  if picture.frame_width > 0.0 {
+  if draw_box is Some((x, y, w, h)) {
+    origin_x = x
+    origin_y = y
+    draw_width = w
+    draw_height = h
+  } else if picture.frame_width > 0.0 {
     let sx = width / picture.frame_width
     let sy = height / picture.frame_height
     let center_x = picture.frame_width * sx / 2.0

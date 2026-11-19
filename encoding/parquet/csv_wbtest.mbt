@@ -86,6 +86,50 @@ test "CSV decoder rejects a stored page with an incorrect declared size" {
 }
 
 ///|
+test "Parquet prefix keeps the first page and skips a malformed later page" {
+  let table : Table = {
+    columns: [{ name: "Value", kind: IntegerColumn, }],
+    rows: [
+      for index in 0..<65537 => [IntegerValue(index.to_int64())]
+    ],
+  }
+  let parquet = encode(table)
+  let (_, columns, _, _, _, _) = parquet_footer(parquet)
+  let (first, next) = parquet_page_header(
+    parquet,
+    columns[0].data_offset.to_int(),
+  )
+  let reader : ParquetCompact = {
+    data: parquet,
+    pos: next + first.compressed,
+    last: 0,
+  }
+  let (type_field, _) = reader.field()
+  assert_eq(type_field, 1)
+  ignore(reader.zigzag())
+  let (size_field, _) = reader.field()
+  assert_eq(size_field, 2)
+  let size_offset = reader.pos
+  let size = reader.zigzag()
+  assert_true(size > 1L && size < 64L)
+  let bytes = parquet.to_array()
+  bytes[size_offset] = ((size - 1L) * 2L).to_byte()
+  let damaged = Bytes::from_array(bytes)
+  let (preview, warnings) = decode_table_prefix(damaged, 101)
+  assert_eq(preview.rows.length(), 101)
+  assert_eq(preview.rows[100], [IntegerValue(100L)])
+  assert_true(warnings.is_empty())
+  let failure = try {
+    ignore(decode_csv(damaged, max_bytes=67108864))
+    ""
+  } catch {
+    InvalidTable(message) => message
+    _ => ""
+  }
+  assert_eq(failure, "parquet: CSV page size does not match its header")
+}
+
+///|
 test "CSV rejects a nonempty page declaration without a compressed payload" {
   let table : Table = {
     columns: [{ name: "Value", kind: IntegerColumn, }],

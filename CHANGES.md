@@ -5,7 +5,8 @@
 ### Added
 
 - BDF-to-Markdown export can attach CSV files for related tables in
-  `tables: "files"` mode.
+  `tables: "files"` mode. The default inline mode shows the first 100
+  rows and includes a CSV attachment when more rows are available.
 
 ### Fixed
 
@@ -117,6 +118,9 @@
 
 - XLSX worksheet text indexes now include the visible titles, labels and
   tick text of embedded charts rendered as BDF objects.
+
+- Embedded XLSX ChartEx frames use their supplied preview image. Frames without
+  a preview report the upstream warning without adding a blank SVG.
 
 - Supported Han chart titles render as BDF text in PPTX and XLSX, including
   styled runs and wrapping that preserves adjoining text in the worksheet index.
