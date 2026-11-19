@@ -81,6 +81,11 @@ def scatter_plot(fixture):
  style = 'marker' if fixture == 'scatter-text' else 'lineMarker'
  return f'<c:scatterChart><c:scatterStyle val="{style}"/>' + ''.join(parts) + '</c:scatterChart>'
 
+rotated_titles = {
+ "title-rotate-clockwise": (300000, '<a:p><a:r><a:t>Revenue</a:t></a:r></a:p>'),
+ "title-rotate-han": (-300000, '<a:p><a:r><a:t>売</a:t></a:r><a:r><a:rPr sz="1400" b="0"/><a:t>上</a:t></a:r></a:p>'),
+ "title-rotate-quarter": (5400000, '<a:p><a:r><a:t>Revenue</a:t></a:r></a:p>'),
+}
 title_cases = {
  "title-han-wrapped": (
   '<a:p><a:r><a:t>' + '四半期売上（国内分）、' * 8 + '</a:t></a:r></a:p>'
@@ -110,6 +115,9 @@ title_cases = {
  ),
 }
 def chart_title(fixture):
+ if fixture in rotated_titles:
+  angle, title = rotated_titles[fixture]
+  return f'<c:title><c:tx><c:rich><a:bodyPr rot="{angle}"/>{title}</c:rich></c:tx></c:title>'
  if fixture not in title_cases:
   return '<c:autoTitleDeleted val="1"/>'
  body = '<a:bodyPr lIns="127000" tIns="25400" rIns="63500" bIns="38100" wrap="none"/>' if fixture == 'title-insets' else '<a:bodyPr/>'
@@ -125,6 +133,12 @@ def pie_with_leader_flag(enabled):
  return category_plot('pie').replace('<c:varyColors val="1"/>', '<c:varyColors val="1"/>' + labels)
 
 def plot_area(fixture):
+ if fixture == 'title-rotate-quarter':
+  layout = ('<c:layout><c:manualLayout><c:x val="0.08"/><c:y val="0.2"/>'
+            '<c:w val="0.48"/><c:h val="0.65"/></c:manualLayout></c:layout>')
+  return layout + category_plot('bar')
+ if fixture in rotated_titles:
+  return category_plot('bar')
  if fixture == 'axis-title':
   return category_plot('bar') + axis_with_title('cat', 'b', 'Fiscal period') + axis_with_title('val', 'l', 'Volume sold')
  if fixture == 'leader-on' or fixture == 'leader-off':
@@ -151,9 +165,9 @@ for case in cases:
  stem, ext = name.rsplit('.', 1)
  sheet = stem.endswith('-sheet')
  fixture = stem.removesuffix('-sheet')
+ legend = '' if fixture == 'title-rotate-quarter' else '<c:legend><c:legendPos val="r"/></c:legend>'
  chart=(f'<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart>{chart_title(fixture)}'
-        f'<c:plotArea>{plot_area(fixture)}</c:plotArea><c:legend><c:legendPos val="r"/>'
-        '</c:legend></c:chart></c:chartSpace>')
+        f'<c:plotArea>{plot_area(fixture)}</c:plotArea>{legend}</c:chart></c:chartSpace>')
  def frame(p):return f'<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id="2" name="Synthetic"/><{p}:cNvGraphicFramePr/></{p}:nvGraphicFramePr><{p}:xfrm><a:off x="457200" y="457200"/><a:ext cx="5486400" cy="3657600"/></{p}:xfrm><a:graphic><a:graphicData uri="{C}"><c:chart xmlns:c="{C}" r:id="rId1"/></a:graphicData></a:graphic></{p}:graphicFrame>'
  if ext == 'pptx':
   pack(name,{'_rels/.rels':rel('officeDocument','ppt/presentation.xml'),'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="6400800" cy="4572000"/></p:presentation>','ppt/_rels/presentation.xml.rels':rel('slide','slides/slide1.xml'),'ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{R}"><p:cSld><p:spTree>{frame("p")}</p:spTree></p:cSld></p:sld>','ppt/slides/_rels/slide1.xml.rels':rel('chart','../charts/chart1.xml'),'ppt/charts/chart1.xml':chart})
