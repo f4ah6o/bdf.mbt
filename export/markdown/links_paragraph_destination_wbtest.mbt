@@ -110,3 +110,45 @@ test "a drawn exclamation remains text across empty styled and linked runs" {
     assert_eq(result.markdown, prefix + "[Read](<../a(b>)\n")
   }
 }
+
+///|
+test "root heading links preserve their destination and a literal bang" {
+  for (marked, bang) in [(true, false), (false, false), (true, true)] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.font(0, 24)
+    if marked {
+      body.mark(@core.MARK_HEADING, "2")
+    }
+    if bang {
+      body.fill_text("!", 18, 63, 8)
+      body.mark(@core.MARK_WRAP, "")
+    }
+    let x : Float = if bang { 42 } else { 18 }
+    body.fill_text("Open [item]", x, 63, 101)
+    body.link(x - 1, 48, 116, 30, "https://example.com/a)b%7Cc")
+    body.font(0, 10)
+    if marked {
+      body.mark(@core.MARK_PARAGRAPH, "")
+    }
+    body.fill_text("First body line", 17, 111, 100)
+    if marked {
+      body.mark(@core.MARK_PARAGRAPH, "")
+    }
+    body.fill_text("Second body line", 17, 154, 105)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    let heading = if marked { "## " } else { "# " }
+    let prefix = if bang { "&#33;" } else { "" }
+    assert_eq(
+      result.markdown,
+      heading + prefix + "[Open \\[item\\]](<https://example.com/a)b%7Cc>)\n\nFirst body line\n\nSecond body line\n",
+    )
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
+}

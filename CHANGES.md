@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown heading links preserve their destinations and keep a
+  preceding literal exclamation mark from turning the link into an image.
+
 - Native BDF bar gradients preserve DrawingML system colors and bounded linear
   RGB colors, including stop opacity.
 

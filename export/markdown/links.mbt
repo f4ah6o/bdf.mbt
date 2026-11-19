@@ -257,10 +257,10 @@ fn markdown_inline(
   heading~ : Bool = false,
   trim_output~ : Bool = true,
   escape_table_destination~ : Bool = false,
-  paragraph_links~ : Bool = false,
+  protect_links~ : Bool = false,
 ) -> String {
   let output : MarkdownInlineWriter = {
-    output: StringBuilder(), protect_links: paragraph_links, pending_bang: false,
+    output: StringBuilder(), protect_links: protect_links, pending_bang: false,
   }
   let segment = StringBuilder()
   let mut current = ("", false, false, false)
