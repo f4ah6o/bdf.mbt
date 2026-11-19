@@ -658,3 +658,156 @@ test "unpositioned table keeps an outer row owned by a blank nested complete cel
   )
   assert_eq(result.markdown, "| |\n|---|\n|  |\n| Next |\n")
 }
+
+///|
+test "explicit table captions retain their order and links before the grid" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("Before", 20, 15, 35)
+  body.mark(@core.MARK_TABLE, "")
+  body.fill_text("# Quarterly", 20, 35, 55)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("", 20, 55, 0)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("notes | link", 20, 75, 65)
+  body.link(20, 65, 75, 19, "https://example.com/a)b")
+  body.mark(@core.MARK_CELL, "B2 col")
+  body.cell_value("Complete | header")
+  body.fill_text("Clipped", 20, 95, 35)
+  body.link(20, 85, 55, 17, "https://example.com/clipped")
+  body.mark(@core.MARK_CELL, "B3")
+  body.cell_value("")
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("After", 20, 125, 35)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "Before\n\n\\# Quarterly [notes \\| link](<https://example.com/a)b>)\n\n" +
+    "| Complete \\| header |\n|---|\n|  |\n\nAfter\n",
+  )
+  assert_true(result.files.is_empty())
+  assert_true(result.warnings.is_empty())
+}
+
+///|
+test "a caption with no populated table rows is an ordinary standalone block" {
+  for caption in ["", "Solo caption"] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Before", 20, 15, 30)
+    body.mark(@core.MARK_TABLE, "")
+    body.fill_text(caption, 20, 35, 35)
+    body.mark(@core.MARK_CELL, "A1")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 75, 35)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    let middle = if caption == "" { "" } else { caption + "\n\n" }
+    assert_eq(result.markdown, "Before\n\n" + middle + "After\n")
+  }
+}
+
+///|
+test "nested table captions stay in their owning cell" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.fill_text("Outer caption", 20, 20, 50)
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Outer cell", 20, 40, 50)
+  body.mark(@core.MARK_TABLE, "")
+  body.fill_text("Inner caption", 20, 60, 50)
+  body.mark(@core.MARK_CELL, "A1")
+  body.cell_value("Inner | complete")
+  body.fill_text("Inner clipped", 20, 80, 50)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Next row", 20, 100, 40)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "Outer caption\n\n| |\n|---|\n" +
+    "| Outer cell<br>Inner caption<br>Inner \\| complete |\n| Next row |\n",
+  )
+}
+
+///|
+test "an explicit table caption in a sheet preserves the separate sheet grid" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_CELL, "A9")
+  body.fill_text("Sheet value", 10, 12, 45)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_TABLE, "")
+  body.fill_text("Table caption", 10, 25, 50)
+  body.mark(@core.MARK_CELL, "B2 col")
+  body.fill_text("Direct table value", 10, 42, 65)
+  body.mark(@core.MARK_END, "")
+  let object = writer.add_part("obj", body.encode())
+  writer.add_view(
+    Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "tile": Json::number(100),
+      "tiles": Json::object({ "0,0": Json::string(object) }),
+    }),
+  )
+  let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+  assert_eq(
+    result.markdown,
+    "| |\n|---|\n| Sheet value |\n\nTable caption\n\n| Direct table value |\n|---|\n",
+  )
+}
+
+///|
+test "a literal caption exclamation mark does not convert the next link into an image" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  let mono = body.add_font({
+    hash: None,
+    family: "Consolas",
+    weight: 400,
+    style: 0,
+  })
+  body.mark(@core.MARK_TABLE, "")
+  body.fill_text("!", 20, 30, 5)
+  body.mark(@core.MARK_WRAP, "")
+  body.fill_text("Details", 50, 30, 38)
+  body.link(50, 20, 45, 18, "https://example.com/details")
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.fill_text("&copy;", 20, 50, 35)
+  body.mark(@core.MARK_PARAGRAPH, "")
+  body.font(mono, 10)
+  body.fill_text("a&copy;!", 20, 70, 40)
+  body.mark(@core.MARK_CELL, "A1 col")
+  body.font(0, 10)
+  body.fill_text("Value", 20, 90, 30)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "&#33;[Details](https://example.com/details) &amp;copy; `a&copy;!`\n\n| Value |\n|---|\n",
+  )
+}

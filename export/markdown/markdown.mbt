@@ -445,6 +445,33 @@ fn render_node(
       }
     }
     "table" => {
+      let captions : Array[String] = []
+      for child in text_index.children(index) {
+        if content.nodes[child].kind != "caption" {
+          continue
+        }
+        let runs = text_index.runs_for(child, include_empty=true)
+        for index, run in runs {
+          if run.text.contains("!") || run.text.contains("&") {
+            let (_, _, mono) = markdown_font_style(run)
+            if !mono {
+              runs[index] = { ..run, text: markdown_cell_literal_entities(run.text), }
+            }
+          }
+        }
+        let text = markdown_inline(
+          content,
+          runs,
+          options,
+          escape_table_destination=true,
+        )
+        if text != "" {
+          captions.push(text)
+        }
+      }
+      if !captions.is_empty() {
+        blocks.push(markdown_escape_start(captions.join(" ")))
+      }
       let table = table_markdown(text_index, index, options)
       if table != "" {
         blocks.push(table)
