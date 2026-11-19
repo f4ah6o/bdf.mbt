@@ -16,9 +16,9 @@ import { dirname, join, normalize, resolve } from 'node:path';
 const ROOT = process.cwd();
 const BASE = process.env.ROADMAP_BASE ?? 'b05cd93';
 const ROADMAP = 'docs/roadmap.md';
-const ISSUE_DIRS = ['issues/open', 'issues/polished', 'issues/doing', 'issues/done', 'issues/rejected'];
+const ISSUE_DIRS = ['issues/open', 'issues/polished', 'issues/doing', 'issues/done', 'issues/rejected', 'issues/close'];
 const issueLocations = new Map();
-const STATUSES = new Set(['open', 'polished', 'doing', 'done', 'rejected', 'superseded']);
+const STATUSES = new Set(['open', 'polished', 'doing', 'done', 'rejected', 'superseded', 'close']);
 const REQUIRED_SECTIONS = [
   'Status vocabulary',
   'Definition of done',
@@ -140,7 +140,7 @@ function isConcreteRepoPath(token) {
   if (path.includes(' ') || path.includes('<') || path.includes('>')) return false;
   return (
     /^docs\/[A-Za-z0-9._/-]+\.md$/.test(path) ||
-    /^issues\/(?:open|polished|doing|done|rejected)\/[A-Za-z0-9._/-]+\.md$/.test(path) ||
+    /^issues\/(?:open|polished|doing|done|rejected|close)\/[A-Za-z0-9._/-]+\.md$/.test(path) ||
     /^\.github\/(workflows|local)\/[A-Za-z0-9._/-]+\.(yml|mjs)$/.test(path) ||
     /^compat\/[A-Za-z0-9._/-]+\.(mjs|md)$/.test(path) ||
     /^convert\/[A-Za-z0-9._/-]+\.(mbt|pkg)$/.test(path) ||
@@ -176,6 +176,10 @@ check('every issue has a valid header', () => {
     }
     if (header.Status && !STATUSES.has(header.Status)) {
       fail(`${name}: unknown status ${header.Status}`);
+    }
+    const inCloseDirectory = dirname(issueLocations.get(name)) === join('issues', 'close');
+    if (header.Status && inCloseDirectory !== (header.Status === 'close')) {
+      fail(`${name}: Status close and issues/close must be used together`);
     }
     for (const field of ['Created', 'Updated']) {
       if (header[field] && !/^\d{4}-\d{2}-\d{2}$/.test(header[field])) {

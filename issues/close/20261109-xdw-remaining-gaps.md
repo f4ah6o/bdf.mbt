@@ -1,9 +1,9 @@
 # convert/xdw の残りのギャップ: 詳細 Issue へのポインタ
 
-Status: superseded
-Model: deepseek-v4-1-flash-1017
+Status: close
+Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-10
+Updated: 2026-11-19
 Branch: feat/20261109-xdw-remaining-gaps
 
 ## 概要
@@ -46,3 +46,7 @@ XDW の書き戻し（上流も対象外）。上流 `shibukawa/bdf` の移植�
 ## 注記
 
 上流の移植範囲外なので、ロードマップの完了条件には含めない。
+- 2026-11-19: 詳細 3 Issue に引き継ぎ済みの旧まとめを close に移す。旧 43 件条件と比較結果は受入の経緯として残す。
+
+- 引き継ぎ先は [覆われた文字](../done/20261109-xdw-hidden-text.md)、[注釈テキスト](../done/20261109-xdw-annotation-index.md)、[コーパス比較](../done/20261109-xdw-corpus-parity.md)。
+- コーパスの旧 43 件全一致条件は、利用者の指定で既定 6 件の一致と取得済み 32 件の比較・差分報告に置き換えた。既定 6 件は一致。取得済み 32 件は 18 件一致・14 件差分で、未取得 11 件は比較から除外した。14 件の差分と 11 件の除外は比較 Issue に記録されている。

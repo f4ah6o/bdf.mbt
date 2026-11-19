@@ -18,6 +18,7 @@ head `b05cd93`. A PR can still be open after its patches are integrated, so
 - `done` — the acceptance work is integrated; the specific evidence and
   revision are recorded in each issue.
 - `superseded` — replaced by another issue; kept as a pointer.
+- `close` — archived under `issues/close/` with the reason and any successor issues recorded.
 
 ## Definition of done
 
@@ -140,9 +141,9 @@ claims about main `b05cd93` or any later run.
 The `convert/xdw` gaps are tracked separately from the upstream milestones.
 The detailed issues are `20261109-xdw-hidden-text`,
 `20261109-xdw-annotation-index` and `20261109-xdw-corpus-parity`.
-`20261109-xdw-remaining-gaps` is superseded by them. Hidden-text and
-annotation indexing are integrated in main `b05cd93` (`8e968da`, `959c032`,
-`9f224fc`, `bb16d5b`). The corpus harness is complete under the revised
+[The superseded umbrella issue](../issues/close/20261109-xdw-remaining-gaps.md)
+is archived. Hidden-text and annotation indexing are integrated in main
+`b05cd93` (`8e968da`, `959c032`, `9f224fc`, `bb16d5b`). The corpus harness is complete under the revised
 32-acquired-input scope: six defaults pass, while 14 of 32 retain differences
 and 11 unavailable inputs are excluded. This is not full rendering fidelity.
 
@@ -314,7 +315,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M3 | `20261109-parity-xlsx-print-view` | — | open |
 | M3 | `20261109-parity-markdown-reader` | — | open |
 | M3 | `20261109-parity-remaining` | — | open |
-| XDW | `20261109-xdw-remaining-gaps` | — | superseded: see the three XDW issues below |
+| XDW | `20261109-xdw-remaining-gaps` | — | close: superseded by the three XDW issues below |
 | XDW | `20261109-xdw-hidden-text` | — | done: `8e968da`, `959c032` |
 | XDW | `20261109-xdw-annotation-index` | — | done: `8e968da`, `959c032`, `bb16d5b` |
 | XDW | `20261109-xdw-corpus-parity` | — | done: default6 pass; acquired32 reported (14 diffs), 11 excluded; no full-fidelity claim |
