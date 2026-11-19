@@ -175,6 +175,8 @@ pub fn sized_fallback_advance(
 /// `shape_dashes` contains DrawingML preset dash names, or an empty string for
 /// a solid line. A caller that defers object storage may collect child parts in
 /// `picture_children` and pass them to `store_grids`.
+/// `image_reference_only_pictures` retains image resources and figure state
+/// for the listed picture indices without emitting an image draw command.
 pub fn draw_sized_grid_no_fonts(
   rows : Array[SizedGridRow],
   geometry : GridGeometry,
@@ -217,6 +219,7 @@ pub fn draw_sized_grid_no_fonts(
   pictures~ : Array[GridPicture] = [],
   hidden_pictures~ : Array[Bool] = [],
   picture_placements~ : Map[Int32, GridPicturePlacement] = Map([]),
+  image_reference_only_pictures~ : Array[Int32] = [],
   shape_fills~ : Array[UInt32?] = [],
   shape_strokes~ : Array[(UInt32, Double)?] = [],
   shape_no_fills~ : Array[Bool] = [],
@@ -1120,6 +1123,11 @@ pub fn draw_sized_grid_no_fonts(
       raise InvalidArgument("sheet: invalid picture placement")
     }
   }
+  for index in image_reference_only_pictures {
+    if index < 0 || index >= pictures.length() {
+      raise InvalidArgument("sheet: invalid image reference-only picture index")
+    }
+  }
   for index, bytes in shape_objects {
     if index < 0 || index >= pictures.length() || bytes.length() > 16777216 {
       raise InvalidArgument("sheet: invalid shape object index or size")
@@ -1157,6 +1165,7 @@ pub fn draw_sized_grid_no_fonts(
         room,
         shape_object=shape_objects.get(index),
         placement=picture_placements.get(index),
+        image_reference_only=image_reference_only_pictures.contains(index),
         shape_adjustment=if shape_adjustments.is_empty() {
           None
         } else {

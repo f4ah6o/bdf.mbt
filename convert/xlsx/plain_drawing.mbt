@@ -145,6 +145,7 @@ struct XlsxPlainDrawing {
   texts : Array[Array[@sheet.GridShapeTextLine]]
   chart_models : Map[Int32, @drawingml.ChartModel]
   picture_placements : Map[Int32, @sheet.GridPicturePlacement]
+  image_reference_only_pictures : Array[Int32]
 }
 
 ///|
@@ -178,6 +179,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     texts: [],
     chart_models: Map([]),
     picture_placements: Map([]),
+    image_reference_only_pictures: [],
   }
   for child in root.children {
     if child.name == "oneCellAnchor" || child.name == "twoCellAnchor" ||
@@ -654,6 +656,7 @@ priv struct XlsxChartPreview {
   fill : (Double, Double, Double, Double)
   crop : (Double, Double, Double, Double)
   image_size : (Double, Double)
+  empty_crop : Bool
   description : String
   draw_box : (Double, Double, Double, Double)?
   rotation : Int32
@@ -743,20 +746,26 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
     return None
   }
   let crop = xlsx_preview_insets(xlsx_draw_child(fill, "srcRect"))
-  let (crop, image_size) = if crop == (0.0, 0.0, 0.0, 0.0) {
-    (crop, (0.0, 0.0))
-  } else if xlsx_crop_image_size(image) is Some(size) {
+  let (crop, image_size, empty_crop) = if crop == (0.0, 0.0, 0.0, 0.0) {
+    (crop, (0.0, 0.0), false)
+  } else if xlsx_crop_image_size(image) is Some((w, h)) {
     let (l, t, r, b) = crop
-    // A disjoint source window cannot contribute pixels. Keep the anchor.
-    guard [l, t, r, b].all(value => value >= -1 && value < 1) &&
-      l + r < 1 &&
-      t + b < 1 else {
-      return None
+    let empty_crop = Double::min((1.0 - r) * w, w) <= Double::max(l * w, 0.0) ||
+      Double::min((1.0 - b) * h, h) <= Double::max(t * h, 0.0)
+    if empty_crop && xlsx_draw_child(fill, "tile") is None {
+      // Go registers a valid image before evaluating its stretch source window.
+      ((0.0, 0.0, 0.0, 0.0), (w, h), true)
+    } else {
+      guard [l, t, r, b].all(value => value >= -1 && value < 1) &&
+        l + r < 1 &&
+        t + b < 1 else {
+        return None
+      }
+      (crop, (w, h), false)
     }
-    (crop, size)
   } else {
     // Without intrinsic dimensions (for example AVIF), draw the full image.
-    ((0.0, 0.0, 0.0, 0.0), (0.0, 0.0))
+    ((0.0, 0.0, 0.0, 0.0), (0.0, 0.0), false)
   }
   let description = match xlsx_draw_child(pic, "nvPicPr") {
     Some(props) =>
@@ -790,6 +799,7 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
     fill: insets,
     crop,
     image_size,
+    empty_crop,
     description,
     draw_box,
     rotation,
@@ -878,6 +888,9 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
       let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
       @utf8.encode(svg)
     }
+  }
+  if preview is Some(pic) && pic.empty_crop {
+    drawing.image_reference_only_pictures.push(drawing.pictures.length())
   }
   if preview is Some(pic) && pic.draw_box is Some(box) {
     drawing.picture_placements[drawing.pictures.length()] = {
