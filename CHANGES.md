@@ -116,6 +116,9 @@
 - Embedded XLSX charts with data-table declarations use native BDF when the
   chart can use the shared renderer.
 
+- Worksheet tiles reference embedded XLSX chart objects directly when no
+  placement transform or graphics-state wrapper is needed.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))
