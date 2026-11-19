@@ -862,6 +862,27 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     guard id != "" && self.package.target(part, id) is Some(rel) else { return }
     rel.target
   }
+  // Fixed Go includes the declared drawing anchor in the worksheet extent,
+  // independently of the chart or preview that can be drawn there.
+  let (to_row, to_column) = if width > 0.0 && height > 0.0 && kind == 1 {
+    (
+      (from_row.to_double() + (height / 15.0).trunc() + 1.0)
+      .max(0.0)
+      .min(1048575.0)
+      .to_int(),
+      (from_column.to_double() + (width / 48.0).trunc() + 1.0)
+      .max(0.0)
+      .min(16383.0)
+      .to_int(),
+    )
+  } else if width > 0.0 && height > 0.0 && kind == 2 {
+    (
+      (((y + height) / 15.0).trunc() + 1.0).max(0.0).min(1048575.0).to_int(),
+      (((x + width) / 48.0).trunc() + 1.0).max(0.0).min(16383.0).to_int(),
+    )
+  } else {
+    (to_row, to_column)
+  }
   let width = if width <= 0.0 { 340.0 } else { width }
   let height = if height <= 0.0 { 198.0 } else { height }
   // Suppress the legacy SVG only when the shared layout fits these dimensions

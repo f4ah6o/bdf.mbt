@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- Worksheet views include the declared extent of embedded XLSX charts with
+  absolute or one-cell anchors.
+
 - Embedded XLSX ChartEx previews with an empty stretch crop retain the figure
   metadata and image resource in BDF without emitting an image draw command.
 
