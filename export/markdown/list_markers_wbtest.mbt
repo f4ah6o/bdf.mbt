@@ -386,3 +386,57 @@ test "protected drawn markers still distinguish mixed bullet glyphs" {
     assert_eq(result.markdown, "- " + pending + " Pending\n\n- ● Done\n")
   }
 }
+
+///|
+test "a page or layer boundary does not erase an adjacent list restart" {
+  for (separate_page, visible_separator, bullet, expected) in [
+    (false, false, false, "1. 8. Eight\n\n1. 3. Three\n"),
+    (true, false, false, "1. 8. Eight\n\n1. 3. Three\n"),
+    (false, true, false, "8. Eight\n\nBetween\n\n3. Three\n"),
+    (false, false, true, "- ○ Pending\n\n- ● Done\n"),
+    (true, false, true, "- ○ Pending\n\n- ● Done\n"),
+  ] {
+    let writer = @core.DocumentWriter::new()
+    let hashes : Array[String] = []
+    for (ordered_label, ordered_text, bullet_label, bullet_text) in [
+      ("8.", "Eight", "○", "Pending"),
+      ("3.", "Three", "●", "Done"),
+    ] {
+      let body = markdown_code_object()
+      body.mark(@core.MARK_LIST, if bullet { "bullet" } else { "ordered" })
+      body.mark(@core.MARK_LIST_ITEM, "")
+      body.fill_text(if bullet { bullet_label } else { ordered_label }, 12, 45, 10)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text(if bullet { bullet_text } else { ordered_text }, 42, 45, 55)
+      body.mark(@core.MARK_END, "")
+      hashes.push(writer.add_part("obj", body.encode()))
+    }
+    let separator = markdown_code_object()
+    separator.mark(@core.MARK_PARAGRAPH, "")
+    separator.fill_text(if visible_separator { "Between" } else { "" }, 24, 75, 45)
+    separator.mark(@core.MARK_END, "")
+    let middle = writer.add_part("obj", separator.encode())
+    let page = fn(parts : Array[String]) {
+      Json::object({
+        "w": Json::number(210),
+        "h": Json::number(180),
+        "layers": Json::array(parts.map(hash => Json::object({
+          "role": Json::string("body"),
+          "obj": Json::string(hash),
+        }))),
+      })
+    }
+    let pages = if separate_page {
+      [page([hashes[0]]), page([middle, hashes[1]])]
+    } else {
+      [page([hashes[0], middle, hashes[1]])]
+    }
+    writer.add_view(Json::object({
+      "id": Json::string("main"),
+      "kind": Json::string("fixed"),
+      "pages": Json::array(pages),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    assert_eq(result.markdown, expected)
+  }
+}
