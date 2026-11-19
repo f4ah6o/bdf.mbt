@@ -162,3 +162,58 @@ test "markdown removes a single page number even without a repeated header" {
     ),
   )
 }
+
+///|
+test "page number wrappers allow Go ASCII whitespace before Arabic numerals" {
+  for label in ["[\t3]", "(-\t4 / 12)", "[\u{000C}3]", "[\r\n3]"] {
+    assert_true(markdown_is_page_number(label), msg=label)
+  }
+  for
+    label in [
+      "[\tiv]", "[\tPage 3]", "[\u{000B}3]", "[\u{00A0}3]", "[\u{2003}3]",
+    ] {
+    assert_false(markdown_is_page_number(label), msg=label)
+  }
+}
+
+///|
+test "wrapped tab page numbers stay outside ordinary body and scroll filtering" {
+  for label in ["[\t3]", "(-\t4 / 12)"] {
+    for (kind, margin) in [("fixed", true), ("fixed", false), ("scroll", true)] {
+      let writer = @core.DocumentWriter::new()
+      let body = markdown_code_object()
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text(label, 20, if margin { 15 } else { 65 }, 60)
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Body text", 20, 125, 60)
+      body.mark(@core.MARK_END, "")
+      let hash = writer.add_part("obj", body.encode())
+      writer.add_view(
+        Json::object({
+          "id": Json::string("main"),
+          "kind": Json::string(kind),
+          "pages": Json::array([
+            Json::object({
+              "w": Json::number(230),
+              "h": Json::number(220),
+              "layers": Json::array([
+                Json::object({
+                  "role": Json::string("body"),
+                  "obj": Json::string(hash),
+                }),
+              ]),
+            }),
+          ]),
+        }),
+      )
+      let input = writer.write_single()
+      let kept = markdown_escape(label) + "\n\nBody text\n"
+      let default = if kind == "fixed" && margin { "Body text\n" } else { kept }
+      assert_eq(write_bytes(input, MarkdownOptions::new()).markdown, default)
+      assert_eq(
+        write_bytes(input, { ..MarkdownOptions::new(), keep_running: true, }).markdown,
+        kept,
+      )
+    }
+  }
+}

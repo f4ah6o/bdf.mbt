@@ -86,7 +86,10 @@ fn markdown_is_page_number(input : String) -> Bool {
       break
     }
   }
-  let (digits, remainder) = markdown_running_digits(text)
+  // Go's decimal branch permits ASCII whitespace even without a prefix.
+  let (digits, remainder) = markdown_running_digits(
+    text.trim_start(chars=" \t\n\r\u{000C}").to_owned(),
+  )
   if digits == 0 || digits > 4 {
     return false
   }
