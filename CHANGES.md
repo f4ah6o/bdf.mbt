@@ -53,6 +53,10 @@
   pie charts. Supported worksheet charts use BDF child objects instead of SVG;
   unsupported features retain their previous format-specific paths.
 
+- Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
+  or MoonBit values. The raw entry point rejects duplicate property names.
+  ([issue](issues/open/20261109-sign.md))
+
 - Separate upstream, fresh-process and browser benchmark groups; add generated Office fixtures and native conversion; the macOS power harness fails closed until sample coverage and domains can be proven.
 
 - Added `export/postscript` for bounded opaque BDF pages, paths, gradients,
