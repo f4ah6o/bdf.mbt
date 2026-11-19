@@ -422,7 +422,13 @@ fn render_node(
   let node = content.nodes[index]
   match node.kind {
     "heading" => {
-      let text = markdown_inline(content, text_index.runs_for(index, include_empty=true), options, heading=true)
+      let text = markdown_inline(
+        content,
+        text_index.runs_for(index, include_empty=true),
+        options,
+        heading=true,
+        protect_links=!in_cell && node.parent == -1,
+      )
       if text != "" && in_cell {
         blocks.push("**" + text + "**")
       } else if text != "" {
@@ -443,7 +449,7 @@ fn render_node(
         content,
         text_index.runs_for(index, include_empty=true),
         options,
-        paragraph_links=ordinary_prose,
+        protect_links=ordinary_prose,
       )
       if text != "" {
         blocks.push(markdown_escape_start(text, tab_markers=ordinary_prose))
@@ -913,7 +919,7 @@ fn guess_blocks(
       line_runs.push(run)
     }
     let level = heading_level_for(line_size, dominant)
-    let paragraph_links = level is None && line_runs.all(run =>
+    let protect_links = line_runs.all(run =>
       run.node == -1 ||
       (content.nodes.get(run.node) is Some(node) && is_root_prose_paragraph(node)),
     )
@@ -922,14 +928,14 @@ fn guess_blocks(
       line_runs,
       options,
       heading=level is Some(_),
-      paragraph_links~,
+      protect_links~,
     )
     let paragraph_break = paragraph_open && line_y - last_y > last_height * 1.8
     if prose_preserved is Some(check) && check.val {
       // Check the actual guessed line and block boundary against the legacy
       // extraction order and separators, without comparing Markdown syntax.
       let separator = if level is Some(_) || !paragraph_open || paragraph_break { 2 } else { 1 }
-      check.val = text != "" && paragraph_links &&
+      check.val = text != "" && level is None && protect_links &&
         (line_start == 0 || runs[line_start].separator == separator)
       for index in line_start..<line_end {
         let run = runs[index]
@@ -965,7 +971,7 @@ fn guess_blocks(
             paragraph.write_string(" ")
           } else {
             // The first rendered line determines the paragraph's block marker.
-            tab_markers = paragraph_links
+            tab_markers = protect_links
           }
           paragraph.write_string(text)
           paragraph_open = true
