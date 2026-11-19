@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown preserves heading links and literal exclamation marks in
+  positioned cells of explicit tables.
+
 - BDF-to-Markdown heading links preserve their destinations and keep a
   preceding literal exclamation mark from turning the link into an image.
 
