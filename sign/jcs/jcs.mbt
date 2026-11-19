@@ -29,11 +29,12 @@ pub fn canonical(input : BytesView) -> Bytes raise CanonicalError {
     source,
     max_nesting_depth=MaxDepth,
     reject_duplicate_keys=true,
+    preserve_number_repr=source.length() > LongNumberLength,
   ) catch {
     @json.DepthLimitExceeded => raise DepthLimitExceeded
     error => raise InvalidJson(error)
   }
-  canonical_value(value)
+  serialize(value, from_source=true)
 }
 
 ///|
@@ -42,7 +43,12 @@ pub fn canonical(input : BytesView) -> Bytes raise CanonicalError {
 /// the binary64 value even when a decimal spelling is attached to the node.
 /// Output is limited to 8 MiB and container nesting is limited to 512.
 pub fn canonical_value(value : Json) -> Bytes raise CanonicalError {
-  let out = { buffer: StringBuilder(), remaining: MaxBytes, }
+  serialize(value, from_source=false)
+}
+
+///|
+fn serialize(value : Json, from_source~ : Bool) -> Bytes raise CanonicalError {
+  let out = { buffer: StringBuilder(), remaining: MaxBytes, from_source, }
   out.write_value(value, depth=0)
   @utf8.encode(out.buffer.to_string())
 }
@@ -51,6 +57,7 @@ pub fn canonical_value(value : Json) -> Bytes raise CanonicalError {
 priv struct Output {
   buffer : StringBuilder
   mut remaining : Int32
+  from_source : Bool
 }
 
 ///|
@@ -116,7 +123,12 @@ fn Output::write_value(
     True => self.write_ascii("true")
     False => self.write_ascii("false")
     String(text) => self.write_string(text)
-    Number(number, ..) => {
+    Number(parsed, repr~) => {
+      let number = match repr {
+        Some(token) if self.from_source && token.length() > LongNumberLength =>
+          parse_long_number(token)
+        _ => parsed
+      }
       guard number.is_finite() else { raise NonFiniteNumber }
       self.write_ascii(if number == 0.0 { "0" } else { number.to_string() })
     }

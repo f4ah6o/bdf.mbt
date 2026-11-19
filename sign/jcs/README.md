@@ -22,7 +22,10 @@ I-JSON characters, including Unicode noncharacters. An object already parsed
 with a last-wins policy has lost the duplicate names, so pass its original
 bytes to the byte entry point when duplicate detection is required.
 
-For valid input within the bounds, the expected bytes match the pinned Go
-implementation. Some inputs accepted by the Go decoder are rejected here,
-including duplicate object names and invalid Unicode.
+The RFC 8785 examples shared with the pinned Go implementation produce the
+same bytes. The Go decoder accepts some inputs this package rejects, including
+duplicate object names and invalid Unicode. The two implementations can also
+differ on long numeric tokens. The decimal formed by `0.`, 100,000 zeros,
+and `1e100001` canonicalizes to `1` here, matching V8. The pinned Go
+implementation emits `0` for that input.
 [Upstream JCS](https://github.com/shibukawa/bdf/blob/a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22/sign/jcs.go)
