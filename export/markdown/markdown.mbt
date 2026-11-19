@@ -410,7 +410,6 @@ fn render_node(
   index : Int32,
   options : MarkdownOptions,
   in_cell~ : Bool = false,
-  normalize_root_list~ : Bool = true,
 ) -> Array[String] {
   let content = text_index.content
   let blocks : Array[String] = []
@@ -450,11 +449,6 @@ fn render_node(
       }
     }
     "list" => {
-      if normalize_root_list &&
-        node.parent < 0 &&
-        render_marked_list(text_index, index, options) is Some(list) {
-        return [list]
-      }
       let marker = match node.list {
         Some(value) if value == "ordered" => "1."
         _ => "-"
@@ -636,6 +630,12 @@ fn collect_quoted_blocks(entries : Array[(Int32, String)]) -> Array[String] {
 }
 
 ///|
+priv struct MarkdownVisibleList {
+  ordered : Bool
+  normalized : (Int, Int)?
+}
+
+///|
 fn structured_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
@@ -645,13 +645,11 @@ fn structured_blocks(
   let entries : Array[(Int32, String)] = []
   let code_lines : Array[String] = []
   let mut code_depth = 0
-  let mut previous_root = -1
+  let mut previous_list : MarkdownVisibleList? = None
   for index, node in content.nodes {
     if node.parent != -1 {
       continue
     }
-    let prior = previous_root
-    previous_root = index
     let code_line = if is_explicit_root_code(node) {
       explicit_code_line(content, index)
     } else {
@@ -660,29 +658,47 @@ fn structured_blocks(
     if !code_lines.is_empty() && (code_line is None || node.quote != code_depth) {
       entries.push((code_depth, code_block(code_lines)))
       code_lines.clear()
+      previous_list = None
     }
     if code_line is Some(line) {
       code_depth = node.quote
       code_lines.push(line)
       continue
     }
-    let rendered = match overrides.get(index) {
-      Some(blocks) => blocks
-      None => {
-        let normalize_root_list = if node.kind == "list" && node.list is Some(_) {
-          let after = text_index.ranges().map(ranges => ranges.subtree_ends[index]).unwrap_or(-1)
-          // Adjacent lists of the same kind would become one CommonMark list.
-          ![prior, after].any(neighbor =>
-            match content.nodes.get(neighbor) {
-              Some(other) => other.kind == "list" && other.list == node.list &&
-                other.quote == node.quote
-              None => false
-            },
-          )
+    let override = overrides.get(index)
+    let root_list = node.kind == "list" && node.quote == 0
+    let marked = if root_list && override is None {
+      render_marked_list(text_index, index, options)
+    } else {
+      None
+    }
+    let mut rendered = match (override, marked) {
+      (Some(blocks), _) => blocks
+      (_, Some(list)) => [list]
+      _ => render_node(text_index, index, options)
+    }
+    if rendered.any(block => block != "") {
+      if root_list {
+        let ordered = node.list == Some("ordered")
+        let normalized = if previous_list is Some(previous) && previous.ordered == ordered {
+          // Empty structures between these blocks do not separate CommonMark
+          // lists. Restore source labels on both sides before joining them.
+          if previous.normalized is Some((root, entry)) {
+            let legacy = render_node(text_index, root, options)
+            entries[entry] = (0, legacy.join("\n\n"))
+          }
+          if marked is Some(_) {
+            rendered = render_node(text_index, index, options)
+          }
+          None
+        } else if marked is Some(_) {
+          Some((index, entries.length()))
         } else {
-          true
+          None
         }
-        render_node(text_index, index, options, normalize_root_list~)
+        previous_list = Some({ ordered, normalized })
+      } else {
+        previous_list = None
       }
     }
     if rendered.is_empty() || node.kind == "figure" {

@@ -317,3 +317,72 @@ test "adjacent root lists retain their own numbers and glyphs" {
     assert_eq(result.markdown, expected)
   }
 }
+
+///|
+test "an empty rendered block does not separate root lists with different starts" {
+  for separator in ["paragraph", "heading", "figure", "list"] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    for i, (number, text) in [("8.", "Eight"), ("3.", "Three")] {
+      if i == 1 {
+        match separator {
+          "paragraph" => {
+            body.mark(@core.MARK_PARAGRAPH, "")
+            body.fill_text(" ", 40, 48, 0)
+          }
+          "heading" => {
+            body.mark(@core.MARK_HEADING, "2")
+            body.fill_text("", 40, 48, 0)
+          }
+          "figure" => {
+            body.mark(@core.MARK_FIGURE, "")
+            body.mark(@core.MARK_END, "")
+          }
+          _ => {
+            body.mark(@core.MARK_LIST, "bullet")
+            body.mark(@core.MARK_LIST_ITEM, "")
+            body.mark(@core.MARK_END, "")
+          }
+        }
+      }
+      let y : Float = 20 + Float::from_int(i) * 58
+      body.mark(@core.MARK_LIST, "ordered")
+      body.mark(@core.MARK_LIST_ITEM, "")
+      body.fill_text(number, 12, y, 12)
+      body.mark(@core.MARK_LINE, "")
+      body.fill_text(text, 40, y, 40)
+      body.mark(@core.MARK_END, "")
+    }
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+    assert_eq(result.markdown, "1. 8. Eight\n\n1. 3. Three\n")
+  }
+}
+
+///|
+test "protected drawn markers still distinguish mixed bullet glyphs" {
+  for linked in [true, false] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    let italic = body.add_font({
+      hash: None, family: "sans-serif", weight: 400, style: 1,
+    })
+    body.mark(@core.MARK_LIST, "bullet")
+    body.mark(@core.MARK_LIST_ITEM, "")
+    if !linked { body.font(italic, 10) }
+    body.fill_text("○", 12, 20, 10)
+    if linked { body.link(11, 10, 14, 15, "https://example.com/pending") }
+    body.font(0, 10)
+    body.mark(@core.MARK_LINE, "")
+    body.fill_text("Pending", 40, 20, 58)
+    body.mark(@core.MARK_LIST_ITEM, "")
+    body.fill_text("●", 12, 43, 10)
+    body.mark(@core.MARK_LINE, "")
+    body.fill_text("Done", 40, 43, 35)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+    let pending = if linked { "[○](https://example.com/pending)" } else { "*○*" }
+    assert_eq(result.markdown, "- " + pending + " Pending\n\n- ● Done\n")
+  }
+}

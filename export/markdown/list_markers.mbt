@@ -1,4 +1,11 @@
 ///|
+priv struct MarkdownDrawnListMarker {
+  glyph : String
+  ordinal : Int
+  removable : Bool
+}
+
+///|
 // DrawingML separates its marker from the item with LINE on the same
 // baseline. A bare number or a marker joined to prose may be item text.
 fn drawn_list_marker(
@@ -6,18 +13,12 @@ fn drawn_list_marker(
   runs : Array[@render.TextRun],
   options : MarkdownOptions,
   ordered : Bool,
-) -> Int? {
+) -> MarkdownDrawnListMarker? {
   guard runs.length() >= 2 else { return None }
   let mark = runs[0]
   let first = runs[1]
   let (a, b, c, d, _, _) = mark.matrix
-  let (bold, italic, mono) = markdown_font_style(mark)
-  if bold ||
-    italic ||
-    mono ||
-    mark.alt_text ||
-    first.alt_text ||
-    first.separator != 1 ||
+  if first.separator != 1 ||
     mark.text.contains("\r") ||
     mark.text.contains("\n") ||
     markdown_trim_prose(first.text).is_empty() ||
@@ -58,8 +59,13 @@ fn drawn_list_marker(
     }
     0
   }
-  let link = markdown_run_link(content, mark, { ..options, internal_links: true, })
-  if link == "" { Some(number) } else { None }
+  // Links, styles and alternative text can carry meaning. Identify the
+  // glyph either way, since it still distinguishes its item from its peers.
+  let (bold, italic, mono) = markdown_font_style(mark)
+  let removable = !bold && !italic && !mono && !mark.alt_text &&
+    !first.alt_text &&
+    markdown_run_link(content, mark, { ..options, internal_links: true, }) == ""
+  Some({ glyph: marker, ordinal: number, removable })
 }
 
 ///|
@@ -112,7 +118,7 @@ fn render_marked_list(
   if !nested && !children_of_list.any(item => {
       match index.children(item).get(0) {
         Some(lead) if plain_list_paragraph(content.nodes[lead]) =>
-          drawn_list_marker(content, index.runs_for(lead, include_empty=true), options, ordered) is Some(_)
+          drawn_list_marker(content, index.runs_for(lead, include_empty=true), options, ordered) is Some({ removable: true, .. })
         _ => false
       }
     }) {
@@ -132,19 +138,18 @@ fn render_marked_list(
     let runs = index.runs_for(lead, include_empty=true)
     guard simple_list_runs(runs) else { return None }
     let marker = drawn_list_marker(content, runs, options, ordered)
-    if marker is Some(start) {
-      let glyph = markdown_trim_prose(runs[0].text)
+    if marker is Some({ glyph, ordinal, removable }) {
       if ordered {
-        // GFM counts from the first marker. Keep the existing layout if
-        // normalizing it would hide a drawn restart, gap, or larger marker.
-        if glyph.length() > 5 || (!items.is_empty() && start != number) {
-          return None
+        if removable {
+          // GFM counts from the first marker. Keep the existing layout if
+          // normalizing it would hide a drawn restart, gap, or larger marker.
+          if glyph.length() > 5 || (!items.is_empty() && ordinal != number) {
+            return None
+          }
+          number = ordinal
         }
-        number = start
       } else {
-        // A single conventional glyph can become a Markdown bullet.
-        // Different glyphs at this level may carry state or category.
-        let glyph = glyph.to_owned()
+        // Compare every identified glyph, including glyphs kept as text.
         if bullet_glyph is Some(previous) && previous != glyph {
           return None
         }
@@ -153,7 +158,7 @@ fn render_marked_list(
     }
     let head = markdown_inline(
       content,
-      if marker is Some(_) { runs[1:].to_array() } else { runs },
+      if marker is Some({ removable: true, .. }) { runs[1:].to_array() } else { runs },
       options,
       heading=content.nodes[lead].kind == "heading",
       escape_table_destination=true,
