@@ -5,6 +5,7 @@ import {
   "f4ah6o/bdf/font/db" @font_db,
   "f4ah6o/bdf/font/woff2",
   "moonbitlang/core/buffer",
+  "moonbitlang/core/math",
   "moonbitlang/core/compress/zlib" @png_zlib,
   "moonbitlang/core/encoding/utf8",
 }

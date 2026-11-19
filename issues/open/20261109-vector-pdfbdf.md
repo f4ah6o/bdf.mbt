@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-18
+Updated: 2026-11-20
 Branch: feat/20261109-vector-pdfbdf
 
 ## 概要
@@ -108,3 +108,11 @@ Branch: feat/20261109-vector-pdfbdf
 - 最終JS / wasm-gc / native は各117/117成功。独立レビューは別途確定する。full-repository/corpus比較は未実行。包括的なvector export条件は未達のためissueはopenを維持する。
 
 - 対応範囲は、各 object 内で開始・終了が対応する balanced な group 構造。object をまたぐ不整合な GroupBegin/GroupEnd や壊れた入力の状態回復は未対応で、今回の変更では再設計しない。
+
+### 2026-11-20 PDF の楕円弧
+
+BDF の楕円弧を PDF に出力するとき、開始・終了角、方向、回転と既存サブパスへの接続を反映する。
+塗り、線、クリップで同じパス変換を使う。
+公開 LibreOffice の `vary_color.xlsx` と `strict_chart.xlsx` を印刷 PDF に変換し、プロット内で各扇形の色が残ることを確認した。
+製品の PDF 出力では原弧を三次ベジェ曲線で近似するため、固定 Go との比較では輪郭のラスタ差が残る場合がある。
+SVG や他の PDF 出力差を含む元の受け入れ条件は引き続き追跡する。

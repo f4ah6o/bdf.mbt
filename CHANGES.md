@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- BDF を PDF に出力するとき、円グラフの扇形や回転した楕円弧を正しい角度と向きで描画するよう修正した。塗り、線、クリップで既存パスとの接続を保持する。[PDF 出力の差分](issues/open/20261109-vector-pdfbdf.md)
+
 - BDF-to-Markdown keeps carriage returns inside related table preview cells.
   CSV attachments preserve the original values.
 
