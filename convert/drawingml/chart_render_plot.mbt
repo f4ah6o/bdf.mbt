@@ -568,6 +568,39 @@ fn cr_labels(p : ChartPlot, se : ChartSeries) -> ChartNode? {
 }
 
 ///|
+fn ChartRenderer::emit_data_label(
+  self : ChartRenderer,
+  style : ChartTextStyle,
+  text : String,
+  x : Double,
+  y : Double,
+  ha : String,
+  va : String,
+) -> Unit raise {
+  if text != "" && self.adapt_data_label is Some(adapt) {
+    cr_geometry([x, y, style.size, style.spacing])
+    let adjusted = adapt(style, text, x, y, ha, va)
+    if adjusted.size != style.size {
+      // The output font can have a different advance from the measurement
+      // font. Match the legacy image viewport for the restored label only.
+      self.obj.save()
+      defer self.obj.restore()
+      self.obj.clip_rect(
+        0.0F,
+        0.0F,
+        Float::from_double(self.w),
+        Float::from_double(self.h),
+      )
+      self.label(adjusted, text, x, y, ha, va)
+      return
+    }
+    self.label(adjusted, text, x, y, ha, va)
+  } else {
+    self.label(style, text, x, y, ha, va)
+  }
+}
+
+///|
 fn ChartRenderer::data_label(
   self : ChartRenderer,
   p : ChartPlot,
@@ -604,9 +637,9 @@ fn ChartRenderer::data_label(
   let st = self.style(chart_child(d, "txPr"), self.base_size(), false)
   let text = parts.join(", ")
   if p.kind == "bar" && p.horizontal {
-    self.label(st, text, hx + 3, hy, "l", "m")
+    self.emit_data_label(st, text, hx + 3, hy, "l", "m")
   } else {
-    self.label(st, text, x, y - 2, "c", "b")
+    self.emit_data_label(st, text, x, y - 2, "c", "b")
   }
 }
 
@@ -641,7 +674,7 @@ fn ChartRenderer::pie_label(
     parts.push(chart_render_number(fraction, "0%"))
   }
   if parts.length() > 0 {
-    self.label(
+    self.emit_data_label(
       self.style(chart_child(d, "txPr"), self.base_size(), false),
       parts.join("\u00a0"),
       x,
