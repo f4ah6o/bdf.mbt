@@ -7,9 +7,10 @@ BDF paths, text, FIGURE/DATA metadata and Parquet chart tables.
 Supported worksheet charts use child BDF objects rather than SVG pictures;
 chart sheets use the same renderer.
 
-Worksheet text extraction follows each chart's placement wrapper and child
-object. A label belongs to the tile containing its text anchor, even when
-the same chart object is drawn in more than one tile.
+Worksheet text extraction follows the chart child through its tile reference
+and any placement wrapper. Tiles reference the child directly when its bounds
+match the placement and it needs no graphics-state wrapper. A label belongs
+to the tile containing its text anchor, even when several tiles draw the chart.
 
 ## Supported subset and fallback
 
@@ -32,7 +33,10 @@ that ordering in both PPTX and XLSX.
 
 PPTX requires the standard chart `graphicData` URI for the shared path. Its
 previous tolerant handling of missing URIs remains available in the legacy
-path. Data tables and custom point labels retain that path.
+path. PPTX chart data tables and custom point labels retain that path.
+Embedded XLSX shares the Go chart even when it has a `dTable` declaration.
+Go and the previous worksheet SVG omit the worksheet's extra chart table
+drawing. The shared chart still exports the series as a BDF data table.
 
 Chart titles support wrapping, styled runs and multiple paragraphs for printable
 ASCII text. Supported styles include alignment, line breaks, text insets,
