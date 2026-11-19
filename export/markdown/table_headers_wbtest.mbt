@@ -421,3 +421,142 @@ test "sparse explicit TABLE and the sheet grid retain separate row and column ex
     "| Head |  |  |\n|---|---|---|\n| Last |  |  |\n",
   )
 }
+
+///|
+test "unpositioned explicit table retains cells with and without following prose" {
+  for surrounding in [false, true] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    if surrounding {
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("Before", 20, 10, 30)
+    }
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    body.mark(@core.MARK_CELL, "")
+    body.fill_text("First | value", 20, 35, 50)
+    body.link(20, 25, 55, 20, "https://example.com/a|b")
+    body.mark(@core.MARK_CELL, "B0")
+    body.fill_text("Second <tag>", 20, 55, 50)
+    body.mark(@core.MARK_END, "")
+    if surrounding {
+      body.mark(@core.MARK_PARAGRAPH, "")
+      body.fill_text("After", 20, 80, 30)
+      body.mark(@core.MARK_END, "")
+    }
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    let table = "| |\n|---|\n| [First \\| value](https://example.com/a%7Cb) |\n| Second \\<tag\\> |\n"
+    let expected = if surrounding {
+      "Before\n\n" + table + "\nAfter\n"
+    } else {
+      table
+    }
+    assert_eq(result.markdown, expected)
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+    assert_eq(result.tables, 0)
+  }
+}
+
+///|
+test "unpositioned explicit table retains blank and duplicate cells and honors complete values" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("", 20, 20, 0)
+  body.mark(@core.MARK_CELL, "")
+  body.cell_value("")
+  body.fill_text("Clipped", 20, 35, 25)
+  body.link(20, 25, 35, 15, "https://example.com/hidden")
+  body.mark(@core.MARK_CELL, "")
+  body.cell_value("Whole | <literal>\r\nSecond\rThird")
+  body.fill_text("Clipped", 20, 50, 25)
+  body.link(20, 40, 35, 15, "https://example.com/hidden")
+  body.mark(@core.MARK_CELL, "")
+  body.cell_value("First\r\nSecond")
+  body.fill_text("First\r", 20, 65, 25)
+  body.link(20, 58, 35, 14, "https://example.com/first")
+  body.mark(@core.MARK_WRAP, "")
+  body.fill_text("\nSecond", 65, 65, 30)
+  body.link(65, 58, 35, 14, "https://example.com/second")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Same", 20, 80, 25)
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Same", 20, 95, 25)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(
+    result.markdown,
+    "| |\n|---|\n|  |\n|  |\n| Whole \\| \\<literal\\><br>Second<br>Third |\n" +
+    "| [First](https://example.com/first)<br>[Second](https://example.com/second) |\n" +
+    "| Same |\n| Same |\n",
+  )
+}
+
+///|
+test "unpositioned explicit table keeps nested cell content within its owning row" {
+  let writer = @core.DocumentWriter::new()
+  let body = markdown_code_object()
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Outer", 20, 15, 30)
+  body.mark(@core.MARK_TABLE, "")
+  body.mark(@core.MARK_CELL, "A1")
+  body.fill_text("Nested", 20, 40, 35)
+  body.mark(@core.MARK_END, "")
+  body.mark(@core.MARK_CELL, "")
+  body.fill_text("Final", 20, 65, 35)
+  body.mark(@core.MARK_END, "")
+  let hash = writer.add_part("obj", body.encode())
+  let result = write_bytes(
+    figure_alt_document(writer, [hash]),
+    MarkdownOptions::new(),
+  )
+  assert_eq(result.markdown, "| |\n|---|\n| Outer<br>Nested |\n| Final |\n")
+}
+
+///|
+test "mixed and empty explicit tables retain existing output" {
+  for placed in ["missing", "text", "empty run", "complete empty"] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "")
+    if placed != "missing" {
+      body.fill_text("Unpositioned", 20, 20, 40)
+      body.mark(@core.MARK_CELL, "B0")
+      body.fill_text("Invalid", 20, 35, 40)
+      body.mark(@core.MARK_CELL, "B1 col")
+      match placed {
+        "text" => body.fill_text("Positioned", 20, 50, 40)
+        "empty run" => body.fill_text("", 20, 50, 0)
+        _ => body.cell_value("")
+      }
+    }
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 75, 30)
+    body.mark(@core.MARK_END, "")
+    let hash = writer.add_part("obj", body.encode())
+    let result = write_bytes(
+      figure_alt_document(writer, [hash]),
+      MarkdownOptions::new(),
+    )
+    let expected = match placed {
+      "missing" => "After\n"
+      "text" => "| Positioned |\n|---|\n\nAfter\n"
+      _ => "|  |\n|---|\n\nAfter\n"
+    }
+    assert_eq(result.markdown, expected)
+  }
+}

@@ -202,13 +202,71 @@ fn populated_table_cells(
 }
 
 ///|
-fn table_markdown(
-  content : @render.TextContent,
+fn unpositioned_table_markdown(
+  text_index : MarkdownTextIndex,
   index : Int32,
   options : MarkdownOptions,
 ) -> String {
+  let content = text_index.content
+  let out = StringBuilder()
+  let mut has_rows = false
+  for child in text_index.children(index) {
+    let node = content.nodes[child]
+    if node.kind != "cell" {
+      continue
+    }
+    let runs = text_index.runs_for(child, include_empty=true)
+    if runs.is_empty() && node.data is None {
+      continue
+    }
+    // Unpositioned cells have no shared key. Each occupied cell is its own row
+    // and a nested node contributes only to the cell that owns it.
+    let visible = runs.filter(run => run.text != "")
+    let drawn = @render.join_text(visible)
+    let linked = markdown_cell_link_fragment(
+      content,
+      visible,
+      options,
+      preserve_value=true,
+      escape_table_destination=true,
+    )
+    let value = match node.data {
+      Some(complete) => {
+        let match_label = markdown_drawn_cell_label(
+          drawn,
+          linked=linked is Some(_),
+        )
+        let safe_link = if match_label == Some(complete) {
+          linked
+        } else {
+          None
+        }
+        markdown_format_cell_value(complete, safe_link, preserve_value=true)
+      }
+      None => markdown_format_cell_value(drawn, linked, preserve_value=true)
+    }
+    if !has_rows {
+      write_table_header_separator(out, 1, empty_header=true)
+      has_rows = true
+    }
+    out.write_string("| ")
+    out.write_string(value)
+    out.write_string(" |\n")
+  }
+  out.to_string().trim_end(chars="\n").to_owned()
+}
+
+///|
+fn table_markdown(
+  text_index : MarkdownTextIndex,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String {
+  let content = text_index.content
   let entries = @render.table_cell_values(content, table=index)
-  guard !entries.is_empty() else { return "" }
+  guard !entries.is_empty() else {
+    return unpositioned_table_markdown(text_index, index, options)
+  }
   let complete_values : Map[(Int32, Int32), String] = Map([])
   if !content.links.is_empty() {
     for entry in entries {
@@ -221,22 +279,11 @@ fn table_markdown(
   let linked = markdown_table_links(content, index, options, complete_values~)
   let grid : Array[MarkdownSheetCell] = entries.map(entry => {
     let cell = entry.cell
-    let inline = match linked.get((cell.row, cell.col)) {
-      Some(value) => value
-      None =>
-        markdown_escape(
-          if entry.complete {
-            markdown_cell_literal_entities(cell.text)
-          } else {
-            cell.text
-          },
-        )
-    }
-    let text = if entry.complete {
-      markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
-    } else {
-      inline.replace(old="\n", new="<br>")
-    }
+    let text = markdown_format_cell_value(
+      cell.text,
+      linked.get((cell.row, cell.col)),
+      preserve_value=entry.complete,
+    )
     { row: cell.row, col: cell.col, cols: cell.cols, scope: cell.scope, text, }
   })
   if markdown_sheet_grid(grid) is Some(markdown) {
@@ -320,7 +367,7 @@ fn render_node(
       }
     }
     "table" => {
-      let table = table_markdown(content, index, options)
+      let table = table_markdown(text_index, index, options)
       if table != "" {
         blocks.push(table)
       }

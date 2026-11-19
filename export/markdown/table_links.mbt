@@ -39,6 +39,76 @@ fn markdown_complete_cell_runs(
 }
 
 ///|
+fn markdown_cell_link_fragment(
+  content : @render.TextContent,
+  runs : Array[@render.TextRun],
+  options : MarkdownOptions,
+  preserve_value~ : Bool,
+  escape_table_destination~ : Bool = false,
+) -> String? {
+  guard runs.any(run => markdown_run_link(content, run, options) != "") else {
+    return None
+  }
+  let display = if preserve_value &&
+    runs.any(run => {
+      run.text.contains("\r") ||
+      run.text.contains("&") ||
+      run.text.contains("!")
+    }) {
+    markdown_complete_cell_runs(runs)
+  } else {
+    runs
+  }
+  Some(
+    markdown_inline(
+      content,
+      display,
+      options,
+      preserve_newlines=true,
+      emphasis=false,
+      trim_output=!preserve_value,
+      escape_table_destination~,
+    ),
+  )
+}
+
+///|
+fn markdown_drawn_cell_label(text : String, linked~ : Bool) -> String? {
+  // Preserve line breaks. Other outer whitespace can be trimmed by GFM when
+  // it ends up outside the link.
+  let core = text.trim(chars="\r\n")
+  if linked && core.trim().length() != core.length() {
+    None
+  } else {
+    Some(text)
+  }
+}
+
+///|
+fn markdown_format_cell_value(
+  value : String,
+  linked : String?,
+  preserve_value~ : Bool,
+) -> String {
+  let inline = match linked {
+    Some(fragment) => fragment
+    None =>
+      markdown_escape(
+        if preserve_value {
+          markdown_cell_literal_entities(value)
+        } else {
+          value
+        },
+      )
+  }
+  if preserve_value {
+    markdown_cell_newlines(inline).replace_all(old="\n", new="<br>")
+  } else {
+    inline.replace(old="\n", new="<br>")
+  }
+}
+
+///|
 /// Map linked cell text by position while preserving the table extractor's
 /// ordering and duplicate-cell behavior. Runs are assigned to their direct
 /// table cell by walking their node ancestry once.
@@ -103,57 +173,35 @@ fn markdown_table_links(
     }
     let pos = (node.row.unwrap(), node.col.unwrap())
     let runs = node_runs.get(index).unwrap_or([])
-    let mut linked = false
-    for run in runs {
-      if markdown_run_link(content, run, options) != "" {
-        linked = true
-        break
-      }
-    }
     let check_complete = complete_values.contains(pos)
+    let fragment = markdown_cell_link_fragment(
+      content,
+      runs,
+      options,
+      preserve_value=check_complete,
+    )
+    let linked = fragment is Some(_)
     let text = if check_complete || !linked {
       @render.join_text(runs)
     } else {
       ""
     }
-    let value = if linked {
-      has_link[pos] = true
-      let display_runs = if check_complete &&
-        runs.any(run => {
-          run.text.contains("\r") ||
-          run.text.contains("&") ||
-          run.text.contains("!")
-        }) {
-        markdown_complete_cell_runs(runs)
-      } else {
-        runs
+    let value = match fragment {
+      Some(inline) => {
+        has_link[pos] = true
+        inline
       }
-      markdown_inline(
-        content,
-        display_runs,
-        options,
-        preserve_newlines=true,
-        emphasis=false,
-        trim_output=!check_complete,
-      )
-    } else {
-      markdown_escape(
-        if check_complete {
-          markdown_cell_literal_entities(text)
-        } else {
-          text
-        },
-      )
+      None =>
+        markdown_escape(
+          if check_complete {
+            markdown_cell_literal_entities(text)
+          } else {
+            text
+          },
+        )
     }
     if check_complete && (text != "" || value != "") {
-      // Keep line breaks at the edges of the value. Other outer whitespace
-      // can still be trimmed by a GFM table parser when it is outside a link.
-      let core = text.trim(chars="\r\n")
-      let label = if linked && core.trim().length() != core.length() {
-        None
-      } else {
-        Some(text)
-      }
+      let label = markdown_drawn_cell_label(text, linked~)
       match drawn.get(pos) {
         Some(labels) => labels.push(label)
         None => drawn[pos] = [label]

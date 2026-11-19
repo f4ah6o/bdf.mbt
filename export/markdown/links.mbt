@@ -150,6 +150,7 @@ fn markdown_inline(
   emphasis~ : Bool = true,
   heading~ : Bool = false,
   trim_output~ : Bool = true,
+  escape_table_destination~ : Bool = false,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
@@ -162,7 +163,13 @@ fn markdown_inline(
     } else {
       (false, false, false)
     }
-    let style = (markdown_run_link(content, run, options), bold, italic, mono)
+    let destination = markdown_run_link(content, run, options)
+    let url = if escape_table_destination {
+      destination.replace_all(old="|", new="%7C")
+    } else {
+      destination
+    }
+    let style = (url, bold, italic, mono)
     let separator = if index == 0 || run.separator == 0 {
       ""
     } else if preserve_newlines && run.separator == 2 {
