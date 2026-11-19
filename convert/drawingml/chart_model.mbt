@@ -86,6 +86,7 @@ pub(all) struct ChartSeries {
   name : String
   cats : Array[String]
   vals : Array[Double]
+  xs : Array[Double]
   sp_pr : ChartNode?
   d_pts : Map[Int32, ChartNode]
   marker : ChartNode?
@@ -218,12 +219,22 @@ pub fn chart_strings(node : ChartNode?) -> Array[String] raise {
 
 ///|
 pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
+  let (values, format, _) = chart_cached_numbers(node)
+  (values, format)
+}
+
+///|
+fn chart_cached_numbers(
+  node : ChartNode?,
+  scatter_x~ : Bool = false,
+) -> (Array[Double], String, Bool) raise {
   let cache = match chart_child(node, "numRef") {
     Some(ref) => ref.child("numCache")
     None => chart_child(node, "numLit")
   }
-  guard cache is Some(cache) else { return ([], "") }
+  guard cache is Some(cache) else { return ([], "", false) }
   let out = Array::make(chart_count(cache), 0.0 / 0.0)
+  let mut outside_shared_range = false
   for pt in cache.children_named("pt") {
     let i = chart_int(Some(pt), "idx", -1)
     if i >= 0 && i < out.length() {
@@ -232,12 +243,19 @@ pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
       ) catch {
         _ => 0.0 / 0.0
       }
-      if !out[i].is_nan() && (out[i].is_inf() || out[i].abs() > 1000000000000.0) {
+      if out[i].is_inf() {
         raise DrawingmlInvalid("chart numeric value bound")
+      }
+      if out[i].abs() > 1000000000000.0 {
+        if scatter_x {
+          outside_shared_range = true
+        } else {
+          raise DrawingmlInvalid("chart numeric value bound")
+        }
       }
     }
   }
-  (out, chart_content(cache.child("formatCode")))
+  (out, chart_content(cache.child("formatCode")), outside_shared_range)
 }
 
 ///|
@@ -266,19 +284,30 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   guard root.child("chart") is Some(chart) else { return None }
   guard chart.child("plotArea") is Some(plot_area) else { return None }
   let plots : Array[ChartPlot] = []
+  let warnings : Array[String] = []
   let mut nseries = 0
   let mut total_points = 0
+  let mut scatter_x_requires_legacy = false
   for node in plot_area.children {
     if !node.name.has_suffix("Chart") {
       continue
     }
     let kind = match node.name {
-      "barChart" => "bar"
-      "lineChart" => "line"
+      "barChart" | "bar3DChart" => "bar"
+      "lineChart" | "line3DChart" | "stockChart" => "line"
       "areaChart" | "area3DChart" => "area"
-      "pieChart" => "pie"
+      "pieChart" | "pie3DChart" | "ofPieChart" => "pie"
       "doughnutChart" => "doughnut"
-      _ => return None // Whole chart stays on existing caller legacy route.
+      "scatterChart" => "scatter"
+      "radarChart" | "bubbleChart" | "surfaceChart" | "surface3DChart" => {
+        let kind = node.name.unsafe_substring(start=0, end=node.name.length() - 5)
+        let warning = kind + " charts are not supported"
+        if !warnings.contains(warning) {
+          warnings.push(warning)
+        }
+        continue
+      }
+      _ => continue
     }
     if plots.length() >= 16 {
       raise DrawingmlInvalid("chart plot limit")
@@ -299,12 +328,25 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       }
       let idx = chart_int(sn.child("idx"), "val", nseries)
       nseries += 1
-      let cats = chart_strings(sn.child("cat"))
-      let (vals, format) = chart_numbers(sn.child("val"))
-      if cats.length() + vals.length() > 1048576 - total_points {
+      let scatter = kind == "scatter"
+      let x_node = sn.child("xVal")
+      let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
+      let (vals, format) = chart_numbers(
+        sn.child(if scatter { "yVal" } else { "val" }),
+      )
+      let (x_values, _, outside_shared_range) = if scatter {
+        chart_cached_numbers(x_node, scatter_x=true)
+      } else {
+        ([], "", false)
+      }
+      scatter_x_requires_legacy = scatter_x_requires_legacy ||
+        outside_shared_range
+      let point_count = cats.length() + vals.length() + x_values.length()
+      if point_count > 1048576 - total_points {
         raise DrawingmlInvalid("chart aggregate points limit")
       }
-      total_points += cats.length() + vals.length()
+      total_points += point_count
+      let xs = if x_values.any(x => !x.is_nan()) { x_values } else { [] }
       let d_pts : Map[Int32, ChartNode] = Map([])
       for pt in sn.children_named("dPt") {
         if pt.child("spPr") is Some(sp) {
@@ -316,6 +358,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
         name: chart_strings(sn.child("tx")).join(" "),
         cats,
         vals,
+        xs,
         format,
         sp_pr: sn.child("spPr"),
         d_pts,
@@ -347,12 +390,24 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       },
       first_ang: chart_double(node.child("firstSliceAng"), "val", 0),
       d_lbls: node.child("dLbls"),
-      markers: kind == "line" &&
-      chart_attr(node.child("marker"), "val", "1") != "0",
+      markers: kind == "scatter" ||
+      (kind == "line" && chart_attr(node.child("marker"), "val", "1") != "0"),
       node,
     })
   }
-  if plots.is_empty() {
+  // Finite scatter X values outside the shared range may use a legacy
+  // renderer once all series have passed validation.
+  if scatter_x_requires_legacy {
+    return None
+  }
+  if plots.is_empty() && warnings.is_empty() {
+    return None
+  }
+  // Go selects the numeric X axis from the first usable plot. A scatter
+  // after a categorical plot would use an absent axis in the fixed renderer.
+  if plots.get(0) is Some(first) &&
+    first.kind != "scatter" && first.kind != "pie" && first.kind != "doughnut" &&
+    plots.any(plot => plot.kind == "scatter") {
     return None
   }
   Some({
@@ -361,7 +416,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
     plot_area,
     plots,
     base: chart_path(Some(root), ["txPr", "p", "pPr", "defRPr"]),
-    warnings: [],
+    warnings,
   })
 }
 
@@ -427,7 +482,8 @@ pub fn ChartModel::table(self : ChartModel) -> @parquet.Table? {
     return None
   }
   let first = series[0]
-  let mut wide = first.cats.length() >= first.vals.length()
+  let scatter = self.plots.any(plot => plot.kind == "scatter")
+  let mut wide = !scatter && first.cats.length() >= first.vals.length()
   for se in series {
     if se.vals.length() != first.vals.length() ||
       se.cats.length() < se.vals.length() {
@@ -467,13 +523,26 @@ pub fn ChartModel::table(self : ChartModel) -> @parquet.Table? {
     }
   } else {
     columns.push({ name: "Series", kind: @parquet.StringColumn, })
-    columns.push({ name: "Category", kind: @parquet.StringColumn, })
-    columns.push({ name: "Value", kind: @parquet.NumberColumn, })
+    if scatter {
+      columns.push({ name: "X", kind: @parquet.NumberColumn, })
+      columns.push({ name: "Y", kind: @parquet.NumberColumn, })
+    } else {
+      columns.push({ name: "Category", kind: @parquet.StringColumn, })
+      columns.push({ name: "Value", kind: @parquet.NumberColumn, })
+    }
     for i, se in series {
       for j, value in se.vals {
+        let key = if scatter {
+          match se.xs.get(j) {
+            Some(x) => chart_value(x)
+            None => @parquet.Null
+          }
+        } else {
+          @parquet.StringValue(se.cats.get(j).unwrap_or((j + 1).to_string()))
+        }
         rows.push([
           @parquet.StringValue(chart_series_name(se, i)),
-          @parquet.StringValue(se.cats.get(j).unwrap_or((j + 1).to_string())),
+          key,
           chart_value(value),
         ])
       }
@@ -487,13 +556,14 @@ pub fn ChartModel::describe(
   self : ChartModel,
   include_data : Bool,
 ) -> String raise {
-  let first = self.plots[0]
-  let kind = match first.kind {
-    "bar" => if first.horizontal { "Bar chart" } else { "Column chart" }
-    "line" => "Line chart"
-    "area" => "Area chart"
-    "pie" => "Pie chart"
-    "doughnut" => "Doughnut chart"
+  let kind = match self.plots.get(0) {
+    Some({ kind: "bar", horizontal: true, .. }) => "Bar chart"
+    Some({ kind: "bar", .. }) => "Column chart"
+    Some({ kind: "line", .. }) => "Line chart"
+    Some({ kind: "area", .. }) => "Area chart"
+    Some({ kind: "pie", .. }) => "Pie chart"
+    Some({ kind: "doughnut", .. }) => "Doughnut chart"
+    Some({ kind: "scatter", .. }) => "Scatter chart"
     _ => "Chart"
   }
   let out = StringBuilder()
@@ -522,17 +592,16 @@ pub fn ChartModel::describe(
         if i > 0 {
           out.write_string(", ")
         }
-        let cat = se.cats.get(i).unwrap_or("").trim().to_owned()
-        if cat != "" {
-          out.write_string(cat + " ")
+        let text = if value.is_nan() { "–" } else { chart_render_number(value, se.format) }
+        if plot.kind == "scatter" && se.xs.get(i) is Some(x) {
+          out.write_string("(" + chart_render_number(x, "") + ", " + text + ")")
+        } else {
+          let cat = se.cats.get(i).unwrap_or("").trim().to_owned()
+          if cat != "" {
+            out.write_string(cat + " ")
+          }
+          out.write_string(text)
         }
-        out.write_string(
-          if value.is_nan() {
-            "–"
-          } else {
-            chart_render_number(value, se.format)
-          },
-        )
       }
     }
   }

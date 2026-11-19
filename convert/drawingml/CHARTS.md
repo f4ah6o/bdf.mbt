@@ -9,16 +9,22 @@ chart sheets use the same renderer.
 
 ## Supported subset and fallback
 
-The shared path supports bar, line, area, pie and doughnut charts. The fixed
-Go renderer treats `area3D` as a two-dimensional area plot. Stacked and
+The shared path supports bar, line, area, pie, doughnut and scatter charts.
+It maps `bar3D` to bar, `line3D` and stock to line, `area3D` to area,
+and `pie3D` and ofPie to pie, following fixed Go's two-dimensional plots. Stacked and
 percent-stacked area plots follow its sparse-series handling, and doughnut
 plots use its first-series ring, hole size, start angle and label placement.
 For mixed charts, the first plot selects the renderer. The axes path draws
-bar, line and area plots. A later pie or doughnut stays in the chart table
-and legend according to the fixed Go behavior.
-Unsupported chart
-kinds and complex rich text, gradients, picture/pattern fills and effects retain
-the pre-existing format-specific implementation. This is not full chart parity.
+bar, line and area plots, and draws scatter when the first plot enables a
+numeric X axis. A later pie or doughnut stays in the chart table and legend.
+Scatter uses numeric X/Y columns, leaves missing X cells null in the table
+and uses numbered positions for a text-only X series.
+Radar, bubble and surface plots are skipped with the fixed Go warning, even
+in a mixed plot. Other chart kinds without a shared rendering path, complex
+rich text, gradients, picture/pattern fills and effects retain their existing
+format-specific paths. A scatter plot after a categorical axes plot also
+retains legacy routing. The fixed Go converter reports an internal error for
+that ordering in both PPTX and XLSX.
 
 PPTX requires the standard chart `graphicData` URI for the shared path. Its
 previous tolerant handling of missing URIs remains available in the legacy
@@ -34,7 +40,9 @@ width is detected before writing and uses the legacy format-specific path.
 Parsing caps each and aggregate cache at 1,048,576 entries, series at 256,
 plots at 16, XML at 100,000 nodes/depth 128 and text at 4 MiB. Numeric values
 must be finite and have absolute value at most 1e12; rendering also validates
-finite coordinates and valid axes. These bounds are not a general XML sandbox.
+finite coordinates and valid axes. A scatter chart with finite X outside this
+range uses the existing format-specific converter. Nonfinite data and the
+existing Y/data/cache limits keep their validation behavior.
 
 `sheet.draw_sized_grid_no_fonts` accepts optional `shape_objects`, keyed by
 picture index. The empty default preserves the image path. Child objects are

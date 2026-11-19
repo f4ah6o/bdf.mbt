@@ -10,12 +10,13 @@ const api=await import(pathToFileURL(resolve(bridge)).href);
 await mkdir(out); // Exclusive: never overwrite a previous comparison.
 const records=[];
 const cases = JSON.parse(await readFile(new URL('./cases.json', import.meta.url), 'utf8'));
-for(const name of cases) {
+for(const {name} of cases) {
  const ext=name.slice(name.lastIndexOf('.')+1),path=resolve(input,name),info=await lstat(path);
  if(!info.isFile()||info.size>16*1024*1024) throw new Error('regular input at most 16 MiB required');
  const bytes=await readFile(path),data=api[`convert_${ext}`](new Uint8Array(bytes));
  if(data.length>32*1024*1024)throw new Error('output byte bound');
  await writeFile(resolve(out,name+'.bdf'),data,{flag:'wx'});
- records.push({name,inputSha256:createHash('sha256').update(bytes).digest('hex'),outputSha256:createHash('sha256').update(data).digest('hex')});
+ const warnings=JSON.parse(api[`warnings_${ext}`](new Uint8Array(bytes)));
+ records.push({name,inputSha256:createHash('sha256').update(bytes).digest('hex'),outputSha256:createHash('sha256').update(data).digest('hex'),warnings});
 }
 await writeFile(resolve(out,'run.json'),JSON.stringify({bridgeSha256:createHash('sha256').update(source).digest('hex'),records},null,2)+'\n',{flag:'wx'});

@@ -35,20 +35,21 @@ fn ChartRenderer::legend(
         })
       }
     } else {
+      let line_key = p.kind == "line" || p.kind == "scatter"
       for se in p.series {
         entries.push({
           text: se.name,
-          fill: if p.kind == "line" {
+          fill: if line_key {
             self.marker_fill(p, se)
           } else {
             self.series_fill(p, se, -1)
           },
-          line: if p.kind == "line" {
+          line: if line_key {
             self.series_line(p, se, -1)
           } else {
             None
           },
-          marker: p.kind == "line" &&
+          marker: line_key &&
           p.markers &&
           chart_attr(chart_child(se.marker, "symbol"), "val", "auto") != "none",
         })

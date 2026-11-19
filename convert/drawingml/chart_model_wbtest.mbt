@@ -38,7 +38,7 @@ test "chart cache retains sparse NaN and rejects unbounded finite values" {
 
 ///|
 test "chart parser pie has no doughnut hole and unsupported kind retains legacy" {
-  for kind in ["pieChart", "scatterChart"] {
+  for kind in ["pieChart", "waterfallChart"] {
     let root = cr_test_node("chartSpace", "", [
       cr_test_node("chart", "", [
         cr_test_node("plotArea", "", [cr_test_node(kind, "", [])]),
@@ -125,4 +125,184 @@ test "chart explicit advanced labels remain on format-specific legacy route" {
   ])
   assert_true(chart_needs_legacy(axis))
   assert_false(chart_needs_legacy(axis, axis_titles=false))
+}
+
+///|
+test "chart model normalizes fixed Go aliases and skips warned unsupported plots" {
+  let plot_nodes = [
+    cr_test_node("radarChart", "", []),
+    cr_test_node("bar3DChart", "", []),
+    cr_test_node("line3DChart", "", []),
+    cr_test_node("stockChart", "", []),
+    cr_test_node("pie3DChart", "", []),
+    cr_test_node("ofPieChart", "", []),
+    cr_test_node("radarChart", "", []),
+    cr_test_node("bubbleChart", "", []),
+    cr_test_node("surfaceChart", "", []),
+    cr_test_node("surface3DChart", "", []),
+  ]
+  let model = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [cr_test_node("plotArea", "", plot_nodes)]),
+  ])).unwrap()
+  assert_eq(model.plots.map(plot => plot.kind), ["bar", "line", "line", "pie", "pie"])
+  assert_eq(model.warnings, [
+    "radar charts are not supported",
+    "bubble charts are not supported",
+    "surface charts are not supported",
+    "surface3D charts are not supported",
+  ])
+  let unsupported = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [cr_test_node("plotArea", "", [plot_nodes[0]])]),
+  ])).unwrap()
+  assert_true(unsupported.plots.is_empty())
+  assert_true(unsupported.table() is None)
+  assert_eq(unsupported.describe(true), "Chart")
+}
+
+///|
+test "scatter series preserves sparse X values and emits numeric X and Y table columns" {
+  let series = cr_test_node("ser", "", [
+    { ..cm_cache("3"), name: "xVal", },
+    { ..cm_cache("2"), name: "yVal", },
+  ])
+  let model = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [
+      cr_test_node("plotArea", "", [cr_test_node("scatterChart", "", [series])]),
+    ]),
+  ])).unwrap()
+  let parsed = model.plots[0].series[0]
+  assert_eq(parsed.xs.length(), 3)
+  assert_true(parsed.xs[0].is_nan())
+  assert_eq(parsed.xs[2], 3)
+  let table = model.table().unwrap()
+  assert_eq(table.columns.map(column => column.name), ["Series", "X", "Y"])
+  assert_true(table.rows[0][1] is @parquet.Null)
+  assert_true(table.rows[2][1] is @parquet.NumberValue(3.0))
+  assert_true(table.rows[2][2] is @parquet.NumberValue(2.0))
+}
+
+///|
+test "mixed chart with categorical first and later scatter keeps legacy routing" {
+  let first = cr_test_node("areaChart", "", [])
+  let second = cr_test_node("scatterChart", "", [])
+  let model = parse_chart(cr_test_node("chartSpace", "", [
+    cr_test_node("chart", "", [cr_test_node("plotArea", "", [first, second])]),
+  ]))
+  assert_true(model is None)
+}
+
+///|
+test "scatter switches to legacy only for finite X outside the shared range" {
+  fn parse(x : String, y : String) -> ChartModel? raise {
+    let series = cr_test_node("ser", "", [
+      { ..cm_cache(x), name: "xVal", },
+      { ..cm_cache(y), name: "yVal", },
+    ])
+    parse_chart(cr_test_node("chartSpace", "", [
+      cr_test_node("chart", "", [
+        cr_test_node("plotArea", "", [cr_test_node("scatterChart", "", [series])]),
+      ]),
+    ]))
+  }
+  for x in ["1000000000000", "-1000000000000"] {
+    assert_true(parse(x, "2") is Some(_))
+  }
+  for x in ["1000000000001", "-1000000000001", "1700000000000"] {
+    assert_true(parse(x, "2") is None)
+  }
+  for (x, y) in [("Infinity", "2"), ("3", "1000000000001")] {
+    assert_true(
+      try {
+        ignore(parse(x, y))
+        false
+      } catch {
+        DrawingmlInvalid("chart numeric value bound") => true
+        _ => false
+      },
+    )
+  }
+}
+
+///|
+test "scatter legacy selection still validates every numeric point and series" {
+  fn point(index : String, value : String) -> ChartNode {
+    {
+      name: "pt",
+      text: "",
+      attrs: Map([("idx", index)]),
+      children: [cm_text("v", value)],
+    }
+  }
+  fn series(x : Array[ChartNode], y : ChartNode) -> ChartNode {
+    cr_test_node("ser", "", [
+      cr_test_node("xVal", "", [cr_test_node("numLit", "", x)]),
+      y,
+    ])
+  }
+  fn parse(series : Array[ChartNode]) -> ChartModel? raise {
+    parse_chart(
+      cr_test_node("chartSpace", "", [
+        cr_test_node("chart", "", [
+          cr_test_node("plotArea", "", [
+            cr_test_node("scatterChart", "", series),
+          ]),
+        ]),
+      ]),
+    )
+  }
+  for
+    (first, second) in [
+      ("1000000000001", "Infinity"),
+      ("Infinity", "1000000000001"),
+    ] {
+    assert_true(
+      try {
+        ignore(
+          parse([
+            series([point("0", first), point("1", second)], {
+              ..cm_cache("2"),
+              name: "yVal",
+            }),
+          ]),
+        )
+        false
+      } catch {
+        DrawingmlInvalid("chart numeric value bound") => true
+        _ => false
+      },
+    )
+  }
+  let legacy = series([point("0", "1000000000001")], {
+    ..cm_cache("2"),
+    name: "yVal",
+  })
+  let invalid_y = series([], { ..cm_cache("1000000000001"), name: "yVal", })
+  for input in [[legacy, invalid_y], [invalid_y, legacy]] {
+    assert_true(
+      try {
+        ignore(parse(input))
+        false
+      } catch {
+        DrawingmlInvalid("chart numeric value bound") => true
+        _ => false
+      },
+    )
+  }
+  let oversized = series(
+    [],
+    cr_test_node("yVal", "", [
+      cr_test_node("numLit", "", [cr_test_node("ptCount", "1048576", [])]),
+    ]),
+  )
+  for input in [[legacy, oversized], [oversized, legacy]] {
+    assert_true(
+      try {
+        ignore(parse(input))
+        false
+      } catch {
+        DrawingmlInvalid("chart aggregate points limit") => true
+        _ => false
+      },
+    )
+  }
 }

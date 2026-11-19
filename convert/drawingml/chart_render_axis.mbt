@@ -124,6 +124,29 @@ fn cr_axis(
 }
 
 ///|
+fn cr_checked_axis(
+  lo : Double,
+  hi : Double,
+  node : ChartNode?,
+  budget : Int32,
+) -> CrAxis raise {
+  let scaling = chart_child(node, "scaling")
+  if chart_child(scaling, "min") is Some(_) &&
+    chart_child(scaling, "max") is Some(_) &&
+    cr_value(scaling, "min", 0) >= cr_value(scaling, "max", 0) {
+    raise DrawingmlInvalid("chart fixed maximum must exceed minimum")
+  }
+  let axis = cr_axis(lo, hi, node, budget)
+  if axis.lo.is_nan() || axis.lo.is_inf() ||
+    axis.hi.is_nan() || axis.hi.is_inf() ||
+    axis.step.is_nan() || axis.step.is_inf() ||
+    axis.step <= 0 || axis.hi <= axis.lo {
+    raise DrawingmlInvalid("invalid chart value axis range")
+  }
+  axis
+}
+
+///|
 fn chart_render_number(value : Double, code : String) -> String {
   if value.is_nan() {
     return "NaN"
@@ -209,6 +232,9 @@ fn ChartRenderer::axes(
   let plots = self.model.plots
   let first = plots[0]
   let horizontal = first.kind == "bar" && first.horizontal
+  let scatter = first.kind == "scatter"
+  let mut x_lo = 1.0 / 0.0
+  let mut x_hi = -1.0 / 0.0
   let mut ncat = 0
   let mut lo = 1.0 / 0.0
   let mut hi = -1.0 / 0.0
@@ -220,6 +246,15 @@ fn ChartRenderer::axes(
       ncat = ncat.max(se.vals.length())
       if se.cats.length() > cats.length() {
         cats = se.cats
+      }
+      if p.kind == "scatter" {
+        for i in 0..<se.vals.length() {
+          let x = se.xs.get(i).unwrap_or((i + 1).to_double())
+          if !x.is_nan() {
+            x_lo = x_lo.min(x)
+            x_hi = x_hi.max(x)
+          }
+        }
       }
       for i, value in se.vals {
         if value.is_nan() || value.is_inf() || p.grouping == "percentStacked" {
@@ -249,8 +284,13 @@ fn ChartRenderer::axes(
   let mut val_node : ChartNode? = None
   let mut cat_node : ChartNode? = None
   for node in pa.children {
-    if node.name == "valAx" && val_node is None {
-      val_node = Some(node)
+    if node.name == "valAx" {
+      let position = chart_attr(node.child("axPos"), "val", "l")
+      if scatter && (position == "b" || position == "t") && cat_node is None {
+        cat_node = Some(node)
+      } else if val_node is None {
+        val_node = Some(node)
+      }
     }
     if (node.name == "catAx" || node.name == "dateAx") && cat_node is None {
       cat_node = Some(node)
@@ -258,31 +298,22 @@ fn ChartRenderer::axes(
   }
   let vs = self.style(chart_child(val_node, "txPr"), self.base_size(), false)
   let cs = self.style(chart_child(cat_node, "txPr"), self.base_size(), false)
+  fn horizontal_budget(st : ChartTextStyle, min : Double, max : Double) -> Int32 {
+    let width = (self.opt.measure)(st, chart_render_number(max, "General")).max(
+        (self.opt.measure)(st, chart_render_number(min, "General")),
+      ) + st.size / 2
+    (initial_w / (1.5 * width)).to_int()
+  }
   let budget = if horizontal {
-    let mw = (self.opt.measure)(vs, chart_render_number(hi, "General")).max(
-        (self.opt.measure)(vs, chart_render_number(lo, "General")),
-      ) +
-      vs.size / 2
-    (initial_w / (1.5 * mw)).to_int()
+    horizontal_budget(vs, lo, hi)
   } else {
     (initial_h / (1.5 * self.line_height(vs))).to_int()
   }
-  let scaling = chart_child(val_node, "scaling")
-  if chart_child(scaling, "min") is Some(_) &&
-    chart_child(scaling, "max") is Some(_) &&
-    cr_value(scaling, "min", 0) >= cr_value(scaling, "max", 0) {
-    raise DrawingmlInvalid("chart fixed maximum must exceed minimum")
-  }
-  let va = cr_axis(lo, hi, val_node, budget)
-  if va.lo.is_nan() ||
-    va.lo.is_inf() ||
-    va.hi.is_nan() ||
-    va.hi.is_inf() ||
-    va.step.is_nan() ||
-    va.step.is_inf() ||
-    va.step <= 0 ||
-    va.hi <= va.lo {
-    raise DrawingmlInvalid("invalid chart value axis range")
+  let va = cr_checked_axis(lo, hi, val_node, budget)
+  let xa = if scatter {
+    Some(cr_checked_axis(x_lo, x_hi, cat_node, horizontal_budget(cs, x_lo, x_hi)))
+  } else {
+    None
   }
 
   if first.grouping == "percentStacked" &&
@@ -307,24 +338,30 @@ fn ChartRenderer::axes(
     chart_attr(chart_child(cat_node, "tickLblPos"), "val", "nextTo") != "none"
   let ticks = va.ticks()
   let labels = ticks.map(v => chart_render_number(v, va.format))
-  let categories : Array[String] = []
-  for i in 0..<ncat {
-    let raw = if i < cats.length() && cats[i] != "" {
-      cats[i]
-    } else {
-      (i + 1).to_string()
+  let cat_ticks = match xa { Some(axis) => axis.ticks(); None => [] }
+  let categories = if xa is Some(axis) {
+    cat_ticks.map(value => chart_render_number(value, axis.format))
+  } else {
+    let labels : Array[String] = []
+    for i in 0..<ncat {
+      let raw = if i < cats.length() && cats[i] != "" {
+        cats[i]
+      } else {
+        (i + 1).to_string()
+      }
+      let number = Some(@string.parse_double(raw)) catch { _ => None }
+      labels.push(
+        match number {
+          Some(v) =>
+            chart_render_number(
+              v,
+              chart_attr(chart_child(cat_node, "numFmt"), "formatCode", "General"),
+            )
+          None => raw
+        },
+      )
     }
-    let number = Some(@string.parse_double(raw)) catch { _ => None }
-    categories.push(
-      match number {
-        Some(v) =>
-          chart_render_number(
-            v,
-            chart_attr(chart_child(cat_node, "numFmt"), "formatCode", "General"),
-          )
-        None => raw
-      },
-    )
+    labels
   }
   let mut px = initial_x
   let py = initial_y
@@ -388,6 +425,28 @@ fn ChartRenderer::axes(
       }
     }
   }
+  fn xpos(v : Double) -> Double {
+    match xa {
+      Some(axis) => px + axis.pos(v) * pw
+      None => px
+    }
+  }
+  if scatter && chart_child(cat_node, "majorGridlines") is Some(grid) {
+    let line = self.line_style(
+      chart_path(Some(grid), ["spPr", "ln"]),
+      Some({
+        color: 0xd9d9d9ffU,
+        width: 0.75,
+        cap: 0,
+        join: 0,
+        miter: 8,
+        dash: [],
+      }),
+    )
+    for value in cat_ticks {
+      self.stroke(line, xpos(value), py, xpos(value), py + ph)
+    }
+  }
   let band = if ncat > 0 {
     (if horizontal { ph } else { pw }) / ncat.to_double()
   } else {
@@ -417,6 +476,7 @@ fn ChartRenderer::axes(
     match p.kind {
       "bar" => self.bars(p, ncat, band, center, vpos, va)
       "line" | "area" => self.lines(p, center, vpos, va)
+      "scatter" => self.scatter_plot(p, xpos, vpos)
       _ => ()
     }
   }
@@ -448,7 +508,11 @@ fn ChartRenderer::axes(
     if horizontal {
       self.stroke(line, px, py + ph, px + pw, py + ph)
     } else {
-      self.stroke(line, px, py, px, py + ph)
+      let x = match xa {
+        Some(axis) => xpos(axis.lo.max(0.0.min(axis.hi)))
+        None => px
+      }
+      self.stroke(line, x, py, x, py + ph)
     }
   }
   if show_val {
@@ -462,7 +526,9 @@ fn ChartRenderer::axes(
   }
   if show_cat {
     for i, text in categories {
-      if horizontal {
+      if scatter {
+        self.label(cs, text, xpos(cat_ticks[i]), py + ph + 3, "c", "t")
+      } else if horizontal {
         self.label(cs, text, px - 4, center(i), "r", "m")
       } else {
         self.label(cs, text, center(i), py + ph + 3, "c", "t")

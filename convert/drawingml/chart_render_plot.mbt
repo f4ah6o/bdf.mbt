@@ -174,6 +174,51 @@ fn ChartRenderer::lines(
 }
 
 ///|
+fn ChartRenderer::scatter_plot(
+  self : ChartRenderer,
+  p : ChartPlot,
+  xpos : (Double) -> Double,
+  ypos : (Double) -> Double,
+) -> Unit raise {
+  let style = chart_attr(p.node.child("scatterStyle"), "val", "lineMarker")
+  for se in p.series {
+    let points : Array[(Double, Double)] = []
+    for i, y in se.vals {
+      let x = se.xs.get(i).unwrap_or((i + 1).to_double())
+      if !x.is_nan() && !y.is_nan() {
+        points.push((xpos(x), ypos(y)))
+      }
+    }
+    if points.is_empty() {
+      continue
+    }
+    let line = if style == "marker" ||
+      (style == "none" && chart_child(se.sp_pr, "ln") is None) {
+      None
+    } else {
+      self.series_line(p, se, -1)
+    }
+    if line is Some(line) && points.length() > 1 {
+      let path = CrPath::new()
+      path.move(points[0].0, points[0].1)
+      for i in 1..<points.length() {
+        path.line(points[i].0, points[i].1)
+      }
+      self.obj.save()
+      self.set_line(line)
+      self.obj.stroke_path(path.add(self.obj))
+      self.obj.restore()
+    }
+    if chart_attr(chart_child(se.marker, "symbol"), "val", "auto") != "none" {
+      let fill = self.marker_fill(p, se)
+      for (x, y) in points {
+        self.marker(Some(se), fill, x, y, "", 0)
+      }
+    }
+  }
+}
+
+///|
 fn ChartRenderer::marker_fill(
   self : ChartRenderer,
   p : ChartPlot,
