@@ -467,7 +467,17 @@ fn render_node(
       }
       for child in text_index.children(index) {
         if content.nodes[child].kind == "item" {
-          let text = markdown_inline(content, text_index.runs_for(child, include_empty=true), options)
+          let runs = text_index.runs_for(child, include_empty=true)
+          let plain_item = !in_cell && node.parent == -1 && node.quote == 0 &&
+            text_index.children(child).all(part =>
+              plain_list_paragraph(content.nodes[part]),
+            )
+          let text = markdown_inline(
+            content,
+            runs,
+            options,
+            protect_links=plain_item && simple_list_runs(runs),
+          )
           if text != "" {
             blocks.push(marker + " " + text)
           }

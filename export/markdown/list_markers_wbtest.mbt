@@ -541,3 +541,41 @@ test "bare prose between lists in a single layer is a paragraph" {
     assert_eq(result.markdown, expected)
   }
 }
+
+///|
+test "list items preserve a literal bang and adjacent same-label links" {
+  for marked in [false, true] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    let italic = body.add_font({
+      hash: None, family: "sans-serif", weight: 400, style: 1,
+    })
+    body.mark(@core.MARK_LIST, "ordered")
+    body.mark(@core.MARK_LIST_ITEM, "")
+    if marked {
+      body.fill_text("8.", 12, 40, 12)
+      body.mark(@core.MARK_LINE, "")
+    }
+    body.fill_text("!", 35, 40, 5)
+    body.mark(@core.MARK_WRAP, "")
+    body.font(italic, 10)
+    body.fill_text("", 42, 40, 0)
+    body.mark(@core.MARK_WRAP, "")
+    body.font(0, 10)
+    body.fill_text("Same", 47, 40, 25)
+    body.link(46, 30, 30, 18, "https://example.com/a)b%7Cc")
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same", 80, 40, 25)
+    body.link(79, 30, 30, 18, "https://example.com/b\\(c?q=&copy;")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 78, 35)
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), MarkdownOptions::new())
+    let marker = if marked { "8. " } else { "1. " }
+    assert_eq(
+      result.markdown,
+      marker + "&#33;[Same](<https://example.com/a)b%7Cc>)[Same](<https://example.com/b%5C(c?q=&amp;copy;>)\n\nAfter\n",
+    )
+  }
+}
