@@ -616,7 +616,7 @@ fn front_matter(meta : Json) -> String {
   if fields.length() == 0 {
     return ""
   }
-  "---\n" + fields.join("\n") + "\n---\n\n"
+  "---\n" + fields.join("\n") + "\n---"
 }
 
 ///|
@@ -763,10 +763,16 @@ pub fn write_document(
     Some(value) => value
     None => Json::empty_object()
   }
+  let front = front_matter(meta)
   let body = blocks.join("\n\n").trim().to_string()
-  let markdown = front_matter(meta) +
-    body +
-    (if body == "" { "" } else { "\n" })
+  let content = if front == "" {
+    body
+  } else if body == "" {
+    front
+  } else {
+    front + "\n\n" + body
+  }
+  let markdown = content + "\n"
   {
     markdown,
     files,
