@@ -45,10 +45,11 @@ area after layout retain format-specific rendering. Embedded XLSX preflights wit
 dimensions and font before skipping SVG. Previously supported simple non-ASCII
 titles still use the existing single-line layout.
 
-XLSX worksheet ChartEx frames use their embedded picture preview when present.
-Without a preview the converter reports the upstream unsupported-frame warning
-and retains the anchor extent without emitting an SVG image. ChartEx series
-themselves have no fixed Go drawing implementation.
+XLSX worksheet ChartEx frames can display an embedded picture preview. Preview
+geometry comes from the picture transform when it specifies a positive extent.
+An unusable image reference leaves the frame anchor in place. Frames without a
+preview report the upstream unsupported-frame warning and keep their extent.
+ChartEx series themselves have no fixed Go drawing implementation.
 
 ## Resource and integration boundaries
 

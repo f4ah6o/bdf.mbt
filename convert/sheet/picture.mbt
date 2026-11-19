@@ -74,6 +74,7 @@ fn GridDrawContext::paint_picture(
   shape_extra_adjustments~ : Map[String, Int64] = Map([]),
   shape_text~ : Array[GridShapeTextLine] = [],
   shape_object~ : Bytes? = None,
+  draw_box~ : (Double, Double, Double, Double)? = None,
 ) -> Int32 raise {
   if picture.kind < 0 ||
     picture.kind > 2 ||
@@ -366,7 +367,12 @@ fn GridDrawContext::paint_picture(
   let mut draw_height = height
   let mut origin_x = 0.0
   let mut origin_y = 0.0
-  if picture.frame_width > 0.0 {
+  if draw_box is Some((x, y, w, h)) {
+    origin_x = x
+    origin_y = y
+    draw_width = w
+    draw_height = h
+  } else if picture.frame_width > 0.0 {
     let sx = width / picture.frame_width
     let sy = height / picture.frame_height
     let center_x = picture.frame_width * sx / 2.0

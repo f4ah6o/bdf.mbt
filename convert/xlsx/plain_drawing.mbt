@@ -144,6 +144,7 @@ struct XlsxPlainDrawing {
   extra_adjustments : Array[Map[String, Int64]]
   texts : Array[Array[@sheet.GridShapeTextLine]]
   chart_models : Map[Int32, @drawingml.ChartModel]
+  picture_draw_boxes : Map[Int32, (Double, Double, Double, Double)]
 }
 
 ///|
@@ -176,6 +177,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     extra_adjustments: [],
     texts: [],
     chart_models: Map([]),
+    picture_draw_boxes: Map([]),
   }
   for child in root.children {
     if child.name == "oneCellAnchor" || child.name == "twoCellAnchor" ||
@@ -646,6 +648,99 @@ fn xlsx_draw_chart_preview(data : XlsxDrawNode) -> XlsxDrawNode? {
 }
 
 ///|
+priv struct XlsxChartPreview {
+  image : Bytes
+  description : String
+  draw_box : (Double, Double, Double, Double)?
+  rotation : Int32
+  flip_horizontal : Bool
+  flip_vertical : Bool
+}
+
+///|
+fn XlsxWorkbook::xlsx_load_chart_preview(
+  self : XlsxWorkbook,
+  part : String,
+  pic : XlsxDrawNode,
+  events : Array[(String, String)],
+) -> XlsxChartPreview? raise {
+  guard xlsx_draw_child(pic, "blipFill") is Some(fill) &&
+    xlsx_draw_child(fill, "blip") is Some(blip) else {
+    return None
+  }
+  let embed = xlsx_draw_attr(blip, "embed")
+  let id = if embed != "" { embed } else { xlsx_draw_attr(blip, "link") }
+  guard id != "" && self.package.target(part, id) is Some(rel) else {
+    return None
+  }
+  if rel.external {
+    events.push(("extimg", "linked (external) images are not embedded"))
+    return None
+  }
+  let image = self.package.read(rel.target) catch {
+    @ooxml.InvalidOoxml(message) => {
+      events.push(
+        ("image:" + rel.target, "image " + rel.target + ": " + message),
+      )
+      return None
+    }
+  }
+  guard xlsx_picture_image_format(image) else {
+    events.push(
+      ("imgfmt:" + rel.target, "unsupported image format (" + rel.target + ")"),
+    )
+    return None
+  }
+  let description = match xlsx_draw_child(pic, "nvPicPr") {
+    Some(props) =>
+      match xlsx_draw_child(props, "cNvPr") {
+        Some(meta) => xlsx_draw_attr(meta, "descr")
+        None => ""
+      }
+    None => ""
+  }
+  let xf = match xlsx_draw_child(pic, "spPr") {
+    Some(props) => xlsx_draw_child(props, "xfrm")
+    None => None
+  }
+  let mut draw_box : (Double, Double, Double, Double)? = None
+  let mut rotation = 0
+  let mut horizontal = false
+  let mut vertical = false
+  if xf is Some(xf) && xlsx_draw_child(xf, "ext") is Some(ext) {
+    let w = xlsx_draw_emu(xlsx_draw_get_attr_int(ext, "cx"))
+    let h = xlsx_draw_emu(xlsx_draw_get_attr_int(ext, "cy"))
+    if w > 0 && h > 0 {
+      let (x, y) = match xlsx_draw_child(xf, "off") {
+        Some(offset) =>
+          (
+            xlsx_draw_emu(xlsx_draw_get_attr_int(offset, "x")),
+            xlsx_draw_emu(xlsx_draw_get_attr_int(offset, "y")),
+          )
+        None => (0.0, 0.0)
+      }
+      if [x, y, w, h].any(v => v.abs() > 1000000000000.0) {
+        return None
+      }
+      draw_box = Some((x, y, w, h))
+      rotation = (xlsx_draw_get_attr_int(xf, "rot") % 21600000L).to_int()
+      let flip_h = xlsx_draw_attr(xf, "flipH")
+      let flip_v = xlsx_draw_attr(xf, "flipV")
+      horizontal = flip_h == "1" || flip_h == "true"
+      vertical = flip_v == "1" || flip_v == "true"
+    }
+  }
+  Some({
+    image,
+    description,
+    draw_box,
+    rotation,
+    flip_horizontal: horizontal,
+    flip_vertical: vertical,
+  })
+}
+
+///|
 fn XlsxWorkbook::xlsx_draw_chart_frame(
   self : XlsxWorkbook,
   part : String,
@@ -678,34 +773,26 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   let uri = xlsx_draw_attr(data, "uri")
   let chart_ex = uri ==
     "http://schemas.microsoft.com/office/drawing/2014/chartex"
-  if chart_ex {
-    if xlsx_draw_chart_preview(data) is Some(preview) {
-      self.xlsx_draw_picture(
-        part, preview, kind, from_row, from_column, to_row, to_column, from_x_offset,
-        from_y_offset, to_x_offset, to_y_offset, x, y, width, height, drawing,
-      )
-      return
+  let preview = if chart_ex {
+    match xlsx_draw_chart_preview(data) {
+      Some(pic) => self.xlsx_load_chart_preview(part, pic, events)
+      None => {
+        events.push(
+          ("frame:" + uri, "graphic frame content " + uri + " is not supported"),
+        )
+        None
+      }
     }
-    events.push(
-      ("frame:" + uri, "graphic frame content " + uri + " is not supported"),
-    )
+  } else {
+    None
   }
-  let chart = match xlsx_draw_child(data, "chart") {
-    Some(value) => value
-    None => return
-  }
-  let id = xlsx_draw_attr(chart, "id")
-  if id == "" {
-    return
-  }
-  let mut target = ""
-  for rel in self.package.relationships(part) {
-    if rel.id == id {
-      target = rel.target
-    }
-  }
-  if target == "" {
-    return
+  let target = if chart_ex {
+    ""
+  } else {
+    guard xlsx_draw_child(data, "chart") is Some(chart) else { return }
+    let id = xlsx_draw_attr(chart, "id")
+    guard id != "" && self.package.target(part, id) is Some(rel) else { return }
+    rel.target
   }
   let width = if width <= 0.0 { 340.0 } else { width }
   let height = if height <= 0.0 { 198.0 } else { height }
@@ -728,11 +815,14 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
       b""
     }
     // Keep the anchor's extent without creating an empty SVG image part.
-    None if chart_ex => b""
+    None if chart_ex => preview.map(p => p.image).unwrap_or(b"")
     None => {
       let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
       @utf8.encode(svg)
     }
+  }
+  if preview is Some(pic) && pic.draw_box is Some(box) {
+    drawing.picture_draw_boxes[drawing.pictures.length()] = box
   }
   drawing.pictures.push({
     kind,
@@ -748,10 +838,10 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     y,
     width,
     height,
-    description: if chart_ex || shared is Some(_) {
-      ""
-    } else {
-      "Chart"
+    description: match preview {
+      Some(pic) => pic.description
+      None if chart_ex || shared is Some(_) => ""
+      None => "Chart"
     },
     image,
     alpha: None,
@@ -765,13 +855,13 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     crop_bottom: 0.0,
     image_width: width,
     image_height: height,
-    flip_horizontal: false,
-    flip_vertical: false,
-    rotation: 0,
+    flip_horizontal: preview.map(pic => pic.flip_horizontal).unwrap_or(false),
+    flip_vertical: preview.map(pic => pic.flip_vertical).unwrap_or(false),
+    rotation: preview.map(pic => pic.rotation).unwrap_or(0),
     frame_width: 0.0,
     frame_height: 0.0,
   })
-  drawing.hidden.push(chart_ex)
+  drawing.hidden.push(chart_ex && preview is None)
   drawing.fills.push(None)
   drawing.strokes.push(None)
   drawing.no_fills.push(false)
