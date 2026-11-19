@@ -327,8 +327,13 @@ fn ChartRenderer::series_line(
 }
 
 ///|
+fn CrLine::validate(self : CrLine) -> Unit raise {
+  cr_geometry([self.width, self.miter])
+}
+
+///|
 fn ChartRenderer::set_line(self : ChartRenderer, line : CrLine) -> Unit raise {
-  cr_geometry([line.width, line.miter])
+  line.validate()
   self.obj.line(
     Float::from_double(line.width),
     line.cap,
@@ -362,6 +367,11 @@ fn ChartRenderer::stroke(
 }
 
 ///|
+fn ChartRenderer::box_line(self : ChartRenderer, sp : ChartNode?) -> CrLine? {
+  self.line_style(chart_child(sp, "ln"), None)
+}
+
+///|
 fn ChartRenderer::box(
   self : ChartRenderer,
   sp : ChartNode?,
@@ -371,7 +381,7 @@ fn ChartRenderer::box(
   h : Double,
 ) -> Unit raise {
   let fill = self.fill(sp, None)
-  let line = self.line_style(chart_child(sp, "ln"), None)
+  let line = self.box_line(sp)
   let gradient = chart_child(sp, "gradFill").bind(chart_srgb_gradient)
   if fill is None && line is None && gradient is None {
     return

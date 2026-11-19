@@ -483,24 +483,26 @@ fn ChartRenderer::axes(
     }
     true
   }
-  if !paint {
-    if self.model.has_area_series_gradient() &&
-      !self.lines(first, center, vpos, va, paint=false) {
-      return false
-    }
-    if self.model.has_bar_series_shadow() &&
-      plots.any(p => p.kind == "bar" && !chart_bar_layout_fits(p, ncat, band, center)) {
-      return false
-    }
-    if self.model.has_bar_series_shadow(list_only=true) &&
-      !self.bars(first, ncat, band, center, vpos, va, paint=false) {
-      return false
-    }
-    return title_bounds is None || axis_labels()
+  let axis_default : CrLine = {
+    color: 0x878787ffU,
+    width: 0.75,
+    cap: 0,
+    join: 0,
+    miter: 8,
+    dash: [],
   }
-  self.box(pa.child("spPr"), px, py, pw, ph)
-  if chart_child(val_node, "majorGridlines") is Some(grid) {
-    let line = self.line_style(
+  let cat_line = if cat_deleted {
+    None
+  } else {
+    self.line_style(chart_path(cat_node, ["spPr", "ln"]), Some(axis_default))
+  }
+  let val_line = if va.deleted {
+    None
+  } else {
+    self.line_style(chart_path(val_node, ["spPr", "ln"]), Some(axis_default))
+  }
+  let grid_line = if chart_child(val_node, "majorGridlines") is Some(grid) {
+    self.line_style(
       chart_path(Some(grid), ["spPr", "ln"]),
       Some({
         color: 0xd9d9d9ffU,
@@ -511,11 +513,43 @@ fn ChartRenderer::axes(
         dash: [],
       }),
     )
+  } else {
+    None
+  }
+  if !paint {
+    if self.model.has_area_series_gradient() &&
+      !self.lines(first, center, vpos, va, paint=false) {
+      return false
+    }
+    if self.model.has_bar_series_shadow() &&
+      plots.any(p => p.kind == "bar" && !chart_bar_layout_fits(p, ncat, band, center)) {
+      return false
+    }
+    if self.model.has_bar_series_shadow(list_only=true) {
+      for
+        outline in [
+          self.box_line(pa.child("spPr")),
+          cat_line,
+          val_line,
+          grid_line,
+        ] {
+        if outline is Some(line) {
+          line.validate()
+        }
+      }
+      if !self.bars(first, ncat, band, center, vpos, va, paint=false) {
+        return false
+      }
+    }
+    return title_bounds is None || axis_labels()
+  }
+  self.box(pa.child("spPr"), px, py, pw, ph)
+  if grid_line is Some(line) {
     for v in ticks {
       if horizontal {
-        self.stroke(line, vpos(v), py, vpos(v), py + ph)
+        self.stroke(Some(line), vpos(v), py, vpos(v), py + ph)
       } else {
-        self.stroke(line, px, vpos(v), px + pw, vpos(v))
+        self.stroke(Some(line), px, vpos(v), px + pw, vpos(v))
       }
     }
   }
@@ -543,39 +577,23 @@ fn ChartRenderer::axes(
       _ => ()
     }
   }
-  let axis_default : CrLine = {
-    color: 0x878787ffU,
-    width: 0.75,
-    cap: 0,
-    join: 0,
-    miter: 8,
-    dash: [],
-  }
   let zero = vpos(va.lo.max(0.0.min(va.hi)))
   if !cat_deleted {
-    let line = self.line_style(
-      chart_path(cat_node, ["spPr", "ln"]),
-      Some(axis_default),
-    )
     if horizontal {
-      self.stroke(line, zero, py, zero, py + ph)
+      self.stroke(cat_line, zero, py, zero, py + ph)
     } else {
-      self.stroke(line, px, zero, px + pw, zero)
+      self.stroke(cat_line, px, zero, px + pw, zero)
     }
   }
   if !va.deleted {
-    let line = self.line_style(
-      chart_path(val_node, ["spPr", "ln"]),
-      Some(axis_default),
-    )
     if horizontal {
-      self.stroke(line, px, py + ph, px + pw, py + ph)
+      self.stroke(val_line, px, py + ph, px + pw, py + ph)
     } else {
       let x = match xa {
         Some(axis) => xpos(axis.lo.max(0.0.min(axis.hi)))
         None => px
       }
-      self.stroke(line, x, py, x, py + ph)
+      self.stroke(val_line, x, py, x, py + ph)
     }
   }
   ignore(axis_labels())

@@ -127,7 +127,11 @@ fn ChartRenderer::bars(
       } else {
         (cross, a.min(b), layout.width, (b - a).abs())
       }
+      let outline = self.series_line(p, se, i)
       if !paint {
+        if outline is Some(line) {
+          line.validate()
+        }
         // Compare the stored coordinates of the rectangle before replacing
         // its visible worksheet SVG. Reject out-of-frame bars and plots whose
         // first series collapses at the stored precision.
@@ -153,15 +157,7 @@ fn ChartRenderer::bars(
       } else {
         series_gradient
       }
-      self.rect(
-        self.series_fill(p, se, i),
-        self.series_line(p, se, i),
-        x,
-        y,
-        w,
-        h,
-        gradient~,
-      )
+      self.rect(self.series_fill(p, se, i), outline, x, y, w, h, gradient~)
       self.data_label(p, se, i, v, x + w / 2, y, x + w, y + h / 2)
     }
   }

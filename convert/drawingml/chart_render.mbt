@@ -369,6 +369,10 @@ fn chart_layout_fits(
     (check_shadow_plot && !chart_shadow_bar_fills_visible(model)) {
     return false
   }
+  if model.has_bar_series_shadow(list_only=true) &&
+    ch.box_line(model.root.child("spPr")) is Some(line) {
+    line.validate()
+  }
   if title_deleted {
     return ch.chart_plot(7.0, paint=false)
   }

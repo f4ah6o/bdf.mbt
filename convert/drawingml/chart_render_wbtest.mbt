@@ -743,6 +743,42 @@ test "shared chart admits only the supported bar series shadow forms" {
   let list_model = parse_chart(chart("barChart", [node("spPr", [list])], [])).unwrap()
   assert_true(chart_fits(list_model, 432, cr_test_options([]), height=288))
   assert_false(chart_fits(list_model, 432, cr_test_options([]), height=10))
+  let fill = node("solidFill", [cr_test_node("srgbClr", "444444", [])])
+  for
+    (width, fits) in [
+      ("0", true),
+      ("12699999999999", true),
+      ("12700000000000", true),
+      ("12700000000001", false),
+      ("Inf", true),
+      ("NaN", true),
+    ] {
+    let line = { ..node("ln", [fill]), attrs: Map([("w", width)]), }
+    let outlines = [
+      [node("spPr", [list, line])],
+      [
+        node("spPr", [list]),
+        node("dPt", [cr_test_node("idx", "0", []), node("spPr", [line])]),
+      ],
+    ]
+    for shapes in outlines {
+      let model = parse_chart(chart("barChart", shapes, [])).unwrap()
+      assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
+    }
+  }
+  for
+    (limit, fits) in [
+      ("100000000000000", true),
+      ("100000000000001", false),
+      ("Inf", true),
+    ] {
+    let miter = { ..node("miter", []), attrs: Map([("lim", limit)]), }
+    let outline = node("ln", [fill, miter])
+    let model = parse_chart(
+      chart("barChart", [node("spPr", [list, outline])], []),
+    ).unwrap()
+    assert_eq(chart_fits(model, 432, cr_test_options([]), height=288), fits)
+  }
   let list_without_fill = parse_chart(
     chart("barChart", [node("spPr", [list, node("noFill", [])])], []),
   ).unwrap()
