@@ -2,6 +2,7 @@
 fn markdown_sheet_fixture(
   reference~ : Bool = false,
   complete_label~ : String? = None,
+  drawn_label~ : String = "docs",
 ) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let first = @core.ObjectBuilder::new()
@@ -35,7 +36,7 @@ fn markdown_sheet_fixture(
   if complete_label is Some(value) {
     second.cell_value(value)
   }
-  second.fill_text("docs", 10.0F, 50.0F, 30.0F)
+  second.fill_text(drawn_label, 10.0F, 50.0F, 30.0F)
   second.link(10.0F, 40.0F, 30.0F, 20.0F, "https://example.com/")
   second.mark(@core.MARK_CELL, "B3")
   second.fill_text("local", 10.0F, 75.0F, 30.0F)
@@ -329,5 +330,27 @@ test "worksheet grid cells keep literal text, links and complete values" {
     )
     assert_true(result.files.is_empty())
     assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "worksheet complete label with outer whitespace keeps its matching link" {
+  for (leading, trailing) in [(" ", ""), ("", " "), (" ", " "), ("\t", "\t")] {
+    let label = leading + "docs" + trailing
+    for reference in [false, true] {
+      let input = markdown_sheet_fixture(
+        reference~,
+        complete_label=Some(label),
+        drawn_label=label,
+      )
+      let result = write_bytes(input, MarkdownOptions::new())
+      let cell = leading + "[docs](https://example.com/)" + trailing
+      assert_true(result.markdown.contains("| Alice | " + cell + " |"))
+      let mismatch = write_bytes(
+        markdown_sheet_fixture(reference~, complete_label=Some(label)),
+        MarkdownOptions::new(),
+      )
+      assert_false(mismatch.markdown.contains("[docs](https://example.com/)"))
+    }
   }
 }

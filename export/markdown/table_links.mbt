@@ -193,7 +193,14 @@ fn markdown_table_links(
         )
     }
     if check_complete && (text != "" || value != "") {
-      let label = markdown_drawn_cell_label(text, linked~)
+      // A worksheet's complete value is also checked against the clipped
+      // drawing in sheet.mbt. Keep the existing link when only the outer
+      // whitespace is trimmed by the Markdown renderer.
+      let label = if table < 0 {
+        Some(text)
+      } else {
+        markdown_drawn_cell_label(text, linked~)
+      }
       match drawn.get(pos) {
         Some(labels) => labels.push(label)
         None => drawn[pos] = [label]
