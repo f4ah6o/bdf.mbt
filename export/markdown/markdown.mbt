@@ -415,6 +415,7 @@ fn render_node(
   index : Int32,
   options : MarkdownOptions,
   in_cell~ : Bool = false,
+  table_rendered~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let blocks : Array[String] = []
@@ -516,6 +517,9 @@ fn render_node(
       let table = table_markdown(text_index, index, options)
       if table != "" {
         blocks.push(table)
+        if table_rendered is Some(written) {
+          written.val = true
+        }
       }
     }
     "figure" => ()
@@ -531,7 +535,7 @@ fn render_node(
         blocks.push(markdown_escape_start(text))
       } else {
         for child in text_index.children(index) {
-          for block in render_node(text_index, child, options, in_cell~) {
+          for block in render_node(text_index, child, options, in_cell~, table_rendered~) {
             blocks.push(block)
           }
         }
@@ -692,6 +696,7 @@ fn structured_blocks(
   options : MarkdownOptions,
   overrides~ : Map[Int32, Array[String]] = Map([]),
   list_edges~ : MarkdownLayerListEdges? = None,
+  table_rendered~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let entries : Array[(Int32, String)] = []
@@ -731,7 +736,7 @@ fn structured_blocks(
     let mut rendered = match (override, marked) {
       (Some(blocks), _) => blocks
       (_, Some(list)) => [list]
-      _ => render_node(text_index, index, options)
+      _ => render_node(text_index, index, options, table_rendered~)
     }
     if override is None && is_root_prose_paragraph(node) &&
       rendered.length() == 1 && escaped_list_marker(rendered[0]) is Some(literal) {
@@ -864,6 +869,7 @@ fn markdown_guess_runs(
 fn guess_blocks(
   content : @render.TextContent,
   options : MarkdownOptions,
+  prose_preserved~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let (runs, empty_between) = markdown_guess_runs(content.runs)
   if runs.length() == 0 {
@@ -884,6 +890,7 @@ fn guess_blocks(
   let mut last_y = 0.0
   let mut last_height = 0.0
   let mut line_start = 0
+  let mut previous_ordinal = -1
   while line_start < runs.length() {
     let line_y = runs[line_start].y
     let mut line_size = runs[line_start].size
@@ -917,6 +924,23 @@ fn guess_blocks(
       heading=level is Some(_),
       paragraph_links~,
     )
+    let paragraph_break = paragraph_open && line_y - last_y > last_height * 1.8
+    if prose_preserved is Some(check) && check.val {
+      // Check the actual guessed line and block boundary against the legacy
+      // extraction order and separators, without comparing Markdown syntax.
+      let separator = if level is Some(_) || !paragraph_open || paragraph_break { 2 } else { 1 }
+      check.val = text != "" && paragraph_links &&
+        (line_start == 0 || runs[line_start].separator == separator)
+      for index in line_start..<line_end {
+        let run = runs[index]
+        if run.ordinal <= previous_ordinal ||
+          (index > line_start && run.separator != 0 && run.separator != 1) {
+          check.val = false
+          break
+        }
+        previous_ordinal = run.ordinal
+      }
+    }
     if text != "" {
       match level {
         Some(level) => {
@@ -932,7 +956,7 @@ fn guess_blocks(
           blocks.push(marks.to_string() + " " + text)
         }
         None => {
-          if paragraph_open && line_y - last_y > last_height * 1.8 {
+          if paragraph_break {
             blocks.push(markdown_escape_start(paragraph.to_string(), tab_markers~))
             paragraph.reset()
             paragraph_open = false
@@ -963,6 +987,8 @@ fn content_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
   list_edges~ : MarkdownLayerListEdges? = None,
+  table_rendered~ : Ref[Bool]? = None,
+  prose_preserved~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -980,12 +1006,12 @@ fn content_blocks(
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(text_index, options, list_edges~)
+    let blocks = structured_blocks(text_index, options, list_edges~, table_rendered~)
     if blocks.length() > 0 {
       return blocks
     }
   }
-  let blocks = guess_blocks(content, options)
+  let blocks = guess_blocks(content, options, prose_preserved~)
   for index, block in blocks {
     if escaped_list_marker(block) is Some(literal) {
       blocks[index] = literal

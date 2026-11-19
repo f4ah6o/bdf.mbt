@@ -34,6 +34,9 @@
   figures no longer take the place of populated header cells. Page and sheet
   tables use compact Markdown separators.
 
+- BDF-to-Markdown export preserves explicit tables, cell values, and links in
+  sheets without a grid when their text can be carried by the structured output.
+
 - BDF-to-Markdown export restores bold and italic from explicit font attributes
   in prose and link labels. Heading weight continues to be represented by the
   heading itself.
