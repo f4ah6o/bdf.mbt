@@ -2186,6 +2186,7 @@ fn xlsx_shared_chart_options(
     measure,
     ascent,
     descent,
+    title_vertical_metrics: (style, _) => (ascent(style), descent(style)),
     title_runs: (object, style, text) => {
       [
         (

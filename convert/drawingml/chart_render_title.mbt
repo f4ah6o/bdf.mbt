@@ -49,7 +49,7 @@ fn chart_supported_rich_title(rich : ChartNode) -> Bool {
         return false
       }
       for ch in node.text {
-        if ch < ' ' || ch > '~' {
+        if !chart_title_character(ch) {
           return false
         }
       }
@@ -65,10 +65,32 @@ fn chart_supported_rich_title(rich : ChartNode) -> Bool {
 }
 
 ///|
+// Han text does not imply a language on its own. Kana and Hangul need
+// the language-sensitive title path before they can share this layout.
+fn chart_title_character(c : Char) -> Bool {
+  let code = c.to_int()
+  (' ' <= c && c <= '~') ||
+  (code >= 0x2e80 && code <= 0x2fdf) ||
+  (code >= 0x3000 && code <= 0x303f) ||
+  (code >= 0x3400 && code <= 0x4dbf) ||
+  (code >= 0x4e00 && code <= 0x9fff) ||
+  (code >= 0xf900 && code <= 0xfaff) ||
+  (code >= 0xff01 && code <= 0xff60) ||
+  (code >= 0x20000 && code <= 0x323af)
+}
+
+///|
+fn chart_title_break_space(c : Char) -> Bool {
+  c == ' ' || c == '\u{3000}'
+}
+
+///|
 priv struct ChartTitleChar {
   char : Char
   style : ChartTextStyle
   width : Double
+  ascent : Double
+  descent : Double
 }
 
 ///|
@@ -109,15 +131,6 @@ fn ChartRenderer::rich_title_style(
     spacing: cr_float(props, "spc", inherited.spacing * 100) / 100,
     color: self.solid(fill, inherited.color),
   }
-}
-
-///|
-fn chart_title_break(left : Char, right : Char) -> Bool {
-  if left == ' ' {
-    return right != ' '
-  }
-  left == '-' &&
-  (('a' <= right && right <= 'z') || ('A' <= right && right <= 'Z'))
 }
 
 ///|
@@ -172,11 +185,12 @@ fn ChartRenderer::rich_title_lines(
         }
         for char in chart_content(item.child("t")) {
           let width = (self.opt.measure)(style, char.to_string())
-          cr_geometry([width, style.size, style.spacing])
+          let (ascent, descent) = (self.opt.title_vertical_metrics)(style, char)
+          cr_geometry([width, style.size, style.spacing, ascent, descent])
           if width < 0 {
             raise DrawingmlInvalid("chart title has negative text advance")
           }
-          current.push({ char, style, width, })
+          current.push({ char, style, width, ascent, descent, })
           has_text = true
         }
       }
@@ -192,19 +206,20 @@ fn ChartRenderer::rich_title_lines(
           let item = chars[i]
           if wrap &&
             used + item.width > width + 0.000001 &&
-            item.char != ' ' &&
+            !chart_title_break_space(item.char) &&
             i > start {
             end = if last_break > start { last_break } else { i }
             break
           }
           used += item.width
           if i + 1 == chars.length() ||
-            chart_title_break(item.char, chars[i + 1].char) {
+            @sheet.line_break_allowed(item.char, chars[i + 1].char) {
             last_break = i + 1
           }
         }
         let mut visible_end = end
-        while visible_end > start && chars[visible_end - 1].char == ' ' {
+        while visible_end > start &&
+              chart_title_break_space(chars[visible_end - 1].char) {
           visible_end -= 1
         }
         let mut asc = 0.0
@@ -212,15 +227,16 @@ fn ChartRenderer::rich_title_lines(
         let mut visible_width = 0.0
         for i in start..<end {
           let item = chars[i]
-          asc = asc.max((self.opt.ascent)(item.style) * item.style.size)
-          desc = desc.max((self.opt.descent)(item.style) * item.style.size)
+          asc = asc.max(item.ascent * item.style.size)
+          desc = desc.max(item.descent * item.style.size)
           if i < visible_end {
             visible_width += item.width
           }
         }
         if start == end {
-          asc = (self.opt.ascent)(end_style) * end_style.size
-          desc = (self.opt.descent)(end_style) * end_style.size
+          let (a, d) = (self.opt.title_vertical_metrics)(end_style, 'x')
+          asc = a * end_style.size
+          desc = d * end_style.size
         }
         if visible_width > width + 0.000001 {
           raise DrawingmlInvalid("chart title line exceeds its text box")
@@ -241,6 +257,11 @@ fn ChartRenderer::rich_title_lines(
             None
           } else if start == 0 {
             Some(@core.MARK_PARAGRAPH)
+          } else if @sheet.line_break_joins(
+              chars[start - 1].char,
+              chars[start].char,
+            ) {
+            Some(@core.MARK_WRAP)
           } else {
             Some(@core.MARK_LINE)
           },
@@ -285,9 +306,13 @@ fn ChartRenderer::draw_rich_title(
     let mut start = 0
     while start < line.chars.length() {
       let style = line.chars[start].style
+      let east_asian = @fontdb.is_cjk(line.chars[start].char.to_int())
       let text = StringBuilder()
+      // The fixed Go font selector distinguishes Latin and East Asian
+      // choices even when both map to the same fallback font record.
       while start < line.chars.length() &&
-            chart_title_same_style(line.chars[start].style, style) {
+            chart_title_same_style(line.chars[start].style, style) &&
+            @fontdb.is_cjk(line.chars[start].char.to_int()) == east_asian {
         text.write_char(line.chars[start].char)
         start += 1
       }
