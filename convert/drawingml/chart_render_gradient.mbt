@@ -14,12 +14,13 @@ priv struct ChartGradient {
 }
 
 ///|
-// Only gradient fills of bar series and points have both a drawing and a
-// legend implementation. Other positions keep their format-specific route.
+// Permit gradients only on the two background boxes and on bar styling.
 fn chart_gradient_path(parent : String, child : String) -> String {
   match (parent, child) {
     ("chartSpace", "chart") => "chart"
     ("chart", "plotArea") => "plotArea"
+    ("chartSpace" | "plotArea", "spPr") => "backgroundStyle"
+    ("backgroundStyle", "gradFill") => "backgroundGradient"
     ("plotArea", "barChart" | "bar3DChart") => "barChart"
     ("barChart", "ser") => "barSeries"
     ("barSeries", "dPt") => "barPoint"
@@ -27,6 +28,31 @@ fn chart_gradient_path(parent : String, child : String) -> String {
     ("barStyle", "gradFill") => "gradient"
     _ => ""
   }
+}
+
+///|
+fn chart_background_outline_supported(style : ChartNode) -> Bool {
+  // Leave compound or styled outlines on the established background route.
+  guard style.attrs.is_empty() else { return false }
+  guard style.child("ln") is Some(line) else {
+    return style.children.length() == 1
+  }
+  guard style.children.length() == 2 &&
+    line.attrs.length() == 1 &&
+    line.children is [fill] &&
+    fill.name == "solidFill" &&
+    fill.attrs.is_empty() &&
+    fill.children is [color] &&
+    color.name == "srgbClr" &&
+    color.attrs.length() == 1 &&
+    color.children.is_empty() else {
+    return false
+  }
+  let width = @string.parse_int64(line.attr("w")) catch { _ => return false }
+  let rgb = color.attr("val")
+  width > 0L && width <= 12700000000000L &&
+  rgb.length() == 6 &&
+  rgb.iter().all(c => c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f'))
 }
 
 ///|
@@ -241,6 +267,17 @@ fn chart_gradient(node : ChartNode) -> ChartGradient? {
     }
   })
   Some({ geometry, stops: ordered.map(entry => entry.0), })
+}
+
+///|
+fn chart_background_gradient(node : ChartNode) -> ChartGradient? {
+  guard node.child("gsLst") is Some(list) &&
+    list.children.all(stop => {
+      stop.children is [color] && color.name == "srgbClr"
+    }) else {
+    return None
+  }
+  chart_gradient(node)
 }
 
 ///|
