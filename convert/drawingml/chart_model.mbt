@@ -284,10 +284,25 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       return None // Unsupported semantics retain the caller's existing route.
     }
     if node.name == "gradFill" {
-      guard fill_path == "gradient" && chart_gradient(node) is Some(_) else {
+      let gradient = match fill_path {
+        "gradient" => chart_gradient(node)
+        "backgroundGradient" => chart_background_gradient(node)
+        _ => None
+      }
+      guard gradient is Some(_) else { return None }
+      has_gradient = true
+    }
+    if fill_path == "backgroundStyle" &&
+      node.child("gradFill") is Some(_) &&
+      !chart_background_outline_supported(node) {
+      return None
+    }
+    if fill_path == "chartSpace" || fill_path == "plotArea" {
+      let styles = node.children_named("spPr")
+      if styles.length() > 1 &&
+        styles.any(style => style.child("gradFill") is Some(_)) {
         return None
       }
-      has_gradient = true
     }
     if fill_path == "barStyle" && node.child("grpFill") is Some(_) {
       has_bar_group_fill = true
