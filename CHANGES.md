@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- BDF-to-Markdown export can attach CSV files for related tables in
+  `tables: "files"` mode.
+
 ### Fixed
 
 - BDF-to-Markdown tables use the marked first column-header row, or an empty

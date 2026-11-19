@@ -74,6 +74,7 @@ fn collect_images(
   masked~ : Int32 = 0,
   path~ : Array[Int32] = [],
   orderable~ : Bool = true,
+  nested_figures~ : Bool = false,
   order_state~ : ImageOrderState = { actual_text: false, },
 ) -> Array[String] raise {
   let warnings : Array[String] = []
@@ -110,7 +111,9 @@ fn collect_images(
           structure,
           kind,
           payload,
-          origin=if kind == 10 && structure.is_empty() && can_order {
+          origin=if kind == 10 &&
+            can_order &&
+            (structure.is_empty() || nested_figures) {
             Some(origin)
           } else {
             None
@@ -181,6 +184,7 @@ fn collect_images(
             inherited=structure,
             masked=masking,
             orderable=can_order,
+            nested_figures~,
             order_state~,
             path={
               let child_path = path.copy()
@@ -211,6 +215,7 @@ fn collect_images(
             inherited=structure,
             masked=masking,
             orderable=can_order,
+            nested_figures~,
             order_state~,
             path={
               let child_path = path.copy()
@@ -224,16 +229,21 @@ fn collect_images(
       _ => ()
     }
   }
-  // An unclosed local root is not a standalone figure. Inherited origins are
-  // finalized by the caller, not by a child object's local copy of its stack.
+  // Inherited origins are finalized by the caller. Drop local unclosed
+  // figures in one pass, including when many nested figures remain open.
+  let unclosed : Map[String, Bool] = Map([])
   for (kind, _, origin) in structure {
     if kind == 10 &&
       origin is Some(open_path) &&
       open_path.length() == path.length() + 1 {
-      for i in start..<out.length() {
-        if out[i].origin == Some(open_path) {
-          out[i] = { ..out[i], origin: None, }
-        }
+      unclosed[figure_path_key(open_path)] = true
+    }
+  }
+  if !unclosed.is_empty() {
+    for i in start..<out.length() {
+      if out[i].origin is Some(origin) &&
+        unclosed.contains(figure_path_key(origin)) {
+        out[i] = { ..out[i], origin: None, }
       }
     }
   }
