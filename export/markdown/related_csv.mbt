@@ -115,7 +115,7 @@ fn RelatedTables::write_file(
     return ""
   }
   guard self.read_data(table) is Some(data) else { return "" }
-  let (bytes, warnings) = @parquet.TablePresentation::MarkdownUtc.decode_csv(
+  let (bytes, warnings) = @parquet.decode_related_markdown_csv(
     data,
     max_bytes=self.remaining,
   ) catch {

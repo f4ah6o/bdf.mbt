@@ -657,3 +657,112 @@ test "headings in and after a related list figure are bold continuations" {
     }
   }
 }
+
+///|
+/// DuckDB uncompressed dictionary BYTE_ARRAY fixtures. Source rows alternate
+/// bytes 0..39 and the same bytes with the last byte changed to 0x28.
+fn csv_dictionary_binary_fixture(rows : Int32) -> Bytes raise {
+  let encoded = if rows == 100 {
+    "UEFSMRUEFbABFbABTBUEFQAAACgAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKAAAAAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJigVABWSARWSASwVyAEVBBUGFQYAAAMAAADIAQECQUREREREREREREREREREREREREREREREREQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVQBwcAAAcHAAAHBwAAABAAgAABAAIAAAAUAAIAAACAAAgAQCAABAAIIAAgAAAgBUCGSw1ABgNZHVja2RiX3NjaGVtYRUCABUMJQIYA2JpbgAWyAEZHBkcJgAcFQwZFQQZGANiaW4VABbIARaIAxaIAybWASYIHBgoAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmKBgoAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJxYAFgQYKAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJigYKAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicREQAmkAMVXgAAFogDFsgBJggWiAMAKChEdWNrREIgdmVyc2lvbiB2MS40LjMgKGJ1aWxkIGQxZGM4OGY5NTApADUBAABQQVIx"
+  } else {
+    "UEFSMRUEFbABFbABTBUEFQAAACgAAAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKAAAAAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJigVABWSARWSASwVygEVBBUGFQYAAAMAAADKAQECQUREREREREREREREREREREREREREREREREQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVQBwcAAAcHAAAHBwAAABAAgAABAAIAAAAUAAIAAACAAAgAQCAABAAIIAAgAAAgBUCGSw1ABgNZHVja2RiX3NjaGVtYRUCABUMJQIYA2JpbgAWygEZHBkcJgAcFQwZFQQZGANiaW4VABbKARaIAxaIAybWASYIHBgoAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmKBgoAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJxYAFgQYKAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJigYKAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicREQAmkAMVXgAAFogDFsoBJggWiAMAKChEdWNrREIgdmVyc2lvbiB2MS40LjMgKGJ1aWxkIGQxZGM4OGY5NTApADUBAABQQVIx"
+  }
+  @base64.decode(encoded)
+}
+
+///|
+fn csv_dictionary_binary_expected(rows : Int32) -> Bytes {
+  let prefix = "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20212223242526"
+  let text = StringBuilder()
+  text.write_string("bin\n")
+  for row in 0..<rows {
+    text.write_string(prefix + (if row % 2 == 0 { "27\n" } else { "28\n" }))
+  }
+  @utf8.encode(text.to_string())
+}
+
+///|
+test "dictionary related CSV attachment charges actual occurrences and preserves later files" {
+  let writer = @core.DocumentWriter::new()
+  let part = writer.add_part("table", csv_dictionary_binary_fixture(101))
+  writer.add_table(csv_table_entry("data", part, "test", 1, rows=101))
+  let small : @parquet.Table = {
+    columns: [{ name: "k", kind: StringColumn, }],
+    rows: [[StringValue("x")]],
+  }
+  let small_part = writer.add_part("table", @parquet.encode(small))
+  writer.add_table(csv_table_entry("later", small_part, "test", 1, rows=1))
+  let doc = @core.open_single(writer.write_single())
+  let expected = csv_dictionary_binary_expected(101)
+  assert_eq(expected.length(), 8387)
+  for delta in [-1, 0, 3, 4] {
+    let files : Array[MarkdownFile] = []
+    let warnings : Array[String] = []
+    let state = RelatedTables::new(doc, files, warnings, true)
+    state.remaining = expected.length() + delta
+    let data = state.blocks("data")
+    assert_eq(state.blocks("data"), data)
+    let later = state.blocks("later")
+    assert_eq(state.blocks("later"), later)
+    if delta < 0 {
+      assert_true(data.is_empty())
+      assert_false(later.is_empty())
+      assert_eq(files.length(), 1)
+      assert_eq(files[0].name, "later.csv")
+      assert_eq(files[0].bytes, b"k\nx\n")
+      assert_eq(warnings, ["table data: CSV output exceeds the byte limit"])
+      assert_eq(state.remaining, expected.length() + delta - 4)
+    } else {
+      assert_false(data.is_empty())
+      assert_eq(files[0].name, "data.csv")
+      assert_eq(files[0].bytes, expected)
+      if delta < 4 {
+        assert_true(later.is_empty())
+        assert_eq(files.length(), 1)
+        assert_eq(warnings, ["table later: CSV output exceeds the byte limit"])
+        assert_eq(state.remaining, delta)
+      } else {
+        assert_false(later.is_empty())
+        assert_eq(files.length(), 2)
+        assert_eq(files[1].bytes, b"k\nx\n")
+        assert_true(warnings.is_empty())
+        assert_eq(state.remaining, 0)
+      }
+    }
+    assert_eq(state.count, files.length())
+  }
+}
+
+///|
+test "100 and 101 dictionary rows retain the abbreviated preview and only attach full bytes when allowed" {
+  for rows in [100, 101] {
+    let writer = @core.DocumentWriter::new()
+    let part = writer.add_part("table", csv_dictionary_binary_fixture(rows))
+    writer.add_table(csv_table_entry("data", part, "test", 1, rows~))
+    let doc = @core.open_single(writer.write_single())
+    let expected = csv_dictionary_binary_expected(rows)
+    for excess in [-1, 0] {
+      let files : Array[MarkdownFile] = []
+      let warnings : Array[String] = []
+      let state = RelatedTables::new(doc, files, warnings, false)
+      state.remaining = expected.length() + excess
+      let blocks = state.blocks("data")
+      assert_eq(blocks[0].split("\n").collect().length(), 102)
+      assert_true(blocks[0].contains("… (40 bytes)"))
+      assert_false(blocks[0].contains("2021222324252627"))
+      if rows == 100 {
+        assert_eq(blocks.length(), 1)
+        assert_true(files.is_empty())
+        assert_true(warnings.is_empty())
+      } else if excess == -1 {
+        assert_eq(blocks[1], "(100 of 101 rows)")
+        assert_true(files.is_empty())
+        assert_eq(warnings, ["table data: CSV output exceeds the byte limit"])
+      } else {
+        assert_true(blocks[1].ends_with("(data.csv)"))
+        assert_eq(files[0].bytes, expected)
+        assert_true(warnings.is_empty())
+      }
+    }
+  }
+}
