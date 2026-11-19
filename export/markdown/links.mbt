@@ -38,6 +38,61 @@ fn markdown_font_style(run : @render.TextRun) -> (Bool, Bool, Bool) {
 }
 
 ///|
+#derive(Eq)
+priv enum MarkdownShift {
+  Baseline
+  Superscript
+  Subscript
+}
+
+///|
+fn markdown_shift_reference(
+  run : @render.TextRun?,
+  minimum : Float,
+) -> @render.TextRun? {
+  run.filter(ref => !ref.alt_text && Float::from_double(ref.size) > minimum)
+}
+
+///|
+fn markdown_run_shift(
+  runs : Array[@render.TextRun],
+  index : Int32,
+) -> MarkdownShift {
+  let run = runs[index]
+  let size = Float::from_double(run.size)
+  if run.alt_text || size <= 0.0F {
+    return Baseline
+  }
+  // The pinned Go extractor uses float32 coordinates and font sizes.
+  let minimum = size * 1.15F
+  let reference = match markdown_shift_reference(runs.get(index - 1), minimum) {
+    Some(ref) => Some(ref)
+    None => markdown_shift_reference(runs.get(index + 1), minimum)
+  }
+  guard reference is Some(ref) else { return Baseline }
+  let dy = Float::from_double(ref.y) - Float::from_double(run.y)
+  let size = Float::from_double(ref.size)
+  if dy > size * 0.15F && dy < size * 1.2F {
+    Superscript
+  } else if dy < -size * 0.05F && dy > -size * 0.8F {
+    Subscript
+  } else {
+    Baseline
+  }
+}
+
+///|
+fn markdown_runs_adjacent(
+  prev : @render.TextRun,
+  run : @render.TextRun,
+) -> Bool {
+  let advance = Float::from_double(prev.advance)
+  let gap = Float::from_double(run.x) - (Float::from_double(prev.x) + advance)
+  let size = Float::from_double(prev.size)
+  advance > 0.0F && gap < size * 0.3F && gap.abs() < size
+}
+
+///|
 // Unicode White_Space, as used by Go strings.TrimSpace.
 fn markdown_trim_prose(text : String) -> StringView {
   text.trim(
@@ -82,7 +137,7 @@ fn markdown_code_span(body : String) -> String {
 fn markdown_flush_span(
   output : StringBuilder,
   raw : String,
-  style : (String, Bool, Bool, Bool),
+  style : (String, Bool, Bool, Bool, MarkdownShift),
   heading : Bool,
   emphasis : Bool,
   follows_code : Bool,
@@ -90,7 +145,7 @@ fn markdown_flush_span(
   if raw == "" {
     return follows_code
   }
-  let (url, bold, italic, mono) = style
+  let (url, bold, italic, mono, shift) = style
   if !emphasis && url == "" {
     output.write_string(markdown_escape(raw))
     return false
@@ -116,7 +171,8 @@ fn markdown_flush_span(
   }
   output.write_stringview(raw[:leading])
   // An empty style boundary can leave a preceding code delimiter adjacent.
-  let code = mono && (url != "" || leading > 0 || !follows_code)
+  let code = mono &&
+    (url != "" || shift != Baseline || leading > 0 || !follows_code)
   if core != "" {
     let styled = if code {
       markdown_code_span(markdown_code_text(core.to_owned()))
@@ -126,6 +182,11 @@ fn markdown_flush_span(
       let markers = (if bold && !heading { "**" } else { "" }) +
         (if italic { "*" } else { "" })
       markers + markdown_escape(core.to_owned()) + markers
+    }
+    let styled = match shift {
+      Baseline => styled
+      Superscript => "<sup>" + styled + "</sup>"
+      Subscript => "<sub>" + styled + "</sub>"
     }
     if url == "" {
       output.write_string(styled)
@@ -137,7 +198,7 @@ fn markdown_flush_span(
   if core == "" {
     follows_code && leading == 0 && trailing == 0
   } else {
-    code && url == "" && trailing == 0
+    code && url == "" && shift == Baseline && trailing == 0
   }
 }
 
@@ -149,10 +210,11 @@ fn markdown_inline(
   preserve_newlines~ : Bool = false,
   emphasis~ : Bool = true,
   heading~ : Bool = false,
+  scripts~ : Bool = true,
 ) -> String {
   let output = StringBuilder()
   let segment = StringBuilder()
-  let mut current = ("", false, false, false)
+  let mut current = ("", false, false, false, Baseline)
   let mut follows_code = false
   let mut segment_ends_space = false
   for index, run in runs {
@@ -161,18 +223,29 @@ fn markdown_inline(
     } else {
       (false, false, false)
     }
-    let style = (markdown_run_link(content, run, options), bold, italic, mono)
-    let separator = if index == 0 || run.separator == 0 {
+    let shift = if emphasis && scripts {
+      markdown_run_shift(runs, index)
+    } else {
+      Baseline
+    }
+    let (previous_url, _, _, previous_mono, previous_shift) = current
+    let url = markdown_run_link(content, run, options)
+    let style = (url, bold, italic, mono, shift)
+    let separator = if index == 0 ||
+      run.separator == 0 ||
+      (
+        (shift != Baseline || previous_shift != Baseline) &&
+        markdown_runs_adjacent(runs[index - 1], run)
+      ) {
       ""
     } else if preserve_newlines && run.separator == 2 {
       "\n"
     } else {
       " "
     }
-    let (previous_url, _, _, previous_mono) = current
-    let (url, _, _, _) = style
     let merge_code = previous_mono &&
       mono &&
+      previous_shift == shift &&
       previous_url == "" &&
       url == "" &&
       separator == "" &&
