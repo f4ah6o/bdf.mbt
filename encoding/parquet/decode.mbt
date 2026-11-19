@@ -576,8 +576,11 @@ fn parquet_key_value(
   reader : ParquetCompact,
   related_csv : Bool,
 ) -> (String, String, Bool) {
-  let mut key = ""
+  let mut raw_key = b""
   let mut value = b""
+  let mut seen_key = false
+  let mut seen_value = false
+  let mut valid = true
   let save = reader.last
   reader.last = 0
   while true {
@@ -586,21 +589,32 @@ fn parquet_key_value(
       break
     }
     if id == 1 {
-      key = @utf8.decode_lossy(reader.binary())
+      valid = valid && !seen_key && typ == 8
+      seen_key = true
+      raw_key = reader.binary()
     } else if id == 2 {
+      valid = valid && !seen_value && typ == 8
+      seen_value = true
       value = reader.binary()
     } else {
       reader.skip(typ)
     }
   }
   reader.last = save
-  if related_csv && key == "geo" {
+  if !related_csv {
+    return (@utf8.decode_lossy(raw_key), @utf8.decode_lossy(value), true)
+  }
+  // A shadowed or malformed key might have declared a geometry column.
+  let key = @utf8.decode(raw_key) catch {
+    _ => return (@utf8.decode_lossy(raw_key), @utf8.decode_lossy(value), false)
+  }
+  if key == "geo" {
     let decoded = @utf8.decode(value) catch {
       _ => return (key, @utf8.decode_lossy(value), false)
     }
-    (key, decoded, true)
+    (key, decoded, valid && seen_key && seen_value)
   } else {
-    (key, @utf8.decode_lossy(value), true)
+    (key, @utf8.decode_lossy(value), valid && seen_key)
   }
 }
 
@@ -663,6 +677,7 @@ fn parquet_csv_plain_binary(
 fn parquet_csv_geo_names(
   text : String,
   ambiguous : Bool,
+  schema : ParquetSchemaNode,
 ) -> Map[String, Json]? {
   if ambiguous {
     return None
@@ -670,14 +685,29 @@ fn parquet_csv_geo_names(
   let root = @json.parse(text, reject_duplicate_keys=true) catch {
     _ => return None
   }
-  match root {
-    Object(fields) =>
-      match fields.get("columns") {
-        Some(Object(columns)) => Some(columns)
-        _ => None
-      }
-    _ => None
+  guard root is Object(fields) &&
+    fields.get("version") is Some(String(version)) &&
+    version != "" &&
+    fields.get("columns") is Some(Object(columns)) &&
+    fields.get("primary_column") is Some(String(primary)) &&
+    columns.contains(primary) else {
+    return None
   }
+  let leaves : Map[String, Bool] = Map([])
+  for child in schema.children {
+    if child.num_children == 0 && parquet_is_bytes(child.physical) {
+      leaves[child.name] = true
+    }
+  }
+  for name, column in columns {
+    guard leaves.contains(name) &&
+      column is Object(spec) &&
+      spec.get("encoding") is Some(String(encoding)) &&
+      encoding != "" else {
+      return None
+    }
+  }
+  Some(columns)
 }
 
 ///|
@@ -745,7 +775,7 @@ fn parquet_footer(
       let (count, element) = reader.list_header()
       for _ in 0..<count {
         let (key, value, valid) = parquet_key_value(reader, related_csv)
-        if related_csv && key == "geo" && (!valid || key_values.contains(key)) {
+        if related_csv && (!valid || (key == "geo" && key_values.contains(key))) {
           ambiguous_geo = true
         }
         key_values[key] = value
@@ -760,8 +790,12 @@ fn parquet_footer(
   let tree = parquet_schema_tree(schema)
   let geo_columns = parquet_geo_columns(key_values)
   let root = parquet_schema_mark_geo(tree, 0, geo_columns)
-  let root = if related_csv && key_values.get("geo") is Some(text) {
-    let names = parquet_csv_geo_names(text, ambiguous_geo)
+  let root = if related_csv && (ambiguous_geo || key_values.contains("geo")) {
+    let names = parquet_csv_geo_names(
+      key_values.get("geo").unwrap_or(""),
+      ambiguous_geo,
+      root,
+    )
     let children = root.children.map(child => {
       let designated = match names {
         Some(columns) => columns.contains(child.name)

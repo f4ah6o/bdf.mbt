@@ -5,6 +5,7 @@ fn related_binary_table(
   optional~ : Bool = true,
   annotation~ : (Compact) -> Unit = _ => (),
   geo~ : String? = None,
+  geo_fields~ : Array[(Int32, String)] = [],
 ) -> Bytes {
   let physical = if fixed == 0 { 6 } else { 7 }
   let payload = @buffer.Buffer()
@@ -77,11 +78,17 @@ fn related_binary_table(
   footer.i64(2, size.to_int64())
   footer.i64(3, values.length().to_int64())
   footer.end()
-  if geo is Some(text) {
+  let fields = if geo is Some(text) {
+    [(1, "geo"), (2, text)]
+  } else {
+    geo_fields
+  }
+  if !fields.is_empty() {
     footer.list(5, 12, 1)
     footer.elem()
-    footer.binary(1, "geo")
-    footer.binary(2, text)
+    for (id, value) in fields {
+      footer.binary(id, value)
+    }
     footer.end()
   }
   let metadata = footer.bytes()
@@ -195,10 +202,29 @@ test "related CSV excludes wire-present annotations even when formatting falls b
   }
   let other = related_binary_table(
     values,
-    geo=Some("{\"columns\":{\"other\":{\"encoding\":\"WKB\"}}}"),
+    geo=Some(
+      "{\"version\":\"1.1.0\",\"primary_column\":\"other\",\"columns\":{\"other\":{\"encoding\":\"WKB\"}}}",
+    ),
   )
-  let (csv, _) = decode_related_markdown_csv(other, max_bytes=87)
-  assert_true((try! @utf8.decode(csv)).has_suffix("2021222324252627\n"))
+  let contradictory = related_binary_table(
+    values,
+    geo=Some(
+      "{\"version\":\"1.1.0\",\"primary_column\":\"bin\",\"columns\":{\"other\":{\"encoding\":\"WKB\"}}}",
+    ),
+  )
+  let (ambiguous, _) = decode_related_markdown_csv(contradictory, max_bytes=100)
+  assert_true((try! @utf8.decode(ambiguous)).has_suffix("… (40 bytes)\n"))
+  let (csv, _) = decode_related_markdown_csv(other, max_bytes=100)
+  assert_true((try! @utf8.decode(csv)).has_suffix("… (40 bytes)\n"))
+  let (schema, _, _, _, _, _) = parquet_footer(other)
+  let leaves = [schema.children[0], { ..schema.children[0], name: "other", }]
+  let checked = { ..schema, children: leaves, }
+  let json = "{\"version\":\"1.1.0\",\"primary_column\":\"other\",\"columns\":{\"other\":{\"encoding\":\"WKB\"}}}"
+  guard parquet_csv_geo_names(json, false, checked) is Some(names) else {
+    fail("expected a designation for the existing other column")
+  }
+  assert_true(names.contains("other"))
+  assert_false(names.contains("bin"))
 }
 
 ///|
@@ -307,4 +333,26 @@ test "related CSV preflight counts full hex with quoted Unicode fields and row f
     prefix +
     "28,\"\\.\"\n",
   )
+}
+
+///|
+test "related CSV keeps abbreviated bytes for conflicting key-value metadata" {
+  let values = [Some(related_binary_40)]
+  let declared = "{\"columns\":{\"bin\":{\"encoding\":\"unknown\"}}}"
+  let unrelated = "{\"columns\":{\"other\":{\"encoding\":\"WKB\"}}}"
+  for
+    fields in [
+      [(1, "geo"), (1, "other"), (2, declared)],
+      [(1, "geo"), (2, declared), (2, unrelated)],
+    ] {
+    let data = related_binary_table(values, geo_fields=fields)
+    let (standard, _) = TablePresentation::MarkdownUtc.decode_csv(
+      data,
+      max_bytes=200,
+    )
+    let (related, warnings) = decode_related_markdown_csv(data, max_bytes=200)
+    assert_eq(related, standard)
+    assert_true((try! @utf8.decode(related)).has_suffix("… (40 bytes)\n"))
+    assert_eq(warnings, [])
+  }
 }
