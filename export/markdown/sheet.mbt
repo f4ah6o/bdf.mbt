@@ -70,15 +70,7 @@ fn markdown_sheet_grid(cells : Array[MarkdownSheetCell]) -> String? {
   }
   let output = StringBuilder()
   if !header {
-    output.write_string("|")
-    for _ in 0..<count {
-      output.write_string("  |")
-    }
-    output.write_string("\n|")
-    for _ in 0..<count {
-      output.write_string(" --- |")
-    }
-    output.write_string("\n")
+    write_table_header_separator(output, count, empty_header=true)
   }
   for row_index, row in rows {
     output.write_string("|")
@@ -91,11 +83,7 @@ fn markdown_sheet_grid(cells : Array[MarkdownSheetCell]) -> String? {
     }
     output.write_string("\n")
     if row_index == 0 && header {
-      output.write_string("|")
-      for _ in 0..<count {
-        output.write_string(" --- |")
-      }
-      output.write_string("\n")
+      write_table_header_separator(output, count)
     }
   }
   Some(output.to_string().trim_end().to_string())

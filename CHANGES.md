@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown tables use the marked first column-header row, or an empty
+  header when no column header is marked. Page and sheet tables use compact
+  Markdown separators.
+
 - BDF-to-Markdown export restores bold and italic from explicit font attributes
   in prose and link labels. Heading weight continues to be represented by the
   heading itself.
