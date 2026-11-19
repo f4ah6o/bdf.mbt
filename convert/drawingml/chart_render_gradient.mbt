@@ -95,7 +95,8 @@ fn ChartRenderer::set_linear_fill(
   width : Double,
   height : Double,
 ) -> Unit raise {
-  let angle = gradient.angle.to_double() * (@math.PI / 180.0 / 60000.0)
+  // Go rounds the constant expression once, as the sheet renderer does.
+  let angle = gradient.angle.to_double() * 2.9088820866572161809e-7
   let mut gx = @math.cos(angle)
   let mut gy = @math.sin(angle)
   if gradient.scaled && width > 0 && height > 0 {

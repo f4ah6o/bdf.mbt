@@ -124,11 +124,17 @@ def pie_with_leader_flag(enabled):
            f'<c:showLeaderLines val="{enabled}"/></c:dLbls>')
  return category_plot('pie').replace('<c:varyColors val="1"/>', '<c:varyColors val="1"/>' + labels)
 
-def gradient_bar(point_override=False):
+gradient_angles = {
+ "bar-gradient-90": 5400000,
+ "bar-gradient-180": 10800000,
+ "bar-gradient-270": 16200000,
+ "bar-gradient-315": 18900000,
+}
+def gradient_bar(point_override=False, angle=0):
  def gradient(angle, scaled, stops):
   colors = ''.join(f'<a:gs pos="{pos}"><a:srgbClr val="{rgb}"/></a:gs>' for pos, rgb in stops)
   return f'<a:gradFill><a:gsLst>{colors}</a:gsLst><a:lin ang="{angle}" scaled="{scaled}"/></a:gradFill>'
- base = gradient(0, 1, [(0, 'FF0000'), (100000, '0000FF')])
+ base = gradient(angle, 1, [(0, 'FF0000'), (100000, '0000FF')])
  paint = f'<c:spPr>{base}</c:spPr>'
  if point_override:
   point = gradient(2700000, 0, [('0%', '123456'), ('35%', '008800'), ('100%', 'FFFF00')])
@@ -139,6 +145,8 @@ def gradient_bar(point_override=False):
  return series.replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>') if point_override else series
 
 def plot_area(fixture):
+ if fixture in gradient_angles:
+  return gradient_bar(angle=gradient_angles[fixture])
  if fixture in ['bar-gradient', 'bar-gradient-override']:
   return gradient_bar(fixture == 'bar-gradient-override')
  if fixture == 'axis-title':
