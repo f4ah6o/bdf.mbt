@@ -55,9 +55,9 @@ fn markdown_running_digits(text : String) -> (Int32, String) {
 ///|
 fn markdown_running_page_suffix(text : String) -> String {
   if text.has_prefix("ページ") {
-    text["ページ".length():].to_owned().trim_start().to_string()
+    text["ページ".length():].to_owned()
   } else if text.has_prefix("頁") {
-    text["頁".length():].to_owned().trim_start().to_string()
+    text["頁".length():].to_owned()
   } else {
     text
   }
@@ -86,7 +86,11 @@ fn markdown_is_page_number(input : String) -> Bool {
       break
     }
   }
-  let (digits, remainder) = markdown_running_digits(text)
+  // Go's decimal branch permits ASCII whitespace even without a prefix.
+  let decimal_space = " \t\n\r\u{000C}"
+  let (digits, remainder) = markdown_running_digits(
+    text.trim_start(chars=decimal_space).to_owned(),
+  )
   if digits == 0 || digits > 4 {
     return false
   }
@@ -94,6 +98,9 @@ fn markdown_is_page_number(input : String) -> Bool {
   if text == "" {
     return true
   }
+  // A suffix at the end cannot be followed by whitespace. Only the optional
+  // total allows whitespace after the first number's suffix.
+  text = text.trim_start(chars=decimal_space).to_owned()
   let mut found = false
   for prefix in ["of", "/", "／"] {
     if text.has_prefix(prefix) {
