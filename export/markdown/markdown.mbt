@@ -733,6 +733,14 @@ pub fn write_document(
   options : MarkdownOptions,
 ) -> MarkdownResult raise {
   let views = selected_views(document, options)
+  match options.tables {
+    "" | "inline" | "files" | "none" => ()
+    mode =>
+      raise MarkdownError(
+        "markdownbdf: Tables must be inline, files or none, not " +
+        Json::string(mode).stringify(),
+      )
+  }
   let blocks : Array[String] = []
   let warnings : Array[String] = []
   let files : Array[MarkdownFile] = []

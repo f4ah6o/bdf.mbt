@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- BDF-to-Markdown export rejects invalid table modes after checking view
+  selection. The empty mode and `inline`, `files`, and `none` remain valid.
+
 - BDF-to-Markdown export restores fenced code blocks from explicit code marks on
   top-level paragraphs, retaining indentation and literal backticks.
 
