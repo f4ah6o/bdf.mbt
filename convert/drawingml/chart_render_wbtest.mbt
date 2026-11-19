@@ -1008,9 +1008,9 @@ test "area series gradients render bounded paint and retain empty plot fallback"
   fn stop(pos : String, color : ChartNode) -> ChartNode {
     { ..node("gs", [color]), attrs: Map([("pos", pos)]), }
   }
-  fn chart(kind : String, style : ChartNode) -> ChartNode {
+  fn chart(kind : String, style : ChartNode, value : String) -> ChartNode {
     let point = {
-      ..node("pt", [{ ..node("v", []), text: "2", }]),
+      ..node("pt", [{ ..node("v", []), text: value, }]),
       attrs: Map([("idx", "0")]),
     }
     let cache = node("numLit", [
@@ -1030,7 +1030,7 @@ test "area series gradients render bounded paint and retain empty plot fallback"
   let red = cr_test_node("srgbClr", "ED7D31", [])
   let stops = node("gsLst", [stop("0", rgb), stop("100000", red)])
   let gradient = node("gradFill", [stops, node("lin", [])])
-  let model = parse_chart(chart("areaChart", node("spPr", [gradient]))).unwrap()
+  let model = parse_chart(chart("areaChart", node("spPr", [gradient]), "2")).unwrap()
   assert_true(chart_fits(model, 432, cr_test_options([]), height=288))
   assert_false(chart_fits(model, 432, cr_test_options([]), height=10))
   let object = @core.ObjectBuilder::new()
@@ -1039,6 +1039,33 @@ test "area series gradients render bounded paint and retain empty plot fallback"
   assert_eq(paints.length(), 1)
   let plot = model.plots[0]
   let series = plot.series[0]
+  let layout = node("layout", [
+    node("manualLayout", [
+      cr_test_node("layoutTarget", "inner", []),
+      cr_test_node("x", "0.5", []),
+      cr_test_node("y", "0.19", []),
+      cr_test_node("w", "0.00000003", []),
+      cr_test_node("h", "0.65", []),
+    ]),
+  ])
+  let collapsed = {
+    ..model,
+    plots: [{ ..plot, series: [
+      { ..series, vals: [2.0, 0.0, 0.0], },
+      { ..series, vals: [0.0, 0.0, 0.0], sp_pr: None, },
+    ], }],
+    plot_area: node("plotArea", [layout]),
+  }
+  assert_false(chart_fits(collapsed, 432, cr_test_options([]), height=288))
+  for raw in ["Inf", "-Inf", "1000000000001", "-1000000000001"] {
+    assert_true(
+      parse_chart(chart("areaChart", node("spPr", [gradient]), raw)) is None,
+    )
+    let ordinary = try Ok(parse_chart(chart("areaChart", node("spPr", []), raw))) catch {
+      error => Err(error)
+    }
+    assert_true(ordinary is Err(DrawingmlInvalid("chart numeric value bound")))
+  }
   for grouping in ["standard", "stacked", "percentStacked"] {
     let other = { ..series, vals: [2.0, 0.0, -3.0], sp_pr: None, }
     let negative = { ..series, vals: [-2.0, 0.0, 3.0], }
@@ -1072,22 +1099,22 @@ test "area series gradients render bounded paint and retain empty plot fallback"
     assert_false(chart_fits(flat, 432, cr_test_options([]), height=288))
   }
   for kind in ["lineChart", "area3DChart"] {
-    assert_true(parse_chart(chart(kind, node("spPr", [gradient]))) is None)
+    assert_true(parse_chart(chart(kind, node("spPr", [gradient]), "2")) is None)
   }
   let themed = node("gradFill", [
     node("gsLst", [stop("0", cr_test_node("schemeClr", "accent1", []))]),
     node("lin", []),
   ])
-  assert_true(parse_chart(chart("areaChart", node("spPr", [themed]))) is None)
+  assert_true(parse_chart(chart("areaChart", node("spPr", [themed]), "2")) is None)
   assert_true(
     parse_chart(
-      chart("areaChart", node("spPr", [gradient, node("pattFill", [])])),
+      chart("areaChart", node("spPr", [gradient, node("pattFill", [])]), "2"),
     )
     is None,
   )
   assert_true(
     parse_chart(
-      chart("areaChart", node("spPr", [gradient, node("blipFill", [])])),
+      chart("areaChart", node("spPr", [gradient, node("blipFill", [])]), "2"),
     )
     is None,
   )

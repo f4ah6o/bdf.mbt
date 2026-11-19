@@ -149,6 +149,24 @@ fn ChartRenderer::bars(
 }
 
 ///|
+fn chart_area_has_visible_span(
+  pts : Array[(Double, Double, Double)],
+  base : Double,
+) -> Bool {
+  let baseline = Float::from_double(base)
+  for i in 1..<pts.length() {
+    let (left_x, left_y, _) = pts[i - 1]
+    let (right_x, right_y, _) = pts[i]
+    // Test width and height on the same interval at BDF path precision.
+    if Float::from_double(left_x) != Float::from_double(right_x) &&
+      (Float::from_double(left_y) != baseline || Float::from_double(right_y) != baseline) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 fn ChartRenderer::lines(
   self : ChartRenderer,
   p : ChartPlot,
@@ -211,12 +229,7 @@ fn ChartRenderer::lines(
           None =>
             self.series_fill(p, se, -1) is Some(color) && (color & 255U) != 0
         }
-        let baseline = Float::from_double(base)
-        if !visible ||
-          pts.length() < 2 ||
-          Float::from_double(pts[0].0) ==
-          Float::from_double(pts[pts.length() - 1].0) ||
-          !pts.any(point => Float::from_double(point.1) != baseline) {
+        if !visible || !chart_area_has_visible_span(pts, base) {
           return false
         }
       }

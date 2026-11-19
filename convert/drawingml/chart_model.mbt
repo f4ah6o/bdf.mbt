@@ -231,6 +231,7 @@ pub fn chart_numbers(node : ChartNode?) -> (Array[Double], String) raise {
 fn chart_cached_numbers(
   node : ChartNode?,
   scatter_x~ : Bool = false,
+  area_gradient_y~ : Bool = false,
 ) -> (Array[Double], String, Bool) raise {
   let cache = match chart_child(node, "numRef") {
     Some(ref) => ref.child("numCache")
@@ -247,11 +248,8 @@ fn chart_cached_numbers(
       ) catch {
         _ => 0.0 / 0.0
       }
-      if out[i].is_inf() {
-        raise DrawingmlInvalid("chart numeric value bound")
-      }
-      if out[i].abs() > 1000000000000.0 {
-        if scatter_x {
+      if out[i].is_inf() || out[i].abs() > 1000000000000.0 {
+        if area_gradient_y || (scatter_x && !out[i].is_inf()) {
           outside_shared_range = true
         } else {
           raise DrawingmlInvalid("chart numeric value bound")
@@ -412,6 +410,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   let mut nseries = 0
   let mut total_points = 0
   let mut scatter_x_requires_legacy = false
+  let mut area_y_requires_legacy = false
   for node in plot_area.children {
     if !node.name.has_suffix("Chart") {
       continue
@@ -455,8 +454,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       let scatter = kind == "scatter"
       let x_node = sn.child("xVal")
       let cats = chart_strings(if scatter { x_node } else { sn.child("cat") })
-      let (vals, format) = chart_numbers(
+      let (vals, format, area_y_out_of_range) = chart_cached_numbers(
         sn.child(if scatter { "yVal" } else { "val" }),
+        area_gradient_y=has_area_gradient && node.name == "areaChart",
       )
       let (x_values, _, outside_shared_range) = if scatter {
         chart_cached_numbers(x_node, scatter_x=true)
@@ -465,6 +465,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       }
       scatter_x_requires_legacy = scatter_x_requires_legacy ||
         outside_shared_range
+      area_y_requires_legacy = area_y_requires_legacy || area_y_out_of_range
       let point_count = cats.length() + vals.length() + x_values.length()
       if point_count > 1048576 - total_points {
         raise DrawingmlInvalid("chart aggregate points limit")
@@ -523,7 +524,9 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
   // renderer once all series have passed validation.
   // Bound the number of paint resources and their stops. Solid charts keep
   // their previous budget, and the series are validated before any fallback.
-  if scatter_x_requires_legacy ||
+  // Area gradients previously used the format-specific paths for these
+  // values. Keep their numeric bounds and choose fallback after validation.
+  if scatter_x_requires_legacy || area_y_requires_legacy ||
     (has_gradient && (has_bar_group_fill || total_points > 4096)) {
     return None
   }
