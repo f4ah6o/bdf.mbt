@@ -27,6 +27,7 @@ fn store_grid_view(
   text_index : Bool,
   gridlines : Bool,
   frozen_columns : Int32,
+  resolve_text_object~ : (String) -> @core.ObjectResources? raise = _ => None,
 ) -> Unit raise {
   let as_json = (runs : Array[Run]) => {
     Json::array(
@@ -76,7 +77,7 @@ fn store_grid_view(
     })
     for tile in ordered {
       let object = @core.decode_object_resources(tile.object)
-      let text = @render.extract_text(object, _ => None)
+      let text = @render.extract_text(object, resolve_text_object)
       let mut first = true
       for run in text.runs {
         if run.x >= 0.0 && run.x < 2048.0 && run.y >= 0.0 && run.y < 2048.0 {
@@ -154,6 +155,7 @@ pub fn store_grid_views(
   grids : Array[NamedGrid],
   tile_maps : Array[Map[String, Json]],
   text_index : Bool,
+  resolve_text_object~ : (String) -> @core.ObjectResources? raise = _ => None,
 ) -> Unit raise {
   if tile_maps.length() != grids.length() {
     raise InvalidArgument("sheet: tile maps do not match the grids")
@@ -169,6 +171,7 @@ pub fn store_grid_views(
       text_index,
       named.gridlines,
       named.frozen_columns,
+      resolve_text_object~,
     )
   }
 }

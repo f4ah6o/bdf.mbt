@@ -7,6 +7,10 @@ BDF paths, text, FIGURE/DATA metadata and Parquet chart tables.
 Supported worksheet charts use child BDF objects rather than SVG pictures;
 chart sheets use the same renderer.
 
+Worksheet text extraction follows each chart's placement wrapper and child
+object. A label belongs to the tile containing its text anchor, even when
+the same chart object is drawn in more than one tile.
+
 ## Supported subset and fallback
 
 The shared path supports bar, line, area, pie, doughnut and scatter charts.

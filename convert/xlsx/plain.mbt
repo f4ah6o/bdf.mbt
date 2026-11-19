@@ -2240,6 +2240,7 @@ fn convert_plain_impl(
   let warnings = workbook.warnings.copy()
   let grids : Array[@sheet.NamedGrid] = []
   let picture_children : Array[Array[(Int32, Int32, Bytes)]] = []
+  let chart_index_children : Array[Map[String, @core.ObjectResources]] = []
   let mut counter = 0
   let stored_table_ids : Map[String, Bool] = Map([])
   let mut warned_rtl = false
@@ -2305,6 +2306,7 @@ fn convert_plain_impl(
       locale.number_locale,
       stored_ids=stored_table_ids,
     )
+    let index_objects : Map[String, @core.ObjectResources] = Map([])
     let (drawn, geo, missing_formula_values) = workbook.xlsx_draw_plain_sheet(
       sheet_ref,
       styles,
@@ -2316,11 +2318,17 @@ fn convert_plain_impl(
       writer,
       children,
       warnings,
+      chart_index_objects=if no_text_index || views == "print" {
+        None
+      } else {
+        Some(index_objects)
+      },
       font=font_face,
       hash=font_hash,
       print_request~,
     )
     picture_children.push(children)
+    chart_index_children.push(index_objects)
     counter = next
     for warning in table_warnings {
       warnings.push(warning)
@@ -2388,11 +2396,13 @@ fn convert_plain_impl(
   for sheet_ref in selected {
     if !sheet_ref.chart {
       if views != "print" {
+        let index_objects = chart_index_children[grid_index]
         @sheet.store_grid_views(
           writer,
           [grids[grid_index]],
           [tile_maps[grid_index]],
           !no_text_index,
+          resolve_text_object=hash => index_objects.get(hash),
         )
       }
       if print_request is Some(request) {
@@ -2460,6 +2470,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   writer : @core.DocumentWriter,
   children : Array[(Int32, Int32, Bytes)],
   chart_warnings : Array[String],
+  chart_index_objects~ : Map[String, @core.ObjectResources]? = None,
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
   print_request~ : XlsxPrintRequest? = None,
@@ -2533,7 +2544,12 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       chart_options,
       embedded=true,
     )
-    shape_objects[index] = object.encode()
+    let encoded = object.encode()
+    shape_objects[index] = encoded
+    if chart_index_objects is Some(index_objects) {
+      let hash = @core.sha256_hex(encoded).unsafe_substring(start=0, end=32)
+      index_objects[hash] = @core.decode_object_resources(encoded)
+    }
   }
   let mut styled_runs = false
   for _, columns in rich_cells {
@@ -4042,6 +4058,17 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     { geometry, tiles: [] }
   } else {
     draw(None)
+  }
+  // The grid references a placement wrapper for each chart. Resolve just
+  // those wrappers and their chart bodies when extracting worksheet text.
+  if chart_index_objects is Some(index_objects) && !index_objects.is_empty() {
+    for (_, _, encoded) in children {
+      let object = @core.decode_object_resources(encoded)
+      if object.object.objects.any(hash => index_objects.contains(hash)) {
+        let hash = @core.sha256_hex(encoded).unsafe_substring(start=0, end=32)
+        index_objects[hash] = object
+      }
+    }
   }
   if print_request is Some(request) {
     let xml = @utf8.decode_lossy(

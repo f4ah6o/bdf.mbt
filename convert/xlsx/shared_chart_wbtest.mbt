@@ -276,3 +276,21 @@ test "shared XLSX chart table fixed page is absent for embedded and one for char
     }
   }
 }
+
+///|
+test "XLSX worksheet text index includes native chart text once" {
+  let bytes = fixture_workbook(embedded_chart_titles_fixture)
+  let document = @core.open_single(convert_plain_no_fonts(bytes, pages="1").bdf)
+  let view = document.manifest.views[0]
+  let runs = @core.decode_text_index(document.part(view.text_index.unwrap()))
+  assert_eq(runs.filter(run => run.text == "Units").length(), 1)
+  let categories = runs.filter(run => ["A", "B", "C"].contains(run.text))
+  assert_eq(categories.map(run => run.text), ["A", "B", "C"])
+  assert_true(runs.any(run => run.text == "Series 1"))
+  assert_true(runs.any(run => run.text == "Series 2"))
+  assert_true(runs.all(run => run.text != "Column chart: Units"))
+  let unindexed = @core.open_single(
+    convert_plain_no_fonts(bytes, pages="1", no_text_index=true).bdf,
+  )
+  assert_true(unindexed.manifest.views[0].text_index is None)
+}
