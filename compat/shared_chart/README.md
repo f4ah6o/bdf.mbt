@@ -6,8 +6,10 @@ area and doughnut on XLSX chart sheets and mixed area/doughnut plots in
 both formats. Scatter cases exercise numeric and text X, missing-cache
 worksheet references, fixed Go aliases, mixed axes, and unsupported-plot
 warnings. Linear and radial gradient fixtures check bar geometry, legend paints and
-point overrides in all three chart routes. Title fixtures cover wrapped runs, styling, explicit breaks, multiple
-paragraphs, insets, Han wrapping, mixed Han/ASCII font runs and rotation. Axis-title and pie leader-flag fixtures cover PPTX,
+point overrides, stop order, hard edges, opacity and single stops in all three
+chart routes. Title fixtures cover wrapped runs, styling, explicit breaks,
+multiple paragraphs, insets, Han wrapping, mixed Han/ASCII font runs and
+rotation. Axis-title and pie leader-flag fixtures cover PPTX,
 embedded XLSX and chart sheets. The probe compares chart object paths,
 bounds, paint, fonts, strings, every decoded instruction and table
 metadata/content hashes and chart warnings with bdf-go

@@ -10,7 +10,7 @@ priv enum ChartGradientGeometry {
 ///|
 priv struct ChartGradient {
   geometry : ChartGradientGeometry
-  stops : Array[(Double, ChartNode)]
+  stops : Array[@core.ColorStop]
 }
 
 ///|
@@ -30,7 +30,7 @@ fn chart_gradient_path(parent : String, child : String) -> String {
 }
 
 ///|
-fn chart_gradient_offset(raw : String) -> Double? {
+fn chart_gradient_fraction(raw : String) -> Double? {
   let text = raw.trim().to_string()
   let percent = text.has_suffix("%")
   let number = if percent { text[:text.length() - 1].to_owned() } else { text }
@@ -104,7 +104,7 @@ fn chart_radial_geometry(
   let fractions : Map[String, Double] = Map([])
   for key, value in rect.attrs {
     guard ["l", "t", "r", "b"].contains(key) &&
-      chart_gradient_offset(value) is Some(fraction) else {
+      chart_gradient_fraction(value) is Some(fraction) else {
       return None
     }
     fractions[key] = fraction
@@ -120,10 +120,41 @@ fn chart_radial_geometry(
 }
 
 ///|
+fn chart_gradient_stop(node : ChartNode) -> @core.ColorStop? {
+  guard node.name == "gs" &&
+    node.attrs.length() == 1 &&
+    node.children is [color] &&
+    color.name == "srgbClr" &&
+    color.attrs.length() == 1 &&
+    chart_gradient_fraction(node.attr("pos")) is Some(offset) else {
+    return None
+  }
+  let rgb = color.attr("val")
+  if rgb.length() != 6 ||
+    !rgb.iter().all(c => c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f')) {
+    return None
+  }
+  let opacity = match color.children {
+    [] => 1.0
+    [alpha] if alpha.name == "alpha" &&
+      alpha.children.is_empty() &&
+      alpha.attrs.length() == 1 => {
+      guard chart_gradient_fraction(alpha.attr("val")) is Some(opacity) else {
+        return None
+      }
+      opacity
+    }
+    _ => return None
+  }
+  let value = @string.parse_int(rgb, base=16) catch { _ => return None }
+  Some({ offset, color: (value << 8) | (opacity * 255).round().to_int(), })
+}
+
+///|
 fn chart_gradient(node : ChartNode) -> ChartGradient? {
   guard node.child("gsLst") is Some(list) &&
     list.attrs.is_empty() &&
-    list.children.length() >= 2 &&
+    !list.children.is_empty() &&
     list.children.length() <= 16 else {
     return None
   }
@@ -133,28 +164,21 @@ fn chart_gradient(node : ChartNode) -> ChartGradient? {
     _ => None
   }
   guard geometry is Some(geometry) else { return None }
-  let stops = []
-  let mut previous = -1.0
-  for stop in list.children {
-    guard stop.name == "gs" &&
-      stop.attrs.length() == 1 &&
-      stop.children is [color] &&
-      color.name == "srgbClr" &&
-      color.attrs.length() == 1 &&
-      color.children.is_empty() &&
-      chart_gradient_offset(stop.attr("pos")) is Some(offset) &&
-      offset > previous else {
-      return None
-    }
-    let rgb = color.attr("val")
-    if rgb.length() != 6 ||
-      !rgb.iter().all(c => c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f')) {
-      return None
-    }
-    stops.push((offset, stop))
-    previous = offset
+  let ordered : Array[(@core.ColorStop, Int32)] = []
+  for index, child in list.children {
+    guard chart_gradient_stop(child) is Some(stop) else { return None }
+    ordered.push((stop, index))
   }
-  Some({ geometry, stops, })
+  // Go stably sorts the full-precision positions, then encodes them as f32.
+  // Preserve order at equal positions so the color jump keeps its direction.
+  ordered.sort_by((a, b) => {
+    if a.0.offset == b.0.offset {
+      a.1.compare(b.1)
+    } else {
+      a.0.offset.compare(b.0.offset)
+    }
+  })
+  Some({ geometry, stops: ordered.map(entry => entry.0), })
 }
 
 ///|
@@ -192,6 +216,10 @@ fn ChartRenderer::set_gradient_fill(
   width : Double,
   height : Double,
 ) -> Unit raise {
+  if gradient.stops is [stop] {
+    self.obj.fill_color(stop.color.reinterpret_as_uint())
+    return
+  }
   let (kind, coordinates) = match gradient.geometry {
     Linear(angle, scaled) =>
       (0, chart_linear_coordinates(angle, scaled, width, height))
@@ -206,14 +234,7 @@ fn ChartRenderer::set_gradient_fill(
     }
   }
   cr_geometry(coordinates)
-  let stops : Array[@core.ColorStop] = gradient.stops.map(stop => {
-    let (offset, color) = stop
-    {
-      offset,
-      color: self.solid(Some(color), 0x000000ffU).reinterpret_as_int(),
-    }
-  })
   self.obj.fill_paint(
-    self.obj.add_paint(@core.Gradient(kind, coordinates, stops)),
+    self.obj.add_paint(@core.Gradient(kind, coordinates, gradient.stops)),
   )
 }

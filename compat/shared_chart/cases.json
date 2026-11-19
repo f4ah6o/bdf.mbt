@@ -107,5 +107,14 @@
   {"name": "title-rotate-han-sheet.xlsx"},
   {"name": "title-rotate-quarter.pptx"},
   {"name": "title-rotate-quarter.xlsx"},
-  {"name": "title-rotate-quarter-sheet.xlsx"}
+  {"name": "title-rotate-quarter-sheet.xlsx"},
+  {"name": "bar-gradient-stop-order.pptx"},
+  {"name": "bar-gradient-stop-order.xlsx"},
+  {"name": "bar-gradient-stop-order-sheet.xlsx"},
+  {"name": "bar-gradient-hard-edge.pptx"},
+  {"name": "bar-gradient-hard-edge.xlsx"},
+  {"name": "bar-gradient-hard-edge-sheet.xlsx"},
+  {"name": "bar-gradient-single-stop.pptx"},
+  {"name": "bar-gradient-single-stop.xlsx"},
+  {"name": "bar-gradient-single-stop-sheet.xlsx"}
 ]

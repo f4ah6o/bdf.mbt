@@ -107,6 +107,9 @@
 - Supported PPTX and XLSX bar charts retain linear gradient fills on bars
   and legend keys when rendered as native BDF.
 
+- Native PPTX and XLSX bar charts preserve unordered or coincident gradient
+  stops and stop opacity. Single-stop gradients draw as a solid fill.
+
 - Supported PPTX and XLSX bar charts retain radial gradients on bars and
   legend keys when rendered as native BDF.
 
