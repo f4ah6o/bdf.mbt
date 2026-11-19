@@ -598,11 +598,7 @@ fn guess_blocks(
       line_runs.push(run)
     }
     let level = heading_level_for(line_size, dominant)
-    // Guessed visual lines can contain wrapped prose at a different size.
-    // Their reordered runs are not a reliable baseline for scripts.
-    let text = markdown_inline(
-      content, line_runs, options, heading=level is Some(_), scripts=false,
-    )
+    let text = markdown_inline(content, line_runs, options, heading=level is Some(_))
     if text != "" {
       match level {
         Some(level) => {
