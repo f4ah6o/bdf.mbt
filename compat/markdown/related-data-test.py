@@ -32,9 +32,62 @@ def table_lines(result):
     return [line for line in result["markdown"].split("\n") if line.startswith("|")]
 
 
-def cells(line):
-    # Only called for fixtures with no literal separator inside any value.
-    return [value.strip() for value in line.split("|")[1:-1]]
+def preview_row(values):
+    cells = []
+    for value in values:
+        escaped = "".join("\\" + char if char in "\\*_`[]<>|~" else char for char in value)
+        cells.append(escaped.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>"))
+    return "| " + " | ".join(cells) + " |"
+
+
+def utc_projection(value):
+    if not value:
+        return value
+    date, time = value.split(" ")
+    seconds, _, fraction = time.partition(".")
+    fraction = fraction.rstrip("0")
+    return f"{date}T{seconds}" + ("." + fraction if fraction else "") + "Z"
+
+
+def full_csv_reference(name, text):
+    rows = load_csv(text.encode("utf-8"))
+    columns = rows[0]
+    timestamp_columns = {
+        "basic": ("updated",),
+        "legacy": ("ts",),
+        "types": ("ts_s", "ts_ms", "ts_us", "ts_ns"),
+    }[name]
+    for row in rows[1:]:
+        for column in timestamp_columns:
+            index = columns.index(column)
+            row[index] = utc_projection(row[index])
+    if name == "types":
+        index = columns.index("f64")
+        rows[2][index], rows[3][index] = "+Inf", "-Inf"
+        rows[2][columns.index("f64b")] = "1.23456789125e+08"
+    return rows
+
+
+def binary_values():
+    source = bytes(range(40))
+    complete = "0x" + source.hex()
+    preview = "0x" + source[:32].hex() + f"… ({len(source)} bytes)"
+    return complete, preview
+
+
+def check_preview(preview, table, name):
+    lines = table_lines(preview)
+    shown = table[1:101]
+    assert len(lines) == len(shown) + 2 and lines[0] == preview_row(table[0]), name
+    assert lines[1] == "|" + "---|" * len(table[0]), name
+    for index, (line, row) in enumerate(zip(lines[2:], shown, strict=True), start=1):
+        expected = [preview_row(row)]
+        if name == "types" and index == 3:
+            # The bounded preview may keep its accurate abbreviation even after CSV improves.
+            column = table[0].index("bin")
+            expected = [preview_row(row[:column] + [value] + row[column + 1:])
+                        for value in binary_values()]
+        assert line in expected, (name, index, line, expected)
 
 
 def matches_cells(table, expected):
@@ -90,6 +143,7 @@ GO_WARNINGS = {
     "encodings": 'column "delta_i32": the encoding 5',
     "types": 'column "i8": the Zstandard codec',
 }
+
 def validate(actual, sources, go_outputs):
     assert all(result['ok'] and result['warnings'] == [] for result in actual.values())
     gaps = []
@@ -115,13 +169,22 @@ def validate(actual, sources, go_outputs):
             source_table = codec_rows if name == "codecs" else encoding_rows
             assert table == source_table, name
             assert payload == manifest["csv"].encode("utf-8"), name
-            assert [cells(line) for line in table_lines(preview)[2:]] == [
-                [value.strip() for value in row] for row in source_table[1:101]
-            ], name
         if name in ("duckdb", "geo", "nested", "variant"):
             assert payload == manifest["csv"].encode("utf-8"), name
+        if name in ("basic", "legacy", "types"):
+            reference = full_csv_reference(name, manifest["csv"])
+            if name == "types":
+                column = columns.index("bin")
+                complete, shortened = binary_values()
+                emitted = table[3][column]
+                assert emitted in (complete, shortened), ("types/bin differs from the source prefix or length", emitted)
+                if emitted == shortened:
+                    gaps.append({"fixture": name, "row": 3, "column": "bin",
+                                 "source_hex": complete, "exported": emitted})
+                reference[3][column] = emitted
+            assert table == reference, (name, "CSV differs from the source value projection")
 
-        assert len(table_lines(preview)) == min(rows, 100) + 2, name
+        check_preview(preview, table, name)
         assert preview['tables'] == (2 if rows > 100 else 1), name
         if rows > 100:
             assert attachment(preview) == payload and "(data.csv)" in preview["markdown"], name
@@ -153,27 +216,13 @@ def validate(actual, sources, go_outputs):
                     index = columns.index(group)
                     assert all(not row[index] for row in ref_table[1:]), (name, group)
 
-        if name == "types":
-            emitted = table[3][columns.index("bin")]
-            source = bytes(range(40))
-            complete = "0x" + source.hex()
-            preview = "0x" + source[:32].hex() + f"… ({len(source)} bytes)"
-            if emitted != complete:
-                assert emitted == preview, ("types/bin differs from the source prefix or length", emitted)
-                gaps.append({"fixture": name, "row": 3, "column": "bin",
-                             "source_hex": complete, "exported": emitted})
-
-
     for size in BOUNDARIES:
         name = f"rows{size}"
         inline = actual["boundary", name, "default"]
         files = actual["boundary", name, "tables-files"]
         none = actual["boundary", name, "tables-none"]
         values = [[f"row-{index}\rnext", f"right-{index}"] for index in range(1, size + 1)]
-        assert [cells(line) for line in table_lines(inline)] == [
-            ["Header", "Right"], ["---", "---"],
-            *[[value.replace("\r", "<br>") for value in row] for row in values[:100]],
-        ], name
+        check_preview(inline, [["Header", "Right"], *values], name)
         payload = attachment(files)
         assert load_csv(payload) == [["Header", "Right"], *values], name
         assert files["tables"] == 1 and not table_lines(files) and "(data.csv)" in files["markdown"], name
@@ -213,16 +262,25 @@ def validate_mutations(actual, sources, go_outputs):
     reject(changed, "1200.00")
 
     changed = deepcopy(actual)
+    for kind in ("associated", "public"):
+        edit_csv(changed[kind, "basic", "tables-files"], b",-8.25,", b",,")
+    reject(changed, "CSV differs from the source value projection")
+
+    changed = deepcopy(actual)
+    preview = changed["associated", "geo", "default"]
+    assert "POINT (139.767 35.681)" in preview["markdown"]
+    preview["markdown"] = preview["markdown"].replace("POINT (139.767 35.681)", "", 1)
+    reject(changed, "geo")
+
+    changed = deepcopy(actual)
     preview = changed["boundary", "rows101", "default"]
     line = "| row-100<br>next | right-100 |\n"
     assert line in preview["markdown"]
     preview["markdown"] = preview["markdown"].replace(line, "", 1)
     reject(changed, "rows101")
 
-    raw = bytes(range(40))
-    complete = "0x" + raw.hex()
-    prefix = "0x" + raw[:32].hex()
-    truncated = prefix + "… (40 bytes)"
+    complete, truncated = binary_values()
+    prefix, _, _ = truncated.partition("…")
     # Construct both supported states independently of the candidate's current binary output.
     table = load_csv(attachment(actual["public", "types", "tables-files"]))
     original = table[3][table[0].index("bin")]
@@ -306,7 +364,7 @@ def main():
     args.go = str(Path(args.go).resolve())
     with TemporaryDirectory(prefix="bdf-related-data-") as scratch:
         cases, gaps = run(args, Path(scratch))
-    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 8,
+    print(json.dumps({"source_backed_regression": "PASS", "cases": cases, "mutation_controls": 10,
                       "lossless_binary": "FAIL" if gaps else "PASS", "known_fidelity_gaps": gaps},
                      ensure_ascii=False, indent=2))
     return 1 if args.strict_binary and gaps else 0
