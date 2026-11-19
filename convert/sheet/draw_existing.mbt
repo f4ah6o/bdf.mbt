@@ -177,6 +177,7 @@ pub fn sized_fallback_advance(
 /// `picture_children` and pass them to `store_grids`.
 /// `image_reference_only_pictures` retains image resources and figure state
 /// for the listed picture indices without emitting an image draw command.
+/// `chart_ex_tiles` supplies repeating paint only for sheet-only ChartEx previews.
 pub fn draw_sized_grid_no_fonts(
   rows : Array[SizedGridRow],
   geometry : GridGeometry,
@@ -220,6 +221,7 @@ pub fn draw_sized_grid_no_fonts(
   hidden_pictures~ : Array[Bool] = [],
   picture_placements~ : Map[Int32, GridPicturePlacement] = Map([]),
   image_reference_only_pictures~ : Array[Int32] = [],
+  chart_ex_tiles~ : Map[Int32, GridChartExTile] = Map([]),
   shape_fills~ : Array[UInt32?] = [],
   shape_strokes~ : Array[(UInt32, Double)?] = [],
   shape_no_fills~ : Array[Bool] = [],
@@ -1128,6 +1130,22 @@ pub fn draw_sized_grid_no_fonts(
       raise InvalidArgument("sheet: invalid image reference-only picture index")
     }
   }
+  for index, tile in chart_ex_tiles {
+    if index < 0 ||
+      index >= pictures.length() ||
+      !tile.valid() ||
+      region_sink is Some(_) ||
+      image_reference_only_pictures.contains(index) ||
+      shape_objects.contains(index) {
+      raise InvalidArgument("sheet: invalid ChartEx picture tile")
+    }
+    let picture = pictures[index]
+    if ![picture.image_width, picture.image_height].all(size => {
+      size > 0.0 && size <= 1000000000000.0
+    }) {
+      raise InvalidArgument("sheet: invalid ChartEx tile image size")
+    }
+  }
   for index, bytes in shape_objects {
     if index < 0 || index >= pictures.length() || bytes.length() > 16777216 {
       raise InvalidArgument("sheet: invalid shape object index or size")
@@ -1166,6 +1184,7 @@ pub fn draw_sized_grid_no_fonts(
         shape_object=shape_objects.get(index),
         placement=picture_placements.get(index),
         image_reference_only=image_reference_only_pictures.contains(index),
+        chart_ex_tile=chart_ex_tiles.get(index),
         shape_adjustment=if shape_adjustments.is_empty() {
           None
         } else {

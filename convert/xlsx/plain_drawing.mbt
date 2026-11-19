@@ -146,6 +146,8 @@ struct XlsxPlainDrawing {
   chart_models : Map[Int32, @drawingml.ChartModel]
   picture_placements : Map[Int32, @sheet.GridPicturePlacement]
   image_reference_only_pictures : Array[Int32]
+  chart_ex_tiles : Map[Int32, @sheet.GridChartExTile]
+  enable_chart_ex_tiles : Bool
 }
 
 ///|
@@ -156,6 +158,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
   theme_alphas : Map[Int32, Double],
   events : Array[(String, String)],
   chart_options : @drawingml.ChartRenderOptions,
+  enable_chart_ex_tiles~ : Bool = false,
 ) -> XlsxPlainDrawing? raise {
   let bytes = self.package.read(part) catch { _ => return None }
   let source = @utf8.decode_lossy(bytes[:], ignore_bom=true)
@@ -180,6 +183,8 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     chart_models: Map([]),
     picture_placements: Map([]),
     image_reference_only_pictures: [],
+    chart_ex_tiles: Map([]),
+    enable_chart_ex_tiles,
   }
   for child in root.children {
     if child.name == "oneCellAnchor" || child.name == "twoCellAnchor" ||
@@ -657,6 +662,7 @@ priv struct XlsxChartPreview {
   crop : (Double, Double, Double, Double)
   image_size : (Double, Double)
   empty_crop : Bool
+  tile : @sheet.GridChartExTile?
   description : String
   draw_box : (Double, Double, Double, Double)?
   rotation : Int32
@@ -697,11 +703,94 @@ fn xlsx_preview_insets(
 }
 
 ///|
+fn xlsx_chart_preview_number(
+  node : XlsxDrawNode,
+  name : String,
+  default : Double,
+  read : (String) -> Double?,
+) -> Double? {
+  for (key, value) in node.attrs {
+    if key == name {
+      return read(value)
+    }
+  }
+  Some(default)
+}
+
+///|
+fn xlsx_chart_preview_offset(raw : String) -> Double? {
+  let text = raw.trim().to_string()
+  let mut number = text
+  let mut points_per_unit = None
+  for (unit, factor) in [
+    ("pt", 1.0), ("in", 72.0), ("cm", 72.0 / 2.54), ("mm", 72.0 / 25.4),
+    ("pc", 12.0), ("pi", 12.0),
+  ] {
+    if text.has_suffix(unit) {
+      number = text[:text.length() - unit.length()].to_owned()
+      points_per_unit = Some(factor)
+      break
+    }
+  }
+  let value = @string.parse_double(number) catch { _ => return None }
+  let points = match points_per_unit {
+    Some(factor) => value * factor
+    None => value / 12700.0
+  }
+  if points.abs() <= 1000000000000.0 { Some(points) } else { None }
+}
+
+///|
+fn xlsx_chart_preview_tile(
+  pic : XlsxDrawNode,
+  fill : XlsxDrawNode,
+  blip : XlsxDrawNode,
+  image : Bytes,
+) -> (@sheet.GridChartExTile, (Double, Double))? {
+  guard xlsx_draw_child(fill, "tile") is Some(tile) &&
+    xlsx_draw_child(pic, "spPr") is Some(props) &&
+    xlsx_draw_child(props, "prstGeom") is Some(geometry) &&
+    xlsx_draw_attr(geometry, "prst") == "rect" &&
+    blip.children.all(effect => effect.name == "alphaModFix") &&
+    xlsx_crop_image_size(image) is Some(size) else {
+    return None
+  }
+  guard xlsx_chart_preview_number(tile, "sx", 1.0, xlsx_drawing_fraction)
+    is Some(scale_x) &&
+    xlsx_chart_preview_number(tile, "sy", 1.0, xlsx_drawing_fraction)
+    is Some(scale_y) &&
+    xlsx_chart_preview_number(tile, "tx", 0.0, xlsx_chart_preview_offset)
+    is Some(offset_x) &&
+    xlsx_chart_preview_number(tile, "ty", 0.0, xlsx_chart_preview_offset)
+    is Some(offset_y) else {
+    return None
+  }
+  if xlsx_draw_child(blip, "alphaModFix") is Some(alpha) {
+    guard xlsx_chart_preview_number(alpha, "amt", 1.0, xlsx_drawing_fraction)
+      is Some(opacity) &&
+      opacity >= 0.0 &&
+      opacity <= 1.0 else {
+      return None
+    }
+  }
+  let align = xlsx_draw_attr(tile, "algn")
+  let alignment = if align == "" { "tl" } else { align }
+  guard [scale_x, scale_y, offset_x, offset_y].all(value => {
+    value.abs() <= 1000000000000.0
+  }) &&
+    ["tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br"].contains(alignment) else {
+    return None
+  }
+  Some(({ scale_x, scale_y, offset_x, offset_y, alignment, }, size))
+}
+
+///|
 fn XlsxWorkbook::xlsx_load_chart_preview(
   self : XlsxWorkbook,
   part : String,
   pic : XlsxDrawNode,
   events : Array[(String, String)],
+  enable_chart_ex_tiles : Bool,
 ) -> XlsxChartPreview? raise {
   guard xlsx_draw_child(pic, "blipFill") is Some(fill) &&
     xlsx_draw_child(fill, "blip") is Some(blip) else {
@@ -736,17 +825,28 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
     )
     Float::from_double(amount.max(0.0).min(1.0))
   })
-  let insets = xlsx_preview_insets(
-    xlsx_draw_child(fill, "stretch").bind(node => {
-      xlsx_draw_child(node, "fillRect")
-    }),
-  )
+  let tile = if enable_chart_ex_tiles {
+    xlsx_chart_preview_tile(pic, fill, blip, image)
+  } else {
+    None
+  }
+  let insets = if tile is Some(_) {
+    (0.0, 0.0, 0.0, 0.0)
+  } else {
+    xlsx_preview_insets(
+      xlsx_draw_child(fill, "stretch").bind(node => {
+        xlsx_draw_child(node, "fillRect")
+      }),
+    )
+  }
   let (l, t, r, b) = insets
   guard l >= 0 && t >= 0 && r >= 0 && b >= 0 && l + r <= 1 && t + b <= 1 else {
     return None
   }
   let crop = xlsx_preview_insets(xlsx_draw_child(fill, "srcRect"))
-  let (crop, image_size, empty_crop) = if crop == (0.0, 0.0, 0.0, 0.0) {
+  let (crop, image_size, empty_crop) = if tile is Some((_, size)) {
+    ((0.0, 0.0, 0.0, 0.0), size, false)
+  } else if crop == (0.0, 0.0, 0.0, 0.0) {
     (crop, (0.0, 0.0), false)
   } else if xlsx_crop_image_size(image) is Some((w, h)) {
     let (l, t, r, b) = crop
@@ -800,6 +900,7 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
     crop,
     image_size,
     empty_crop,
+    tile: tile.map(value => value.0),
     description,
     draw_box,
     rotation,
@@ -843,7 +944,10 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     "http://schemas.microsoft.com/office/drawing/2014/chartex"
   let preview = if chart_ex {
     match xlsx_draw_chart_preview(data) {
-      Some(pic) => self.xlsx_load_chart_preview(part, pic, events)
+      Some(pic) =>
+        self.xlsx_load_chart_preview(
+          part, pic, events, drawing.enable_chart_ex_tiles,
+        )
       None => {
         events.push(
           ("frame:" + uri, "graphic frame content " + uri + " is not supported"),
@@ -909,6 +1013,9 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
       let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
       @utf8.encode(svg)
     }
+  }
+  if preview is Some(pic) && pic.tile is Some(tile) {
+    drawing.chart_ex_tiles[drawing.pictures.length()] = tile
   }
   if preview is Some(pic) && pic.empty_crop {
     drawing.image_reference_only_pictures.push(drawing.pictures.length())
