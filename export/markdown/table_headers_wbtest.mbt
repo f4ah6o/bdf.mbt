@@ -72,3 +72,111 @@ test "page table keeps complete header values without text runs" {
     assert_eq(result.markdown, "| " + expected + " |\n|---|\n| Datum |\n")
   }
 }
+
+///|
+test "page table ignores empty structures and keeps nested text" {
+  for
+    (kind, expected) in [
+      ("figure", "| Actual | Second |\n|---|---|\n"),
+      ("painted figure", "| Actual | Second |\n|---|---|\n"),
+      ("paragraph", "| Actual | Second |\n|---|---|\n"),
+      ("nested text", "| Nested |  |\n|---|---|\n| Actual | Second |\n"),
+      ("nested empty run", "|  |  |\n|---|---|\n| Actual | Second |\n"),
+      ("figure alt", "|  |  |\n|---|---|\n| Actual | Second |\n"),
+    ] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    match kind {
+      "figure" => {
+        body.mark(@core.MARK_FIGURE, "")
+        body.mark(@core.MARK_END, "")
+      }
+      "painted figure" => {
+        body.mark(@core.MARK_FIGURE, "")
+        body.fill_rect(10, 10, 20, 20)
+        body.mark(@core.MARK_END, "")
+      }
+      "nested text" => {
+        body.mark(@core.MARK_FIGURE, "")
+        body.mark(@core.MARK_PARAGRAPH, "")
+        body.fill_text("Nested", 20, 20, 30)
+        body.mark(@core.MARK_END, "")
+      }
+      "figure alt" => {
+        body.mark(@core.MARK_FIGURE, "Illustration")
+        body.mark(@core.MARK_END, "")
+      }
+      _ => {
+        body.mark(@core.MARK_PARAGRAPH, "")
+        if kind == "nested empty run" {
+          body.fill_text("", 20, 20, 0)
+        }
+      }
+    }
+    body.mark(@core.MARK_CELL, "A2 col")
+    body.fill_text("Actual", 20, 45, 30)
+    body.mark(@core.MARK_CELL, "B2 col")
+    body.fill_text("Second", 60, 45, 30)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), {
+      ..MarkdownOptions::new(),
+      images: "none",
+    })
+    assert_eq(result.markdown, expected, msg=kind)
+    assert_true(result.warnings.is_empty())
+  }
+}
+
+///|
+test "page table keeps cells with images when image output is disabled" {
+  for kind in ["direct", "zero-area figure", "child subimage", "masked"] {
+    let writer = @core.DocumentWriter::new()
+    let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
+    let body = markdown_code_object()
+    body.mark(@core.MARK_TABLE, "")
+    body.mark(@core.MARK_CELL, "A1 col")
+    if kind == "child subimage" {
+      let child = @core.ObjectBuilder::new()
+      let image = child.add_image(hash)
+      child.image_sub(image, 0, 0, 1, 1, 0, 0, 1, 1)
+      let index = body.add_object(
+        writer.add_part("obj", child.encode()),
+        (0, 0, 1, 1),
+      )
+      body.use_object(index)
+    } else {
+      let image = body.add_image(hash)
+      match kind {
+        "zero-area figure" => {
+          body.mark(@core.MARK_FIGURE, "")
+          body.image(image, 10, 10, 0, 0)
+          body.mark(@core.MARK_END, "")
+        }
+        "masked" => {
+          body.mask_begin(0, 0, b"")
+          body.image(image, 10, 10, 1, 1)
+          body.mask_end()
+        }
+        _ => body.image(image, 10, 10, 1, 1)
+      }
+    }
+    body.mark(@core.MARK_CELL, "A2 col")
+    body.fill_text("Actual", 20, 45, 30)
+    body.mark(@core.MARK_END, "")
+    let object = writer.add_part("obj", body.encode())
+    let result = write_bytes(figure_alt_document(writer, [object]), {
+      ..MarkdownOptions::new(),
+      images: "none",
+    })
+    let expected = if kind == "masked" {
+      "| Actual |\n|---|\n"
+    } else {
+      "|  |\n|---|\n| Actual |\n"
+    }
+    assert_eq(result.markdown, expected, msg=kind)
+    assert_true(result.warnings.is_empty())
+  }
+}

@@ -219,8 +219,11 @@ fn write_table_header_separator(
 // and authoritative empty values still count as cell content.
 fn page_table_content(
   content : @render.TextContent,
-  table : Int32,
+  image_containers : Map[Int32, Bool],
 ) -> @render.TextContent {
+  if !content.nodes.any(node => node.kind == "table") {
+    return content
+  }
   let occupied = Array::make(content.nodes.length(), false)
   for run in content.runs {
     if run.node >= 0 && run.node < occupied.length() {
@@ -234,13 +237,14 @@ fn page_table_content(
     index -= 1
     let node = nodes[index]
     let value = node.kind == "cell" && node.data is Some(_)
-    let figure = node.kind == "figure" &&
-      (node.alt.unwrap_or("") != "" || node.bounds is Some(_))
-    if occupied[index] || value || figure {
+    let figure = node.kind == "figure" && node.alt.unwrap_or("") != ""
+    if occupied[index] || value || figure || image_containers.contains(index) {
       if node.parent >= 0 && node.parent < index {
         occupied[node.parent] = true
       }
-    } else if node.kind == "cell" && node.parent == table {
+    } else if node.kind == "cell" &&
+      node.parent >= 0 &&
+      nodes[node.parent].kind == "table" {
       nodes[index] = { ..node, row: None, col: None, }
     }
   }
@@ -253,7 +257,6 @@ fn table_markdown(
   index : Int32,
   options : MarkdownOptions,
 ) -> String {
-  let content = page_table_content(content, index)
   let cells = @render.table_cells(content, table=index)
   if cells.length() == 0 {
     return ""
@@ -837,11 +840,11 @@ fn view_blocks(
             "markdownbdf: object " + layer.object + " missing or invalid",
           )
       }
-      let (extracted, origins) = @render.extract_text_with_figure_origins(
+      let (extracted, origins, image_containers) = @render.extract_text_with_media_origins(
         resources, resolve,
       ) catch {
-        @render.InvalidOperands(message) if
-          message == "objects draw objects too deep" ||
+        @render.InvalidOperands(message) if message ==
+          "objects draw objects too deep" ||
           message == "objects are drawn too many times" =>
           raise MarkdownError("bdf: " + message)
         _ => {
@@ -849,7 +852,10 @@ fn view_blocks(
           continue
         }
       }
-      let content = markdown_without_running(extracted, layer_index, drop)
+      let content = page_table_content(
+        markdown_without_running(extracted, layer_index, drop),
+        image_containers,
+      )
       layer_index += 1
       let images : Array[ImagePlacement] = []
       for
