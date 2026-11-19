@@ -87,6 +87,7 @@ fn cr_test_options(
     label: (_obj, _style, text, x, y, ha, va) => {
       labels.push((text, x, y, ha, va))
     },
+    title_runs: (_, _, _) => [],
     figure: false,
     draw_axis_titles: false,
     axis_title_embedded: false,
@@ -288,7 +289,7 @@ test "shared chart rejects invalid ranges and nonfinite output before BDF serial
 }
 
 ///|
-test "shared chart simple rich title preserves upstream insets and rejects wrapping" {
+test "shared chart rich title uses upstream insets and needs room for the plot" {
   let base = cr_test_model("bar", false, "clustered")
   let text : ChartNode = {
     name: "t",
@@ -310,37 +311,21 @@ test "shared chart simple rich title preserves upstream insets and rejects wrapp
     chart,
     root: cr_test_node("chartSpace", "", [chart]),
   }
-  let labels = []
-  render_chart(
+  let options = cr_test_options([])
+  let renderer : ChartRenderer = {
     model,
-    @core.ObjectBuilder::new(),
-    0,
-    0,
-    300,
-    200,
-    cr_test_options(labels),
-  )
-  let emitted = labels.filter(label => label.0 == "Units")[0]
-  assert_eq(emitted.1, 150)
-  assert_eq(emitted.2, 10.6)
-  assert_eq(emitted.3, "c")
-  assert_eq(emitted.4, "t")
-  let rejected = try {
-    render_chart(
-      model,
-      @core.ObjectBuilder::new(),
-      0,
-      0,
-      20,
-      200,
-      cr_test_options([]),
-    )
-    false
-  } catch {
-    DrawingmlInvalid(_) => true
-    _ => false
+    obj: @core.ObjectBuilder::new(),
+    opt: options,
+    w: 300,
+    h: 200,
   }
-  assert_true(rejected)
+  let (lines, height) = renderer.rich_title_lines(rich)
+  assert_eq(lines.length(), 1)
+  assert_true((lines[0].baseline + 7 - 20.2).abs() < 0.000001)
+  assert_true((height - 19.2).abs() < 0.000001)
+  assert_true(chart_fits(model, 300, options, height=200))
+  assert_false(chart_fits(model, 20, options, height=35))
+  assert_false(chart_fits(model, 10, options, height=200))
 }
 
 ///|

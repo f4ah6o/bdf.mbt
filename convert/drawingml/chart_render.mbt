@@ -143,7 +143,10 @@ pub fn render_chart(
     let automatic = title is None &&
       model.plots.length() == 1 &&
       model.plots[0].series.length() == 1
-    if title is Some(_) || automatic {
+    if chart_path(title, ["tx", "rich"]) is Some(rich) &&
+      chart_supported_rich_title(rich) {
+      top += ch.draw_rich_title(rich, top)
+    } else if title is Some(_) || automatic {
       let text = if title is Some(_) &&
         chart_child(title, "tx") is None &&
         !automatic &&
@@ -301,11 +304,51 @@ fn cr_geometry(values : Array[Double]) -> Unit raise {
 ///|
 // Pure capability preflight for layout-dependent rich-title support. Adapters
 // call this before registering tables or writing any object instructions.
-pub fn chart_fits(model : ChartModel, width : Double, options : ChartRenderOptions) -> Bool raise {
-  if width.is_nan() || width.is_inf() || width <= 0 { return false }
-  if cr_flag(Some(model.chart), "autoTitleDeleted") { return true }
-  guard chart_path(model.chart.child("title"), ["tx", "rich"]) is Some(rich) else { return true }
-  let ch : ChartRenderer = {model,obj:@core.ObjectBuilder::new(),opt:options,w:width,h:1}
+pub fn chart_fits(
+  model : ChartModel,
+  width : Double,
+  options : ChartRenderOptions,
+  height~ : Double = 1000000000.0,
+) -> Bool raise {
+  if width.is_nan() ||
+    width.is_inf() ||
+    width <= 0 ||
+    height.is_nan() ||
+    height.is_inf() ||
+    height <= 0 {
+    return false
+  }
+  if cr_flag(Some(model.chart), "autoTitleDeleted") {
+    return true
+  }
+  guard chart_path(model.chart.child("title"), ["tx", "rich"]) is Some(rich) else {
+    return true
+  }
+  let ch : ChartRenderer = {
+    model,
+    obj: @core.ObjectBuilder::new(),
+    opt: options,
+    w: width,
+    h: height,
+  }
+  if chart_supported_rich_title(rich) {
+    let (lines, title_height) = ch.rich_title_lines(rich) catch {
+      _ => return false
+    }
+    let manual = chart_path(Some(model.plot_area), ["layout", "manualLayout"])
+    if lines.is_empty() ||
+      !model.has_drawable_plot() ||
+      chart_child(manual, "w") is Some(_) {
+      return true
+    }
+    // Leave room for the usual top/bottom plot padding and an axis label
+    // line. Falling back retains plot output in shallow drawing anchors.
+    let axis_line = match model.plots[0].kind {
+      "pie" | "doughnut" => 0.0
+      _ => ch.line_height(ch.style(None, ch.base_size(), false)) + 4
+    }
+    return title_height + 14 + axis_line < height
+  }
   let st=ch.style(Some(rich),ch.base_size()*1.2,true)
   let measured=(options.measure)(st,model.title())
   cr_geometry([measured])

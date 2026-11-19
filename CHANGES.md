@@ -101,6 +101,10 @@
   plots, fixed-Go plot aliases and supported mixed plots in PPTX and XLSX.
   Radar, bubble and surface plots follow the fixed Go warning behavior.
 
+- Supported PPTX and XLSX charts render wrapped and styled titles as native BDF
+  text. The shared renderer follows Go by omitting axis titles and pie leader
+  lines while retaining the plots and data labels.
+
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
   ([issue](issues/open/20261109-sign.md))

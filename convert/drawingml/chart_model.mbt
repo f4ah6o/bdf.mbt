@@ -146,6 +146,9 @@ pub(all) struct ChartRenderOptions {
     String,
     String,
   ) -> Unit raise
+  title_runs : (@core.ObjectBuilder, ChartTextStyle, String) -> Array[
+    (Int32, String, Double),
+  ] raise
   figure : Bool
   // Opt in to preserving legacy XLSX axis-title text; false matches fixed Go.
   axis_title_embedded : Bool
@@ -260,11 +263,12 @@ fn chart_cached_numbers(
 
 ///|
 pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
-  let pending : Array[(ChartNode, Int32)] = [(root, 0)]
+  let pending : Array[(ChartNode, Int32, Bool)] = [(root, 0, true)]
+  let chart_title_path = ["chart", "title", "tx", "rich"]
   let mut nodes = 0
   let mut text_bytes = 0
   while !pending.is_empty() {
-    let (node, depth) = pending.pop().unwrap()
+    let (node, depth, title_path) = pending.pop().unwrap()
     nodes += 1
     text_bytes += node.text.length()
     if nodes > 100000 || depth > 128 || text_bytes > 4194304 {
@@ -274,11 +278,16 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
       (node.name == "effectLst" && !node.children.is_empty()) {
       return None // Unsupported semantics retain the caller's existing route.
     }
-    if node.name == "rich" && !chart_simple_rich(node) {
+    if node.name == "rich" &&
+      !chart_simple_rich(node) &&
+      !(title_path && chart_supported_rich_title(node)) {
       return None
     }
     for child in node.children {
-      pending.push((child, depth + 1))
+      let in_title = title_path &&
+        depth < chart_title_path.length() &&
+        child.name == chart_title_path[depth]
+      pending.push((child, depth + 1, in_title))
     }
   }
   guard root.child("chart") is Some(chart) else { return None }
@@ -718,13 +727,17 @@ fn chart_simple_rich(node : ChartNode) -> Bool {
 ///|
 // Features the existing format-specific renderers already implement but the
 // bounded shared subset does not. Callers retain their legacy implementation.
-pub fn chart_needs_legacy(root : ChartNode, axis_titles~ : Bool = true) -> Bool {
+pub fn chart_needs_legacy(
+  root : ChartNode,
+  axis_titles~ : Bool = true,
+  leader_lines~ : Bool = true,
+) -> Bool {
   let pending = [root]
+  let mut has_leader_flag = false
+  let mut has_leader_style = false
   while !pending.is_empty() {
     let n = pending.pop().unwrap()
-    if ["dTable", "separator", "dLblPos", "showLeaderLines", "explosion"].contains(
-        n.name,
-      ) ||
+    if ["dTable", "separator", "dLblPos", "explosion"].contains(n.name) ||
       (
         axis_titles &&
         ["catAx", "valAx", "dateAx", "serAx"].contains(n.name) &&
@@ -733,9 +746,32 @@ pub fn chart_needs_legacy(root : ChartNode, axis_titles~ : Bool = true) -> Bool 
       (n.name == "dLbl" && n.child("tx") is Some(_)) {
       return true
     }
+    if n.name == "showLeaderLines" {
+      has_leader_flag = true
+    }
+    if n.name == "leaderLines" {
+      has_leader_style = true
+    }
     for child in n.children {
       pending.push(child)
     }
   }
-  false
+  has_leader_flag && (leader_lines || has_leader_style)
+}
+
+///|
+// Keep the existing routes if omitting their decorations would otherwise
+// replace visible output with a chart whose shared plot cannot draw data.
+pub fn ChartModel::has_drawable_plot(self : ChartModel) -> Bool {
+  guard self.plots.get(0) is Some(first) else { return false }
+  if first.kind == "pie" || first.kind == "doughnut" {
+    return match first.series.get(0) {
+      Some(series) => series.vals.any(value => value > 0.0)
+      None => false
+    }
+  }
+  self.plots.any(plot => {
+    ["bar", "line", "area", "scatter"].contains(plot.kind) &&
+    plot.series.any(series => series.vals.any(value => !value.is_nan()))
+  })
 }

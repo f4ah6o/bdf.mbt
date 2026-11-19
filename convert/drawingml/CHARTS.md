@@ -28,12 +28,16 @@ that ordering in both PPTX and XLSX.
 
 PPTX requires the standard chart `graphicData` URI for the shared path. Its
 previous tolerant handling of missing URIs remains available in the legacy
-path. Existing axis titles, data tables and custom point labels that the fixed
-shared upstream does not implement are also preserved through that path.
+path. Data tables and custom point labels retain that path.
 
-Simple rich titles support a single unformatted paragraph/run without line
-breaks or leading/trailing whitespace. A title requiring wrapping at the given
-width is detected before writing and uses the legacy format-specific path.
+Chart titles support wrapping, styled runs and multiple paragraphs for printable
+ASCII text. Supported styles include alignment, line breaks, text insets,
+Latin family, size, bold, italic, spacing and solid fills. The rich-title path
+is limited to 16,384 characters and 16,384 nodes per title. Complex formatting
+and title blocks that leave insufficient room for an automatic plot retain
+format-specific rendering. Embedded XLSX preflights with the actual anchor
+dimensions and font before skipping SVG. Previously supported simple non-ASCII
+titles still use the existing single-line layout.
 
 ## Resource and integration boundaries
 
@@ -57,12 +61,12 @@ as fixed merely because the chart subset matches. Original issue remains open
 unless every acceptance condition is separately verified.
 
 
-Explicit label positions/separators, leader lines and pie explosions retain
-legacy rendering in both adapters. XLSX additionally opts into axis-title
-compatibility: embedded charts keep the prior rotated value title, while chart
-sheets retain horizontal value titles. The default shared renderer omits axis
-titles like the fixed Go implementation. This opt-in is an intentional upstream
-difference, not an exact comparison pass. XLSX XML has an 8 MiB input check and
+Explicit label positions and separators, custom leader-line styling and pie
+explosions retain legacy rendering. For charts with drawable data, the shared
+path follows the fixed Go renderer and omits axis titles and the extra strokes
+requested by the standard pie leader-line flag. Pie data labels still draw.
+The format-specific route remains available when the shared plot cannot draw
+the series. XLSX XML has an 8 MiB input check and
 iterative node/depth/text checks before recursive conversion; materialization
 of cell-reference caches also has an aggregate node budget.
 
@@ -80,14 +84,15 @@ They also match all pixels and glyph calls with the same fixed Canvas renderer,
 Chromium DPR 1 and a forced common audit font. This is a same-font control,
 not proof that product fallback font systems are identical.
 
-Public `features.pptx` retains its leader-line pie on the old renderer; the other
-three charts use the shared path. Its final chart comparison has 555 structural
-difference records and the full chart slide has 443,937 differing pixels.
-Public `features.xlsx` embedded charts are BDF objects; its extra axis title is
-intentional and table page metadata matches. The full worksheet viewport has
-28,368 differing pixels. Its chart-sheet page has zero pixel differences.
-These full-page results include non-chart behavior and are not all passing.
-The original issue therefore remains open for remaining chart/full parity.
+The initial comparison retained its leader-line pie and the embedded XLSX
+axis title. It recorded 555 structural differences in the PPTX chart and
+443,937 differing pixels on the full slide, plus 28,368 differing pixels in
+the full XLSX worksheet viewport and zero in the chart sheet. With the new
+shared routing, the public PPTX chart body, XLSX embedded
+chart and XLSX chart-sheet object agree with the fixed Go decoded drawing and
+chart tables. The synthetic probe compares those routes and the new title
+layout cases. Full-document parity and coverage of other legacy inputs continue
+to be separate acceptance conditions.
 
 Public reproduction tools are in [compat/shared_chart](../../compat/shared_chart/README.md).
 They verify the complete fixed source archive and compare synthetic chart cases;
