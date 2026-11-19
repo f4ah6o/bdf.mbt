@@ -387,7 +387,7 @@ fn ChartRenderer::rect(
   y : Double,
   w : Double,
   h : Double,
-  gradient~ : ChartLinearGradient? = None,
+  gradient~ : ChartGradient? = None,
 ) -> Unit raise {
   cr_geometry([x, y, w, h])
   self.obj.save()
@@ -396,7 +396,7 @@ fn ChartRenderer::rect(
   path.rect(0, 0, w, h)
   let ref = path.add(self.obj)
   if gradient is Some(gradient) {
-    self.set_linear_fill(gradient, w, h)
+    self.set_gradient_fill(gradient, w, h)
     self.obj.fill_path(ref, 0)
   } else if fill is Some(c) {
     self.obj.fill_color(c)
