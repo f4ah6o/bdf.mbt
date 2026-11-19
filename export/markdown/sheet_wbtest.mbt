@@ -281,3 +281,53 @@ test "a referenced sheet tile still uses the text index fallback" {
     assert_eq(result.warnings, ["sheet tile object could not be read"])
   }
 }
+
+///|
+test "worksheet grid cells keep literal text, links and complete values" {
+  for complete in [None, Some("!SameSame\n8. Step | text\n● Done"), Some("Canonical | &#33;\r\nNext"), Some("")] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    body.mark(@core.MARK_CELL, "A1 col")
+    body.fill_text("Names", 20, 30, 34)
+    body.mark(@core.MARK_CELL, "B1 col")
+    body.fill_text("Status", 140, 30, 34)
+    body.mark(@core.MARK_CELL, "A2")
+    if complete is Some(value) {
+      body.cell_value(value)
+    }
+    body.fill_text("!", 20, 63, 5)
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same", 30, 63, 35)
+    body.link(29, 54, 35, 16, "https://example.com/a)b|c")
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("Same", 76, 63, 35)
+    body.link(75, 54, 35, 16, "https://example.com/a\\(b?q=&copy;")
+    body.mark(@core.MARK_WRAP, "")
+    body.fill_text("\n8. Step | text\n● Done", 113, 63, 20)
+    body.mark(@core.MARK_CELL, "B2")
+    body.fill_text("Ready", 140, 63, 40)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 20, 128, 30)
+    let object = writer.add_part("obj", body.encode())
+    writer.add_view(Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "tiles": Json::object({ "0,0": Json::string(object) }),
+    }))
+    let result = write_bytes(writer.write_single(), MarkdownOptions::new())
+    let cell = match complete {
+      Some("") => ""
+      Some("Canonical | &#33;\r\nNext") => "Canonical \\| &amp;#33;<br>Next"
+      _ =>
+        "&#33;[Same](<https://example.com/a)b%7Cc>)[Same](<https://example.com/a%5C(b?q=&amp;copy;>)" +
+        "<br>8. Step \\| text<br>● Done"
+    }
+    assert_eq(
+      result.markdown,
+      "| Names | Status |\n|---|---|\n| " + cell + " | Ready |\n\nAfter\n",
+    )
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
+}

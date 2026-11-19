@@ -260,7 +260,17 @@ fn markdown_sheet_blocks(
       }
     }
     let clipped = { ..content, runs: kept, }
-    let links = markdown_table_links(clipped, -1, options)
+    let entries = @render.table_cell_values(clipped)
+    let complete_values : Map[(Int32, Int32), String] = Map([])
+    if !clipped.links.is_empty() {
+      for entry in entries {
+        if entry.complete {
+          let cell = entry.cell
+          complete_values[(cell.row, cell.col)] = cell.text
+        }
+      }
+    }
+    let links = markdown_table_links(clipped, -1, options, complete_values~)
     // Compare complete values with the legacy drawing projection before reusing
     // its links. A wrapped, clipped or truncated label must not replace the value.
     let legacy_nodes = [
@@ -274,20 +284,20 @@ fn markdown_sheet_blocks(
     for cell in @render.table_cells({ ..clipped, nodes: legacy_nodes, }) {
       legacy_texts[(cell.row, cell.col)] = cell.text
     }
-    for entry in @render.table_cell_values(clipped) {
+    for entry in entries {
       let cell = entry.cell
       let pos = (cell.row, cell.col)
-      let value = if !entry.complete || legacy_texts.get(pos) == Some(cell.text) {
-        links.get(pos).unwrap_or(markdown_escape(cell.text))
+      let linked = if !entry.complete || legacy_texts.get(pos) == Some(cell.text) {
+        links.get(pos)
       } else {
-        markdown_escape(cell.text)
+        None
       }
       let item : MarkdownSheetCell = {
         row: cell.row,
         col: cell.col,
         cols: cell.cols,
         scope: cell.scope,
-        text: value.replace(old="\n", new="<br>"),
+        text: markdown_format_cell_value(cell.text, linked, preserve_value=entry.complete),
       }
       match positions.get(pos) {
         None => {

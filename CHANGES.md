@@ -11,7 +11,7 @@
 ### Fixed
 
 - BDF-to-Markdown preserves link destinations, literal exclamation marks, and
-  line breaks in positioned cells of explicit tables.
+  line breaks in positioned table cells and worksheet grids.
 
 - BDF-to-Markdown heading links preserve their destinations and keep a
   preceding literal exclamation mark from turning the link into an image.

@@ -227,7 +227,6 @@ fn unpositioned_cell_fragment(
     runs,
     options,
     preserve_value=true,
-    escape_table_destination=true,
   )
   match complete {
     Some(value) => {
