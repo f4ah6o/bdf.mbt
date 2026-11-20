@@ -1,4 +1,69 @@
 ///|
+priv struct StandaloneMarkdownImage {
+  node : Int32
+  block : String
+  mut placed : Bool
+}
+
+///|
+// Every accepted direct FillText emits exactly one run. Validate the whole
+// stream before using the existing node of the run following the image.
+fn standalone_image_anchor(
+  commands : Array[@render.Command],
+  source : @render.TextContent,
+) -> Int32? {
+  let mut run_index = 0
+  let mut image_run = -1
+  for index, command in commands {
+    match command {
+      @render.FillText(text, x, y, advance) => {
+        guard source.runs.get(run_index) is Some(run) &&
+          run.ordinal == run_index && !run.alt_text &&
+          run.text == text && run.x == x && run.y == y && run.advance == advance else {
+          return None
+        }
+        run_index += 1
+      }
+      @render.Image(_, _, _, w, h) => {
+        guard image_run < 0 && run_index > 0 && w > 0.0 && h > 0.0 &&
+          commands.get(index - 2) is Some(@render.Mark(11, "")) &&
+          commands.get(index - 1) is Some(@render.Mark(0, "")) &&
+          commands.get(index + 1) is Some(@render.Mark(0, "")) else {
+          return None
+        }
+        let mut next = index + 2
+        while commands.get(next) is Some(@render.Font(_, _) | @render.FillColor(_)) {
+          next += 1
+        }
+        guard commands.get(next) is Some(@render.FillText(text, _, _, _)) &&
+          text.trim() != "" else {
+          return None
+        }
+        image_run = run_index
+      }
+      @render.Mark(0 | 1 | 2 | 3 | 5 | 6 | 7 | 8 | 9 | 11 | 12, _)
+      | @render.Font(_, _)
+      | @render.FillColor(_)
+      | @render.FillRect(_, _, _, _)
+      | @render.Link(_, _, _, _, _) => ()
+      _ => return None
+    }
+  }
+  guard run_index == source.runs.length() &&
+    source.runs.get(image_run) is Some(run) &&
+    source.nodes.get(run.node) is Some(node) &&
+    is_root_prose_paragraph(node) else {
+    return None
+  }
+  for index in 0..<image_run {
+    if source.runs[index].node == run.node {
+      return None
+    }
+  }
+  Some(run.node)
+}
+
+///|
 priv struct ImageOrderState {
   mut actual_text : Bool
 }
@@ -140,6 +205,7 @@ fn ordered_figure_blocks(
   related~ : RelatedTables? = None,
   figure_order~ : RelatedFigureOrder? = None,
   text_only_figures~ : Bool = false,
+  standalone_node~ : Int32? = None,
   figure_alt_source~ : (@render.TextContent, Map[Int32, Bool])? = None,
   list_edges~ : MarkdownLayerListEdges? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
@@ -205,19 +271,29 @@ fn ordered_figure_blocks(
       source, origins, image_nodes, image_containers, grouped,
     )
   }
+  let standalone = if ordinary_page && grouped.is_empty() &&
+    can_order && images.length() == 1 && images[0].alt == "" &&
+    markdown[0] != "" && standalone_node is Some(node) {
+    Some({ node, block: markdown[0], placed: false })
+  } else {
+    None
+  }
   let blocks = if ordinary_page && grouped.is_empty() {
     content_blocks(
       text_index,
       options,
       list_edges~,
       embedded_bold~,
-      text_only_figures=recover_paragraphs,
+      text_only_figures=recover_paragraphs, standalone~,
     )
   } else {
     structured_blocks(
       text_index, options, overrides=grouped, list_edges~, embedded_bold~,
       text_only_figures=recover_paragraphs,
     )
+  }
+  if standalone is Some(image) && image.placed {
+    moved[0] = true
   }
   for index, entry in markdown {
     if !moved.contains(index) && entry != "" {

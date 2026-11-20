@@ -641,6 +641,7 @@ fn collect_quoted_blocks(
   options : MarkdownOptions,
   embedded_bold : MarkdownEmbeddedBold?,
   bold_paragraphs : Array[(Int, Int32)],
+  standalone_at : (Int, StandaloneMarkdownImage)?,
 ) -> Array[String] {
   let blocks : Array[String] = []
   let quote = StringBuilder()
@@ -651,6 +652,12 @@ fn collect_quoted_blocks(
       if !quote.is_empty() {
         blocks.push(quote.to_string())
         quote.reset()
+      }
+      // This must precede late-font slot registration for the target and
+      // all following blocks.
+      if standalone_at is Some((entry, image)) && entry == position && text != "" {
+        blocks.push(image.block)
+        image.placed = true
       }
       if bold_paragraphs.get(paragraph) is Some((entry, node)) && entry == position {
         paragraph += 1
@@ -979,6 +986,7 @@ fn structured_blocks(
   list_edges~ : MarkdownLayerListEdges? = None,
   table_rendered~ : Ref[Bool]? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
+  standalone~ : StandaloneMarkdownImage? = None,
 ) -> Array[String] {
   let content = text_index.content
   let entries : Array[(Int32, String)] = []
@@ -999,6 +1007,7 @@ fn structured_blocks(
   let mut first_list : MarkdownVisibleList? = None
   let mut has_visible = false
   let mut previous_separates = false
+  let mut standalone_at = None
   let mut pending_list : (Int32, Array[String])? = None
   for index, node in content.nodes {
     if node.parent != -1 {
@@ -1094,6 +1103,12 @@ fn structured_blocks(
     }
     for block in rendered {
       if block != "" {
+        if standalone is Some(image) && image.node == index &&
+          override is None && pending is None && rendered.length() == 1 &&
+          separates_compact_list(text_index, index, rendered) &&
+          entries.last() is Some((0, previous)) && previous != "" {
+          standalone_at = Some((entries.length(), image))
+        }
         if override is None && bold_candidates.contains(index) {
           bold_paragraphs.push((entries.length(), index))
         }
@@ -1128,7 +1143,9 @@ fn structured_blocks(
       entries[position] = (0, escaped_list_marker(value).unwrap_or(value))
     }
   }
-  collect_quoted_blocks(entries, text_index, options, embedded_bold, bold_paragraphs)
+  collect_quoted_blocks(
+    entries, text_index, options, embedded_bold, bold_paragraphs, standalone_at,
+  )
 }
 
 ///|
@@ -1326,6 +1343,7 @@ fn content_blocks(
   structured_selected~ : Ref[Bool]? = None,
   text_only_figures~ : Bool = false,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
+  standalone~ : StandaloneMarkdownImage? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -1344,7 +1362,7 @@ fn content_blocks(
   }
   if has_structure || paragraphs > 1 {
     let blocks = structured_blocks(
-      text_index, options, text_only_figures~, list_edges~, table_rendered~, embedded_bold~,
+      text_index, options, text_only_figures~, list_edges~, table_rendered~, embedded_bold~, standalone~,
     )
     if blocks.length() > 0 {
       if structured_selected is Some(selected) {
@@ -1514,6 +1532,7 @@ fn view_blocks(
       )
       layer_index += 1
       let images : Array[ImagePlacement] = []
+      let root_commands : Ref[Array[@render.Command]?] = Ref::new(None)
       let image_warnings = collect_images(
         document,
         resources,
@@ -1521,6 +1540,14 @@ fn view_blocks(
         0,
         images,
         nested_figures=related is Some(_),
+        on_root_commands=if options.images != "none" && related is None &&
+          !track_list_edges && drop.is_empty() {
+          Some(commands => {
+            root_commands.val = Some(commands)
+          })
+        } else {
+          None
+        },
       )
       warnings.append(image_warnings)
       let figure_order = related.bind(csv => related_figure_order(content, origins, images, csv))
@@ -1560,6 +1587,13 @@ fn view_blocks(
         options,
         related~,
         figure_order~,
+        standalone_node=if image_warnings.is_empty() && images.length() == 1 &&
+          images[0].origin is None && image_blocks[0] != "" &&
+          root_commands.val is Some(commands) {
+          standalone_image_anchor(commands, extracted)
+        } else {
+          None
+        },
         text_only_figures=image_warnings.is_empty() && image_containers.is_empty(),
         figure_alt_source=if image_warnings.is_empty() {
           Some((extracted, image_containers))
