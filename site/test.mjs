@@ -1359,10 +1359,26 @@ try {
     assert.ok((await page.locator(".toc a").count()) > 2);
   });
 
+  await step("PDF preview page opens the sample in scroll mode", async () => {
+    await fresh();
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    const feature = page.getByRole("link", { name: "PDF の逐次表示を見る" });
+    await feature.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { level: 1, name: /PDF の先頭ページ/ }).waitFor();
+    const sample = page.getByRole("link", { name: "20 ページのサンプル PDF を開く" });
+    await sample.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(base + "viewer/?file=samples/demo.pdf&layout=scroll");
+    await page.locator("#download:not([hidden])").waitFor();
+    assert.equal(await page.locator("#layout").inputValue(), "continuous");
+    assert.equal(await page.locator("#download").getAttribute("download"), "demo.bdf");
+  });
+
   await step("the pages fit a phone", async () => {
     const phone = await browser.newPage({ viewport: { width: 375, height: 812 } });
     try {
-      for (const path of ["index.html", "viewer/", "form/", "thumbnail/", "text/", "docs/index.html", "docs/formats/pdf.html"]) {
+      for (const path of ["index.html", "pdf-preview/", "viewer/", "form/", "thumbnail/", "text/", "docs/index.html", "docs/formats/pdf.html"]) {
         await phone.goto(base + path, { waitUntil: "domcontentloaded" });
         const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         assert.ok(overflow <= 1, path + " overflows by " + overflow + "px");

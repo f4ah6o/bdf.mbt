@@ -130,6 +130,49 @@ th:not([align]) { text-align: start; }
 .hero .format-note { max-width: 56rem; font-size: 1rem; }
 .hero .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 
+.pdf-preview-callout {
+  padding: 1.25rem;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 6px;
+}
+.pdf-preview-callout p { margin: 0 0 .75rem; color: var(--muted); }
+.pdf-preview main { max-width: 54rem; }
+.pdf-preview .actions { font-size: 1rem; }
+.pdf-preview section + section { margin-bottom: 2rem; }
+.pdf-preview h2 { margin: 0 0 .75rem; font-size: 1.5rem; }
+.pdf-preview section > p { max-width: 46rem; }
+.pdf-preview section > ol { padding-inline-start: 1.5rem; }
+.pdf-preview section > ol li + li { margin-top: .35rem; }
+.pdf-preview-comparison { margin: 0; }
+.pdf-preview-tracks { display: grid; gap: 1rem; }
+.pdf-preview-track {
+  padding: 1rem;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.pdf-preview-track h3 { margin: 0 0 .75rem; font-size: 1.0625rem; }
+.pdf-preview-track ol { margin: 0; padding-inline-start: 1.5rem; }
+.pdf-preview-track li {
+  padding: .55rem .7rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.pdf-preview-track li + li { margin-top: .5rem; }
+.pdf-preview-track .pdf-preview-readable {
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  border-color: var(--accent);
+  border-inline-start-width: 4px;
+}
+.pdf-preview-comparison figcaption { margin-top: .6rem; color: var(--muted); font-size: .875rem; }
+@media (min-width: 40rem) {
+  .pdf-preview-tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdf-preview-track li { min-height: 4.6rem; }
+}
+
 /* the document shown on the top page */
 .demo { border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
 .demo .tools { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; padding: .4rem .75rem; background: var(--subtle); border-bottom: 1px solid var(--border); font-size: .875rem; }
