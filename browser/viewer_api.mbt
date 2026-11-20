@@ -23,7 +23,35 @@ extern "js" fn viewer_facade(
   #| api.setMusicMode=mode=>{if(mode==='piano-roll'&&typeof dom.options.music!=='function')throw new Error('piano roll requires @bdfkit/viewer/music');setMusic(mode)};
   #| api.find=(query,step=1)=>restore(find(query,step));api.clearFind=clearFind;api.openFind=openFind;
   #| api.show=()=>{if(dom.mode==='lightbox')dom.surface.style.display='block'};api.hide=()=>{if(dom.mode==='lightbox')dom.surface.style.display='none'};
-  #| api.scrollToPage=index=>{dom.stage.querySelector(`[data-bdf-page="${index}"]`)?.scrollIntoView({block:'start'})};api.destroy=destroy;return api;
+  #| // Frames are registered by the current draw and removed on every clear.
+  #| const pageFrame=index=>{
+  #|   if(!Number.isInteger(index)||index<0||index>=(dom.view?.pages?.length??0))return;
+  #|   const frame=dom.pageFrames.get(index);
+  #|   if(frame?.parentElement?.parentElement===dom.stage)return frame;
+  #| };
+  #| const scrollToPage=index=>{
+  #|   const frame=pageFrame(index);
+  #|   if(!frame)return false;
+  #|   frame.scrollIntoView({block:'start'});
+  #|   return true;
+  #| };
+  #| // Enter on a native anchor already dispatches a click.
+  #| const followPageLink=event=>{
+  #|   if(event.defaultPrevented||!event.cancelable||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  #|   const link=event.target?.closest?.('a[data-bdf-page]');
+  #|   if(!link||link.hasAttribute('data-bdf-view'))return;
+  #|   const layer=link.closest('.bdfTextLayer'),source=layer?.parentElement;
+  #|   if(!source||pageFrame(Number(source.dataset.bdfPage))!==source)return;
+  #|   const href=link.getAttribute('href')??'';
+  #|   const destination=/^#page=(\d{1,7})$/.exec(href);
+  #|   if(!destination||destination[0]!==href)return;
+  #|   const page=Number(destination[1]);
+  #|   if(link.dataset.bdfPage===String(page)&&scrollToPage(page-1))event.preventDefault();
+  #| };
+  #| dom.stage.addEventListener('click',followPageLink);
+  #| api.scrollToPage=index=>{scrollToPage(index)};
+  #| api.destroy=()=>{dom.stage.removeEventListener('click',followPageLink);return destroy()};
+  #| return api;
   #|}
 
 ///|
