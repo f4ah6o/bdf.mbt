@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown includes inline related chart tables at the positions of
+  their figures on supported single-tile sheets.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown keeps an isolated bullet list tight when each item has just
   one paragraph.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
