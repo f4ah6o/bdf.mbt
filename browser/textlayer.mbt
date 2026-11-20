@@ -256,7 +256,7 @@ extern "js" fn text_layer_from_content(
 extern "js" fn text_layer_sheet_root(data : TextLayerData) -> TextLayerData =
   #|(data) => {for(const node of data.nodes)node.parent=node.parent<0?0:node.parent+1;for(const run of data.runs)if(run.node>=0)run.node++;for(const link of data.links)if(link.node>=0)link.node++;data.nodes.unshift({kind:'table',parent:-1,level:0,row:-1,col:-1,rows:1,cols:1,scope:'',alt:'',bounds:null});return data}
 
-extern "js" fn render_text_layer(
+fn render_text_layer(
   host : BrowserHost,
   data : TextLayerData,
   x : Double,
@@ -264,10 +264,39 @@ extern "js" fn render_text_layer(
   width : Double,
   height : Double,
   scale : Double,
+) -> Unit {
+  render_text_layer_dom(host, data, x, y, width, height, scale, false)
+}
+
+///|
+fn render_page_text_layer(
+  host : BrowserHost,
+  data : TextLayerData,
+  page_width : Double,
+  page_height : Double,
+  zoom : Double,
+) -> Unit {
+  render_text_layer_dom(
+    host, data, 0.0, 0.0, page_width, page_height, zoom, true,
+  )
+}
+
+///|
+extern "js" fn render_text_layer_dom(
+  host : BrowserHost,
+  data : TextLayerData,
+  x : Double,
+  y : Double,
+  width : Double,
+  height : Double,
+  scale : Double,
+  clip_links_to_page : Bool,
 ) -> Unit =
-  #|(host,data,x,y,width,height,scale) => {
+  #|(host,data,x,y,width,height,scale,clipLinksToPage) => {
   #| const layer=document.createElement('div'); layer.className='bdfTextLayer'; layer.setAttribute('data-bdf-layer','');
-  #| Object.assign(layer.style,{position:'absolute',left:x+'px',top:y+'px',width:width+'px',height:height+'px',overflow:'hidden',lineHeight:'1',forcedColorAdjust:'none'});
+  #| const layerWidth=clipLinksToPage?width*scale:width;
+  #| const layerHeight=clipLinksToPage?height*scale:height;
+  #| Object.assign(layer.style,{position:'absolute',left:x+'px',top:y+'px',width:layerWidth+'px',height:layerHeight+'px',overflow:'hidden',lineHeight:'1',forcedColorAdjust:'none'});
   #| const doc=host.ownerDocument,styleKey=Symbol.for('f4ah6o.bdf.textStyle');if(!doc[styleKey]){const style=doc.createElement('style'); style.textContent='.bdfTextLayer span{position:absolute;z-index:1;color:transparent;white-space:pre;transform-origin:0 0;cursor:text}.bdfTextLayer span::selection{background:rgba(0,120,255,.35)}.bdfTextLayer a,.bdfTextLayer [role=img]{position:absolute}.bdfTextLayer [role=img]{pointer-events:none}.bdfTextLayer [role=img] span{pointer-events:auto}.bdfTextLayer a,.bdfTextLayer a span{cursor:pointer}.bdfTextLayer a:focus-visible{outline:2px solid #1a73e8;outline-offset:1px}.bdfTextLayer [data-bdf-end]{display:none;position:fixed;inset:0;z-index:0;cursor:text;user-select:none;-webkit-user-select:none}.bdfTextLayer [data-bdf-end][data-bdf-selecting]{display:block}.bdfTextLayer[data-bdf-selecting] a{pointer-events:none}.bdfTextLayer[data-bdf-selecting] a span{pointer-events:auto}.bdfTextLayer[data-bdf-sheet-tile]{pointer-events:none}.bdfTextLayer[data-bdf-sheet-tile] span,.bdfTextLayer[data-bdf-sheet-tile] a,.bdfTextLayer[data-bdf-sheet-tile] [data-bdf-end][data-bdf-selecting]{pointer-events:auto}[data-bdf-cells] span::selection{background:transparent}.bdfTextLayer [data-bdf-cellbox]{position:absolute;z-index:0;pointer-events:none;background:rgba(0,120,255,.18);outline:2px solid rgba(0,100,230,.8)}';doc.head.appendChild(style);doc[styleKey]=style;}
   #| const cellKey=Symbol.for('f4ah6o.bdf.cell'),tableKey=Symbol.for('f4ah6o.bdf.table');
   #| const sheet=host[Symbol.for('f4ah6o.bdf.sheetCells')],placed=new Map(), rows=new Map(), root={el:layer,ox:0,oy:0}, roles={paragraph:'paragraph',heading:'heading',caption:'caption',list:'list',item:'listitem',table:'table'};
@@ -283,10 +312,21 @@ extern "js" fn render_text_layer(
   #| function safe(url){if(url.startsWith('#'))return internal(url)?url:null;try{const u=new URL(url);return ['http:','https:','mailto:'].includes(u.protocol)?u.href:null}catch{return null}}
   #| const measure=document.createElement('canvas').getContext('2d');let lastAnchor=null,nextNode=0,nextLink=0;
   #| const baselineShift=r=>{if(!r.baseline||!measure)return 0;const size=r.size>0?r.size:10;measure.font=(r.hasFont&&(!r.alt||r.advance>0))?`${['normal','italic','oblique'][r.style]??'normal'} ${r.weight||400} ${size}px ${r.family}`:`${size}px sans-serif`;const old=measure.textBaseline;try{measure.textBaseline='alphabetic';const a=measure.measureText(r.text||'M');measure.textBaseline=['alphabetic','top','middle','bottom','hanging','ideographic'][r.baseline]??'alphabetic';const b=measure.measureText(r.text||'M');const aa=Number.isFinite(a.fontBoundingBoxAscent)?a.fontBoundingBoxAscent:a.actualBoundingBoxAscent,bb=Number.isFinite(b.fontBoundingBoxAscent)?b.fontBoundingBoxAscent:b.actualBoundingBoxAscent;return Number.isFinite(aa)&&Number.isFinite(bb)?aa-bb:0}finally{measure.textBaseline=old}};
-  #| const hrefs=data.links.map(l=>safe(l.url));
+  #| function clipLinkToPage(link) {
+  #|   const {x,y,w,h}=link, right=x+w, bottom=y+h;
+  #|   if (![x,y,w,h,right,bottom,width,height].every(Number.isFinite)||w<=0||h<=0) return null;
+  #|   const left=Math.max(0,x), top=Math.max(0,y);
+  #|   const clippedRight=Math.min(width,right), clippedBottom=Math.min(height,bottom);
+  #|   if (clippedRight<=left||clippedBottom<=top) return null;
+  #|   if (x>=0&&y>=0&&right<=width&&bottom<=height) return link;
+  #|   return {x:left,y:top,w:clippedRight-left,h:clippedBottom-top};
+  #| }
+  #| // Keep the original rectangles for associating and ranking eligible text links.
+  #| const linkBounds=clipLinksToPage?data.links.map(clipLinkToPage):data.links;
+  #| const hrefs=data.links.map((l,i)=>linkBounds[i]?safe(l.url):null);
   #| const covering=r=>{const w=r.advance>0?r.advance:r.size*r.text.length*.5,cx=r.align===1?-w/2:r.align===2?0:w/2,cy=-r.size*.3+baselineShift(r),px=r.a*cx+r.c*cy+r.x,py=r.b*cx+r.d*cy+r.y;let best=-1;data.links.forEach((l,i)=>{if(!hrefs[i]||px<l.x||py<l.y||px>l.x+l.w||py>l.y+l.h)return;if(best<0||l.w*l.h<data.links[best].w*data.links[best].h)best=i});return best};
   #| const linkOf=data.runs.map(r=>r.text?covering(r):-1),textLinks=new Set(linkOf.filter(i=>i>=0));
-  #| function anchor(i,parent){const l=data.links[i],a=document.createElement('a'),href=hrefs[i];a.href=href;a.draggable=false;const within=internal(href);if(within){if(within.view!==undefined)a.setAttribute('data-bdf-view',within.view);if(within.page!==undefined)a.setAttribute('data-bdf-page',String(within.page))}else{a.target='_blank';a.rel='noopener noreferrer'}parent.el.appendChild(a);return position(a,parent,l)}
+  #| function anchor(i,parent){const a=document.createElement('a'),href=hrefs[i];a.href=href;a.draggable=false;const within=internal(href);if(within){if(within.view!==undefined)a.setAttribute('data-bdf-view',within.view);if(within.page!==undefined)a.setAttribute('data-bdf-page',String(within.page))}else{a.target='_blank';a.rel='noopener noreferrer'}parent.el.appendChild(a);return position(a,parent,linkBounds[i])}
   #| function cellText(element,r,measured){let cell=null,info=null;for(let el=element;el&&el!==layer;el=el.parentElement){cell=el[cellKey]??cell;if(el[tableKey]){info=el[tableKey];break}}if(!cell||!info)return;const size=r.size>0?r.size:10,known=r.hasFont&&(!r.alt||r.advance>0);let a=r.a,b=r.b,c=r.c,d=r.d,x0=0,x1;if(known){const w=r.advance>0?r.advance:measured;x0=r.align===1?-w:r.align===2?-w/2:0;x1=x0+w}else{const angle=Math.atan2(b,a);a=Math.cos(angle);b=Math.sin(angle);c=-b;d=a;x1=size*r.text.length*.5}let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;const shift=baselineShift(r);for(const dx of [x0,x1])for(const dy of [-size*.8+shift,size*.2+shift]){const px=(a*dx+c*dy+r.x)*scale+(info.sheet?x:0),py=(b*dx+d*dy+r.y)*scale+(info.sheet?y:0);left=Math.min(left,px);top=Math.min(top,py);right=Math.max(right,px);bottom=Math.max(bottom,py)}const box=cell.box;if(box){const bx=Math.min(box.x,left),by=Math.min(box.y,top);cell.box={x:bx,y:by,w:Math.max(box.x+box.w,right)-bx,h:Math.max(box.y+box.h,bottom)-by}}else cell.box={x:left,y:top,w:right-left,h:bottom-top};if(!info.size)info.size=size*scale}
   #| function standalone(upTo){while(nextLink<data.links.length&&data.links[nextLink].after<upTo){const i=nextLink++,l=data.links[i];if(textLinks.has(i)||!hrefs[i])continue;const p=anchor(i,node(l.node)),within=internal(l.url);p.el.setAttribute('aria-label',within?.view!==undefined?'view '+within.view:within?.page!==undefined?'page '+within.page:l.url)}}
   #| for(let i=0;i<data.runs.length;i++){const r=data.runs[i];for(;nextNode<=r.node&&nextNode<data.nodes.length;nextNode++)if(data.nodes[nextNode].kind==='figure'&&data.nodes[nextNode].alt)node(nextNode);standalone(i);if(!r.text)continue;let target=node(r.node),li=linkOf[i];if(li>=0){if(lastAnchor&&lastAnchor.parent===target.el&&lastAnchor.link===li&&lastAnchor.placed.el===target.el.lastElementChild)target=lastAnchor.placed;else{const parent=target.el;target=anchor(li,target);lastAnchor={parent,link:li,placed:target}}}

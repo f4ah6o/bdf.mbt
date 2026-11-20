@@ -1235,6 +1235,7 @@ fn PdfFile::graphics_page_parts(
   self : PdfFile,
   page : PdfPageLeaf,
   which : String,
+  link_targets~ : PdfLinkTargets? = None,
 ) -> (
   PdfPageGeometry,
   Bytes,
@@ -1259,7 +1260,7 @@ fn PdfFile::graphics_page_parts(
     optional_content=pdf_optional_content(self),
   )
   graphics.run(content)
-  graphics.draw_annotations(page.dict, geometry.matrix)
+  graphics.draw_annotations(page.dict, geometry.matrix, link_targets~)
   let encoded = graphics.object.encode() catch {
     _ => raise InvalidStream("PDF graphics output failed")
   }
