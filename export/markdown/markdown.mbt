@@ -1193,7 +1193,7 @@ fn view_blocks(
   let mut image_count = 0
   let resolve = object_resolver(document)
   if view.kind == "sheet" {
-    let sheet = markdown_sheet_blocks(document, view, options, resolve) catch {
+    let sheet = markdown_sheet_blocks(document, view, options, resolve, related) catch {
       SheetTileReadError(hash) => {
         if !view.tiles.is_empty() {
           raise MarkdownError(

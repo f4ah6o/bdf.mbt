@@ -211,6 +211,7 @@ fn markdown_sheet_blocks(
   view : @core.View,
   options : MarkdownOptions,
   resolve : (String) -> @core.ObjectResources? raise,
+  related : RelatedTables?,
 ) -> Array[String]? raise {
   let tiles = if !view.tiles.is_empty() {
     [
@@ -245,6 +246,11 @@ fn markdown_sheet_blocks(
   let drawn_index : Array[@core.IndexRun] = []
   let table_rendered = Ref::new(false)
   let budget = @render.TextExtractionBudget::new()
+  let plan_sheet_data = related is Some(writer) &&
+    !writer.files_only &&
+    view.tiles.length() == 1 &&
+    view.tiles_ref is None
+  let mut sheet_data : MarkdownSheetData? = None
   for tile_index, tile in tiles {
     let resources = match resolve(tile.object) {
       Some(value) => value
@@ -331,8 +337,15 @@ fn markdown_sheet_blocks(
         node.kind == "cell" && node.row is Some(_) && node.col is Some(_) &&
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
+      let index = MarkdownTextIndex::new(outside)
+      if plan_sheet_data {
+        let figures = sheet_data_figures(outside)
+        if !figures.is_empty() {
+          sheet_data = Some({ index, figures, })
+        }
+      }
       let tile_blocks = content_blocks(
-        MarkdownTextIndex::new(outside),
+        index,
         options,
         list_edges=if track_list_edges { Some(list_edges) } else { None },
         table_rendered=Some(table_rendered),
@@ -364,7 +377,8 @@ fn markdown_sheet_blocks(
       drawn_index.clear()
     }
   }
-  match markdown_sheet_grid(cells) {
+  let grid = markdown_sheet_grid(cells)
+  let accepted = match grid {
     None if !cells.is_empty() =>
       raise MarkdownError("sheet table exceeds output limits")
     None if has_positioned_table && !other.is_empty() => Some(other)
@@ -372,6 +386,13 @@ fn markdown_sheet_blocks(
       sheet_index_matches_drawing(document, view.text_index, drawn_index) =>
       Some(other)
     None => None
-    Some(table) => Some([table, ..other])
+    Some(_) => Some(other)
   }
+  guard accepted is Some(blocks) else { return None }
+  let blocks = if sheet_data is Some(plan) && related is Some(writer) {
+    plan.render_blocks(blocks, view, options, writer)
+  } else {
+    blocks
+  }
+  Some(if grid is Some(table) { [table, ..blocks] } else { blocks })
 }
