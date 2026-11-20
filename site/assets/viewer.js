@@ -289,11 +289,15 @@ async function openBytes(name, input, retry = false, useFonts = true) {
         usedFonts = fontFiles;
       }
       let result;
-      const progressive = (isPdf && activeConverter.progressivePdf) ||
+      const wordPages = !plugin && $("#word-pages")?.checked === true;
+      if (wordPages) options.docxPreview = { view: "pages" };
+      const existingPreview = (isPdf && activeConverter.progressivePdf) ||
         (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx) ||
         (/\.(?:xdw|xbd)$/i.test(name) && activeConverter.progressiveXdw) ||
         (/\.(?:xlsx|xlsm|xltx|xltm)$/i.test(name) && activeConverter.progressiveXlsx);
-      if (progressive) {
+      // A Word-only choice must not opt another detected format into streaming.
+      if (wordPages && !existingPreview) options.docxPreview.only = true;
+      if (wordPages || existingPreview) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;
         let previousDocument = openDocument;

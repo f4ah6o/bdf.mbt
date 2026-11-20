@@ -200,11 +200,18 @@ async fn ViewerController::draw_music(
 
 ///|
 /// Observe the current viewport across zoom, resize, tab changes and reattachment.
-extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bool) -> @js_async.Promise[Unit] =
-  #|(dom,text,active)=>new Promise((resolve,reject)=>{
+fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bool) -> @js_async.Promise[Unit] {
+  viewer_wait_visible_canvas(dom, text, active, false)
+}
+
+///|
+extern "js" fn viewer_wait_visible_canvas(dom : ViewerDom, text : Bool, active : () -> Bool, word : Bool) -> @js_async.Promise[Unit] =
+  #|(dom,text,active,word)=>new Promise((resolve,reject)=>{
   #| const stage=dom.stage, doc=stage.ownerDocument, win=doc.defaultView;
   #| let timer, probe, settled=false;
-  #| if(typeof win.IntersectionObserver!=='function')return reject(new Error('bdf: sheet preview requires canvas intersection measurement'));
+  #| if(typeof win.IntersectionObserver!=='function')return reject(new Error('bdf: '+(word?'Word':'sheet')+' preview requires canvas intersection measurement'));
+  #| const frame=()=>word?dom.pageFrames.get(0):stage.firstElementChild;
+  #| const isCurrent=()=>active() && (word?dom.view?.id==='pages':dom.view?.kind==='sheet');
   #| const visible=canvas=>{
   #|   if(canvas.checkVisibility)return canvas.checkVisibility({checkVisibilityCSS:true,checkOpacity:true,contentVisibilityAuto:true});
   #|   if(win.getComputedStyle(canvas).visibility!=='visible')return false;
@@ -220,18 +227,18 @@ extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bo
   #| const check=()=>{
   #|   if(settled)return;
   #|   probe?.disconnect();probe=null;win.clearTimeout(timer);
-  #|   if(!active()||dom.view?.kind!=='sheet')return done();
-  #|   const spacer=stage.firstElementChild,canvas=spacer?.querySelector('canvas');
+  #|   if(!isCurrent())return done();
+  #|   const spacer=frame(),canvas=spacer?.querySelector('canvas');
   #|   if(!stage.isConnected||doc.hidden||canvas?.dataset.loaded!=='ready'||(text&&spacer.dataset.bdfSheetText!=='ready'))return;
   #|   // Request a fresh, post-layout sample for this ready canvas. Never carry a
   #|   // positive intersection over to a later paint, view or observer.
   #|   const sample=new win.IntersectionObserver(entries=>{
   #|     if(settled||probe!==sample)return;
   #|     sample.disconnect();probe=null;
-  #|     if(!active()||dom.view?.kind!=='sheet')return done();
+  #|     if(!isCurrent())return done();
   #|     if(doc.hidden||!stage.isConnected)return;
   #|     const entry=entries.find(e=>e.target===canvas), rect=entry?.intersectionRect;
-  #|     if(stage.firstElementChild===spacer&&spacer.querySelector('canvas')===canvas&&canvas.dataset.loaded==='ready'&&
+  #|     if(frame()===spacer&&spacer.querySelector('canvas')===canvas&&canvas.dataset.loaded==='ready'&&
   #|        (!text||spacer.dataset.bdfSheetText==='ready')&&rect?.width>0&&rect.height>0&&visible(canvas))return done();
   #|     // Ancestor scrolling, stylesheet edits and animations may change the clip
   #|     // without changing the stage or canvas. A retry only measures visibility.

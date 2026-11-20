@@ -426,3 +426,29 @@ contracts. For the Chromium compatibility test, set `BDF_XLSX_REFERENCE_SITE`
 to a release site build from `71f8098e4645a30977fef98606ad09d2e7d1844b`
 and `BDF_XLSX_NOTES_REFERENCE_SITE` to a release site build from
 `5731bad05333d028284d0f83b85c8082cc251d6d`.
+
+### Word page preview
+
+Select **Word をページ表示で開く** before opening the file in the viewer. A
+native Worker advertising `progressiveDocx` accepts the Word-specific
+`docxPreview: { view: "pages" }` after detecting DOCX content. An API
+consumer implementing page replacement opts into the outline with
+`progressivePreview: true` and `acceptedPreviewKinds: ["docxPages"]`.
+A `provisional: true`, `previewKind: "docxPages"` response owns a stream.
+Read zero-based pages, call `finish` for the canonical BDF, summary and
+warnings, and close abandoned streams. The Viewer waits for the first canvas
+to paint and intersect the viewport before requesting the next page.
+
+The initial scope is single-section, single-column text with explicit
+paragraph page breaks. The package contains the content types, root
+relationships and main document parts. The geometry pass reads the document
+XML and checks that each supported paragraph fits on one line and each
+interval fits on one page. Each page response draws its own interval.
+Finish renders the full page view in document order. Natural pagination,
+tables, fields, stories, additional parts and page selections use the existing
+converter. Default conversion retains both views. With an older Worker the
+explicit selection privately opens the input once, closes an intermediate
+Word stream, and converts confirmed Word content in page mode.
+
+Set `BDF_DOCX_REFERENCE_SITE` to a release site built from #253
+(`ad1d72ecdce1401b6a6e31541f7a1031008e54f8`) for the Chromium test.

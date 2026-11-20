@@ -48,7 +48,7 @@ fn native_named_office_format(lower : String) -> String {
 
 ///|
 extern "js" fn native_converter_formats(request : ConverterRequest) -> Unit =
-  #|(request) => self.postMessage({id:0,ok:true,progressivePdf:true,progressivePptx:true,progressiveXdw:true,progressiveXlsx:true,formats:[{name:'csv',description:'CSV or TSV (comma-, tab-, semicolon- or bar-separated values)',extensions:['.csv','.tsv','.tab']},{name:'xlsx',description:'Excel workbook (styled worksheets, drawings, charts and chart sheets)',extensions:['.xlsx','.xlsm','.xltx','.xltm']},{name:'docx',description:'Word document (flow and scroll views, tables, columns)',extensions:['.docx','.docm','.dotx','.dotm']},{name:'pptx',description:'PowerPoint presentation (slides, master/layout layers, charts, Office Math)',extensions:['.pptx','.pptm','.ppsx','.ppsm','.potx','.potm']},{name:'font',description:'Font file (TrueType, OpenType, WOFF)',extensions:['.ttf','.otf','.ttc','.otc','.woff','.woff2']},{name:'pdf',description:'PDF document (checked subset)',extensions:['.pdf']},{name:'image',description:'Image stored as it is: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG',extensions:['.png','.apng','.jpg','.jpeg','.jpe','.jfif','.gif','.webp','.avif','.bmp','.ico','.svg']},{name:'ai',description:'Adobe Illustrator artwork',extensions:['.ai']},{name:'tiff',description:'TIFF image, one page or more',extensions:['.tif','.tiff']},{name:'psd',description:'Photoshop document',extensions:['.psd','.psb']},{name:'emf',description:'Windows metafile',extensions:['.emf','.wmf']},{name:'xdw',description:'DocuWorks document (vector and scanned pages with annotations; binder .xbd)',extensions:['.xdw','.xbd']},{name:'idml',description:'InDesign document (IDML)',extensions:['.idml']},{name:'visio',description:'Visio drawing',extensions:['.vsdx','.vsdm','.vstx','.vstm']},{name:'markdown',description:'Markdown document (CommonMark/GFM scroll and pages views)',extensions:['.md','.markdown','.mdown','.mkd','.mdx']},{name:'html',description:'HTML document (reader mode)',extensions:['.html','.htm','.xhtml']},{name:'audio',description:'Audio file (MP3, AAC, M4A, FLAC, Ogg Vorbis/Opus, WAV, AIFF)',extensions:['.mp3','.m4a','.m4b','.m4p','.aac','.flac','.ogg','.oga','.opus','.spx','.wav','.wave','.aif','.aiff','.aifc']},{name:'hpgl',description:'HP-GL/2 plot file (PCL/HP RTL raster not supported)',extensions:['.plt','.hpgl','.hgl','.hpg','.hp2','.rtl']},{name:'jww',description:'Jw_cad drawing',extensions:['.jww']},{name:'dxf',description:'AutoCAD DXF drawing (text and binary; model space)',extensions:['.dxf']},{name:'sxf',description:'SXF drawing (SFC; P21/P2Z not yet supported)',extensions:['.sfc','.p21','.p2z']},{name:'cgm',description:'Computer Graphics Metafile (binary)',extensions:['.cgm','.cgz']},{name:'drawio',description:'draw.io diagram (practical shape subset)',extensions:['.drawio','.dio','.drawio.svg','.drawio.png']},{name:'parquet',description:'Apache Parquet table',extensions:['.parquet','.parq','.pqt']}]})
+  #|(request) => self.postMessage({id:0,ok:true,progressivePdf:true,progressivePptx:true,progressiveXdw:true,progressiveXlsx:true,progressiveDocx:true,formats:[{name:'csv',description:'CSV or TSV (comma-, tab-, semicolon- or bar-separated values)',extensions:['.csv','.tsv','.tab']},{name:'xlsx',description:'Excel workbook (styled worksheets, drawings, charts and chart sheets)',extensions:['.xlsx','.xlsm','.xltx','.xltm']},{name:'docx',description:'Word document (flow and scroll views, tables, columns)',extensions:['.docx','.docm','.dotx','.dotm']},{name:'pptx',description:'PowerPoint presentation (slides, master/layout layers, charts, Office Math)',extensions:['.pptx','.pptm','.ppsx','.ppsm','.potx','.potm']},{name:'font',description:'Font file (TrueType, OpenType, WOFF)',extensions:['.ttf','.otf','.ttc','.otc','.woff','.woff2']},{name:'pdf',description:'PDF document (checked subset)',extensions:['.pdf']},{name:'image',description:'Image stored as it is: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG',extensions:['.png','.apng','.jpg','.jpeg','.jpe','.jfif','.gif','.webp','.avif','.bmp','.ico','.svg']},{name:'ai',description:'Adobe Illustrator artwork',extensions:['.ai']},{name:'tiff',description:'TIFF image, one page or more',extensions:['.tif','.tiff']},{name:'psd',description:'Photoshop document',extensions:['.psd','.psb']},{name:'emf',description:'Windows metafile',extensions:['.emf','.wmf']},{name:'xdw',description:'DocuWorks document (vector and scanned pages with annotations; binder .xbd)',extensions:['.xdw','.xbd']},{name:'idml',description:'InDesign document (IDML)',extensions:['.idml']},{name:'visio',description:'Visio drawing',extensions:['.vsdx','.vsdm','.vstx','.vstm']},{name:'markdown',description:'Markdown document (CommonMark/GFM scroll and pages views)',extensions:['.md','.markdown','.mdown','.mkd','.mdx']},{name:'html',description:'HTML document (reader mode)',extensions:['.html','.htm','.xhtml']},{name:'audio',description:'Audio file (MP3, AAC, M4A, FLAC, Ogg Vorbis/Opus, WAV, AIFF)',extensions:['.mp3','.m4a','.m4b','.m4p','.aac','.flac','.ogg','.oga','.opus','.spx','.wav','.wave','.aif','.aiff','.aifc']},{name:'hpgl',description:'HP-GL/2 plot file (PCL/HP RTL raster not supported)',extensions:['.plt','.hpgl','.hgl','.hpg','.hp2','.rtl']},{name:'jww',description:'Jw_cad drawing',extensions:['.jww']},{name:'dxf',description:'AutoCAD DXF drawing (text and binary; model space)',extensions:['.dxf']},{name:'sxf',description:'SXF drawing (SFC; P21/P2Z not yet supported)',extensions:['.sfc','.p21','.p2z']},{name:'cgm',description:'Computer Graphics Metafile (binary)',extensions:['.cgm','.cgz']},{name:'drawio',description:'draw.io diagram (practical shape subset)',extensions:['.drawio','.dio','.drawio.svg','.drawio.png']},{name:'parquet',description:'Apache Parquet table',extensions:['.parquet','.parq','.pqt']}]})
 
 ///|
 /// A plain JavaScript array of strings. A MoonBit `Array[String]` reaches
@@ -134,7 +134,7 @@ extern "js" fn native_converter_stream_open_list(
   stream_id : Int32,
   provisional : Bool,
 ) -> Unit =
-  #|(request,bdf,format,summary,warnings,pages,stream_id,provisional) => {const result={bdf,format,summary,warnings,protected:false,pages,stream:Number(stream_id)};if(provisional)result.provisional=true;if(provisional&&format==='xlsx')result.previewKind='sheetViews';self.postMessage({id:Number(request.id),ok:true,result})}
+  #|(request,bdf,format,summary,warnings,pages,stream_id,provisional) => {const result={bdf,format,summary,warnings,protected:false,pages,stream:Number(stream_id)};if(provisional)result.provisional=true;if(provisional&&format==='docx')result.previewKind='docxPages';if(provisional&&format==='xlsx')result.previewKind='sheetViews';self.postMessage({id:Number(request.id),ok:true,result})}
 
 ///|
 fn native_converter_stream_open(
@@ -185,6 +185,7 @@ priv struct NativePdfStream {
 priv struct NativeConverterState {
   pdf_streams : Map[Int, NativePdfStream]
   sheet_streams : Map[Int, (@xlsx.XlsxSession, Bool)]
+  docx_streams : Map[Int, @docx.DocxPreview]
   xdw_streams : Map[Int, @xdw.XdwSession]
   pptx_streams : Map[Int, @pptx.PptxSession]
   mut ready : Bool
@@ -211,6 +212,7 @@ async fn NativeConverterState::dispatch(
     let id = converter_request_stream(request)
     self.pdf_streams.remove(id)
     self.sheet_streams.remove(id)
+    self.docx_streams.remove(id)
     self.xdw_streams.remove(id)
     self.pptx_streams.remove(id)
     self.streams.remove(id)
@@ -234,6 +236,14 @@ async fn NativeConverterState::dispatch(
         error => { native_xlsx_error(request, error); return }
       }
       native_xlsx_result(request, result, has_font, false)
+      return
+    }
+    if self.docx_streams.get(id) is Some(session) {
+      self.docx_streams.remove(id)
+      let result = session.finish() catch {
+        error => { native_converter_error(request, error.to_string(), ""); return }
+      }
+      native_converter_result(request, result.bdf, "docx", result.summary, result.warnings, false)
       return
     }
     if self.xdw_streams.get(id) is Some(session) {
@@ -302,6 +312,18 @@ async fn NativeConverterState::dispatch(
         error => { self.sheet_streams.remove(id); native_xlsx_error(request,error); return }
       }
       native_converter_page_result(request,bdf)
+      return
+    }
+    if self.docx_streams.get(id) is Some(session) {
+      let i = native_converter_request_page(request)
+      guard i >= 0 && i < session.pages() else {
+        converter_reply_error(request, "invalid Word page index")
+        return
+      }
+      let part = session.page(i) catch {
+        error => { self.docx_streams.remove(id); native_converter_error(request, error.to_string(), ""); return }
+      }
+      native_converter_page_result(request, part)
       return
     }
     if self.xdw_streams.get(id) is Some(session) {
@@ -595,7 +617,7 @@ async fn NativeConverterState::dispatch(
     return
   }
   if format == "docx" || (format == "" && @docx.detect(data)) {
-    native_convert_docx(self, request, data, kind == "open")
+    native_convert_docx(self, request, data, kind == "open", detected=format == "")
     return
   }
   if format == "pptx" || (format == "" && @pptx.detect(data)) {
@@ -1579,17 +1601,38 @@ fn native_convert_pdf(
 }
 
 ///|
+extern "js" fn native_word_page_view(request : ConverterRequest) -> Bool =
+  #|({options:o={}}) => o.docxPreview?.view==='pages' && !o.params?.views && !o.views && !o.format
+
+///|
+extern "js" fn native_accepts_docx_preview(request : ConverterRequest) -> Bool =
+  #|({options:o={}}) => o.progressivePreview===true && Array.isArray(o.acceptedPreviewKinds) && o.acceptedPreviewKinds.every(k=>typeof k==='string') && o.acceptedPreviewKinds.includes('docxPages') && !o.fontFiles?.length && !o.fonts?.length
+
+///|
 fn native_convert_docx(
   state : NativeConverterState,
   request : ConverterRequest,
   data : Bytes,
   opened : Bool,
+  detected~ : Bool = false,
 ) -> Unit {
   let pages_option = native_converter_option(request, "pages")
+  let page_view = detected && native_word_page_view(request)
+  if opened && page_view && pages_option == "" && native_accepts_docx_preview(request) {
+    let preview = @docx.open_docx_preview(data, title=native_converter_param(request, "title")) catch { _ => None }
+    if preview is Some(session) {
+      let outline = session.outline() catch { e => { native_converter_error(request, e.to_string(), ""); return } }
+      let id = state.next_stream
+      state.next_stream += 1
+      state.docx_streams[id] = session
+      native_converter_stream_open(request, outline, "docx", "", [], session.pages(), id, provisional=true)
+      return
+    }
+  }
   let result = @docx.convert(
     data,
     title=native_converter_param(request, "title"),
-    views=native_converter_param(request, "views"),
+    views=if page_view { "pages" } else { native_converter_param(request, "views") },
     pages=pages_option,
   ) catch {
     @docx.DocxInvalid(message) => {
@@ -1909,6 +1952,7 @@ pub fn bdf_install_native_converter_worker() -> Unit {
     pdf_streams: {},
     pptx_streams: {},
     sheet_streams: {},
+    docx_streams: {},
     xdw_streams: {},
     streams: Map([]),
     next_stream: 0,
@@ -1928,4 +1972,4 @@ pub fn bdf_create_native_converter(worker_url : String) -> BrowserConverter {
 
 ///|
 extern "js" fn native_progressive_preview(request : ConverterRequest) -> Bool =
-  #|(request) => request.options?.progressivePreview === true
+  #|(request) => request.options?.progressivePreview === true && !request.options?.docxPreview?.only

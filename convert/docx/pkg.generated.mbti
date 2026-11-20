@@ -6,12 +6,22 @@ pub fn convert(Bytes, title? : String, views? : String, pages? : String) -> Docx
 
 pub fn detect(Bytes) -> Bool
 
+pub fn open_docx_preview(Bytes, title? : String) -> DocxPreview? raise
+
 // Errors
 pub suberror DocxConvertError {
   DocxInvalid(String)
 }
 
 // Types and methods
+pub struct DocxPreview {
+  // private fields
+}
+pub fn DocxPreview::finish(Self) -> DocxResult raise
+pub fn DocxPreview::outline(Self) -> Bytes raise
+pub fn DocxPreview::page(Self, Int32) -> Bytes raise
+pub fn DocxPreview::pages(Self) -> Int32
+
 pub(all) struct DocxResult {
   bdf : Bytes
   pages : Int32
