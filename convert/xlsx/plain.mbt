@@ -1807,13 +1807,42 @@ fn xlsx_add_plain_links(
     !target.has_prefix("mailto:") {
     return
   }
-  if (target.has_prefix("http:") && !target.has_prefix("http://")) ||
-    (target.has_prefix("https:") && !target.has_prefix("https://")) {
-    raise InvalidXlsxInput("xlsx: unsupported hyperlink URL")
-  }
   let location = xlsx_attr(element, "location", "")
   if location != "" {
     target = target + "#" + location
+  }
+  xlsx_validate_link_url(target)
+  let buffer = StringBuilder()
+  for ch in xlsx_attr(element, "ref", "") {
+    if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
+      buffer.write_char(' ')
+    } else {
+      buffer.write_char(ch)
+    }
+  }
+  for item in buffer.to_string().split(" ") {
+    if item == "" {
+      continue
+    }
+    if xlsx_parse_range(item.to_owned()) is Some(range) &&
+      range.row_start < 1048576L &&
+      range.column_start < 16384 {
+      links.push({
+        row_start: range.row_start.to_int(),
+        row_end: Int64::min(range.row_end, 1048575L).to_int(),
+        column_start: range.column_start,
+        column_end: Int32::min(range.column_end, 16383),
+        target,
+      })
+    }
+  }
+}
+
+///|
+fn xlsx_validate_link_url(target : String) -> Unit raise {
+  if (target.has_prefix("http:") && !target.has_prefix("http://")) ||
+    (target.has_prefix("https:") && !target.has_prefix("https://")) {
+    raise InvalidXlsxInput("xlsx: unsupported hyperlink URL")
   }
   let bytes = @utf8.encode(target)
   let mut index = 0
@@ -1870,30 +1899,6 @@ fn xlsx_add_plain_links(
         raise InvalidXlsxInput("xlsx: unsupported hyperlink URL")
       }
       i += 1
-    }
-  }
-  let buffer = StringBuilder()
-  for ch in xlsx_attr(element, "ref", "") {
-    if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
-      buffer.write_char(' ')
-    } else {
-      buffer.write_char(ch)
-    }
-  }
-  for item in buffer.to_string().split(" ") {
-    if item == "" {
-      continue
-    }
-    if xlsx_parse_range(item.to_owned()) is Some(range) &&
-      range.row_start < 1048576L &&
-      range.column_start < 16384 {
-      links.push({
-        row_start: range.row_start.to_int(),
-        row_end: Int64::min(range.row_end, 1048575L).to_int(),
-        column_start: range.column_start,
-        column_end: Int32::min(range.column_end, 16383),
-        target,
-      })
     }
   }
 }

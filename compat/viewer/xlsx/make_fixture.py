@@ -80,6 +80,7 @@ link = f'<hyperlinks><hyperlink ref="A1" xmlns:r="{rel}" r:id="h1"/></hyperlinks
 links = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="h1" Type="'+rel+'/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>'
 linkpath = 'xl/worksheets/_rels/sheet1.xml.rels'
 variant('link',{key:first.replace('</worksheet>',link+'</worksheet>'),linkpath:links})
+variant('invalid-url',{key:first.replace('</worksheet>',link+'</worksheet>'),linkpath:links.replace('example.com/', 'example.com/foo%zz')})
 variant('duplicate',{linkpath:links.replace('</Relationships>',links[links.index('<Relationship Id='):])})
 variant('invalid',{linkpath:'<Relationships'})
 variant('broken',{'xl/worksheets/sheet3.xml':b'<worksheet><sheetData><row><c'})

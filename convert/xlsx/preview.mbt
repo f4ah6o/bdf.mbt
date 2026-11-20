@@ -234,8 +234,8 @@ fn xlsx_external_link(kind : String, url : String, external : Bool) -> Bool {
   } else {
     return false
   }
-  guard url.length() > prefix &&
-    url.iter().all(c => c > ' ' && c < '\u{7f}' && c != '\\') else {
+  xlsx_validate_link_url(url) catch { _ => return false }
+  guard url.length() > prefix else {
     return false
   }
   let host = url[prefix:].split("/").next().unwrap_or("")

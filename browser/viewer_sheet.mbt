@@ -202,14 +202,30 @@ async fn ViewerController::draw_music(
 /// Observe the current viewport across zoom, resize, tab changes and reattachment.
 extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bool) -> @js_async.Promise[Unit] =
   #|(dom,text,active)=>new Promise((resolve,reject)=>{
-  #| const stage=dom.stage, doc=stage.ownerDocument;
-  #| const cleanup=()=>{observer.disconnect();resize.disconnect();intersection.disconnect();doc.removeEventListener('visibilitychange',check);dom.api.removeEventListener('error',fail);if(dom.cancelPaint===done)dom.cancelPaint=null};
+  #| const stage=dom.stage, doc=stage.ownerDocument, win=doc.defaultView;
+  #| let timer;
+  #| const visible=canvas=>{
+  #|   if(canvas.checkVisibility)return canvas.checkVisibility({checkVisibilityCSS:true,checkOpacity:true,contentVisibilityAuto:true});
+  #|   if(win.getComputedStyle(canvas).visibility!=='visible')return false;
+  #|   for(let el=canvas;el;el=el.parentElement ?? el.getRootNode().host){
+  #|     const style=win.getComputedStyle(el);
+  #|     if(style.opacity==='0'||style.display==='none'||style.contentVisibility==='hidden')return false;
+  #|   }
+  #|   return true;
+  #| };
+  #| const cleanup=()=>{win.clearTimeout(timer);observer.disconnect();resize.disconnect();intersection.disconnect();doc.removeEventListener('visibilitychange',check);dom.api.removeEventListener('error',fail);if(dom.cancelPaint===done)dom.cancelPaint=null};
   #| const done=()=>{cleanup();resolve()};
   #| const fail=e=>{cleanup();reject(e.detail)};
   #| const check=()=>{if(!active()||dom.view?.kind!=='sheet')return done();
   #|   const spacer=stage.firstElementChild,canvas=spacer?.querySelector('canvas');
-  #|   const box=canvas?.getBoundingClientRect();
-  #|   if(stage.isConnected&&!doc.hidden&&box?.width&&box.height&&box.right>0&&box.bottom>0&&box.left<doc.documentElement.clientWidth&&box.top<doc.documentElement.clientHeight&&canvas.dataset.loaded==='ready'&&(!text||spacer.dataset.bdfSheetText==='ready'))done()};
+  #|   if(!stage.isConnected||doc.hidden||canvas?.dataset.loaded!=='ready')return;
+  #|   if(!visible(canvas)){
+  #|     // Stylesheet, media-query and animation changes can restore visibility without a DOM mutation.
+  #|     if(timer===undefined)timer=win.setTimeout(()=>{timer=undefined;check()},150);
+  #|     return;
+  #|   }
+  #|   const box=canvas.getBoundingClientRect();
+  #|   if(box.width&&box.height&&box.right>0&&box.bottom>0&&box.left<doc.documentElement.clientWidth&&box.top<doc.documentElement.clientHeight&&(!text||spacer.dataset.bdfSheetText==='ready'))done()};
   #| const observer=new MutationObserver(check),resize=new ResizeObserver(check),intersection=new IntersectionObserver(check);
   #| observer.observe(stage,{subtree:true,childList:true,attributes:true,attributeFilter:['data-loaded','data-bdf-sheet-text']});
   #| resize.observe(stage);intersection.observe(stage);doc.addEventListener('visibilitychange',check);dom.api.addEventListener('error',fail);dom.cancelPaint=done;check();

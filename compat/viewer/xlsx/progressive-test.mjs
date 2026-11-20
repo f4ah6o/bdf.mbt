@@ -15,7 +15,7 @@ for(const [name,digest] of Object.entries({
   'browser.js':'bdf3d0e937d43ec1dc5e3af47f73cc65ff7246e0508ab24ec6a9a7781221e3ce',
 }))assert.equal(sha(await readFile(resolve(old,name))),digest,name);
 const inputs={};
-for(const name of ['synthetic','link','duplicate','invalid','broken','cross-sheet','picture','batched','ambiguous-type','internal','mixed-rel','alias'])
+for(const name of ['synthetic','link','invalid-url','duplicate','invalid','broken','cross-sheet','picture','batched','ambiguous-type','internal','mixed-rel','alias'])
   inputs[name]=await readFile(new URL(name+'.xlsx',import.meta.url));
 inputs.basic=await readFile(resolve(root,'samples/basic.xlsx'));
 const font=await readFile('compat/font/fixtures/stix.ttf');
@@ -69,6 +69,14 @@ try{
     await page.addInitScript(mode=>{
       window.callbacks=0;window.done=0;window.events=[];window.requests=[];
       const counter=new Int32Array(new SharedArrayBuffer(4));
+      window.sampleVisibleSheet=()=>{
+        const canvas=document.querySelector('#preview canvas[data-loaded="ready"]');
+        if(!canvas?.checkVisibility({visibilityProperty:true,opacityProperty:true}))return null;
+        const box=canvas.getBoundingClientRect();
+        if(!document.elementFromPoint(box.left+.5,box.top+.5)?.closest('#preview'))return null;
+        const pixel=[...canvas.getContext('2d').getImageData(0,0,1,1).data];
+        return pixel.join(',')==='206,49,9,255'?Atomics.add(counter,0,1):null;
+      };
       const WorkerBase=Worker;
       window.Worker=class extends WorkerBase{
         constructor(...args){super(...args);this.monitored=String(args[0]).includes('native_converter_worker.js');
@@ -78,7 +86,15 @@ try{
             if(data.result?.previewKind==='sheetViews')events.push({kind:'outline',at:Atomics.add(counter,0,1)});
           });
         }
-        postMessage(req,...rest){if(this.monitored&&req.type)requests.push([req.type,req.options?.acceptedPreviewKinds??null]);super.postMessage(req,...rest);
+        postMessage(req,...rest){if(this.monitored&&req.type)requests.push([req.type,req.options?.acceptedPreviewKinds??null]);if(this.monitored && req.type==='page' && req.index===0 && window.hideRule){
+            window.hiddenStream=req.stream;
+            const sheet=new CSSStyleSheet();sheet.replaceSync(window.hideRule);
+            document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
+            window.revealSheet=()=>{sheet.replaceSync('');return window.sampleVisibleSheet()};
+            window.hideRule=null;
+          }
+          if(this.monitored && req.type==='close' && req.stream===window.hiddenStream)window.hiddenClosed=true;
+          super.postMessage(req,...rest);
           if(this.monitored&&req.type==='page'&&req.index===1&&window.replaceWith){
             const data=window.replaceWith;window.replaceWith=null;
             queueMicrotask(()=>{const input=document.querySelector('#file'),dt=new DataTransfer();
@@ -155,6 +171,11 @@ try{
             const a=await now.open(bytes(key),o),b=await ref.open(bytes(key),o);
             check(a.pages===0&&!('stream'in a)&&same(a,b),'fallback '+key+JSON.stringify(o));
           }
+          for(const client of [ref,now]){
+            const [result]=await Promise.allSettled([client.open(bytes('invalid-url'),opt)]);
+            check(result.status==='rejected'&&result.reason.message==='xlsx: unsupported hyperlink URL',
+              'invalid hyperlink must reject open, before returning a stream: '+JSON.stringify(result));
+          }
           const samples=[];
           for(const key of ['synthetic','link','batched']){
             for(const fontFiles of [[],[{name:'stix.ttf',bytes:Uint8Array.from(font)}]]){
@@ -181,6 +202,7 @@ try{
           return samples;
         }finally{now.terminate();ref.terminate();}
       },{base,mode,inputs:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,[...v]])),font:[...font]});
+      console.log('PASS malformed hyperlink rejected by candidate and reference open: xlsx: unsupported hyperlink URL');
       for(const [one,all,hasFont] of result){
         const part=await BdfDocument.open(new BufferSource(Uint8Array.from(one))),whole=await BdfDocument.open(new BufferSource(Uint8Array.from(all)));
         const view=part.manifest.views[0]; assert.deepEqual(view,whole.manifest.views[0]);assert.ok(view.textIndex&&Object.keys(view.tiles).length);
@@ -205,6 +227,36 @@ try{
         return mod.bdf_selection_cells_async(host);
       },base+'/'+mode+'/browser.js');
       assert.ok(JSON.stringify(copied).includes('Alpha'),JSON.stringify(copied));
+      async function openHidden(rule){
+        await page.locator('#preview').scrollIntoViewIfNeeded();
+        await page.evaluate(rule=>{events.length=0;window.hideRule=rule;window.hiddenClosed=false},rule);
+        await page.locator('#file').setInputFiles({name:'hidden.xlsx',mimeType:'application/octet-stream',buffer:inputs.link});
+        await page.waitForFunction(()=>{
+          const c=document.querySelector('#preview canvas[data-loaded="ready"]');
+          return !window.hideRule && c && !c.checkVisibility({visibilityProperty:true,opacityProperty:true})
+            && c.getContext('2d').getImageData(0,0,1,1).data[0]===206;
+        });
+        // Give an incorrectly advancing worker a chance to report its actual XML/cell/draw entries.
+        await page.waitForTimeout(350);
+        assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.part==='xl/worksheets/sheet3.xml')),[]);
+      }
+      for(const rule of ['#preview {visibility:hidden}',':has(> #preview) {opacity:0}']){
+        await openHidden(rule);
+        const visible=await page.evaluate(()=>window.revealSheet());
+        assert.notEqual(visible,null);
+        await page.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('#download').download==='hidden.bdf');
+        const later=await page.evaluate(()=>events.filter(e=>e.part==='xl/worksheets/sheet3.xml'));
+        for(const kind of ['read','cells','draw'])assert.ok(later.some(e=>e.kind===kind));
+        assert.ok(later.every(e=>e.at>visible));
+        console.log('PASS',rule,'second entries while hidden: 0; visible pixel',visible,'then',later.map(e=>e.at));
+      }
+      const beforeCancel=await page.evaluate(()=>done);
+      await openHidden('#preview {visibility:hidden}');
+      await page.locator('#file').setInputFiles({name:'fallback.xlsx',mimeType:'application/octet-stream',buffer:inputs.basic});
+      await page.waitForFunction(()=>window.hiddenClosed && document.querySelector('#download').download==='fallback.bdf');
+      await page.evaluate(()=>window.revealSheet());
+      assert.equal(await page.evaluate(()=>done),beforeCancel+1);
+      console.log('PASS hidden generation closed; replacement alone completed');
       const previous=await page.evaluate(()=>done);
       await page.evaluate(data=>{window.replaceWith=data},[...inputs.synthetic]);
       await page.locator('#file').setInputFiles({name:'abandoned.xlsx',mimeType:'application/octet-stream',buffer:inputs.link});
@@ -226,6 +278,7 @@ try{
       else assert.deepEqual(archive,globalThis.referenceMarkdown);
       console.log('PASS',mode,'image Markdown archive',sha(archive));
     }
+    assert.deepEqual(external,[],'external hyperlink requests');
     await page.close();
   }
 }finally{await browser?.close();await new Promise(ok=>server.close(ok));}
