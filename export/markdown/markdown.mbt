@@ -749,6 +749,47 @@ fn separates_compact_list(
 }
 
 ///|
+// Only a literal LF in one unstyled, unlinked replacement run is eligible.
+// Every line must remain prose even if the LF changes Markdown parsing.
+fn root_alt_text_with_lf(
+  text_index : MarkdownTextIndex,
+  index : Int32,
+  options : MarkdownOptions,
+) -> String? {
+  let runs = text_index.runs_for(index, include_empty=true)
+  guard runs.length() == 1 else { return None }
+  let run = runs[0]
+  guard run.alt_text &&
+    run.text.contains("\n") &&
+    markdown_font_style(run) == (false, false, false) &&
+    markdown_run_link(text_index.content, run, { ..options, internal_links: true }) == "" else {
+    return None
+  }
+  for ch in run.text {
+    let code = ch.to_int()
+    if (code < 32 && ch != '\n' && ch != '\t') ||
+      ch == '\u{0085}' || ch == '\u{2028}' || ch == '\u{2029}' {
+      return None
+    }
+  }
+  for line in run.text.split("\n") {
+    if line.is_empty() || line.trim(chars=markdown_prose_whitespace) != line ||
+      !(starts_ordinary_list_text(line) || line[0].to_int() >= 0x80 ||
+        line.has_prefix("(")) {
+      return None
+    }
+  }
+  Some(markdown_inline(
+    text_index.content,
+    runs,
+    options,
+    preserve_newlines=true,
+    protect_links=true,
+    preserve_nonbreaking_space=true,
+  ))
+}
+
+///|
 fn compact_list_lines(
   index : MarkdownTextIndex,
   root : Int32,
@@ -900,6 +941,14 @@ fn structured_blocks(
       if block != "" {
         if override is None && bold_candidates.contains(index) {
           bold_paragraphs.push((entries.length(), index))
+        }
+        // Only the committed page pass has an embedded-font context. Keep
+        // the probe and sheet outputs, and the LIST decisions above, intact.
+        let block = if embedded_bold is Some(_) && override is None &&
+          is_root_prose_paragraph(node) {
+          root_alt_text_with_lf(text_index, index, options).unwrap_or(block)
+        } else {
+          block
         }
         entries.push((node.quote, block))
       }

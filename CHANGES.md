@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown keeps explicit line feeds in supported ordinary replacement
+  text for formulas and other outlined content.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown preserves bold text in supported ordinary paragraphs when
   the weight is declared by the embedded font.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
