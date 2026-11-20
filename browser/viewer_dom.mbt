@@ -146,8 +146,16 @@ fn[X] viewer_remember_transient(
 }
 
 ///|
+extern "js" fn viewer_preserve_scroll(dom : ViewerDom, draw : () -> Unit) -> Unit =
+  #|(dom,draw) => {
+  #| const {scrollTop,scrollLeft}=dom.stage;
+  #| draw();
+  #| dom.stage.scrollTo({top:scrollTop,left:scrollLeft,behavior:'instant'});
+  #|}
+
+///|
 extern "js" fn viewer_dom_clear(dom : ViewerDom) -> Unit =
-  #|(dom) => {dom.sheetTextDispose?.();dom.sheetTextDispose=undefined;dom.selectionDispose?.();dom.selectionDispose=undefined;dom.observer?.disconnect();dom.observer=null;dom.near.clear();dom.pageFrames.clear();cancelAnimationFrame(dom.frame);dom.frame=0;dom.sheetDraw=undefined;dom.schedule=undefined;dom.stage.onscroll=null;dom.stage.replaceChildren()}
+  #|(dom) => {dom.finalLayoutChanged?.();dom.finalLayoutChanged=null;dom.sheetTextDispose?.();dom.sheetTextDispose=undefined;dom.selectionDispose?.();dom.selectionDispose=undefined;dom.observer?.disconnect();dom.observer=null;dom.near.clear();dom.pageFrames.clear();cancelAnimationFrame(dom.frame);dom.frame=0;dom.sheetDraw=undefined;dom.schedule=undefined;dom.stage.onscroll=null;dom.stage.replaceChildren()}
 
 ///|
 extern "js" fn viewer_dom_background(dom : ViewerDom, sheet : Bool) -> Unit =

@@ -374,6 +374,128 @@ try {
       }),
     );
   }
+  // Change the real site viewer only after replace succeeds and a real bitmap returns.
+  for (const factors of [[1.5], [1.25, 2, 1.5], [null]]) {
+    const name = factors[0] === null ? 'resize.pdf' : 'zoom-' + factors.length + '.pdf';
+    await page.evaluate((factors) => {
+      const dispatch = EventTarget.prototype.dispatchEvent;
+      const state = (window.zoomTest = { applied: [], done: 0, published: 0 });
+      let installed = false;
+      const published = (event) => {
+        if (event.detail?.name) state.published++;
+      };
+      document.addEventListener('bdf:document', published);
+      EventTarget.prototype.dispatchEvent = function (event) {
+        if (event.type === 'conversionprogress' && !installed) {
+          installed = true;
+          const viewer = this;
+          state.viewer = viewer;
+          viewer.stage.style.height = '160px';
+          const renderer = viewer.renderer;
+          const replace = renderer.replace.bind(renderer),
+            page = renderer.page.bind(renderer);
+          let final = false;
+          const done = () => {
+            state.done++;
+          };
+          viewer.addEventListener('conversiondone', done);
+          renderer.replace = async (...args) => {
+            const manifest = await replace(...args);
+            final = true;
+            return manifest;
+          };
+          renderer.page = async (...args) => {
+            const current = final && args[1] === 0 && viewer.stage.querySelector('canvas');
+            const bitmap = await page(...args);
+            if (
+              current &&
+              current === viewer.stage.querySelector('canvas') &&
+              state.applied.length < factors.length
+            ) {
+              if (!state.applied.length) {
+                viewer.stage.style.height = '160px';
+                viewer.stage.scrollTop = 37;
+                state.before = viewer.stage.scrollTop;
+              }
+              const factor = factors[state.applied.length];
+              const zoom = document.querySelector('#zoom');
+              if (factor === null) viewer.stage.style.height = '355px';
+              else {
+                zoom.value = String(factor);
+                zoom.dispatchEvent(new Event('change'));
+              }
+              if (factors.length > 1)
+                viewer.stage.style.height = (state.applied.length === 1 ? 355 : 170) + 'px';
+              state.applied.push(factor);
+            }
+            return bitmap;
+          };
+          state.cleanup = () => {
+            renderer.replace = replace;
+            renderer.page = page;
+            viewer.removeEventListener('conversiondone', done);
+            document.removeEventListener('bdf:document', published);
+            EventTarget.prototype.dispatchEvent = dispatch;
+            viewer.stage.style.height = '100%';
+          };
+        }
+        return dispatch.call(this, event);
+      };
+    }, factors);
+    await page
+      .locator('#file')
+      .setInputFiles({ name, mimeType: 'application/pdf', buffer: fixture(false) });
+    await page.waitForFunction(
+      (name) =>
+        document.querySelector('#download').download === name.replace('.pdf', '.bdf') &&
+        !document.querySelector('#download').hidden,
+      name,
+    );
+    const result = await page.evaluate(async () => {
+      const { viewer, done, published, before, applied, cleanup } = window.zoomTest;
+      try {
+        const frame = viewer.stage.querySelector('[data-bdf-page="0"]');
+        const after = viewer.stage.scrollTop,
+          width = frame.getBoundingClientRect().width;
+        const { bdf_selection_text } = await import('/browser.js');
+        const range = document.createRange();
+        range.selectNodeContents(frame.querySelector('.bdfTextLayer'));
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const copy = bdf_selection_text(viewer.host);
+        selection.removeAllRanges();
+        return {
+          done,
+          published,
+          before,
+          after,
+          applied,
+          width,
+          copy,
+          ready: frame.dataset.bdfContentReady,
+          secondReady: viewer.stage.querySelector('[data-bdf-page="1"]').dataset.bdfContentReady,
+          hits: (await viewer.find('First item')).total,
+          locked: viewer.host.hasAttribute('data-bdf-preview-pending'),
+          exportReady: !document.querySelector('[data-export-run="pdf"]').disabled,
+        };
+      } finally {
+        cleanup();
+      }
+    });
+    assert.deepEqual(result.applied, factors);
+    if (factors[0] === null) assert.equal(result.secondReady, 'true');
+    assert.equal(result.done, 1);
+    assert.equal(result.published, 1);
+    assert.equal(result.before, 37);
+    assert.equal(result.after, result.before);
+    assert.equal(result.width, 300);
+    assert.equal(result.ready, 'true');
+    assert.equal(result.hits, 1);
+    assert.match(result.copy, /First item/);
+    assert.ok(!result.locked && result.exportReady);
+    console.log('Final rendering during zoom', result);
+  }
   const api = await page.evaluate(
     async (data) => {
       const { bdf_create_native_converter } = await import('/browser.js');
@@ -442,7 +564,7 @@ try {
         return { resolve, promise };
       };
       const results = [];
-      for (const delayed of ['open', 'finish']) {
+      for (const delayed of ['open', 'finish', 'final bitmap']) {
         const host = document.createElement('div');
         host.style.cssText = 'width:250px;height:250px';
         document.body.append(host);
@@ -477,6 +599,25 @@ try {
               return result;
             };
           }
+        }
+        if (delayed === 'final bitmap') {
+          const replace = viewer.renderer.replace.bind(viewer.renderer),
+            render = viewer.renderer.page.bind(viewer.renderer);
+          let armed = true;
+          viewer.renderer.replace = async (...args) => {
+            const manifest = await replace(...args);
+            if (armed) {
+              armed = false;
+              viewer.renderer.page = async (...pageArgs) => {
+                viewer.renderer.page = render;
+                const bitmap = await render(...pageArgs);
+                paused.resolve();
+                await release.promise;
+                return bitmap;
+              };
+            }
+            return manifest;
+          };
         }
         observe(a, 'a');
         observe(b, 'b');
@@ -688,7 +829,7 @@ try {
     .setInputFiles({ name: 'protected.pdf', mimeType: 'application/pdf', buffer: encrypted });
   await page.waitForFunction(() => !document.querySelector('#pdf-retry').disabled);
   assert.ok(await page.locator('#search').isEnabled());
-  assert.equal(await page.locator('#download').getAttribute('download'), 'index-only.bdf');
+  assert.equal(await page.locator('#download').getAttribute('download'), 'resize.bdf');
   assert.ok(await page.locator('#download').isVisible());
   assert.ok(await page.locator('[data-export-run="pdf"]').isEnabled());
   await page.locator('#pdf-password').fill('demo');

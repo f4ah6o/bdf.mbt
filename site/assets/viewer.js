@@ -452,7 +452,7 @@ view.addEventListener("change", () => {
   viewer.setView(view.value);
   viewer.stage.scrollTop = 0;
   viewer.stage.scrollLeft = 0;
-  if (resetPage) currentPage = 0;
+  currentPage = 0;
   updatePage();
 });
 $("#layout").addEventListener("change", (event) => {
@@ -462,7 +462,7 @@ $("#layout").addEventListener("change", (event) => {
 });
 $("#zoom").addEventListener("change", (event) => {
   viewer.setZoom(Number(event.target.value));
-  viewer.scrollToPage(currentPage);
+  if (!viewer.host.hasAttribute("data-bdf-preview-pending")) viewer.scrollToPage(currentPage);
 });
 $("#previous").addEventListener("click", () => {
   currentPage -= 1;

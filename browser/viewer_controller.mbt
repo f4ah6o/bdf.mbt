@@ -158,7 +158,11 @@ fn ViewerController::set_layout(
 ///|
 fn ViewerController::set_zoom(self : ViewerController, zoom : Double) -> Unit {
   self.viewer.zoom = zoom
-  self.draw()
+  if self.provisional_document {
+    viewer_preserve_scroll(self.dom, () => self.draw())
+  } else {
+    self.draw()
+  }
 }
 
 ///|
@@ -296,7 +300,10 @@ async fn ViewerController::render_page(
     }
   } catch {
     error => {
-      if require_content { raise error }
+      if require_content && generation == self.generation &&
+        viewer_canvas_request_matches(canvas, request, revision) {
+        raise error
+      }
       if generation == self.generation &&
         viewer_canvas_request_matches(canvas, request, revision) {
         viewer_canvas_error(canvas)

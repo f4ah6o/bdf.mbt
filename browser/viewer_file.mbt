@@ -202,21 +202,42 @@ extern "js" fn viewer_refresh_final_layers(
   render : (Int32, ViewerCanvas) -> @js_async.Promise[Unit],
 ) -> @js_async.Promise[Unit] =
   #|async (dom,render) => {
-  #| const area=dom.stage.getBoundingClientRect(), visible=[];
-  #| for(const [index,frame] of dom.pageFrames) {
-  #|   const canvas=frame.querySelector('canvas');
-  #|   if(!canvas)continue;
+  #| let changed;
+  #| const layoutChanged=new Promise(resolve=>{changed=resolve});
+  #| dom.finalLayoutChanged=changed;
+  #| const ready=(frame,canvas)=>canvas.dataset.loaded==='ready' && frame.dataset.bdfContentReady==='true';
+  #| const invalidate=(frame,canvas)=>{
   #|   canvas.dataset.contentRevision=String(Number(canvas.dataset.contentRevision??0)+1);
   #|   canvas.dataset.renderRequest=String(Number(canvas.dataset.renderRequest??0)+1);
   #|   canvas.dataset.loaded='';
   #|   delete frame.dataset.bdfContentReady;
   #|   frame.querySelector('.bdfTextLayer')?.remove();
-  #|   const box=frame.getBoundingClientRect();
-  #|   if(box.bottom>=area.top && box.top<=area.bottom)visible.push(render(index,canvas).then(()=>{
-  #|     if(!canvas.isConnected || canvas.dataset.loaded!=='ready'||frame.dataset.bdfContentReady!=='true')throw new Error('Final PDF page '+(index+1)+' is unavailable');
-  #|   }));
+  #| };
+  #| try {
+  #|   for(const frame of dom.pageFrames.values()) {
+  #|     const canvas=frame.querySelector('canvas');
+  #|     if(canvas)invalidate(frame,canvas);
+  #|   }
+  #|   // A resize or scroll can expose another page while bitmaps are in flight.
+  #|   while(dom.finalLayoutChanged===changed) {
+  #|     const area=dom.stage.getBoundingClientRect(), pending=[];
+  #|     for(const [index,frame] of dom.pageFrames) {
+  #|       const box=frame.getBoundingClientRect(), canvas=frame.querySelector('canvas');
+  #|       if(box.bottom<area.top || box.top>area.bottom || !canvas || ready(frame,canvas))continue;
+  #|       // Take ownership if the intersection observer already started this canvas.
+  #|       if(canvas.dataset.loaded)invalidate(frame,canvas);
+  #|       pending.push(render(index,canvas).then(()=>{
+  #|         const current=frame.getBoundingClientRect(), viewport=dom.stage.getBoundingClientRect();
+  #|         if(dom.finalLayoutChanged===changed && canvas.isConnected && current.bottom>=viewport.top &&
+  #|             current.top<=viewport.bottom && !ready(frame,canvas))throw new Error('Final PDF page '+(index+1)+' is unavailable');
+  #|       }));
+  #|     }
+  #|     if(!pending.length)return;
+  #|     await Promise.race([Promise.all(pending),layoutChanged]);
+  #|   }
+  #| } finally {
+  #|   if(dom.finalLayoutChanged===changed)dom.finalLayoutChanged=null;
   #| }
-  #| await Promise.all(visible);
   #|}
 
 ///|
@@ -399,12 +420,22 @@ async fn ViewerController::fill_pages(
       }
       if progressive {
         viewer_drop_preview_selection(self.dom)
-        if self.current is Some(view) {
+        while serial == self.document_serial {
+          guard self.current is Some(view) else { break }
+          let generation = self.generation
           viewer_refresh_final_layers(self.dom, (index, canvas) => {
             @js_async.Promise::from_async(() => {
-              self.render_page(view, index, canvas, self.generation, require_content=true)
+              self.render_page(view, index, canvas, generation, require_content=true)
             })
-          }).wait()
+          }).wait() catch {
+            error => {
+              if serial == self.document_serial && generation == self.generation {
+                raise error
+              }
+              viewer_forget_error(self.dom, error.to_string())
+            }
+          }
+          if generation == self.generation { break }
         }
         if serial != self.document_serial {
           return
