@@ -456,8 +456,15 @@ fn render_node(
       } else {
         None
       }
+      // A neighboring figure can paint at the same coordinates. Only links
+      // owned by this extracted paragraph can annotate newly recovered text.
+      let inline_content = if figure_paragraph && !runs.is_empty() {
+        { ..content, links: content.links.filter(link => link.node == index) }
+      } else {
+        content
+      }
       let text = markdown_inline(
-        content,
+        inline_content,
         runs,
         options,
         protect_links=ordinary_prose || quoted_prose,

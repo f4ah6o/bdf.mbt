@@ -122,3 +122,50 @@ test "text-only figures keep extracted text and links of transparent runs" {
     }
   }
 }
+
+///|
+test "text-only figure links stay with their extracted paragraphs" {
+  let first = "https://example.org/first"
+  let second = "https://example.org/second"
+  let outside = "https://example.org/outside"
+  for (second_y, destination) in [(85.0F, second), (45.0F, second), (45.0F, "")] {
+    let writer = @core.DocumentWriter::new()
+    let body = markdown_code_object()
+    markdown_code_paragraph(body, "Opening", 15, mark="")
+    body.link(9, 34, 120, 22, outside)
+    body.mark(@core.MARK_FIGURE, "")
+    body.link(9, 34, 120, 22, outside)
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("First figure", 10, 45, 70)
+    body.link(9, 34, 120, 22, first)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_FIGURE, "")
+    body.mark(@core.MARK_FIGURE, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Nested figure", 10, 45, 70)
+    body.link(9, 34, 120, 22, outside)
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_FIGURE, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("Second figure", 10, second_y, 70)
+    if destination != "" {
+      body.link(9, second_y - 11, 120, 22, destination)
+    }
+    body.mark(@core.MARK_END, "")
+    markdown_code_paragraph(body, "Closing", 125, mark="")
+    let result = write_bytes(
+      figure_alt_document(writer, [writer.add_part("obj", body.encode())]),
+      MarkdownOptions::new(),
+    )
+    let label = if destination == "" {
+      "Second figure"
+    } else {
+      "[Second figure](https://example.org/second)"
+    }
+    assert_eq(
+      result.markdown,
+      "Opening\n\n[First figure](https://example.org/first)\n\n" + label + "\n\nClosing\n",
+    )
+  }
+}
