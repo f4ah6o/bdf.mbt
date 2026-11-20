@@ -4,6 +4,10 @@
 
 ### Added
 
+- PowerPoint previews show the first slide while the remaining slides are
+  converting. The completed document supports search, copy, and BDF download.
+  [PowerPoint progressive preview](issues/done/20261120-pptx-progressive-preview.md)
+
 - BDF-to-Markdown export can attach CSV files for related tables in
   `tables: "files"` mode. The default inline mode shows the first 100
   rows and includes a CSV attachment when more rows are available.

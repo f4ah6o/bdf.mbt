@@ -354,6 +354,11 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261113-upstream-performance-comparison` | — | open |
 | Follow-up | `20261116-html-reader-extraction` | — | done |
 | Follow-up | `20261118-site-benchmark-bdfmbt` | — | open |
+| Follow-up | `20261120-pdf-progressive-preview` | — | done |
+| Follow-up | `20261120-pptx-progressive-preview` | — | done |
+| Follow-up | `20261120-xdw-progressive-preview` | — | open |
+| Follow-up | `20261120-xlsx-progressive-preview` | — | open |
+| Follow-up | `20261120-docx-progressive-preview` | — | open |
 
 ## Risks
 

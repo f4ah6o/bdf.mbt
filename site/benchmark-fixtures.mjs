@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const crcTable = Array.from({length: 256}, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc32 = b => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-function zip(files) {
+export function zip(files) {
   const local = [], central = []; let offset = 0;
   for (const [path, text] of files) {
     const name = Buffer.from(path), data = Buffer.from(text), compressed = deflateRawSync(data), crc = crc32(data);

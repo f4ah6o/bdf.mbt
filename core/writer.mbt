@@ -10,6 +10,7 @@ struct WriterPart {
 /// manifest's JSON representation so every view kind can be written.
 pub struct DocumentWriter {
   parts : Array[WriterPart]
+  priv parts_by_hash : Map[String, WriterPart]
   views : Array[Json]
   tables : Array[Json]
   meta : Json
@@ -19,7 +20,13 @@ pub struct DocumentWriter {
 pub fn DocumentWriter::new(
   meta~ : Json = Json::empty_object(),
 ) -> DocumentWriter {
-  { parts: [], views: [], tables: [], meta, }
+  {
+    parts: [],
+    parts_by_hash: {},
+    views: [],
+    tables: [],
+    meta,
+  }
 }
 
 ///|
@@ -34,12 +41,11 @@ pub fn DocumentWriter::add_part(
     raise BadFormat("part too large")
   }
   let hash = sha256(data).unsafe_substring(start=0, end=32)
-  for part in self.parts {
-    if part.hash == hash {
-      return hash
-    }
+  if !self.parts_by_hash.contains(hash) {
+    let part = { hash, kind, data, }
+    self.parts_by_hash[hash] = part
+    self.parts.push(part)
   }
-  self.parts.push({ hash, kind, data, })
   hash
 }
 
@@ -141,6 +147,49 @@ fn DocumentWriter::manifest(
     root.remove("tables")
   }
   Json::object(root)
+}
+
+///|
+/// Write a provisional view containing the supplied layer objects and their
+/// transitive resources, without changing the accumulated document.
+pub fn DocumentWriter::write_preview(
+  self : DocumentWriter,
+  view : Json,
+  objects : Array[String],
+) -> Bytes raise {
+  let preview = DocumentWriter::new(meta=self.meta)
+  preview.add_view(view)
+  let pending = objects.copy()
+  while pending.pop() is Some(hash) {
+    if preview.parts_by_hash.contains(hash) {
+      continue
+    }
+    guard self.parts_by_hash.get(hash) is Some(part) else {
+      raise BadFormat("missing preview part " + hash)
+    }
+    preview.parts_by_hash[hash] = part
+    preview.parts.push(part)
+    if part.kind == "obj" {
+      let resource = decode_object_resources(part.data)
+      for font in resource.fonts {
+        if font.hash is Some(value) {
+          pending.push(value)
+        }
+      }
+      for path in resource.paths {
+        if path is External(value, _) {
+          pending.push(value)
+        }
+      }
+      for image in resource.object.images {
+        pending.push(image)
+      }
+      for child in resource.object.objects {
+        pending.push(child)
+      }
+    }
+  }
+  preview.write_single()
 }
 
 ///|

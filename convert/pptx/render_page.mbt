@@ -916,6 +916,12 @@ fn pptx_layer_cache_key(
 }
 
 ///|
+priv struct PptxRenderedPage {
+  page : Json
+  objects : Array[String]
+}
+
+///|
 fn pptx_render_page(
   pptx_package : @ooxml.OoxmlPackage,
   writer : @core.DocumentWriter,
@@ -939,7 +945,7 @@ fn pptx_render_page(
   warned : Map[String, Bool],
   fonts : @canvas.Fonts,
   missing : Map[Int32, Bool],
-) -> Json raise {
+) -> PptxRenderedPage raise {
   let context = pptx_slide_context(pptx_package, slide_part)
   let layout_part = context.layout_part
   let master_part = context.master_part
@@ -1107,9 +1113,12 @@ fn pptx_render_page(
   for i, layer in layers {
     layer_json.push(pptx_layer_json(roles[i], layer.hash))
   }
-  Json::object({
-    "w": Json::number(width, repr=width.to_string()),
-    "h": Json::number(height, repr=height.to_string()),
-    "layers": Json::array(layer_json),
-  })
+  {
+    page: Json::object({
+      "w": Json::number(width, repr=width.to_string()),
+      "h": Json::number(height, repr=height.to_string()),
+      "layers": Json::array(layer_json),
+    }),
+    objects: layers.map(layer => layer.hash),
+  }
 }

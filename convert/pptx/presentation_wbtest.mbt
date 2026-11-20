@@ -25,8 +25,8 @@ fn check_pptx_manifest(
   }
   let compressed = @base64.decode(joined.to_string()[:])
   let data = @gzip.decompress(compressed[:])
-  let actual = pptx_presentation(data)
   let pptx_package = @ooxml.open_ooxml(data)
+  let actual = pptx_presentation(pptx_package)
   assert_eq(actual.part, part, msg=name)
   assert_eq(actual.width, width, msg=name)
   assert_eq(actual.height, height, msg=name)

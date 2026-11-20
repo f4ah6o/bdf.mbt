@@ -180,11 +180,13 @@ pub struct DocumentWriter {
   views : Array[@json.Json]
   tables : Array[@json.Json]
   meta : @json.Json
+  // private fields
 }
 pub fn DocumentWriter::add_part(Self, String, Bytes) -> String raise
 pub fn DocumentWriter::add_table(Self, @json.Json) -> Unit
 pub fn DocumentWriter::add_view(Self, @json.Json) -> Unit
 pub fn DocumentWriter::new(meta? : @json.Json) -> Self
+pub fn DocumentWriter::write_preview(Self, @json.Json, Array[String]) -> Bytes raise
 pub fn DocumentWriter::write_single(Self) -> Bytes raise
 pub fn DocumentWriter::write_split(Self) -> SplitOutput raise
 

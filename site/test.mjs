@@ -499,7 +499,7 @@ try {
       window.__posted = [];
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, transfer) {
-        if (message?.type === "convert") window.__posted.push(message.options);
+        if (message?.options?.name && ["convert", "open"].includes(message.type)) window.__posted.push(message.options);
         return post.call(this, message, transfer);
       };
     }, stixBase64);
@@ -519,6 +519,8 @@ try {
     await page.waitForFunction(() => document.querySelector("#document-name")?.textContent === "basic.pptx", null, { timeout: 180000 });
     assert.equal(await page.locator("dialog.first-font-choice").count(), 0, "the next file does not prompt");
     const posted = await page.evaluate(() => window.__posted.at(-1));
+    assert.equal(posted.name, "basic.pptx");
+    assert.equal(posted.progressivePreview, true);
     assert.equal(posted.fontFiles.length, 1);
     assert.equal(posted.fontFiles[0].postscriptName, "STIXTwoText-Regular");
   });

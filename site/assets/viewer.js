@@ -277,7 +277,9 @@ async function openBytes(name, input, retry = false, useFonts = true) {
         usedFonts = fontFiles;
       }
       let result;
-      if (isPdf && activeConverter.progressivePdf) {
+      const progressive = (isPdf && activeConverter.progressivePdf) ||
+        (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx);
+      if (progressive) {
         let previousDocument = openDocument;
         openDocument = null;
         download.hidden = true;
