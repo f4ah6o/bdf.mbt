@@ -66,6 +66,7 @@ fn grid_cell_layout(
   force_wrap~ : Bool = false,
   line_width~ : Double? = None,
   rich_layout~ : Array[RichWrappedLine]? = None,
+  rich_metrics_face~ : @sfnt.Font? = None,
   indent~ : Double = 0.0,
 ) -> DrawCell {
   let x = col_positions[column]
@@ -107,6 +108,14 @@ fn grid_cell_layout(
   let line_metrics : Array[(Double, Double)] = []
   let mut total = 0.0
   for line in lines {
+    if rich_layout is Some(rich) && rich_metrics_face is Some(face) {
+      let size = rich[line_metrics.length()].size
+      let ascent = face.metrics.ascent * size
+      let descent = face.metrics.descent * size
+      line_metrics.push((ascent, descent))
+      total += ascent + descent
+      continue
+    }
     let mut ascent = 0.0
     let mut descent = 0.0
     for character in line.text {

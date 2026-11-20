@@ -3165,7 +3165,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     size: run.size,
   })
   let default_size = styles.fonts[0].size
-  let fitted = xlsx_plain_fitted_rows(
+  let (fitted, measured_rich_wraps) = xlsx_plain_fitted_rows(
     layout_rows,
     layout_styles,
     geo,
@@ -4055,6 +4055,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       format_pieces=Some(format_pieces),
       rich_base_sizes=run_base_sizes,
       measure_unshrunk_rich=true,
+      measured_rich_wraps~,
       table_headers~,
       table_filters~,
       pictures~,
@@ -5004,13 +5005,22 @@ fn xlsx_plain_fitted_rows(
   layout_base_sizes : Map[Int32, Map[Int32, Double]],
   mdw : Double,
   font : @sfnt.Font?,
-) -> Map[Int32, Double] {
+) -> (Map[Int32, Double], Map[Int32, Map[Int32, @sheet.MeasuredRichWrap]]) {
   let result : Map[Int32, Double] = Map([])
+  let measured_rows : Map[Int32, Map[Int32, @sheet.MeasuredRichWrap]] = Map([])
+  let default_row = if geometry.default_row_height > 0.0 {
+    geometry.default_row_height
+  } else {
+    xlsx_fitted_row_height(xlsx_default_font_line_height(default_size, font))
+  }
   for row in rows {
     if row.hidden || row.height >= 0.0 {
       continue
     }
     let mut best = 0.0
+    let mut measured_best = 0.0
+    let mut measured : Map[Int32, @sheet.MeasuredRichWrap]? = None
+    let placements : Array[(@sheet.MeasuredRichWrap, Double, String)] = []
     for cell in row.cells {
       if cell.kind == 0 ||
         (cell.kind == 1 && cell.number == 0.0 && !geometry.show_zero) ||
@@ -5030,12 +5040,11 @@ fn xlsx_plain_fitted_rows(
         font_id
       }
       let size = styles.fonts[font_index].size
-      let indent = xlsx_plain_indent(
-        styles.cell_formats[format_index].alignment,
-        cell.kind,
-        mdw,
-      )
-      if styles.cell_formats[format_index].alignment.wrap {
+      let alignment = styles.cell_formats[format_index].alignment
+      let indent = xlsx_plain_indent(alignment, cell.kind, mdw)
+      let mut height = 0.0
+      let mut measured_cell = None
+      if alignment.wrap {
         if xlsx_plain_format_cell(
             styles,
             cell,
@@ -5073,6 +5082,19 @@ fn xlsx_plain_fitted_rows(
             let base_size = match layout_base_sizes.get(row.index) {
               Some(values) => values.get(cell.column).unwrap_or(size)
               None => size
+            }
+            if font is Some(face) &&
+              alignment.rotation == 0 &&
+              width > 0.0 &&
+              (
+                alignment.horizontal == "general" ||
+                alignment.horizontal == "left" ||
+                alignment.horizontal == "center" ||
+                alignment.horizontal == "right"
+              ) {
+              measured_cell = xlsx_measure_rich_wrap(
+                run.segments, base_size, styles.fonts[font_index], width, face,
+              )
             }
             let mut first = 0.0
             for segment in run.segments {
@@ -5116,7 +5138,10 @@ fn xlsx_plain_fitted_rows(
             }
           }
           text_height = text_height + 1.5 - 1.5
-          best = Double::max(best, text_height)
+          height = text_height
+          if measured_cell is Some(wrapped) {
+            placements.push((wrapped, width, alignment.vertical))
+          }
         }
       } else if xlsx_default_font_line_height(size, font) >
         xlsx_default_font_line_height(default_size, font) + 0.01 {
@@ -5173,14 +5198,100 @@ fn xlsx_plain_fitted_rows(
           }
         }
         let text_height = xlsx_fitted_line_height(actual_size, font) + 1.5 - 1.5
-        best = Double::max(best, text_height)
+        height = text_height
+      }
+      best = Double::max(best, height)
+      if measured_cell is Some(wrapped) {
+        let cells = match measured {
+          Some(cells) => cells
+          None => {
+            let cells : Map[Int32, @sheet.MeasuredRichWrap] = Map([])
+            measured = Some(cells)
+            cells
+          }
+        }
+        cells[cell.column] = wrapped
+        measured_best = Double::max(measured_best, wrapped.height)
+      } else {
+        measured_best = Double::max(measured_best, height)
       }
     }
-    if best > 0.0 {
-      result[row.index] = ((best / 0.75 - 0.05).ceil() + 2.0) * 0.75
+    let legacy = if best > 0.0 { xlsx_fitted_row_height(best) } else { 0.0 }
+    if legacy > 0.0 {
+      result[row.index] = legacy
+    }
+    // Approve both the geometry and the corresponding drawing plans together.
+    if measured is Some(cells) {
+      let chosen = Double::max(default_row, xlsx_fitted_row_height(measured_best))
+      let baseline = Double::min(409.5, Double::max(default_row, legacy))
+      let actual = Float::from_double(chosen).to_double()
+      if chosen <= 409.5 &&
+        actual >= Float::from_double(baseline).to_double() &&
+        placements.all(item => {
+          let (wrap, width, vertical) = item
+          xlsx_measured_wrap_fits(wrap, width, actual, vertical)
+        }) {
+        result[row.index] = chosen
+        measured_rows[row.index] = cells
+      }
     }
   }
-  result
+  (result, measured_rows)
+}
+
+///|
+fn xlsx_fitted_row_height(height : Double) -> Double {
+  ((height / 0.75 - 0.05).ceil() + 2.0) * 0.75
+}
+
+///|
+fn xlsx_measure_rich_wrap(
+  segments : Array[XlsxRunSegment],
+  base_size : Double,
+  base_font : XlsxFont,
+  width : Double,
+  face : @sfnt.Font,
+) -> @sheet.MeasuredRichWrap? {
+  let runs : Array[@sheet.RichMeasureRun] = []
+  let bolds : Array[Bool] = []
+  for segment in xlsx_shown_segments(segments, true) {
+    let (size, vertical, bold) = match segment.font {
+      Some(font) => (
+        if font.size > 0.0 { font.size } else { base_size },
+        font.vertical,
+        font.bold,
+      )
+      None => (base_size, base_font.vertical, base_font.bold)
+    }
+    if size.is_nan() || size.is_inf() || size <= 0.0 ||
+      (vertical != "" && vertical != "superscript" && vertical != "subscript") {
+      return None
+    }
+    runs.push({ text: segment.text, size, vertical, })
+    bolds.push(bold)
+  }
+  if runs.is_empty() ||
+    !runs.any(run => run.size != runs[0].size || run.vertical != "") {
+    return None
+  }
+  Some(@sheet.measure_wrapped_rich_text(runs, bolds, width, base_size, face))
+}
+
+///|
+fn xlsx_measured_wrap_fits(
+  wrap : @sheet.MeasuredRichWrap,
+  width : Double,
+  height : Double,
+  vertical : String,
+) -> Bool {
+  let top = match vertical {
+    "top" => 0.75
+    "center" => (height - wrap.height) / 2.0
+    _ => height - 0.75 - wrap.height
+  }
+  top + wrap.top >= -0.01 &&
+  top + wrap.bottom <= height + 0.01 &&
+  wrap.lines.all(line => line.width <= width + 0.000001)
 }
 
 ///|

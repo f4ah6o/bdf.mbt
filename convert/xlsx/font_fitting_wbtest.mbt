@@ -212,3 +212,65 @@ test "XLSX unshrunk mixed rich runs use supplied advances for right alignment an
     }))
   }
 }
+
+///|
+// Wide W, narrow i, and measured line metrics in the synthetic face.
+let measured_rich_wrap_font = "AAEAAAAKAIAAAwAgT1MvMlzOVTIAAACsAAAAYGNtYXAADACxAAABDAAAACxnbHlmAAAAAAAAATgAAAAQaGVhZGL8Qz0AAAFIAAAANmhoZWEHCgOBAAABgAAAACRobXR421YAAAAAAaQAAAGAbG9jYQAAAAAAAAMkAAAAwm1heHAAYQAAAAAD6AAAACBuYW1lDYMeXwAABAgAAAC8cG9zdP+fADIAAATEAAAAIAAEAfQBkAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAABNRlRSAEAAIAB+AyD/OAAAAyAAyAAAAAAAAAAAArwCvAAgACAAAQAAAAEAAwABAAAADAAEACAAAAAEAAQAAQAAAH7//wAAACD////hAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAQAARiUbX18PPPUAAAPoAAAAAAAAAAAAAAAAAAAAAAAA/zgD6AMgAAAACAACAAAAAAAAAAEAAAOg/xQAAAPoAAAAAAPoAAEAAAAAAAAAAAAAAAAAAABgAfQAAAD6AAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAAB9AAAAfQAAAH0AAAB9AAAAfQAAAH0AAAB9AAAAfQAAAH0AAAB9AAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAADtgAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAAA+gAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAlgAAAJYAAACWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAA2AAMAAQQJAAEAHgAAAAMAAQQJAAIADgAeAAMAAQQJAAQALgAsAAMAAQQJAAYALABaAE0AZQB0AHIAaQBjAHMAIABGAGkAeAB0AHUAcgBlAFIAZQBnAHUAbABhAHIATQBlAHQAcgBpAGMAcwAgAEYAaQB4AHQAdQByAGUAIABSAGUAZwB1AGwAYQByAE0AZQB0AHIAaQBjAHMARgBpAHgAdAB1AHIAZQAtAFIAZQBnAHUAbABhAHIAAwAAAAAAAP+cADIAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+
+///|
+// Growing wrap, shrinking wrap, a taller peer, and an authored fixed height.
+let measured_rich_wrap_workbook = "UEsDBBQAAAAIAAAAIVxVm1sOiQAAANYAAAAPAAAAeGwvd29ya2Jvb2sueG1sjY9BDoJADEWvQnoACy5cTICVN/AEIxRnAp1O2iF6fFFk7+r/5v+85rdP0fkuMlcvXpJ1EErJDtGGQOztJJnSlkyi7Mt26gMtK/nRAlHhBc91fUH2McFOcPoPQ6YpDnSVYWVKZYcoLb5ESRZiNujb7wf7aZU8Uwe3j2+gUhfHDrQB7Fs8inhs6d9QSwMEFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFQWXVOakFisphFQWpNoqVegXw/iJRempJbZKEL5eRW6Okj42/YYIreX5RdnFGampJQjdcKFifTBlCDNIH9VhAFBLAwQUAAAACAAAACFcDNn9AaEAAAApAQAADQAAAHhsL3N0eWxlcy54bWx9UDEOwjAM/IqVD5QAA0MaiaUSAxMMrFFxoFKSVo0LKa8naSjqAot99tnnk4Wn0eDpjkhS6NaRh7odHJVszXJDCqcswkOZkh2R+qb2UDWBhh5ZIYV/ZYrzVBV5I8eZ2u4W1JS8FDUac9Hfa5t4LWhwg60sHa4lWzFIkxkW/0hQXWfGvWluzmLS4lFLzSU8e9WdMUz9ZCPo32J54mMtosVz3lBLAwQUAAAACAAAACFcvgW1AAEBAABlAwAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbM2Tz0rEMBDGXyXkAZyaLiKSBhQPHgUPew7duA3mT0lGu/j0TtJaBYuIFw0lTWbm+/ILTOQU01MejEF28i7kjg+I4xVA7gfjdT6LowmUeYzJa6RtOkIek9GHKvIORNNcgNc2cCX76HKdmbeh4+eceX2q/8kecKBVy1n/nDH6/RLgoCTMuup4q1ErmeLEUsmSW1lck0WuRthxG5wN5gETZS3pEn33NOVX9qIdVV1W0xpDtV+GBCzBjXLxbTmUI6AvmzitZGIlE78ms8v4IdmX8m2ydiVr/56sgtzMIGITBNVoTJqVm/fZcTaQrm3eO+fO2GOJfDTH7r80B3xqYVhflnoDUEsBAhQDFAAAAAgAAAAhXFWbWw6JAAAA1gAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAIAAAAIVyRvjpRVwAAAKgAAAAaAAAAAAAAAAAAAACAAbYAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAIAAAAIVwM2f0BoQAAACkBAAANAAAAAAAAAAAAAACAAUUBAAB4bC9zdHlsZXMueG1sUEsBAhQDFAAAAAgAAAAhXL4FtQABAQAAZQMAABgAAAAAAAAAAAAAAIABEQIAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLBQYAAAAABAAEAAYBAABIAwAAAAA="
+
+///|
+test "XLSX measured rich wrapping commits drawing and row heights together" {
+  let workbook = fixture_workbook(measured_rich_wrap_workbook)
+  let font = fixture_workbook(measured_rich_wrap_font)
+  let result = convert_plain_with_font(workbook, font)
+  let rows = sheet_first_view_rows(result.bdf)
+  assert_eq(sheet_row_size(rows, 0), 61.5)
+  assert_eq(sheet_row_size(rows, 1), 43.5)
+  assert_eq(sheet_row_size(rows, 2), 49.5)
+  assert_eq(sheet_row_size(rows, 3), 30.0)
+  let doc = @core.open_single(result.bdf)
+  let runs : Map[String, Array[String]] = Map([])
+  for part in doc.manifest.parts {
+    if part.kind != "obj" {
+      continue
+    }
+    let resources = @core.decode_object_resources(doc.part(part.hash))
+    let mut reference = ""
+    for command in @render.compile_object(resources.object) {
+      match command {
+        Mark(2, cell) => reference = cell
+        FillText(text, _, _, _) =>
+          match runs.get(reference) {
+            Some(texts) => texts.push(text)
+            None => runs[reference] = [text]
+          }
+        _ => ()
+      }
+    }
+  }
+  assert_eq(runs["A1"], ["WWWW", "WWWW", "WWWWWW", "WW"])
+  assert_eq(runs["A2"], ["iiiiiii", "i", "iiiiiiii"])
+  assert_eq(runs["A3"], ["iiiiiiii", "iiiiiiii"])
+  assert_eq(runs["B3"], ["peer"])
+  assert_eq(runs["A4"], ["WWWWWWW", "W", "WWWWWWWW"])
+}
+
+///|
+test "XLSX search joins measured forced wraps in sheet and print views" {
+  let workbook = fixture_workbook(measured_rich_wrap_workbook)
+  let font = fixture_workbook(measured_rich_wrap_font)
+  for views in ["sheet", "print", "both"] {
+    let doc = @core.open_single(
+      convert_plain_with_font(workbook, font, views~).bdf,
+    )
+    for view in doc.manifest.views {
+      let index = @core.decode_text_index(doc.part(view.text_index.unwrap()))
+      let search = @core.TextSearch::new(index)
+      assert_eq(search.search("WWWWWWWWWWWWWWWW").length(), 1)
+      assert_eq(search.search("iiiiiiiipeer").length(), 0)
+    }
+  }
+}

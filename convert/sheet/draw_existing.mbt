@@ -194,6 +194,7 @@ fn sized_rich_fit_advance(
 /// `chart_ex_tiles` supplies repeating paint only for sheet-only ChartEx previews.
 /// `measure_unshrunk_rich` uses the supplied face for horizontal, unwrapped
 /// rich-text placement even when no shrink-to-fit scale is present.
+/// `measured_rich_wraps` carries line breaks approved for finalized row heights.
 pub fn draw_sized_grid_no_fonts(
   rows : Array[SizedGridRow],
   geometry : GridGeometry,
@@ -232,6 +233,7 @@ pub fn draw_sized_grid_no_fonts(
   format_pieces~ : Map[Int32, Map[Int32, Array[GridFormatPiece]]]? = None,
   rich_base_sizes~ : Map[Int32, Map[Int32, Double]] = Map([]),
   measure_unshrunk_rich~ : Bool = false,
+  measured_rich_wraps~ : Map[Int32, Map[Int32, MeasuredRichWrap]] = Map([]),
   table_headers~ : Array[(Int32, Int32, Int32, Int32, Int32)] = [],
   table_filters~ : Array[(Int32, Int32)] = [],
   pictures~ : Array[GridPicture] = [],
@@ -545,10 +547,19 @@ pub fn draw_sized_grid_no_fonts(
         Some(columns) => columns.get(column).unwrap_or(0)
         None => 0
       }
-      let rich_fit_face = if rotation == 0 &&
-        (shrink is Some(_) || measure_unshrunk_rich) &&
-        !wrap &&
+      let measured_wrap = if wrap && rotation == 0 && font is Some(_) &&
         !rich_runs.is_empty() {
+        measured_rich_wraps.get(i).bind(columns => columns.get(column))
+      } else {
+        None
+      }
+      let rich_fit_face = if measured_wrap is Some(_) ||
+        (
+          rotation == 0 &&
+          (shrink is Some(_) || measure_unshrunk_rich) &&
+          !wrap &&
+          !rich_runs.is_empty()
+        ) {
         font
       } else {
         None
@@ -614,7 +625,9 @@ pub fn draw_sized_grid_no_fonts(
       if varying && !wrap {
         rich_width = visible_width
       }
-      let rich_layout = if varying && wrap {
+      let rich_layout = if measured_wrap is Some(measured) {
+        Some(measured.lines)
+      } else if varying && wrap {
         let measure : Array[RichMeasureRun] = rich_runs.map(run => {
           text: run.text,
           vertical: run.vertical,
@@ -725,6 +738,7 @@ pub fn draw_sized_grid_no_fonts(
           None
         },
         rich_layout~,
+        rich_metrics_face=if measured_wrap is Some(_) { font } else { None },
         indent~,
       )
       // The shared grid can independently replace oversized numbers with
