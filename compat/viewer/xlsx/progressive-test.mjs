@@ -7,6 +7,8 @@ import {chromium} from 'playwright';
 import {PNG} from 'pngjs';
 import {BufferSource,BdfDocument} from '@bdfkit/core';
 
+import {controls,verifyNotes} from './notes-test.mjs';
+
 const root=resolve('_build/pages'), old=process.env.BDF_XLSX_REFERENCE_SITE;
 assert.ok(old,'Set BDF_XLSX_REFERENCE_SITE to the built site from 71f8098');
 const sha=data=>createHash('sha256').update(data).digest('hex');
@@ -15,9 +17,18 @@ for(const [name,digest] of Object.entries({
   'viewer.js':'f4e14ef11f93d4a3c385f8ef094e56ab9b92b0f75100679f88f9afef7048a2ad',
   'browser.js':'bdf3d0e937d43ec1dc5e3af47f73cc65ff7246e0508ab24ec6a9a7781221e3ce',
 }))assert.equal(sha(await readFile(resolve(old,name))),digest,name);
+const fixed=process.env.BDF_XLSX_NOTES_REFERENCE_SITE;
+assert.ok(fixed,'Set BDF_XLSX_NOTES_REFERENCE_SITE to the built site from #252');
+for(const [name,digest] of Object.entries({
+  'native_converter_worker.js':'86b0e195983303ea12f8541980536c889bfdf4abe85b414fee28ecacb5246158',
+  'viewer.js':'c5c6d0351d861c86d30afe5e357787b4ec18ee7f1998de10535e3d0ba3b8ce62',
+  'browser.js':'96608605d086e8e7d9eb3d6ce2942181d5e902c1c7e49fe781aa45bc3902a045',
+}))assert.equal(sha(await readFile(resolve(fixed,name))),digest,name);
 const inputs={};
 for(const name of ['synthetic','link','invalid-url','duplicate','invalid','broken','cross-sheet','picture','batched','ambiguous-type','internal','mixed-rel','alias'])
   inputs[name]=await readFile(new URL(name+'.xlsx',import.meta.url));
+for(const name of ['notes','notes-empty','notes-swapped','relative','comments-only',...controls])
+  inputs[name]=await readFile(new URL('notes/'+name+'.xlsx',import.meta.url));
 inputs.basic=await readFile(resolve(root,'samples/basic.xlsx'));
 const font=await readFile('compat/font/fixtures/stix.ttf');
 let candidate=await readFile(resolve(root,'native_converter_worker.js'),'utf8');
@@ -30,6 +41,7 @@ hook(/function \w+xlsx__read__sheet__cells__with__runs\(self, part, shared_runs\
 hook(/function \w+xlsx__draw__plain__sheet_2einner\(workbook, sheet_ref,[^\n]+\) \{/g,"mark('draw',sheet_ref.part);");
 hook(/const strings = \w+load__shared__strings\(self\);(?=\s+const rows = new \w+XlsxRowE)/g,"globalThis.sheetXml=new WeakRef(bytes);");
 hook(/const _rich_cells = [\w$]+\._1;(?=\s+let rows = \w+sorted__rows\(_parsed\))/g,"globalThis.sheetCells=new WeakRef(_parsed);");
+hook(/function \w+xlsx__plain__notes\(self, part\) \{[\s\S]*?data = _ok\._0;/g,"globalThis.noteXml=new WeakRef(data);");
 hook(/function \w+xlsx11XlsxSession\(param0, param1, param2, param3, param4\) \{/g,'self.lastSession=new WeakRef(this);');
 const sessionEnd=/return new \w+ResultGRP46f4ah6o3bdf7convert4xlsx11XlsxSession\w+Ok\(new \w+xlsx11XlsxSession\(selected, paint,/g;
 assert.equal([...candidate.matchAll(sessionEnd)].length,1);
@@ -39,7 +51,7 @@ function mark(kind,part){if(counter)postMessage({trace:{kind,part,at:Atomics.add
 addEventListener('message',event=>{
  if(event.data.counter){event.stopImmediatePropagation();counter=event.data.counter}
  if(event.data.inspect){event.stopImmediatePropagation();gc();
- const refs=event.data.inspect==='page'?[self.sheetXml,self.sheetCells]:[self.lastSession,...(self.retained??[])];
+ const refs=event.data.inspect==='page'?[self.sheetXml,self.sheetCells]:event.data.inspect==='note'?[self.noteXml]:[self.lastSession,...(self.retained??[])];
  postMessage({live:refs.map(ref=>ref?!!ref.deref():null)})}
 },true);\n`+candidate;
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm'};
@@ -47,10 +59,11 @@ const server=createServer(async(req,res)=>{
   try{
     const [mode,...pieces]=new URL(req.url,'http://localhost').pathname.slice(1).split('/');
     const name=pieces.join('/')+(!pieces.at(-1)?'index.html':'');
-    const base=resolve(mode==='old-new'?old:root), file=resolve(base,name);
+    const base=resolve(mode==='old-new'?old:mode==='252-new'?fixed:root), file=resolve(base,name);
     assert.ok(file.startsWith(base+sep));
     let body;
-    if(name==='ref.js'||(mode==='new-old'&&name==='native_converter_worker.js'))body=await readFile(resolve(old,'native_converter_worker.js'));
+    if(name==='notes-ref.js'||(mode==='new-252'&&name==='native_converter_worker.js'))body=await readFile(resolve(fixed,'native_converter_worker.js'));
+    else if(name==='ref.js'||(mode==='new-old'&&name==='native_converter_worker.js'))body=await readFile(resolve(old,'native_converter_worker.js'));
     else if(name==='native_converter_worker.js')body=candidate;
     else if(name==='viewer.js'){
       const original=await readFile(file,'utf8');
@@ -66,7 +79,7 @@ const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
   browser=await chromium.launch({args:['--js-flags=--expose-gc']});
-  for(const mode of ['new-new','old-new','new-old']){
+  for(const mode of ['new-new','old-new','new-old','252-new','new-252']){
     const page=await browser.newPage();
     await page.addInitScript(mode=>{
       window.callbacks=0;window.done=0;window.events=[];window.requests=[];
@@ -83,8 +96,9 @@ try{
       window.Worker=class extends WorkerBase{
         constructor(...args){super(...args);this.monitored=String(args[0]).includes('native_converter_worker.js');
           if(!this.monitored)return;
-          if(mode!=='new-old')this.postMessage({counter});
+          if(!['new-old','new-252'].includes(mode))this.postMessage({counter});
           this.addEventListener('message',({data})=>{if(data.trace)events.push(data.trace);
+            if(data.id===this.firstPageId&&data.result?.bdf)events.push({kind:'first-page-response',at:Atomics.add(counter,0,1)});
             if(data.result?.previewKind==='sheetViews')events.push({kind:'outline',at:Atomics.add(counter,0,1)});
           });
         }
@@ -96,6 +110,7 @@ try{
             window.hideRule=null;
           }
           if(this.monitored && req.type==='close' && req.stream===window.hiddenStream)window.hiddenClosed=true;
+          if(this.monitored&&req.type==='page'&&req.index===0)this.firstPageId=req.id;
           super.postMessage(req,...rest);
           if(this.monitored&&req.type==='page'&&req.index===1&&window.replaceWith){
             const data=window.replaceWith;window.replaceWith=null;
@@ -119,7 +134,7 @@ try{
       EventTarget.prototype.dispatchEvent=function(e){if(e.type==='conversiondone')window.done++;return dispatch.call(this,e);};
     },mode);
     const external=[];
-    page.context().on('request',req=>{if(new URL(req.url()).hostname==='example.com')external.push(req.url());});
+    page.context().on('request',req=>{if(new URL(req.url()).protocol.startsWith('http')&&new URL(req.url()).origin!==base)external.push(req.url());});
     await page.goto(base+'/'+mode+'/viewer/?file=upstream-demo.bdf');
     await page.waitForFunction(()=>document.querySelector('#download')?.download==='upstream-demo.bdf');
     async function upload(name,bytes){
@@ -154,7 +169,7 @@ try{
       assert.ok(later.every(e=>e.at>red.at));assert.ok(report.events.filter(e=>e.part==='xl/worksheets/sheet1.xml').every(e=>e.at>outline.at));
       assert.ok(report.requests.some(([type,kinds])=>type==='open'&&kinds?.includes('sheetViews')));
       console.log('PASS canvas',red.at,'before second sheet read/cells/draw',later.map(e=>e.at));
-    }else assert.ok(!report.requests.some(([type])=>['page','finish','close'].includes(type)),JSON.stringify(report.requests));
+    }else if(['old-new','new-old'].includes(mode))assert.ok(!report.requests.some(([type])=>['page','finish','close'].includes(type)),JSON.stringify(report.requests));
     console.log('PASS',mode,name,sha(bytes),'completion',report.done,report.callbacks);
     let openHidden;
     if(mode==='new-new'){
@@ -170,7 +185,7 @@ try{
           for(const [key,o] of [
             ['synthetic',{}],['synthetic',{progressivePreview:true}],['synthetic',{...opt,acceptedPreviewKinds:'sheetViews'}],
             ['synthetic',{...opt,params:{views:'print'}}],['synthetic',{...opt,params:{views:'both'}}],['synthetic',{...opt,pages:'2'}],
-            ...['duplicate','invalid','picture','cross-sheet','basic','ambiguous-type','internal','mixed-rel','alias'].map(key=>[key,opt])]){
+            ...['duplicate','invalid','picture','cross-sheet','ambiguous-type','internal','mixed-rel','alias'].map(key=>[key,opt])]){
             const a=await now.open(bytes(key),o),b=await ref.open(bytes(key),o);
             check(a.pages===0&&!('stream'in a)&&same(a,b),'fallback '+key+JSON.stringify(o));
           }
@@ -180,7 +195,7 @@ try{
               'invalid hyperlink must reject open, before returning a stream: '+JSON.stringify(result));
           }
           const samples=[];
-          for(const key of ['synthetic','link','batched']){
+          for(const key of ['synthetic','link','batched','notes']){
             for(const fontFiles of [[],[{name:'stix.ttf',bytes:Uint8Array.from(font)}]]){
               const options={...opt,fontFiles,params:{hidden:true}};
               const batch=await ref.convert(bytes(key),options);
@@ -189,6 +204,7 @@ try{
                 check(opened.previewKind==='sheetViews'&&(await live()).every(Boolean),'session');
                 const pages=await Promise.all(order.map(i=>now.page(opened.stream,i)));
                 if(order.length)check((await live('page')).every(v=>v===false),'temporary sheet XML/cells retained');
+                if(key==='notes'&&order.length)check((await live('note'))[0]===false,'temporary comment XML retained');
                 if(order.length===3)check(pages[0].bdf.every((v,i)=>v===pages[2].bdf[i]),'duplicate');
                 if(key==='synthetic'&&order.length===1)samples.push([[...pages[0].bdf],[...batch.bdf],!!fontFiles.length]);
                 check(same(await now.finish(opened.stream),batch),'finish '+key+order);
@@ -199,7 +215,7 @@ try{
           const a=await now.open(bytes('synthetic'),opt),b=await now.open(bytes('link'),opt);
           await Promise.all([now.page(a.stream,1),now.page(b.stream,0)]);await now.close(a.stream);await now.close(a.stream);
           check(same(await now.finish(b.stream),await ref.convert(bytes('link'),opt)),'switch');
-          const closing=await now.open(bytes('synthetic'),opt);await now.page(closing.stream,0);await now.close(closing.stream);check((await live()).every(v=>!v),'close retained');
+          const closing=await now.open(bytes('notes'),opt);await now.page(closing.stream,0);await now.close(closing.stream);check((await live()).every(v=>!v),'close retained');
           const bad=await now.open(bytes('broken'),opt);await now.page(bad.stream,0);
           let failed=false;try{await now.page(bad.stream,1)}catch{failed=true}check(failed,'broken');check((await live()).every(v=>!v),'failure retained');
           return samples;
@@ -262,7 +278,7 @@ try{
       }
       const beforeCancel=await page.evaluate(()=>done);
       await openHidden('#preview {visibility:hidden}');
-      await page.locator('#file').setInputFiles({name:'fallback.xlsx',mimeType:'application/octet-stream',buffer:inputs.basic});
+      await page.locator('#file').setInputFiles({name:'fallback.xlsx',mimeType:'application/octet-stream',buffer:inputs['cross-sheet']});
       await page.waitForFunction(()=>window.hiddenClosed && document.querySelector('#download').download==='fallback.bdf');
       await page.evaluate(()=>window.revealSheet());
       assert.equal(await page.evaluate(()=>done),beforeCancel+1);
@@ -277,6 +293,39 @@ try{
       assert.ok(await page.locator('#download').isHidden());assert.equal(await page.evaluate(()=>done),previous+1);
       console.log('PASS switched while page(1) ran, stale completion suppressed, late failure disables download');
     }
+    for(const key of (mode==='new-new'?['basic','notes']:['basic'])){
+      await page.locator('#preview').scrollIntoViewIfNeeded();
+      const start=await page.evaluate(()=>{events.length=0;requests.length=0;return [done,callbacks]});
+      await upload(key+'.pdf',inputs[key]);
+      const report=await page.evaluate(()=>({events,requests,done,callbacks}));
+      assert.equal(report.done,start[0]+1);assert.equal(report.callbacks,start[1]+1);
+      const progressive=mode==='new-new'||mode==='252-new';
+      assert.equal(report.requests.some(([type])=>type==='page'),progressive);
+      const [name,data]=await download('#download');
+      assert.equal(name,key+'.bdf');
+      const reference=await page.evaluate(async ({url,base,mode,input,key})=>{
+        const api=await import(base+'/'+mode+'/browser.js');
+        const worker=api.bdf_create_native_converter(url);
+        try{return [...(await worker.convert(Uint8Array.from(input),{name:key+'.pdf'})).bdf]}finally{worker.terminate()}
+      },{url:base+'/'+mode+'/notes-ref.js',base,mode,input:[...inputs[key]],key});
+      assert.deepEqual(data,Buffer.from(reference));
+      if(key==='notes'){
+        const find=kind=>report.events.find(e=>e.kind===kind)?.at;
+        const reads=part=>report.events.filter(e=>e.kind==='read'&&e.part===part).map(e=>e.at);
+        const comment=reads('xl/comments/comment1.xml')[0],response=find('first-page-response');
+        const red=report.events.find(e=>e.kind==='red'&&e.at>response)?.at;
+        const later=report.events.filter(e=>e.part==='xl/worksheets/sheet3.xml');
+        const second=reads('xl/comments/comment3.xml')[0];
+        assert.ok(report.events.filter(e=>e.part==='xl/worksheets/sheet1.xml').every(e=>e.at>find('outline')));
+        assert.ok(find('outline')<comment&&comment<response&&response<red&&red<second);
+        for(const k of ['cells','read','draw'])assert.ok(later.some(e=>e.kind===k));
+        assert.ok(later.every(e=>e.at>red));
+        assert.ok(!report.events.some(e=>e.kind==='read'&&e.part.endsWith('.vml')));
+        console.log('PASS first comment',comment,'page response',response,'visible pixel',red,'second entries',later,'second comment',second);
+      }
+      console.log('PASS',mode,key,progressive?'progressive':'batch','download',sha(data),'completion 1/1');
+    }
+    if(mode==='new-new')await verifyNotes(page,base,mode,inputs);
     {
       await upload('figure-250.bdf',await readFile(new URL('figure-250.bdf',import.meta.url)));
       await page.locator('[data-export-run="md"]').evaluate(el=>el.click());

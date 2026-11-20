@@ -10,6 +10,10 @@ fn xlsx_preview_relationships(
   guard pkg.files.get(rels.to_lower()) is Some(entry) && entry.name == rels else {
     return false
   }
+  let directory = match source.rev_find("/") {
+    Some(index) => source[:index + 1].to_owned()
+    None => ""
+  }
   let text = @utf8.decode(pkg.read(rels)[:], ignore_bom=true)
   let reader = @xml.Reader::from_string(text)
   let ids : Map[String, Bool] = {}
@@ -45,11 +49,11 @@ fn xlsx_preview_relationships(
           let id = fields.get("Id").unwrap_or("")
           let kind = fields.get("Type").unwrap_or("")
           let target = fields.get("Target").unwrap_or("")
-          let mode = fields.get("TargetMode").unwrap_or("")
+          let mode = fields.get("TargetMode").unwrap_or("Internal")
           let external = mode == "External"
           guard id != "" &&
             !ids.contains(id) &&
-            (external || mode == "") &&
+            (external || mode == "Internal") &&
             accept(kind, target, external) else {
             return false
           }
@@ -57,7 +61,11 @@ fn xlsx_preview_relationships(
             rel.kind == kind &&
             rel.external == external &&
             rel.target ==
-            (if external || source == "" { target } else { "xl/" + target }) else {
+            (if external {
+              target
+            } else {
+              @ooxml.resolve_ooxml_part(directory, target)
+            }) else {
             return false
           }
           ids[id] = true
@@ -82,12 +90,26 @@ fn xlsx_preview_relationships(
 ///|
 fn xlsx_preview_sheet_target(target : String, chart : Bool) -> Bool {
   let prefix = if chart { "chartsheets/sheet" } else { "worksheets/sheet" }
+  let path = if target.has_prefix("/xl/") {
+    target[4:].to_owned()
+  } else {
+    target
+  }
+  xlsx_preview_numbered_part(path, prefix, ".xml")
+}
+
+///|
+fn xlsx_preview_numbered_part(
+  target : String,
+  prefix : String,
+  suffix : String,
+) -> Bool {
   guard target.has_prefix(prefix) &&
-    target.has_suffix(".xml") &&
-    target.length() > prefix.length() + 4 else {
+    target.has_suffix(suffix) &&
+    target.length() > prefix.length() + suffix.length() else {
     return false
   }
-  let number = target[prefix.length():target.length() - 4]
+  let number = target[prefix.length():target.length() - suffix.length()]
   for c in number {
     if c < '0' || c > '9' {
       return false
@@ -203,7 +225,14 @@ fn xlsx_preview_types(pkg : @ooxml.OoxmlPackage) -> Map[String, String]? raise {
         }
         seen[key.to_lower()] = true
         if el.name == "Override" {
+          guard key.has_prefix("/") &&
+            pkg.files.get(key[1:].to_owned().to_lower()) is Some(entry) &&
+            "/" + entry.name == key else {
+            return None
+          }
           types[key] = kind
+        } else if key == "vml" {
+          types["vml"] = kind
         }
         if event is Start(_) {
           depth = 2
@@ -234,10 +263,10 @@ fn xlsx_external_link(kind : String, url : String, external : Bool) -> Bool {
   } else {
     return false
   }
-  xlsx_validate_link_url(url) catch { _ => return false }
-  guard url.length() > prefix else {
-    return false
+  xlsx_validate_link_url(url) catch {
+    _ => return false
   }
+  guard url.length() > prefix else { return false }
   let host = url[prefix:].split("/").next().unwrap_or("")
   for label in host.split(".") {
     guard !label.is_empty() &&
@@ -257,6 +286,73 @@ fn xlsx_external_link(kind : String, url : String, external : Bool) -> Bool {
   }
   host.length() <= 253 &&
   host.iter().any(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+}
+
+///|
+/// Qualify a single sheet from its relationship declarations only. Track
+/// ownership across sheets so a later note cannot alias an earlier one.
+fn xlsx_preview_sheet_rels(
+  pkg : @ooxml.OoxmlPackage,
+  sheet : XlsxSheetRef,
+  types : Map[String, String],
+  owners : Map[String, Bool],
+  allowed_rels : Map[String, Bool],
+) -> Bool raise {
+  let pieces = sheet.part.split("/").to_array()
+  guard pieces.length() == 3 else { return false }
+  let path = "xl/" +
+    pieces[1].to_owned() +
+    "/_rels/" +
+    pieces[2].to_owned() +
+    ".rels"
+  allowed_rels[path] = true
+  guard pkg.files.contains(path.to_lower()) else { return true }
+  let kinds : Map[String, Bool] = {}
+  let office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+  let ok = xlsx_preview_relationships(pkg, sheet.part, path, (
+    kind,
+    target,
+    external,
+  ) => {
+    if external {
+      return xlsx_external_link(kind, target, external)
+    }
+    guard !sheet.chart && !kinds.contains(kind) else { return false }
+    let part = if target.has_prefix("/xl/") {
+      target[1:].to_owned()
+    } else if target.has_prefix("../") {
+      "xl/" + target[3:].to_owned()
+    } else {
+      return false
+    }
+    let valid = if kind == office + "comments" {
+      xlsx_preview_numbered_part(part, "xl/comments/comment", ".xml") &&
+      types.get("/" + part) ==
+      Some(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml",
+      )
+    } else if kind == office + "vmlDrawing" {
+      xlsx_preview_numbered_part(part, "xl/drawings/commentsDrawing", ".vml") &&
+      types.get("/" + part).unwrap_or(types.get("vml").unwrap_or("")) ==
+      "application/vnd.openxmlformats-officedocument.vmlDrawing"
+    } else {
+      false
+    }
+    guard valid &&
+      !owners.contains(part) &&
+      pkg.files.get(part.to_lower()) is Some(entry) &&
+      entry.name == part else {
+      return false
+    }
+    kinds[kind] = true
+    owners[part] = true
+    true
+  })
+  ok &&
+  (
+    !kinds.contains(office + "vmlDrawing") ||
+    kinds.contains(office + "comments")
+  )
 }
 
 ///|
@@ -286,8 +382,31 @@ pub fn open_sheet_preview(
   if selected.length() < 2 || selected[0].chart {
     return None
   }
+  let note_parts : Array[String] = []
+  for entry in pkg.archive.entries {
+    let name = entry.name.to_lower()
+    if name.has_suffix(".vml") ||
+      (name.has_prefix("xl/comments/") && name.has_suffix(".xml")) ||
+      types.get("/" + entry.name) ==
+      Some(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml",
+      ) {
+      note_parts.push(entry.name)
+    }
+  }
   let seen : Map[String, Bool] = {}
-  for sheet in selected {
+  let owners : Map[String, Bool] = {}
+  let allowed_rels : Map[String, Bool] = {
+    "_rels/.rels": true,
+    "xl/_rels/workbook.xml.rels": true,
+  }
+  // On a workbook with notes, hidden sheets can also own a companion.
+  let check_sheets = if note_parts.is_empty() {
+    selected
+  } else {
+    workbook.sheets
+  }
+  for sheet in check_sheets {
     guard pkg.files.get(sheet.part.to_lower()) is Some(entry) &&
       entry.name == sheet.part &&
       types.get("/" + sheet.part) ==
@@ -300,17 +419,20 @@ pub fn open_sheet_preview(
       return None
     }
     seen[sheet.part] = true
-    let pieces = sheet.part.split("/").to_array()
-    let path = "xl/" +
-      pieces[1].to_owned() +
-      "/_rels/" +
-      pieces[2].to_owned() +
-      ".rels"
-    if pkg.files.get(path.to_lower()) is Some(entry) {
-      if entry.name != path ||
-        !(xlsx_preview_relationships(pkg, sheet.part, path, xlsx_external_link) catch {
-          _ => false
-        }) {
+    if !(xlsx_preview_sheet_rels(pkg, sheet, types, owners, allowed_rels) catch {
+        _ => false
+      }) {
+      return None
+    }
+  }
+  if !note_parts.is_empty() {
+    // A companion's own relationships and unclaimed note parts both require batch handling.
+    if note_parts.any(part => !owners.contains(part)) {
+      return None
+    }
+    for entry in pkg.archive.entries {
+      if entry.name.to_lower().has_suffix(".rels") &&
+        !allowed_rels.contains(entry.name) {
         return None
       }
     }

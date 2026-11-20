@@ -413,11 +413,16 @@ report a preview error before requesting the next sheet.
 
 This initial implementation supports the default sheet view of canonical XLSX
 packages with multiple selected sheets, starting with a worksheet. Hidden sheets
-follow the existing hidden option. Selected sheets may have no relationships or
-only unambiguous external HTTP(S) hyperlinks with simple DNS hostnames. The
+follow the existing hidden option. Worksheets may have external HTTP(S) hyperlinks with simple DNS hostnames and
+one internal legacy comments part with an optional companion VML part. Comment
+and VML targets must have canonical names, matching content types and a single
+owner. The converter reads the comments when rendering the owning sheet and
+uses the existing cell corner markers. It does not render the VML itself. The
 qualification pass reads package metadata and sheet relationship files before
 opening sheet content. Unsupported packages, explicit page/view selections,
-single-sheet workbooks, drawings, comments, print and both views use the batch
+single-sheet workbooks, drawings, threaded comments, print and both views use the batch
 response (`pages: 0`, no stream). Default open and convert retain their batch
 contracts. For the Chromium compatibility test, set `BDF_XLSX_REFERENCE_SITE`
-to a release site build from `71f8098e4645a30977fef98606ad09d2e7d1844b`.
+to a release site build from `71f8098e4645a30977fef98606ad09d2e7d1844b`
+and `BDF_XLSX_NOTES_REFERENCE_SITE` to a release site build from
+`5731bad05333d028284d0f83b85c8082cc251d6d`.

@@ -48,7 +48,7 @@ native_convert_xlsx は workbook 全体を変換し、指定フォント、views
 
 実装候補では外部 HTTP(S) hyperlink のみ、または個別関係のない通常の複数シートをシート単位で表示する。Viewer は先頭シートの viewport に実画素が描かれてから後続シートを要求する。単独の sheet BDF と finish の完成 BDF は別々に検証する。[ブラウザー API 契約](../../docs/browser.md#excel-worksheet-preview)・[Chromium 試験](../../compat/viewer/xlsx/progressive-test.mjs)
 
-同一シートの複数印刷ページ、print／both、図表・注釈・VML などを伴うブックは一括経路を使う。これらの逐次化と印刷ページ単位の受入は未完のため Issue は open のままとする。
+正規の内部コメントと単独所有の付随 VML は、該当シートを要求した時点で従来のセル隅の印を表示する。印刷ページ、print／both、図表、スレッド形式のコメント、曖昧な参照を伴うブックは一括経路を使う。これらの逐次化と印刷ページ単位の受入は未完のため Issue は open のままとする。
 
 ## リスク
 
