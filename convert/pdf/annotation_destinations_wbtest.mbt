@@ -55,8 +55,11 @@ fn destination_link_commands(
 }
 
 ///|
-fn destination_link_bounds(input : Bytes) -> Array[(Double, Double, Double, Double)] raise {
-  let doc = @core.open_single(convert(input).bdf)
+fn destination_link_bounds(
+  input : Bytes,
+  kind~ : String = "fixed",
+) -> Array[(Double, Double, Double, Double)] raise {
+  let doc = @core.open_single(convert(input, kind~).bdf)
   let part = doc.manifest.views[0].pages[0].layers[0].object
   let resources = @core.decode_object_resources(doc.part(part))
   @render.extract_text(resources, _ => None).links.map(link => {
@@ -181,5 +184,35 @@ test "PDF internal links omit hitboxes invalid at stored BDF precision" {
       let omitted = destination_link_pdf("", include=false, suffix~)
       assert_eq(convert(input, kind~).bdf, convert(omitted, kind~).bdf)
     }
+  }
+}
+
+///|
+test "PDF internal links undo the stored near-singular content transform" {
+  let destination = "/Subtype /Link /Dest /p2"
+  for kind in ["fixed", "flow"] {
+    for rotate in [false, true] {
+      let input = destination_link_pdf(
+        destination,
+        rotate~,
+        suffix=" 1 1 1 1.00000006 0 0 cm",
+      )
+      let ordinary = destination_link_pdf(destination, rotate~)
+      assert_eq(
+        destination_link_bounds(input, kind~),
+        destination_link_bounds(ordinary, kind~),
+      )
+    }
+  }
+}
+
+///|
+test "PDF internal links omit displaced hitboxes even when their size is usable" {
+  let suffix = " 1 1 1.2 1.20000012 1.2 28.3 cm"
+  let destination = "/Subtype /Link /Dest /p2"
+  for kind in ["fixed", "flow"] {
+    let input = destination_link_pdf(destination, suffix~)
+    let omitted = destination_link_pdf("", include=false, suffix~)
+    assert_eq(convert(input, kind~).bdf, convert(omitted, kind~).bdf)
   }
 }
