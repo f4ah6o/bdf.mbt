@@ -25,11 +25,28 @@ extern "js" fn viewer_convert(
   options : ViewerFileOptions,
   streaming : Bool,
   renderer : BrowserRenderClient,
+  active : () -> Bool,
 ) -> @js_async.Promise[ViewerConversion] =
-  #|(converter,data,options,streaming,renderer) => {
+  #|async (converter,data,options,streaming,renderer,active) => {
   #| const {onPreviewComplete,onPreviewFailure,signal,...wire}=options??{};
   #| delete wire.acceptedPreviewKinds;
-  #| if(streaming && wire.progressivePreview===true && converter.progressiveXlsx===true && typeof renderer.addView==='function')wire.acceptedPreviewKinds=['sheetViews'];
+  #| if(streaming && wire.progressivePreview===true && !wire.docxPreview?.only && converter.progressiveXlsx===true && typeof renderer.addView==='function')wire.acceptedPreviewKinds=['sheetViews'];
+  #| if(wire.docxPreview?.view==='pages' && !wire.params?.views && !wire.views && !wire.format){
+  #|   if(converter.progressiveDocx===true){
+  #|     if(streaming && wire.progressivePreview===true && typeof renderer.addPage==='function')
+  #|       wire.acceptedPreviewKinds=[...(wire.acceptedPreviewKinds??[]),'docxPages'];
+  #|   }else{
+  #|     delete wire.docxPreview;
+  #|     delete wire.progressivePreview;
+  #|     delete wire.acceptedPreviewKinds;
+  #|     let first=await (streaming?converter.open(data,wire):converter.convert(data,wire));
+  #|     if(first.format!=='docx')return first;
+  #|     if(first.stream!=null)await converter.close(first.stream);
+  #|     first=null;
+  #|     if(!active()||signal?.aborted)throw new DOMException('Preview superseded','AbortError');
+  #|     return converter.convert(data,{...wire,params:{...wire.params,views:'pages'}});
+  #|   }
+  #| }
   #| return streaming?converter.open(data,wire):converter.convert(data,wire);
   #|}
 
@@ -58,6 +75,10 @@ extern "js" fn viewer_sheet_preview_kind(result : ViewerConversion) -> String =
 ///|
 extern "js" fn viewer_accepts_sheet_preview(converter : ViewerConverter, options : ViewerFileOptions, result : ViewerConversion, renderer : BrowserRenderClient) -> Bool =
   #|(c,o,r,renderer) => typeof renderer.addView==='function' && c.progressiveXlsx===true && o?.progressivePreview===true && r.format==='xlsx' && r.provisional===true && r.stream!==undefined && r.pages>0
+
+///|
+extern "js" fn viewer_accepts_docx_preview(converter : ViewerConverter, options : ViewerFileOptions, result : ViewerConversion, renderer : BrowserRenderClient) -> Bool =
+  #|(c,o,r,renderer) => c.progressiveDocx===true && o?.docxPreview?.view==='pages' && o.progressivePreview===true && r.format==='docx' && r.provisional===true && r.stream!=null && r.pages>0 && typeof renderer.addPage==='function'
 
 ///|
 extern "js" fn viewer_add_sheet(dom : ViewerDom, renderer : BrowserRenderClient, part : ViewerConversion, index : Int) -> @js_async.Promise[RenderValue] =
@@ -156,7 +177,7 @@ extern "js" fn viewer_progressive(
   converter : ViewerConverter,
   options : ViewerFileOptions,
 ) -> Bool =
-  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true || converter.progressiveXlsx===true) && options?.progressivePreview===true
+  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true || converter.progressiveXlsx===true || options?.docxPreview?.view==='pages') && options?.progressivePreview===true
 
 ///|
 extern "js" fn viewer_preview_lock(dom : ViewerDom, locked : Bool) -> Unit =
@@ -297,6 +318,20 @@ extern "js" fn viewer_refresh_final_layers(
   #|}
 
 ///|
+/// Final replacement invalidates even nearby pages outside the viewport.
+/// They can stay inside the observer's preload margin across a page turn.
+extern "js" fn viewer_reobserve_pending_pages(dom : ViewerDom) -> Unit =
+  #|dom => {
+  #| for(const frame of dom.pageFrames.values()){
+  #|   if(frame.querySelector('canvas')?.dataset.loaded!==''){
+  #|     continue;
+  #|   }
+  #|   dom.observer.unobserve(frame);
+  #|   dom.observer.observe(frame);
+  #| }
+  #|}
+
+///|
 priv struct ViewerStream {
   converter : ViewerConverter
   id : Int32
@@ -340,7 +375,7 @@ async fn ViewerController::open_file(
   let streaming = viewer_converter_streams(converter)
   let result = viewer_remember(
     self.dom,
-    viewer_convert(converter, data, options, streaming, self.renderer),
+    viewer_convert(converter, data, options, streaming, self.renderer, () => serial == self.document_serial),
   ).wait()
   if serial != self.document_serial {
     if viewer_conversion_has_stream(result) {
@@ -353,7 +388,8 @@ async fn ViewerController::open_file(
   })
   let preview_kind = viewer_sheet_preview_kind(result)
   let sheets = preview_kind == "sheetViews" && viewer_accepts_sheet_preview(converter, options, result, self.renderer)
-  if preview_kind != "" && !sheets {
+  let word = preview_kind == "docxPages" && viewer_accepts_docx_preview(converter, options, result, self.renderer)
+  if preview_kind != "" && !sheets && !word {
     raise BadFormat("bdf: unsupported preview response")
   }
   let provisional = progressive && viewer_conversion_provisional(result, converter)
@@ -384,6 +420,7 @@ async fn ViewerController::open_file(
           serial,
           progressive,
           sheets,
+          word,
           options,
         )
       }),
@@ -410,6 +447,7 @@ async fn ViewerController::fill_pages(
   serial : Int32,
   progressive : Bool,
   sheets : Bool,
+  word : Bool,
   options : ViewerFileOptions,
 ) -> Unit {
   if view_id == "" {
@@ -467,7 +505,7 @@ async fn ViewerController::fill_pages(
       if progressive && page == 0 {
         viewer_remember(
           self.dom,
-          viewer_wait_first_paint(self.dom, () => self.document_serial == serial),
+          if word { viewer_wait_visible_canvas(self.dom, false, () => self.document_serial == serial, true) } else { viewer_wait_first_paint(self.dom, () => self.document_serial == serial) },
         ).wait()
         if serial != self.document_serial {
           return
@@ -535,6 +573,7 @@ async fn ViewerController::fill_pages(
         if serial != self.document_serial {
           return
         }
+        if word { viewer_reobserve_pending_pages(self.dom) }
         self.provisional_document = false
         viewer_preview_lock(self.dom, false)
         viewer_clear_preview(self.dom)

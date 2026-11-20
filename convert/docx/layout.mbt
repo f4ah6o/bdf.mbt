@@ -4575,14 +4575,16 @@ fn docx_render_document(
   data : Bytes,
   views : String,
   selection : Array[@convert.PageSpan]?,
+  measured_pages~ : Int = 0,
 ) -> DocxResult raise {
   let docx_package = @ooxml.open_ooxml(data) catch {
     _ => raise DocxInvalid("invalid DOCX package")
   }
   let meta = docx_render_meta(docx_package, title, document.language)
-  let mut page_count = 0
+  let mut page_count = measured_pages
   let mut bookmark_pages : Map[String, DocxBookmarkPage] = Map([])
-  if views != "scroll" {
+  // Explicit-break previews have already proved the count and excluded bookmarks.
+  if views != "scroll" && measured_pages == 0 {
     let probe = @core.DocumentWriter::new(meta=Json::object(meta))
     let (probe_pages, _, _, probe_bookmarks) = docx_layout_document(
       document, 0, probe, docx_package,
