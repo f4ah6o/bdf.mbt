@@ -871,6 +871,88 @@ fn render_text_only_figure(
 }
 
 ///|
+fn append_image_free_figure_alternatives(
+  source : @render.TextContent,
+  origins : Array[@render.FigureOrigin],
+  image_nodes : Array[Int32],
+  image_containers : Map[Int32, Bool],
+  blocks : Map[Int32, Array[String]],
+) -> Unit {
+  // Unmatched images may belong to an otherwise eligible figure.
+  guard image_nodes.all(node => node >= 0) &&
+    source.nodes.any(node => node.kind == "figure" && node.alt is Some(_)) else {
+    return
+  }
+  let occupied : Map[Int32, Bool] = Map([])
+  for index in image_nodes {
+    occupied[index] = true
+  }
+  for run in source.runs {
+    occupied[run.node] = true
+  }
+  for node in source.nodes {
+    if node.parent >= 0 {
+      occupied[node.parent] = true
+    }
+  }
+  let paths : Map[String, Bool] = Map([])
+  let seen_nodes : Map[Int32, Bool] = Map([])
+  for origin in origins {
+    let path = figure_path_key(origin.path)
+    guard !paths.contains(path) && !seen_nodes.contains(origin.node) else {
+      return
+    }
+    paths[path] = true
+    seen_nodes[origin.node] = true
+  }
+  for index, node in source.nodes {
+    guard node.kind == "figure" && node.parent == -1 && node.quote == 0 &&
+      !node.code && node.data is None && node.alt is Some(payload) &&
+      seen_nodes.contains(index) && !occupied.contains(index) &&
+      !image_containers.contains(index) && !blocks.contains(index) else {
+      continue
+    }
+    let text = payload.trim(chars=" ")
+    // Match Go's outer ASCII spaces. Keep other whitespace at the boundary
+    // on the old path rather than dropping it to make emphasis parse.
+    guard !text.is_empty() && text.length() == markdown_trim_prose(payload).length() &&
+      !payload.iter().any(ch => {
+        let code = ch.to_int()
+        code < 32 || (code >= 127 && code <= 159) || code == 0x2028 || code == 0x2029
+      }) else {
+      continue
+    }
+    let text = text.to_owned()
+    let escaped = markdown_escape(text)
+    let parts = text.split("&")
+    ignore(parts.next())
+    let has_reference = parts.any(part => {
+      if part.find(";") is Some(end) && end > 0 {
+        part[:end].iter().all(ch =>
+          ch.is_ascii_alphabetic() || ch.is_ascii_digit() || ch == '#',
+        )
+      } else {
+        false
+      }
+    })
+    // GFM autolinks operate on source text. Escaping inside one can change
+    // its destination or turn part of the label into a separate link.
+    if escaped != text || has_reference {
+      if text.contains("://") || text.to_lower().contains("www.") || text.contains("@") {
+        continue
+      }
+    }
+    // Character references still parse when raw HTML is disabled.
+    let literal = if has_reference {
+      escaped.replace_all(old="&", new="&amp;")
+    } else {
+      escaped
+    }
+    blocks[index] = ["*" + literal + "*"]
+  }
+}
+
+///|
 fn structured_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
@@ -1459,6 +1541,11 @@ fn view_blocks(
         related~,
         figure_order~,
         text_only_figures=image_warnings.is_empty() && image_containers.is_empty(),
+        figure_alt_source=if image_warnings.is_empty() {
+          Some((extracted, image_containers))
+        } else {
+          None
+        },
         embedded_bold=Some(embedded_bold),
         list_edges=if track_list_edges { Some(list_edges) } else { None },
       )

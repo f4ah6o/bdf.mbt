@@ -140,6 +140,7 @@ fn ordered_figure_blocks(
   related~ : RelatedTables? = None,
   figure_order~ : RelatedFigureOrder? = None,
   text_only_figures~ : Bool = false,
+  figure_alt_source~ : (@render.TextContent, Map[Int32, Bool])? = None,
   list_edges~ : MarkdownLayerListEdges? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
@@ -193,18 +194,30 @@ fn ordered_figure_blocks(
   if figure_order is Some(order) && related is Some(csv) {
     related_figure_blocks(csv, text_index, order, grouped, options, can_order)
   }
-  let blocks = if moved.is_empty() && figure_order is None {
-    // Base acceptance on the unchanged structural probe. A figure whose
-    // text already reaches the guessed fallback must stay on that path.
+  let ordinary_page = moved.is_empty() && figure_order is None
+  let recover_paragraphs = ordinary_page && text_only_figures &&
+    images.is_empty() && !structured.is_empty()
+  // Use only the unchanged probe to adopt structured output. Media ownership
+  // comes from the original extract, before running text is removed.
+  if !structured.is_empty() && figure_order is None &&
+    figure_alt_source is Some((source, image_containers)) {
+    append_image_free_figure_alternatives(
+      source, origins, image_nodes, image_containers, grouped,
+    )
+  }
+  let blocks = if ordinary_page && grouped.is_empty() {
     content_blocks(
       text_index,
       options,
       list_edges~,
       embedded_bold~,
-      text_only_figures=text_only_figures && images.is_empty() && !structured.is_empty(),
+      text_only_figures=recover_paragraphs,
     )
   } else {
-    structured_blocks(text_index, options, overrides=grouped, list_edges~, embedded_bold~)
+    structured_blocks(
+      text_index, options, overrides=grouped, list_edges~, embedded_bold~,
+      text_only_figures=recover_paragraphs,
+    )
   }
   for index, entry in markdown {
     if !moved.contains(index) && entry != "" {

@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown retains explicit alternative text for supported figures
+  without images, including reference numbers and URLs in forms.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown retains extracted paragraphs and links inside supported
   text-only figures, including transparent text already present in extraction.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
