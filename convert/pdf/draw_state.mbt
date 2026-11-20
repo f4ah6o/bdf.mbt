@@ -58,6 +58,9 @@ priv struct PdfGraphics {
   optional_content : Map[Int64, Bool]
   mut actual_text : PdfActualText?
   mut marked_content : Array[PdfMarkedContent]
+  mut headings : Map[Int64, PdfHeading]
+  heading_scopes : Array[(PdfHeading?, Bool)]
+  mut emitted_heading : PdfHeading?
   mut hidden : Int32
   mut compatibility : Int32
   warnings : Array[String]
@@ -158,6 +161,9 @@ fn PdfGraphics::new(
     hidden: 0,
     actual_text: None,
     marked_content: [],
+    headings: {},
+    heading_scopes: [],
+    emitted_heading: None,
     compatibility: 0,
     warnings: [],
     text: PdfLimitedText::new(),

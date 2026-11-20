@@ -871,17 +871,27 @@ fn PdfGraphics::execute(
     }
     b"BDC" => {
       let count = args.length()
-      if count >= 2 { self.begin_marked_content(Some(args[count - 1])) }
+      if count >= 2 {
+        let property = Some(args[count - 1])
+        self.begin_marked_content(property)
+        self.begin_heading_scope(args[count - 2], property)
+      }
       return
     }
     b"BMC" => {
-      if args.length() >= 1 { self.begin_marked_content(None) }
+      if args.length() >= 1 {
+        self.begin_marked_content(None)
+        self.begin_heading_scope(args[args.length() - 1], None)
+      }
       return
     }
     b"EMC" => {
       if self.marked_content.pop() is Some(frame) {
         if frame.hidden { self.hidden -= 1 }
         self.actual_text = frame.outer
+        if self.form_depth == 0 && !self.headings.is_empty() {
+          ignore(self.heading_scopes.pop())
+        }
       }
       return
     }
@@ -1236,6 +1246,7 @@ fn PdfFile::graphics_page_parts(
   page : PdfPageLeaf,
   which : String,
   link_targets~ : PdfLinkTargets? = None,
+  headings~ : Map[Int64, PdfHeading] = {},
 ) -> (
   PdfPageGeometry,
   Bytes,
@@ -1259,6 +1270,7 @@ fn PdfFile::graphics_page_parts(
     resources=page.attrs.resources,
     optional_content=pdf_optional_content(self),
   )
+  graphics.headings = pdf_heading_preflight(content, headings)
   graphics.run(content)
   graphics.draw_annotations(page.dict, geometry.matrix, link_targets~)
   let encoded = graphics.object.encode() catch {

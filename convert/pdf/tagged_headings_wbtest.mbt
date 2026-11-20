@@ -1,0 +1,163 @@
+///|
+fn tagged_heading_pdf(
+  stream : String,
+  root_extra~ : String = "",
+  catalog_extra~ : String = "",
+  nums~ : String = "0 [6 0 R]",
+  leaf~ : String = "<</Type /StructElem /S /NonStruct /P 7 0 R /Pg 3 0 R /K 0>>",
+  heading~ : String = "<</Type /StructElem /S /H2 /P 5 0 R /K 6 0 R>>",
+  tagged~ : Bool = true,
+) -> Bytes {
+  pdf_test_pdf([
+    if tagged {
+      @utf8.encode(
+        "<</Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R " +
+        catalog_extra +
+        ">>",
+      )
+    } else {
+      @utf8.encode("<</Type /Catalog /Pages 2 0 R " + catalog_extra + ">>")
+    },
+    b"<</Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 200 200]>>",
+    b"<</Type /Page /Parent 2 0 R /Contents 4 0 R /StructParents 0 /Resources <</Properties <</Hidden 8 0 R>> /XObject <</Nested 9 0 R>>>>>>",
+    pdf_test_stream("", @utf8.encode(stream)),
+    @utf8.encode(
+      "<</Type /StructTreeRoot /K [7 0 R] /ParentTree <</Nums [" +
+      nums +
+      "]>> " +
+      root_extra +
+      ">>",
+    ),
+    @utf8.encode(leaf),
+    @utf8.encode(heading),
+    b"<</Type /OCG /Name (Hidden)>>",
+    pdf_test_stream(
+      "/Subtype /Form /BBox [0 0 200 200]", b"/NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Nested) Tj ET EMC",
+    ),
+  ])
+}
+
+///|
+fn tagged_heading_marks(bytes : Bytes) -> Array[(Int32, String)] raise {
+  let doc = @core.open_single(convert(bytes).bdf)
+  let layer = doc.manifest.views[0].pages[0].layers[0].object
+  let obj = @core.decode_object_resources(doc.part(layer)).object
+  let result = []
+  for op in @render.compile_object(obj) {
+    if op is Mark(kind, text) {
+      result.push((kind, text))
+    }
+  }
+  result
+}
+
+///|
+test "PDF tagged heading emits once across nested ActualText and closes before body" {
+  let stream = "/NonStruct <</MCID 0>> BDC BT /F1 12 Tf 20 184 Td (Pre) Tj /Span <</ActualText (fi)>> BDC (x) Tj EMC (x) Tj ET EMC BT /F1 12 Tf 20 166 Td (Body) Tj ET"
+  let tags = tagged_heading_pdf(stream)
+  let marks = tagged_heading_marks(tags)
+  assert_eq(marks, [(6, "2"), (4, "fix"), (0, "")])
+  let doc = @core.open_single(convert(tags).bdf)
+  let layer = doc.manifest.views[0].pages[0].layers[0].object
+  let content = @render.extract_text(
+    @core.decode_object_resources(doc.part(layer)),
+    _ => None,
+  )
+  assert_eq(content.nodes.map(n => n.kind), ["heading", "paragraph"])
+  assert_eq(content.runs.map(r => r.text).join(""), "PrefixBody")
+}
+
+///|
+test "PDF rejects duplicated MCID before any heading is emitted" {
+  let stream = "/NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Valid) Tj ET EMC /NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Duplicate) Tj ET EMC"
+  let control = convert(tagged_heading_pdf(stream, tagged=false)).bdf
+  assert_eq(convert(tagged_heading_pdf(stream)).bdf, control)
+}
+
+///|
+test "PDF tagged heading falls back on ambiguous structure and role remaps" {
+  let stream = "/NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Text) Tj ET EMC"
+  let control = convert(tagged_heading_pdf(stream, tagged=false)).bdf
+  for
+    input in [
+      tagged_heading_pdf(stream, root_extra="/RoleMap <</H2 /P>>"),
+      tagged_heading_pdf(stream, root_extra="/RoleMap <</H2 /H2>>"),
+      tagged_heading_pdf(stream, nums="0 [6 0 R] 0 [6 0 R]"),
+      tagged_heading_pdf(stream, nums="0 [6 1 R]"),
+      tagged_heading_pdf(
+        stream,
+        leaf="<</Type /StructElem /S /NonStruct /P 7 0 R /Pg 3 1 R /K 0>>",
+      ),
+      tagged_heading_pdf(
+        stream,
+        leaf="<</Type /StructElem /S /NonStruct /P 7 0 R /Pg 3 0 R /K 1>>",
+      ),
+      tagged_heading_pdf(
+        stream,
+        leaf="<</Type /StructElem /S /NonStruct /P 99 0 R /Pg 3 0 R /K 0>>",
+      ),
+      tagged_heading_pdf(
+        stream,
+        heading="<</Type /StructElem /S /H2 /P 7 0 R /K [6 0 R 7 0 R]>>",
+      ),
+    ] {
+    assert_eq(convert(input).bdf, control)
+  }
+}
+
+///|
+test "PDF empty and artifact sequences do not create headings" {
+  for
+    stream in [
+      "/NonStruct <</MCID 0>> BDC EMC BT /F1 12 Tf (Body) Tj ET", "/Artifact BMC /NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Artifact) Tj ET EMC EMC",
+    ] {
+    assert_eq(
+      convert(tagged_heading_pdf(stream)).bdf,
+      convert(tagged_heading_pdf(stream, tagged=false)).bdf,
+    )
+  }
+}
+
+///|
+test "PDF headings do not expose hidden or form text as page headings" {
+  let oc = "/OCProperties <</OCGs [8 0 R] /D <</OFF [8 0 R]>>>>"
+  // Named properties and form streams are outside this preflight.
+  for
+    stream in [
+      "/OC /Hidden BDC /NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Hidden) Tj ET EMC EMC",
+      "/Nested Do", "/NonStruct <</MCID 0>> BDC /Nested Do EMC",
+    ] {
+    assert_eq(
+      convert(tagged_heading_pdf(stream, catalog_extra=oc)).bdf,
+      convert(tagged_heading_pdf(stream, catalog_extra=oc, tagged=false)).bdf,
+    )
+  }
+}
+
+///|
+test "PDF direct standard heading levels are preserved" {
+  let stream = "/NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Text) Tj ET EMC"
+  for level in ["1", "2", "3", "4", "5", "6"] {
+    let heading = "<</Type /StructElem /S /H" + level + " /P 5 0 R /K 6 0 R>>"
+    assert_eq(tagged_heading_marks(tagged_heading_pdf(stream, heading~)), [
+      (6, level),
+    ])
+  }
+}
+
+///|
+test "PDF tagged headings preserve the existing search index across a heading boundary" {
+  let stream = "/NonStruct <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (Heading) Tj ET EMC BT /F1 12 Tf 20 155 Td (Body) Tj ET"
+  let input = tagged_heading_pdf(stream)
+  let control = tagged_heading_pdf(stream, tagged=false)
+  let tagged_doc = @core.open_single(convert(input).bdf)
+  let plain_doc = @core.open_single(convert(control).bdf)
+  assert_eq(
+    tagged_doc.manifest.views[0].text_index,
+    plain_doc.manifest.views[0].text_index,
+  )
+  assert_eq(
+    convert(input, no_text_index=true).bdf,
+    convert(control, no_text_index=true).bdf,
+  )
+}
