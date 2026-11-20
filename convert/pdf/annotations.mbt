@@ -70,13 +70,13 @@ fn pdf_link_finite(value : Float) -> Bool {
 
 ///|
 fn pdf_internal_link_corners(
-  rect : (Float, Float, Float, Float),
+  rect : (Double, Double, Double, Double),
   matrix : (Double, Double, Double, Double, Double, Double),
 ) -> Array[(Double, Double)]? {
   let (x, y, width, height) = rect
-  if width <= 0.0F ||
-    height <= 0.0F ||
-    ![x, y, width, height].all(pdf_link_finite) {
+  if width <= 0.0 ||
+    height <= 0.0 ||
+    [x, y, width, height].any(value => value.is_nan() || value.is_inf()) {
     return None
   }
   let (a, b, c, d, e, f) = matrix
@@ -84,11 +84,9 @@ fn pdf_internal_link_corners(
   if determinant == 0.0 || determinant.is_nan() || determinant.is_inf() {
     return None
   }
-  let x0 = x.to_double()
-  let y0 = y.to_double()
-  let x1 = x0 + width.to_double()
-  let y1 = y0 + height.to_double()
-  let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(fn(point) {
+  let x1 = x + width
+  let y1 = y + height
+  let corners = [(x, y), (x1, y), (x1, y1), (x, y1)].map(fn(point) {
     let (u, v) = point
     (a * u + c * v + e, b * u + d * v + f)
   })
@@ -166,7 +164,14 @@ fn PdfGraphics::internal_link_matches(
     Some(m) => pdf_bdf_transform(self.emitted.matrix, m)
     None => self.emitted.matrix
   }
-  guard pdf_internal_link_corners(rect, matrix) is Some(actual) else {
+  let (x, y, width, height) = rect
+  let unpacked = (
+    x.to_double(),
+    y.to_double(),
+    width.to_double(),
+    height.to_double(),
+  )
+  guard pdf_internal_link_corners(unpacked, matrix) is Some(actual) else {
     return false
   }
   for index, point in actual {
@@ -188,6 +193,9 @@ fn PdfGraphics::emit_internal_annotation_link(
   base : (Double, Double, Double, Double, Double, Double),
   correction : (Double, Double, Double, Double, Double, Double)?,
 ) -> Unit {
+  // Establish the reference before serialization can lose a small offset
+  // relative to a large PDF page or crop origin.
+  guard pdf_internal_link_corners(rect, base) is Some(expected) else { return }
   let (x, y, width, height) = rect
   let rect = (
     Float::from_double(x),
@@ -195,9 +203,6 @@ fn PdfGraphics::emit_internal_annotation_link(
     Float::from_double(width),
     Float::from_double(height),
   )
-  let stored_base = pdf_link_stored_matrix(base)
-  let page = pdf_bdf_transform((1.0, 0.0, 0.0, 1.0, 0.0, 0.0), stored_base)
-  guard pdf_internal_link_corners(rect, page) is Some(expected) else { return }
   let mut stored = correction.map(pdf_link_stored_matrix)
   if !self.internal_link_matches(rect, expected, stored) {
     // Invert the transform formed by serialized BDF operations, rather
@@ -206,7 +211,9 @@ fn PdfGraphics::emit_internal_annotation_link(
       return
     }
     stored = Some(
-      pdf_link_stored_matrix(pdf_bdf_transform(inverse, stored_base)),
+      pdf_link_stored_matrix(
+        pdf_bdf_transform(inverse, pdf_link_stored_matrix(base)),
+      ),
     )
     if !self.internal_link_matches(rect, expected, stored) {
       return

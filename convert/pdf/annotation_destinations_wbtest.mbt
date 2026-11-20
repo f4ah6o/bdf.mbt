@@ -7,6 +7,7 @@ fn destination_link_pdf(
   duplicate_page~ : Bool = false,
   rect~ : String = "10 20 30 40",
   suffix~ : String = "",
+  page_boxes~ : String = "",
 ) -> Bytes {
   let rotation = if rotate { " /Rotate 90" } else { "" }
   let annotation = if include { " /Annots [6 0 R]" } else { "" }
@@ -24,7 +25,7 @@ fn destination_link_pdf(
     },
     b"<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>",
     @utf8.encode("<< /Type /Page /Parent 2 0 R /Contents 5 0 R" +
-      annotation + rotation + " >>"),
+      annotation + rotation + page_boxes + " >>"),
     pdf_test_stream("", @utf8.encode(content + suffix)),
     @utf8.encode("<< /Type /Annot /Rect [" + rect + "] " + entries + " >>"),
     b"<< /p2 [3 0 R /XYZ null 200 null] /wrapped 8 0 R /loop 9 0 R >>",
@@ -214,5 +215,46 @@ test "PDF internal links omit displaced hitboxes even when their size is usable"
     let input = destination_link_pdf(destination, suffix~)
     let omitted = destination_link_pdf("", include=false, suffix~)
     assert_eq(convert(input, kind~).bdf, convert(omitted, kind~).bdf)
+  }
+}
+
+///|
+test "PDF internal links compare the serialized hitbox with the original PDF origin" {
+  let destination = "/Subtype /Link /Dest /p2"
+  let boxes = [
+    " /MediaBox [1000000000 0 1000000200 200]",
+    " /MediaBox [999999980 0 1000000220 200] /CropBox [1000000000 0 1000000200 200]",
+  ]
+  for kind in ["fixed", "flow"] {
+    for rotate in [false, true] {
+      for page_boxes in boxes {
+        let moved = destination_link_pdf(
+          destination,
+          rotate~,
+          page_boxes~,
+          rect="1000000020 20 1000000040 40",
+        )
+        let omitted = destination_link_pdf("/Subtype /Link /Dest /missing", rotate~, page_boxes~)
+        assert_eq(convert(moved, kind~).bdf, convert(omitted, kind~).bdf)
+        let aligned = destination_link_pdf(
+          destination,
+          rotate~,
+          page_boxes~,
+          rect="1000000064 20 1000000084 40",
+        )
+        let control = destination_link_pdf(destination, rotate~, rect="64 20 84 40")
+        assert_eq(
+          destination_link_bounds(aligned, kind~),
+          destination_link_bounds(control, kind~),
+        )
+      }
+    }
+    let rounded_crop = " /MediaBox [999999980 0 1000000240 200] /CropBox [1000000020.5 0 1000000220.5 200]"
+    let shifted = destination_link_pdf(
+      destination,
+      page_boxes=rounded_crop,
+      rect="1000000064 20 1000000084 40",
+    )
+    assert_eq(destination_link_bounds(shifted, kind~), [])
   }
 }
