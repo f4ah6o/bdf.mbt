@@ -209,3 +209,62 @@ test "PDF flat list preserves ActualText across runs of a single item" {
     @core.open_single(convert(baseline).bdf).manifest.views[0].text_index,
   )
 }
+
+///|
+test "PDF flat list falls back for clipped or out-of-page text" {
+  let first = "/Span <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (First item) Tj ET EMC "
+  let second = "/Span <</MCID 1>> BDC BT /F1 12 Tf 20 155 Td (Second item) Tj ET EMC "
+  for
+    content in [
+      first + "q 0 0 1 1 re W n " + second + "Q",
+      first + "q 20 150 12 20 re W n " + second + "Q",
+      first + "q 0 0 m 200 0 l 200 200 l 0 200 l h W n " + second + "Q",
+      first +
+      "/Span <</MCID 1>> BDC BT /F1 12 Tf 220 155 Td (Second item) Tj ET EMC",
+      first +
+      "/Span <</MCID 1>> BDC BT /F1 12 Tf 1 0.1 0 1 20 155 Tm (Second item) Tj ET EMC",
+    ] {
+    for kind in ["fixed", "flow"] {
+      assert_eq(
+        convert(pdf_flat_list_test_input(content~), kind~).bdf,
+        convert(pdf_flat_list_test_input(content~, tagged=false), kind~).bdf,
+      )
+    }
+  }
+  for
+    content in [
+      "q 10 140 110 55 re W n " + first + second + "Q",
+      first + "q 0 0 1 1 re W n Q " + second,
+    ] {
+    assert_eq(tagged_heading_marks(pdf_flat_list_test_input(content~)), [
+      (7, ""),
+      (8, ""),
+      (8, ""),
+      (11, ""),
+    ])
+  }
+}
+
+///|
+test "PDF flat list visibility keeps another list on the same page" {
+  let builder = @core.ObjectBuilder::new()
+  builder.set_bbox(0.0F, 0.0F, 200.0F, 200.0F)
+  for x in [220.0F, 20.0F] {
+    builder.mark(@core.MARK_LIST, "")
+    builder.mark(@core.MARK_LIST_ITEM, "")
+    builder.fill_text("Item", x, 45.0F, 20.0F)
+    builder.mark(@core.MARK_END, "")
+  }
+  let marks : Array[PdfListMark] = [
+    { list: 1L, offset: 0, kind: @core.MARK_LIST, },
+    { list: 1L, offset: 0, kind: @core.MARK_LIST_ITEM, },
+    { list: 1L, offset: 0, kind: @core.MARK_END, },
+    { list: 2L, offset: 0, kind: @core.MARK_LIST, },
+    { list: 2L, offset: 0, kind: @core.MARK_LIST_ITEM, },
+    { list: 2L, offset: 0, kind: @core.MARK_END, },
+  ]
+  let resources = @core.decode_object_resources(builder.encode())
+  assert_eq(pdf_list_visible_marks(resources, marks).map(m => m.list), [
+    2L, 2L, 2L,
+  ])
+}

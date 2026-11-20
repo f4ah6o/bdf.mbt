@@ -231,17 +231,25 @@ fn pdf_graphics_document_full(
       )
       // Prefix sharing can rewrite a body. Its original offsets are unsafe.
       if index_error is None && pending_lists.get(body) is Some(marks) {
-        let candidate = pdf_list_tag_object(item.resources, marks)
-        if pdf_list_index_matches(
-          item.resources,
-          candidate,
-          marks,
-          objects,
-          index[first:],
-          i,
-          heading_pages[i],
-        ) {
-          list_objects[body] = candidate
+        let proposed = pdf_list_tag_object(item.resources, marks)
+        let visible = pdf_list_visible_marks(proposed, marks)
+        if !visible.is_empty() {
+          let candidate = if visible.length() == marks.length() {
+            proposed
+          } else {
+            pdf_list_tag_object(item.resources, visible)
+          }
+          if pdf_list_index_matches(
+            item.resources,
+            candidate,
+            visible,
+            objects,
+            index[first:],
+            i,
+            heading_pages[i],
+          ) {
+            list_objects[body] = candidate
+          }
         }
       }
     }
