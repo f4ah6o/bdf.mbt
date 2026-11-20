@@ -10,6 +10,12 @@
 
 ### Fixed
 
+- BDF-to-Markdown now exports a picture with proven figure ownership in a
+  supported single-tile sheet. The first selected view to emit a shared image
+  determines attachment registration order and ownership of a colliding short
+  file name.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown retains explicit figure descriptions in pages where other
   direct images are drawn outside those figures.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)

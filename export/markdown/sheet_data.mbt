@@ -44,6 +44,8 @@ fn MarkdownSheetData::render_blocks(
   related : RelatedTables?,
   overrides : Map[Int32, Array[String]],
   caption : SheetDataCaption?,
+  picture : (Int32, ImagePlacement)?,
+  emit_picture : ((ImagePlacement) -> String)?,
 ) -> Array[String] {
   if !self.figures.is_empty() && related is Some(writer) {
     // Parsed manifests enforce unique IDs, but callers can assemble a Document.
@@ -66,6 +68,14 @@ fn MarkdownSheetData::render_blocks(
           }
         }
       }
+    }
+  }
+  // Publish an image only after the accepted sheet's existing DATA evaluation.
+  if picture is Some((position, image)) && emit_picture is Some(emit) &&
+    !overrides.contains(position) {
+    let block = emit(image)
+    if block != "" {
+      overrides[position] = [block]
     }
   }
   if overrides.is_empty() {

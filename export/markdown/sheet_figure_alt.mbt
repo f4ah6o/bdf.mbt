@@ -109,12 +109,44 @@ fn sheet_data_caption(
 }
 
 ///|
+fn SheetFigureAlt::picture(
+  self : SheetFigureAlt,
+  size : Double,
+  images : Array[ImagePlacement],
+  owners : Array[Int32],
+) -> (Int32, ImagePlacement)? {
+  guard images is [image] && owners is [owner] &&
+    self.source.nodes.get(owner) is Some(node) &&
+    node.kind == "figure" && node.parent == -1 && node.quote == 0 &&
+    !node.code && node.data is None &&
+    node.alt is Some(alt) && alt == image.alt && alt.trim() != "" &&
+    alt.iter().all(ch => ch.is_ascii_alphabetic() || ch.is_ascii_digit() || ch == ' ') &&
+    !size.is_inf() &&
+    image.x0 >= 0.0 && image.y0 >= 0.0 && image.x1 <= size && image.y1 <= size &&
+    image.x1 > image.x0 && image.y1 > image.y0 else {
+    return None
+  }
+  // The owner lookup already matched the placement's exact origin. Reject
+  // multiple origin records for that node as well as content in the figure.
+  let origin_count = self.origins.fold(init=0, (count, entry) =>
+    if entry.node == owner { count + 1 } else { count },
+  )
+  guard origin_count == 1 &&
+    !self.source.nodes.any(child => child.parent == owner) &&
+    !self.source.runs.any(run => run.node == owner) else {
+    return None
+  }
+  Some((owner, image))
+}
+
+///|
 fn SheetFigureAlt::blocks(
   self : SheetFigureAlt,
   document : @core.Document,
   size : Double,
   data_figures : Array[(Int32, String)],
-) -> (Map[Int32, Array[String]], SheetDataCaption?) raise {
+  want_picture~ : Bool,
+) -> (Map[Int32, Array[String]], SheetDataCaption?, (Int32, ImagePlacement)?) raise {
   let blocks : Map[Int32, Array[String]] = Map([])
   let caption = sheet_data_caption(self.source, self.origins, data_figures, size)
   // The first slice leaves list tightness and quote/code grouping to the
@@ -125,7 +157,7 @@ fn SheetFigureAlt::blocks(
       node.data is None && sheet_figure_in_tile(node, size))) &&
     !self.source.nodes.any(node => node.parent == -1 &&
       (node.kind == "list" || node.quote > 0 || node.code)) else {
-    return (blocks, None)
+    return (blocks, None, None)
   }
   self.proof.caption = caption
   let images : Array[ImagePlacement] = []
@@ -135,17 +167,17 @@ fn SheetFigureAlt::blocks(
     nested_figures=true, order_state=state, sheet_proof=Some(self.proof),
   )
   guard !self.proof.rejected && !state.actual_text && warnings.is_empty() else {
-    return (blocks, None)
+    return (blocks, None, None)
   }
   let owners = figure_image_nodes(self.source, self.origins, images, false)
   let matched : Map[Int32, Bool] = Map([])
   for owner in owners {
     if owner < 0 || !self.containers.contains(owner) {
-      return (blocks, None)
+      return (blocks, None, None)
     }
     matched[owner] = true
   }
-  guard matched.length() == self.containers.length() else { return (blocks, None) }
+  guard matched.length() == self.containers.length() else { return (blocks, None, None) }
   let alternatives : Map[Int32, Array[String]] = Map([])
   append_image_free_figure_alternatives(
     self.source, self.origins, owners, self.containers, alternatives,
@@ -159,5 +191,6 @@ fn SheetFigureAlt::blocks(
   let caption = caption.filter(item =>
     item.seen && !item.ambiguous && !matched.contains(item.position),
   )
-  (blocks, caption)
+  let picture = if want_picture { self.picture(size, images, owners) } else { None }
+  (blocks, caption, picture)
 }

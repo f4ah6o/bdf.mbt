@@ -86,15 +86,22 @@ fn sheet_note_fixture(
 }
 
 ///|
-test "single direct sheet emits the settled label only for the image-free figure" {
+test "single direct sheet emits the picture and the separate image-free label" {
   let bytes = sheet_note_fixture()
   for images in ["zip", "embed", "none"] {
     for tables in ["inline", "files", "none"] {
       let result = write_bytes(bytes, { ..MarkdownOptions::new(), images, tables, })
       assert_true(result.markdown.contains("After\n\n*Note &amp;copy;*\n\nTail"))
-      assert_false(result.markdown.contains("Picture"))
-      assert_eq(result.images, 0)
-      assert_true(result.files.is_empty())
+      assert_eq(result.markdown.contains("![Picture]("), images != "none")
+      assert_eq(result.images, if images == "none" { 0 } else { 1 })
+      assert_eq(result.files.length(), if images == "zip" { 1 } else { 0 })
+      if images == "zip" {
+        assert_eq(result.files[0].bytes, b"\x89PNG\r\n\x1a\n")
+        assert_true(result.markdown.contains("![Picture](" + result.files[0].name + ")\n\nAfter"))
+      }
+      if images == "embed" {
+        assert_true(result.markdown.contains("![Picture](data:image/png;base64,"))
+      }
       assert_eq(result.warnings, [])
     }
   }
@@ -108,8 +115,11 @@ test "sheet figure alternatives fall back on ambiguous ownership and layout" {
   ] {
     let result = write_bytes(sheet_note_fixture(mode~), MarkdownOptions::new())
     assert_false(result.markdown.contains("*Note"), msg=mode)
-    assert_eq(result.images, 0)
-    assert_true(result.files.is_empty())
+    // Failing the unrelated note's eligibility does not hide a proven image.
+    let picture = ["data", "child-prose", "outside", "nothing-drawn"].contains(mode)
+    assert_eq(result.markdown.contains("![Picture]("), picture, msg=mode)
+    assert_eq(result.images, if picture { 1 } else { 0 }, msg=mode)
+    assert_eq(result.files.length(), result.images)
     assert_eq(result.warnings, [])
   }
   for mode in ["missing", "zero"] {
@@ -117,7 +127,13 @@ test "sheet figure alternatives fall back on ambiguous ownership and layout" {
     // The unrelated placement is associated by command regardless of bytes or size.
     assert_true(result.markdown.contains("*Note &amp;copy;*"), msg=mode)
     assert_true(result.files.is_empty())
-    assert_eq(result.warnings, [])
+    assert_eq(result.warnings, if mode == "missing" {
+      ["image part could not be read"]
+    } else {
+      []
+    })
+    assert_false(result.markdown.contains("![Picture]("))
+    assert_eq(result.images, 0)
   }
   for label in [" ", "\u{00a0}Note", "Note\nsecond"] {
     let result = write_bytes(sheet_note_fixture(label~), MarkdownOptions::new())
@@ -130,7 +146,8 @@ test "optional sheet image proof counts repeated visits and checked op bytes" {
   for (mode, count) in [("visit-exact", 15), ("visit-over", 0)] {
     let result = write_bytes(sheet_note_fixture(mode~), MarkdownOptions::new())
     assert_eq(result.markdown.split("*Note &amp;copy;*").count() - 1, count)
-    assert_true(result.files.is_empty())
+    assert_eq(result.images, if mode == "visit-exact" { 1 } else { 0 })
+    assert_eq(result.files.length(), result.images)
     assert_eq(result.warnings, [])
   }
   let base = @core.decode_object_resources(markdown_code_object().encode())
