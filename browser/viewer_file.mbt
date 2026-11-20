@@ -36,9 +36,11 @@ extern "js" fn viewer_convert(
   #|     if(streaming && wire.progressivePreview===true && typeof renderer.addPage==='function')
   #|       wire.acceptedPreviewKinds=[...(wire.acceptedPreviewKinds??[]),'docxPages'];
   #|   }else{
+  #|     if(wire.docxPreview.only===true){
+  #|       delete wire.progressivePreview;
+  #|       delete wire.acceptedPreviewKinds;
+  #|     }
   #|     delete wire.docxPreview;
-  #|     delete wire.progressivePreview;
-  #|     delete wire.acceptedPreviewKinds;
   #|     let first=await (streaming?converter.open(data,wire):converter.convert(data,wire));
   #|     if(first.format!=='docx')return first;
   #|     if(first.stream!=null)await converter.close(first.stream);

@@ -21,6 +21,7 @@ for(const [suffix,body] of [
  ['DocxPreview4page',"phase=index;trace('page',index);if(index===1&&selfFail())index=-1;"],
  ['DocxPreview6finish',"phase='finish';trace('finish');"],
  ['open__docx__preview_2einner',"phase='open';trace('measure');"],
+ ['12DocxLineItem',"trace('glyph',param1);"],
  ['docx__object',"trace('builder');"],
  ['docx__mark__line',"trace('line',next_first);"],
  ['ObjectBuilder4mark',"trace('mark');"],
@@ -74,9 +75,16 @@ try{
      super(...args);this.observed=String(args[0]).includes('native_converter_worker.js');
      if(this.observed)window.lastNativeWorker=this;
      if(this.observed&&mode!=='new-old')super.postMessage({counter});
-     if(this.observed)this.addEventListener('message',e=>{if(e.data.trace)events.push(e.data.trace);});
+     if(this.observed)this.addEventListener('message',e=>{
+      if(e.data.trace)events.push(e.data.trace);
+      if(window.standard && e.data.id===this.firstId && e.data.ok)window.firstReturned=true;
+     });
     }
-    postMessage(msg,...args){if(this.observed)calls.push({type:msg.type,id:msg.stream,index:msg.index});return super.postMessage(msg,...args);}
+    postMessage(msg,...args){if(this.observed){
+      if(msg.type==='page' && msg.index===0)this.firstId=msg.id;
+      calls.push({type:msg.type,id:msg.stream,index:msg.index,at:Atomics.add(counter,0,1),
+       progressive:msg.options?.progressivePreview,kinds:msg.options?.acceptedPreviewKinds});
+     }return super.postMessage(msg,...args);}
    };
    const draw=CanvasRenderingContext2D.prototype.drawImage;
    CanvasRenderingContext2D.prototype.drawImage=function(...args){
@@ -86,10 +94,13 @@ try{
      const d=this.getImageData(0,0,c.width,c.height).data;
      for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=3){
       const i=4*(y*c.width+x);
-      if(d[i]!==213||d[i+1]!==57||d[i+2]!==40)continue;
+      if(window.standard){
+       if(!window.firstReturned||window.sawContent||d[i+3]!==255||Math.min(d[i],d[i+1],d[i+2])>=160)continue;
+      }else if(d[i]!==213||d[i+1]!==57||d[i+2]!==40)continue;
       const px=box.left+(x+.5)*box.width/c.width,py=box.top+(y+.5)*box.height/c.height;
       if(document.elementsFromPoint(px,py).includes(c)){
-       events.push({kind:'red',at:Atomics.add(counter,0,1)});return result;
+       if(window.standard)window.sawContent=true;
+       events.push({kind:window.standard?'content':'red',at:Atomics.add(counter,0,1),x,y,rgb:[...d.slice(i,i+3)]});return result;
       }
      }
     }
@@ -106,19 +117,30 @@ try{
   await page.goto(origin+'/'+mode+'/viewer/?file=upstream-demo.bdf');
   await page.waitForFunction(()=>document.querySelector('#download')?.download==='upstream-demo.bdf');
   if(mode!=='old-new')await page.locator('#word-pages').check();
-  for(const [key,name] of [['pair','renamed.pdf'],['excel','renamed.docx']]){
-   await page.evaluate(()=>{window.events=[];window.calls=[];window.callbacks=0;window.done=0;window.adoptions=0;});
+  const cases=[['pair','renamed.pdf'],['excel','renamed.docx']];
+  const off=new Map();
+  if(mode==='new-old'){
+   for(const [key,name] of [['excel','normal.xlsx'],['pdf','normal.pdf']])
+    for(const checked of [false,true])cases.push([key,name,checked]);
+  }
+  for(const [key,name,checked] of cases){
+   const standard=checked!==undefined;
+   if(standard)await page.locator('#word-pages').setChecked(checked);
+   await page.evaluate(standard=>{
+    window.standard=standard;window.firstReturned=false;window.sawContent=false;
+    window.events=[];window.calls=[];window.callbacks=0;window.done=0;window.adoptions=0;
+   },standard);
    await page.locator('#preview').scrollIntoViewIfNeeded();
-   await page.locator('#file').setInputFiles({name,mimeType:'application/octet-stream',buffer:files[key]});
+   await page.locator('#file').setInputFiles({name,mimeType:'application/octet-stream',buffer:key==='pdf'?await readFile(resolve(site,'samples/demo.pdf')):files[key]});
    const prompt=page.getByRole('button',{name:'フォントなしで続ける'});
    await Promise.race([prompt.waitFor({state:'visible'}),page.waitForFunction(()=>!document.querySelector('#file').disabled)]);
    if(await prompt.isVisible())await prompt.click();
-   await page.waitForFunction(name=>!document.querySelector('#file').disabled&&(document.querySelector('#document-name').textContent===name||document.querySelector('#status').classList.contains('error')),name,{timeout:12000}).catch(async error=>{console.log(await page.evaluate(()=>({status:document.querySelector('#status').textContent,calls,events:events.slice(-30),canvas:document.querySelector('#preview canvas')?.dataset.loaded,frame:document.querySelector('#preview canvas')?.getBoundingClientRect().toJSON()})));throw error;});
+   await page.waitForFunction(name=>!document.querySelector('#file').disabled&&((window.adoptions===1&&document.querySelector('#document-name').textContent===name)||document.querySelector('#status').classList.contains('error')),name,{timeout:12000}).catch(async error=>{console.log(await page.evaluate(()=>({status:document.querySelector('#status').textContent,calls,events:events.slice(-30),canvas:document.querySelector('#preview canvas')?.dataset.loaded,frame:document.querySelector('#preview canvas')?.getBoundingClientRect().toJSON()})));throw error;});
    assert.ok(!(await page.locator('#status').getAttribute('class')).includes('error'),await page.locator('#status').innerText());
    let saves=0;const onDownload=()=>saves++;page.on('download',onDownload);
    const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#download').evaluate(e=>e.click())]);
    const hash=digest(await readFile(await saved.path()));
-   const expected=key==='excel'?'ad9ebd75e0bf1267584cfe579f48e7a3c49bde5d8a5b550fd0932239a2ad83e0':mode==='old-new'?'ddaddc4aad692e76206c0c4cc872a34cf78bebcf90ba46bad9c29c8c20aa81c2':'db34aa47a425d9f46cc66273b1891d65b6190895666e16fd1824332e8e50716e';
+   const expected=key==='pdf'?'ce1db20c4258ababe19420dfb83dcacfa8d65e0756deaa9d03ec56434bc15fec':key==='excel'?'ad9ebd75e0bf1267584cfe579f48e7a3c49bde5d8a5b550fd0932239a2ad83e0':mode==='old-new'?'ddaddc4aad692e76206c0c4cc872a34cf78bebcf90ba46bad9c29c8c20aa81c2':'db34aa47a425d9f46cc66273b1891d65b6190895666e16fd1824332e8e50716e';
    page.off('download',onDownload);assert.equal(saves,1);assert.equal(hash,expected);
    const state=await page.evaluate(()=>({events,calls,callbacks,done,adoptions}));
    const notifications=mode==='old-new'&&key==='excel'?0:1;
@@ -129,7 +151,13 @@ try{
     assert.ok(red&&second.every(e=>e.at>red.at),JSON.stringify(state));
     for(const kind of ['page','builder','line','mark','part','index'])
       assert.ok(second.some(e=>e.kind===kind),'missing second-page '+kind);
-    assert.ok(!state.events.some(e=>e.phase==='open'&&['mark','part','index','builder'].includes(e.kind)));
+    assert.ok(!state.events.some(e=>e.phase==='open'&&['glyph','mark','part','index','builder'].includes(e.kind)));
+    const glyphs=state.events.filter(e=>e.kind==='glyph');
+    assert.ok(glyphs.some(e=>e.phase===0 && e.at<red.at));
+    // B occurs only in the second paragraph, including in untagged prepasses.
+    assert.ok(glyphs.some(e=>e.phase===1 && e.value==='B'));
+    assert.ok(glyphs.filter(e=>e.value==='B'||e.phase===1).every(e=>e.at>red.at));
+    console.log('PASS no open glyphs; red',red.at,'before second glyph',glyphs.find(e=>e.phase===1).at);
     console.log('PASS canvas',red,'before second page',second[0],second.find(e=>e.kind==='mark'),second.find(e=>e.kind==='part'),second.find(e=>e.kind==='index'));
    }
    if(mode==='new-new'&&key==='pair'){
@@ -144,7 +172,18 @@ try{
     assert.equal(await page.evaluate(async()=> (await window.testViewer.find('SECOND BETA')).total),1);
     console.log('PASS next page visible with blue content and one final search hit');
    }
-   if(mode==='new-old')assert.deepEqual(state.calls.map(c=>c.type),key==='pair'?['open','close','convert']:['open']);
+   if(standard){
+    const ink=state.events.find(e=>e.kind==='content');
+    const next=state.calls.find(c=>c.type==='page'&&c.index===1);
+    assert.ok(ink&&next&&ink.at<next.at,JSON.stringify(state));
+    const labels=state.calls.map(c=>c.type);
+    assert.ok(labels[0]==='open'&&labels.includes('finish')&&labels.at(-1)==='close');
+    assert.equal(state.calls[0].progressive,true);
+    assert.deepEqual(state.calls[0].kinds,['sheetViews']);
+    const signature={labels,point:[ink.x,ink.y,...ink.rgb],hash};
+    if(checked)assert.deepEqual(signature,off.get(key));else off.set(key,signature);
+    console.log('PASS',name,'Word pages',checked,'ink',ink.at,ink.rgb,'before page(1)',next.at,'pages',labels.filter(x=>x==='page').length);
+   }else if(mode==='new-old')assert.deepEqual(state.calls.map(c=>c.type),key==='pair'?['open','close','convert']:['open']);
    console.log('PASS',mode,name,hash,'callbacks/events/adoptions',state.callbacks,state.done,state.adoptions);
   }
   if(mode==='new-new'){await hiddenFailure(page);await direct(page);await lifetime(page);}

@@ -79,6 +79,39 @@ fn docx_preview_node(node : DocxXmlNode, parent : String) -> Bool {
 }
 
 ///|
+/// A strict fit proves that normal layout never takes its wrap/overflow path.
+/// The XML allowlist excludes run formatting, tabs, fields and inline objects.
+fn docx_preview_single_line_height(
+  p : DocxTextParagraph,
+  available : Double,
+  pitch : Double,
+) -> Double? {
+  let mut width = 0.0
+  let mut natural = 0.0
+  for item in p.items {
+    guard item.kind == "char" &&
+      !item.small_caps &&
+      item.props.vertical_align == "" &&
+      item.props.spacing == 0.0 &&
+      item.props.scale == 1.0 else {
+      return None
+    }
+    let size = if item.props.size > 0.0 { item.props.size } else { 10.0 }
+    for c in item.text {
+      width += docx_char_width(c, size)
+      if width >= available {
+        return None
+      }
+    }
+    natural = Double::max(natural, size * 1.2)
+  }
+  if width <= 0.0 {
+    return None
+  }
+  Some(Double::max(docx_line_box_height(natural, p.props, pitch), 1.0))
+}
+
+///|
 pub fn open_docx_preview(
   data : Bytes,
   title~ : String = "",
@@ -120,19 +153,15 @@ pub fn open_docx_preview(
       starts.push(i)
       used = 0.0
     }
-    let size = if p.mark.size > 0.0 { p.mark.size } else { 10.0 }
-    let layout = docx_layout_paragraph(
-      p.items,
-      p.props,
-      width,
-      docx_section_grid_pitch(section),
-      size,
-      true,
-    )
-    guard layout.lines is [line] && docx_line_width(line.items) < width else {
+    guard docx_preview_single_line_height(
+        p,
+        width,
+        docx_section_grid_pitch(section),
+      )
+      is Some(line_height) else {
       return None
     }
-    used += docx_para_before(p.props) + line.height + docx_para_after(p.props)
+    used += docx_para_before(p.props) + line_height + docx_para_after(p.props)
     if used >= height {
       return None
     }
