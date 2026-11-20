@@ -76,6 +76,7 @@ fn collect_images(
   orderable~ : Bool = true,
   nested_figures~ : Bool = false,
   order_state~ : ImageOrderState = { actual_text: false, },
+  on_root_commands~ : ((Array[@render.Command]) -> Unit)? = None,
 ) -> Array[String] raise {
   let warnings : Array[String] = []
   if depth > 32 {
@@ -87,6 +88,9 @@ fn collect_images(
       warnings.push("image object could not be read")
       return warnings
     }
+  }
+  if on_root_commands is Some(observe) {
+    observe(commands)
   }
   let stack : Array[(Double, Double, Double, Double, Double, Double)] = []
   // ActualText has shared pending state across object calls in text extraction.

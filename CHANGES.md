@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown keeps a standalone image before its following paragraph
+  when the original drawing commands identify that block boundary.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown retains verified bold speaker labels before a standalone
   period in supported ordinary paragraphs.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
