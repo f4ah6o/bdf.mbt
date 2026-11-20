@@ -416,12 +416,12 @@ fn markdown_sheet_blocks(
   }
   guard accepted is Some(blocks) else { return None }
   let blocks = if sheet_data is Some(plan) {
-    let overrides = if grid is Some(_) && sheet_alt is Some(alt) {
-      alt.blocks(document, size) catch { _ => Map([]) }
+    let (overrides, caption) = if grid is Some(_) && sheet_alt is Some(alt) {
+      alt.blocks(document, size, plan.figures) catch { _ => (Map([]), None) }
     } else {
-      Map([])
+      (Map([]), None)
     }
-    plan.render_blocks(blocks, view, options, related, overrides)
+    plan.render_blocks(blocks, view, options, related, overrides, caption)
   } else {
     blocks
   }

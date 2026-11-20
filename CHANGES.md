@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown retains the original figure description above supported
+  inline related-data tables in sheets.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown retains the explicit alternative text of supported
   image-free figures in single-tile sheets.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
