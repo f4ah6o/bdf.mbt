@@ -55,9 +55,12 @@ fn tagged_heading_pdf(
 }
 
 ///|
-fn tagged_heading_marks(bytes : Bytes) -> Array[(Int32, String)] raise {
+fn tagged_heading_marks(
+  bytes : Bytes,
+  page~ : Int = 0,
+) -> Array[(Int32, String)] raise {
   let doc = @core.open_single(convert(bytes).bdf)
-  let layer = doc.manifest.views[0].pages[0].layers[0].object
+  let layer = doc.manifest.views[0].pages[page].layers[0].object
   let obj = @core.decode_object_resources(doc.part(layer)).object
   let result = []
   for op in @render.compile_object(obj) {
@@ -210,4 +213,46 @@ test "PDF rejects non-contiguous output of the same heading across MCIDs" {
       }
     }
   }
+}
+
+
+///|
+fn pdf_heading_across_pages(shared~ : Bool, tagged~ : Bool = true) -> Bytes {
+  let structure = if tagged { "/StructTreeRoot 7 0 R" } else { "" }
+  let root_kids = if shared { "8 0 R" } else { "[8 0 R 11 0 R]" }
+  let heading_kids = if shared { "[9 0 R 10 0 R]" } else { "9 0 R" }
+  let second_parent = if shared { "8 0 R" } else { "11 0 R" }
+  pdf_test_pdf([
+    @utf8.encode("<</Type /Catalog /Pages 2 0 R \{structure}>>"),
+    b"<</Type /Pages /Count 2 /Kids [3 0 R 5 0 R] /MediaBox [0 0 200 200]>>",
+    b"<</Type /Page /Parent 2 0 R /StructParents 0 /Contents 4 0 R>>",
+    pdf_test_stream(
+      "", b"/Span <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (First) Tj ET EMC BT /F1 12 Tf 20 155 Td (Body) Tj ET",
+    ),
+    b"<</Type /Page /Parent 2 0 R /StructParents 1 /Contents 6 0 R>>",
+    pdf_test_stream(
+      "", b"/Span <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (Second) Tj ET EMC",
+    ),
+    @utf8.encode(
+      "<</Type /StructTreeRoot /K \{root_kids} /ParentTree <</Nums [0 [9 0 R] 1 [10 0 R]]>>>>",
+    ),
+    @utf8.encode("<</Type /StructElem /S /H2 /P 7 0 R /K \{heading_kids}>>"),
+    b"<</Type /StructElem /S /Span /P 8 0 R /Pg 3 0 R /K 0>>",
+    @utf8.encode(
+      "<</Type /StructElem /S /Span /P \{second_parent} /Pg 5 0 R /K 0>>",
+    ),
+    b"<</Type /StructElem /S /H2 /P 7 0 R /K 10 0 R>>",
+  ])
+}
+
+///|
+test "PDF heading ownership excludes the same heading ID on different pages" {
+  let shared = pdf_heading_across_pages(shared=true)
+  let plain = pdf_heading_across_pages(shared=true, tagged=false)
+  let separate = pdf_heading_across_pages(shared=false)
+  for kind in ["fixed", "flow"] {
+    assert_eq(convert(shared, kind~).bdf, convert(plain, kind~).bdf)
+  }
+  assert_eq(tagged_heading_marks(separate), [(6, "2"), (0, "")])
+  assert_eq(tagged_heading_marks(separate, page=1), [(6, "2")])
 }

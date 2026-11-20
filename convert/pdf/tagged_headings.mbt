@@ -158,6 +158,8 @@ fn PdfFile::page_heading_rows(
   guard self.heading_tree(catalog) is Some(tree) else { return result }
   let budget : PdfHeadingBudget = { remaining: 262144 }
   let owners : Map[Int64, Int32] = {}
+  let heading_pages : Map[Int64, Int64] = {}
+  let shared_headings : Map[Int64, Bool] = {}
   for page in pages {
     if pdf_dict_get(page.dict, b"StructParents") is Some(PdfInt(key)) {
       owners[key] = owners.get(key).unwrap_or(0) + 1
@@ -179,11 +181,26 @@ fn PdfFile::page_heading_rows(
       }
       if self.heading_in_parent_row(tree, ref, entry, mcid, budget) is Some(heading) {
         headings[mcid] = heading
+        if heading_pages.get(heading.id) is Some(previous) {
+          if previous != number {
+            shared_headings[heading.id] = true
+          }
+        } else {
+          heading_pages[heading.id] = number
+        }
       }
     }
     if !headings.is_empty() {
       result[number] = headings
     }
+  }
+  // Page objects cannot share a single heading node. Omit each heading
+  // assigned to different pages before emitting any of its fragments.
+  if !shared_headings.is_empty() {
+    result.retain(fn(_, headings) {
+      headings.retain(fn(_, heading) { !shared_headings.contains(heading.id) })
+      !headings.is_empty()
+    })
   }
   result
 }
