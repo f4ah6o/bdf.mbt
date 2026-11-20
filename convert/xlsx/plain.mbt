@@ -4054,6 +4054,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       rich_colors~,
       format_pieces=Some(format_pieces),
       rich_base_sizes=run_base_sizes,
+      measure_unshrunk_rich=true,
       table_headers~,
       table_filters~,
       pictures~,

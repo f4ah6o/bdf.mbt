@@ -192,6 +192,8 @@ fn sized_rich_fit_advance(
 /// `image_reference_only_pictures` retains image resources and figure state
 /// for the listed picture indices without emitting an image draw command.
 /// `chart_ex_tiles` supplies repeating paint only for sheet-only ChartEx previews.
+/// `measure_unshrunk_rich` uses the supplied face for horizontal, unwrapped
+/// rich-text placement even when no shrink-to-fit scale is present.
 pub fn draw_sized_grid_no_fonts(
   rows : Array[SizedGridRow],
   geometry : GridGeometry,
@@ -229,6 +231,7 @@ pub fn draw_sized_grid_no_fonts(
   rich_colors~ : Map[Int32, Map[Int32, Array[GridRichColorRun]]] = Map([]),
   format_pieces~ : Map[Int32, Map[Int32, Array[GridFormatPiece]]]? = None,
   rich_base_sizes~ : Map[Int32, Map[Int32, Double]] = Map([]),
+  measure_unshrunk_rich~ : Bool = false,
   table_headers~ : Array[(Int32, Int32, Int32, Int32, Int32)] = [],
   table_filters~ : Array[(Int32, Int32)] = [],
   pictures~ : Array[GridPicture] = [],
@@ -543,7 +546,7 @@ pub fn draw_sized_grid_no_fonts(
         None => 0
       }
       let rich_fit_face = if rotation == 0 &&
-        shrink is Some(_) &&
+        (shrink is Some(_) || measure_unshrunk_rich) &&
         !wrap &&
         !rich_runs.is_empty() {
         font

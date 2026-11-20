@@ -158,3 +158,57 @@ test "XLSX measured rich shrink preserves the legacy fit for rotated runs" {
   }
   assert_eq(found, 2)
 }
+
+///|
+// The same mixed runs, right aligned with room to render at their authored sizes.
+let unshrunk_rich_metrics_workbook = "UEsDBBQAAAAIAAAAIVxVm1sOiQAAANYAAAAPAAAAeGwvd29ya2Jvb2sueG1sjY9BDoJADEWvQnoACy5cTICVN/AEIxRnAp1O2iF6fFFk7+r/5v+85rdP0fkuMlcvXpJ1EErJDtGGQOztJJnSlkyi7Mt26gMtK/nRAlHhBc91fUH2McFOcPoPQ6YpDnSVYWVKZYcoLb5ESRZiNujb7wf7aZU8Uwe3j2+gUhfHDrQB7Fs8inhs6d9QSwMEFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFQWXVOakFisphFQWpNoqVegXw/iJRempJbZKEL5eRW6Okj42/YYIreX5RdnFGampJQjdcKFifTBlCDNIH9VhAFBLAwQUAAAACAAAACFc5rgx0pcAAAD3AAAADQAAAHhsL3N0eWxlcy54bWx9TzEOwyAM/IrFB9J0BqQukTp06tIVpSYgAYnAqZK8vhCaqlMX2+c7n8480erwbhBJcj0GStCPcyDBWlYXkgflEV7KCXZDirZP0NmF5oiskTxtlWrbgpp6sbckeY/OPfTX8pwtFw1h9p2n61OwE4OirGPzjwQ1TW69ODsEj0c8dUAwY7RbFpck0Q6G9jCLzuWTIU8/r74BUEsDBBQAAAAIAAAAIVwImgsGBAEAAMsBAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sbZHNaoQwEIBfJeQBOuq2SykaWCx7LvTQc3RTDWsSmYy69OmbURChHUIyv99kknIJeI+9MSQebvCxkj3R+AYQ2944HZ/CaHyKfAd0mpKJHcQRjb6tRW6AIsvO4LT1UpVtGOK6C2d9JXMpnH6s52Jv1FeyKKRop0jBfW2OXIIqYatbie+atCoxLAI5mmisXBIiriCqpPWD9eaTMEVtqsO0PtIWf8Ssh5T1ytDEDCiwayp5vdZ1loTdE/db00lplhKIPf9gij8YhtQ1u2eDdBls57fcOI0GY4t2JI5GQns3SWkO3RqWvRvwzaFlIyz7wMU+MGuzyovT88u5hPmYC4eHgv3/1C9QSwECFAMUAAAACAAAACFcVZtbDokAAADWAAAADwAAAAAAAAAAAAAAgAEAAAAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAAAAAAAAAAAAIABtgAAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgAAAAhXOa4MdKXAAAA9wAAAA0AAAAAAAAAAAAAAIABRQEAAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACAAAACFcCJoLBgQBAADLAQAAGAAAAAAAAAAAAAAAgAEHAgAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sUEsFBgAAAAAEAAQABgEAAEEDAAAAAA=="
+
+///|
+test "XLSX unshrunk mixed rich runs use supplied advances for right alignment and decoration" {
+  let workbook = fixture_workbook(unshrunk_rich_metrics_workbook)
+  let font = fixture_workbook(metrics_fixture_font)
+  let result = convert_plain_with_font(workbook, font)
+  for views in ["print", "both"] {
+    let printed = @core.open_single(
+      convert_plain_with_font(workbook, font, views~).bdf,
+    )
+    let view = printed.manifest.views.filter(view => view.id == "print1")[0]
+    let index = @core.decode_text_index(printed.part(view.text_index.unwrap()))
+    assert_eq(@core.TextSearch::new(index).search("aaaaabbbbb").length(), 1)
+  }
+  let width = sheet_first_view_columns(result.bdf)[0].size
+  let doc = @core.open_single(result.bdf)
+  let runs : Array[(Double, Double, Double)] = []
+  let decorations : Array[(Double, Double)] = []
+  for part in doc.manifest.parts {
+    if part.kind != "obj" {
+      continue
+    }
+    let resources = @core.decode_object_resources(doc.part(part.hash))
+    let mut size = 0.0
+    for command in @render.compile_object(resources.object) {
+      match command {
+        Font(_, font_size) => size = font_size
+        FillText(text, x, _, advance) if text == "aaaaa" || text == "bbbbb" =>
+          runs.push((x, advance, size))
+        FillRect(x, _, advance, _) => decorations.push((x, advance))
+        _ => ()
+      }
+    }
+  }
+  assert_eq(runs.length(), 2)
+  let (x1, advance1, size1) = runs[0]
+  let (x2, advance2, size2) = runs[1]
+  assert_eq(size1, 18.0)
+  assert_eq(size2, 8.0)
+  assert_true((advance1 - 54.0).abs() < 0.001)
+  assert_true((advance2 - 24.0).abs() < 0.001)
+  assert_true((x2 - x1 - advance1).abs() < 0.001)
+  assert_true((x2 + advance2 - (width - 2.25)).abs() < 0.001)
+  for (x, advance, _) in runs {
+    assert_true(decorations.any(rect => {
+      let (left, rect_width) = rect
+      (left - x).abs() < 0.001 && (rect_width - advance).abs() < 0.001
+    }))
+  }
+}
