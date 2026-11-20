@@ -142,7 +142,7 @@ are updated.
 
 ### Progressive PDF preview
 
-Both viewers start converting the same 240-page PDF (6.7 MB) at the same time. The progressive viewer on the right renders the first page in 0.41 seconds and reaches page 8 while the batch conversion on the left finishes. In this recording, the batch viewer renders its first page at 12.91 seconds. The PDF was made by repeating the site's 20-page sample.
+The recording compares two ways to open the same PDF: batch conversion on the left and progressive preview on the right. The progressive viewer displays the first page and scrolls to page 8 before the batch viewer displays its first page.
 
 ![Side-by-side recording of batch PDF conversion and progressive preview. The progressive viewer keeps scrolling until the batch viewer displays its first page.](docs/media/pdf-progressive-vs-batch.gif)
 
