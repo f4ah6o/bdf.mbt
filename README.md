@@ -140,6 +140,14 @@ artifact and never publishes the site. Branch protection may still require the
 old check names, so a pull request can stay blocked until the protection rules
 are updated.
 
+### Progressive PDF preview
+
+The recording compares two ways to open the same PDF: batch conversion on the left and progressive preview on the right. The progressive viewer displays the first page and scrolls to page 8 before the batch viewer displays its first page.
+
+![Side-by-side recording of batch PDF conversion and progressive preview. The progressive viewer keeps scrolling until the batch viewer displays its first page.](docs/media/pdf-progressive-vs-batch.gif)
+
+[Try the progressive PDF preview](https://f4ah6o.github.io/bdf.mbt/pdf-preview/).
+
 ## Compatibility checks
 
 The visual test compares the same BDF fixture with the upstream `@bdfkit/render`
