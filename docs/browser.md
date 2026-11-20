@@ -384,3 +384,40 @@ Explicit page selections and alternate views keep that behavior, including
 the historical handling of XDW page selections. For Chromium regression tests
 set `BDF_XDW_REFERENCE_WORKER` to the release native Worker from
 `caad48cc10aef77bab9bb8ba2e9d9d88d08c8cae`.
+
+### Excel worksheet preview
+
+A native Worker advertises `progressiveXlsx`. The Viewer explicitly accepts sheet
+responses on each supported open, including when a workbook has a PDF filename.
+Direct clients that implement this protocol pass both options:
+
+```js
+const opened = await converter.open(bytes, {
+  progressivePreview: true,
+  acceptedPreviewKinds: ["sheetViews"],
+});
+```
+
+A `previewKind: "sheetViews"` response contains the provisional outline, the stream
+ID and the number of selected worksheet/chart views in workbook order. Each
+`page(stream, index)` returns a standalone BDF for one view. A later index
+processes its predecessors synchronously. Finish produces the complete canonical
+document, summary and ordered warnings. Close releases the stream after an
+in-flight synchronous request returns. The Viewer waits for the first visible
+worksheet canvas before requesting the next sheet, and enables search, clipboard
+and download on completion. The current canvas must have a positive-area
+intersection after ancestor clipping. Pointer event handling is independent of
+this measurement. If clipping prevents confirmation, the Viewer waits for exposure,
+document replacement or destruction. Browsers without intersection measurement
+report a preview error before requesting the next sheet.
+
+This initial implementation supports the default sheet view of canonical XLSX
+packages with multiple selected sheets, starting with a worksheet. Hidden sheets
+follow the existing hidden option. Selected sheets may have no relationships or
+only unambiguous external HTTP(S) hyperlinks with simple DNS hostnames. The
+qualification pass reads package metadata and sheet relationship files before
+opening sheet content. Unsupported packages, explicit page/view selections,
+single-sheet workbooks, drawings, comments, print and both views use the batch
+response (`pages: 0`, no stream). Default open and convert retain their batch
+contracts. For the Chromium compatibility test, set `BDF_XLSX_REFERENCE_SITE`
+to a release site build from `71f8098e4645a30977fef98606ad09d2e7d1844b`.

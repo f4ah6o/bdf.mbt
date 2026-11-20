@@ -226,10 +226,19 @@ function showViews(manifest, resetPage = true) {
       return option;
     }),
   );
+  updateSheetChoices();
   view.value = viewer.view?.id ?? manifest.views[0]?.id ?? "";
   if (resetPage) currentPage = 0;
   updatePage();
 }
+
+function updateSheetChoices() {
+  const ready = viewer.host.getAttribute("data-bdf-sheet-preview");
+  if (ready === null) return;
+  for (const [i, option] of Array.from(view.options).entries()) option.disabled = i >= Number(ready);
+  view.disabled = Number(ready) === 0;
+}
+viewer.addEventListener("conversionprogress", updateSheetChoices);
 
 // 選択した書体を使えない拡張子には fontFiles を送らない。直接 API は
 // 明示的に渡された fontFiles を検証するが、ビューアはファイル名で判断できる。
@@ -282,7 +291,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       let result;
       const progressive = (isPdf && activeConverter.progressivePdf) ||
         (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx) ||
-        (/\.(?:xdw|xbd)$/i.test(name) && activeConverter.progressiveXdw);
+        (/\.(?:xdw|xbd)$/i.test(name) && activeConverter.progressiveXdw) ||
+        (/\.(?:xlsx|xlsm|xltx|xltm)$/i.test(name) && activeConverter.progressiveXlsx);
       if (progressive) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;

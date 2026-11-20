@@ -1807,13 +1807,42 @@ fn xlsx_add_plain_links(
     !target.has_prefix("mailto:") {
     return
   }
-  if (target.has_prefix("http:") && !target.has_prefix("http://")) ||
-    (target.has_prefix("https:") && !target.has_prefix("https://")) {
-    raise InvalidXlsxInput("xlsx: unsupported hyperlink URL")
-  }
   let location = xlsx_attr(element, "location", "")
   if location != "" {
     target = target + "#" + location
+  }
+  xlsx_validate_link_url(target)
+  let buffer = StringBuilder()
+  for ch in xlsx_attr(element, "ref", "") {
+    if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
+      buffer.write_char(' ')
+    } else {
+      buffer.write_char(ch)
+    }
+  }
+  for item in buffer.to_string().split(" ") {
+    if item == "" {
+      continue
+    }
+    if xlsx_parse_range(item.to_owned()) is Some(range) &&
+      range.row_start < 1048576L &&
+      range.column_start < 16384 {
+      links.push({
+        row_start: range.row_start.to_int(),
+        row_end: Int64::min(range.row_end, 1048575L).to_int(),
+        column_start: range.column_start,
+        column_end: Int32::min(range.column_end, 16383),
+        target,
+      })
+    }
+  }
+}
+
+///|
+fn xlsx_validate_link_url(target : String) -> Unit raise {
+  if (target.has_prefix("http:") && !target.has_prefix("http://")) ||
+    (target.has_prefix("https:") && !target.has_prefix("https://")) {
+    raise InvalidXlsxInput("xlsx: unsupported hyperlink URL")
   }
   let bytes = @utf8.encode(target)
   let mut index = 0
@@ -1870,30 +1899,6 @@ fn xlsx_add_plain_links(
         raise InvalidXlsxInput("xlsx: unsupported hyperlink URL")
       }
       i += 1
-    }
-  }
-  let buffer = StringBuilder()
-  for ch in xlsx_attr(element, "ref", "") {
-    if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
-      buffer.write_char(' ')
-    } else {
-      buffer.write_char(ch)
-    }
-  }
-  for item in buffer.to_string().split(" ") {
-    if item == "" {
-      continue
-    }
-    if xlsx_parse_range(item.to_owned()) is Some(range) &&
-      range.row_start < 1048576L &&
-      range.column_start < 16384 {
-      links.push({
-        row_start: range.row_start.to_int(),
-        row_end: Int64::min(range.row_end, 1048575L).to_int(),
-        column_start: range.column_start,
-        column_end: Int32::min(range.column_end, 16383),
-        target,
-      })
     }
   }
 }
@@ -2171,6 +2176,26 @@ fn convert_plain_impl(
   no_subset~ : Bool = false,
   no_woff2~ : Bool = false,
 ) -> XlsxPlainResult raise {
+  xlsx_plain_session(data, file_name~, views~, paper~, pages~, include_hidden~,
+    data_mode~, no_text_index~, font_data~, font_index~, no_subset~, no_woff2~).finish()
+}
+
+///|
+fn xlsx_plain_session(
+  data : Bytes,
+  prepared~ : XlsxWorkbook? = None,
+  file_name~ : String = "",
+  views~ : String = "",
+  paper~ : String = "",
+  pages~ : String = "",
+  include_hidden~ : Bool = false,
+  data_mode~ : String = "",
+  no_text_index~ : Bool = false,
+  font_data~ : Bytes? = None,
+  font_index~ : Int32 = 0,
+  no_subset~ : Bool = false,
+  no_woff2~ : Bool = false,
+) -> XlsxSession raise {
   if data_mode != "" &&
     data_mode != "default" &&
     data_mode != "all" &&
@@ -2190,7 +2215,7 @@ fn convert_plain_impl(
       ": want one of a3, a4, a5, a6, b4, b5, b6, legal, letter, postcard, tabloid",
     )
   }
-  let workbook = read_xlsx_workbook(data)
+  let workbook = match prepared { Some(book) => book; None => read_xlsx_workbook(data) }
   let print_request : XlsxPrintRequest? = if views == "print" || views == "both" {
     Some({
       paper,
@@ -2271,7 +2296,9 @@ fn convert_plain_impl(
   let tile_maps : Array[Map[String, Json]] = []
   let mut pending = 0
   let mut batch_bytes = 0L
-  for sheet_ref in selected {
+  let positions : Array[Int] = []
+  fn paint(sheet_ref : XlsxSheetRef) -> Unit raise {
+    positions.push(if sheet_ref.chart { chart_views.length() } else { grids.length() })
     if sheet_ref.chart {
       let number = sheet_ref.index + 1
       let id = "sheet" + number.to_string()
@@ -2299,7 +2326,7 @@ fn convert_plain_impl(
         }
       }
       chart_views.push((id, sheet_ref.name, width, height, object.encode()))
-      continue
+      return
     }
     let number = sheet_ref.index + 1
     let id = "sheet" + number.to_string()
@@ -2398,37 +2425,9 @@ fn convert_plain_impl(
       }
     }
   }
-  while pending < grids.length() {
-    tile_maps.push(
-      @sheet.store_grid_parts(writer, grids[pending].grid, picture_children[pending]),
-    )
-    pending += 1
-  }
-  let mut grid_index = 0
-  let mut chart_index = 0
-  let mut print_index = 0
-  for sheet_ref in selected {
-    if !sheet_ref.chart {
-      if views != "print" {
-        let index_objects = chart_index_children[grid_index]
-        @sheet.store_grid_views(
-          writer,
-          [grids[grid_index]],
-          [tile_maps[grid_index]],
-          !no_text_index,
-          resolve_text_object=hash => index_objects.get(hash),
-        )
-      }
-      if print_request is Some(request) {
-        writer.add_view(Json::object(request.views[print_index]))
-        print_index += 1
-      }
-      grid_index += 1
-      continue
-    }
-    let (id, title, width, height, encoded) = chart_views[chart_index]
-    chart_index += 1
-    let hash = writer.add_part("obj", encoded)
+  fn chart_view(target : @core.DocumentWriter, item : (String, String, Double, Double, Bytes)) -> Unit raise {
+    let (id, title, width, height, encoded) = item
+    let hash = target.add_part("obj", encoded)
     let view : Map[String, Json] = {
       "id": Json::string(id),
       "kind": Json::string("fixed"),
@@ -2459,16 +2458,75 @@ fn convert_plain_impl(
           text: run.text,
         })
       }
-      let index_hash = writer.add_part("idx", @core.encode_text_index(runs))
+      let index_hash = target.add_part("idx", @core.encode_text_index(runs))
       view["textIndex"] = Json::string(index_hash)
     }
-    writer.add_view(Json::object(view))
+    target.add_view(Json::object(view))
   }
-  {
-    bdf: writer.write_single(),
-    warnings,
-    sheets: grids.length() + chart_views.length(),
+  fn snapshot(i : Int) -> Bytes raise {
+    let temp = @core.DocumentWriter::new(meta=writer.meta)
+    let ref = selected[i]
+    if ref.chart {
+      let n = positions[i]
+      chart_view(temp, chart_views[n])
+      return temp.write_single()
+    }
+    let n = positions[i]
+    // Tile/index encoding here must never flush the canonical writer early.
+    temp.parts.append(writer.parts)
+    temp.tables.append(writer.tables)
+    let grid = grids[n]
+    let tiles = @sheet.store_grid_parts(temp, grid.grid, picture_children[n])
+    let resources = chart_index_children[n]
+    @sheet.store_grid_views(temp, [grid], [tiles], !no_text_index,
+      resolve_text_object=h => resources.get(h))
+    let roots : Array[String] = []
+    for _, tile in tiles { if tile is String(hash) { roots.push(hash) } }
+    if font_hash is Some(hash) { roots.push(hash) }
+    let view = temp.views[0]
+    if view is { "textIndex": String(hash), .. } { roots.push(hash) }
+    return temp.write_preview(view, roots)
   }
+  fn complete() -> XlsxPlainResult raise {
+    while pending < grids.length() {
+      tile_maps.push(
+        @sheet.store_grid_parts(writer, grids[pending].grid, picture_children[pending]),
+      )
+      pending += 1
+    }
+    let mut grid_index = 0
+    let mut chart_index = 0
+    let mut print_index = 0
+    for sheet_ref in selected {
+      if !sheet_ref.chart {
+        if views != "print" {
+          let index_objects = chart_index_children[grid_index]
+          @sheet.store_grid_views(
+            writer,
+            [grids[grid_index]],
+            [tile_maps[grid_index]],
+            !no_text_index,
+            resolve_text_object=hash => index_objects.get(hash),
+          )
+        }
+        if print_request is Some(request) {
+          writer.add_view(Json::object(request.views[print_index]))
+          print_index += 1
+        }
+        grid_index += 1
+        continue
+      }
+      chart_view(writer, chart_views[chart_index])
+      chart_index += 1
+    }
+    {
+      bdf: writer.write_single(),
+      warnings,
+      sheets: grids.length() + chart_views.length(),
+    }
+  }
+
+  { selected, paint, snapshot, complete, processed: 0 }
 }
 
 ///|

@@ -120,6 +120,21 @@ async fn RenderWorkerState::dispatch(
     }
   }
   match kind {
+    "addView" => {
+      let added = new_render_single(render_request_page_buffer(request)) catch {
+        error => return render_error(render_error_message(error), "")
+      }
+      guard added.manifest.views.length() == 1 &&
+        added.manifest.views[0].id == view.id && added.manifest.views[0].kind == view.kind else {
+        return render_error("bdf: sheet preview view mismatch", "")
+      }
+      for index, old in document.manifest.views {
+        if old.id == view.id { document.manifest.views[index] = added.manifest.views[0]; break }
+      }
+      document.sources.append(added.sources)
+      document.manifest.tables.append(added.manifest.tables)
+      return render_success(render_json_value(added.raw))
+    }
     "addPage" => {
       let index = render_request_page(request)
       if index < 0 || index >= view.pages.length() {
