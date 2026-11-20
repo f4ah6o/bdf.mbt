@@ -902,9 +902,14 @@ fn append_image_free_figure_alternatives(
   image_nodes : Array[Int32],
   image_containers : Map[Int32, Bool],
   blocks : Map[Int32, Array[String]],
+  outside_figures~ : Int = 0,
 ) -> Unit {
-  // Unmatched images may belong to an otherwise eligible figure.
-  guard image_nodes.all(node => node >= 0) &&
+  // Every proven outside event has no origin, so it necessarily appears
+  // among the unmatched placements. Any other unmatched placement is unknown.
+  let unmatched = image_nodes.fold(init=0, (count, node) =>
+    if node < 0 { count + 1 } else { count },
+  )
+  guard unmatched == outside_figures &&
     source.nodes.any(node => node.kind == "figure" && node.alt is Some(_)) else {
     return
   }
@@ -1540,6 +1545,7 @@ fn view_blocks(
       layer_index += 1
       let images : Array[ImagePlacement] = []
       let root_commands : Ref[Array[@render.Command]?] = Ref::new(None)
+      let outside_figures = Ref::new(0)
       let image_warnings = collect_images(
         document,
         resources,
@@ -1547,6 +1553,7 @@ fn view_blocks(
         0,
         images,
         nested_figures=related is Some(_),
+        outside_figures=Some(outside_figures),
         on_root_commands=if options.images != "none" && related is None &&
           !track_list_edges && drop.is_empty() {
           Some(commands => {
@@ -1594,6 +1601,7 @@ fn view_blocks(
         options,
         related~,
         figure_order~,
+        outside_figures=outside_figures.val,
         standalone_node=if image_warnings.is_empty() && images.length() == 1 &&
           images[0].origin is None && image_blocks[0] != "" &&
           root_commands.val is Some(commands) {

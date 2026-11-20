@@ -207,6 +207,7 @@ fn ordered_figure_blocks(
   text_only_figures~ : Bool = false,
   standalone_node~ : Int32? = None,
   figure_alt_source~ : (@render.TextContent, Map[Int32, Bool])? = None,
+  outside_figures~ : Int = 0,
   list_edges~ : MarkdownLayerListEdges? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
@@ -268,7 +269,7 @@ fn ordered_figure_blocks(
   if !structured.is_empty() && figure_order is None &&
     figure_alt_source is Some((source, image_containers)) {
     append_image_free_figure_alternatives(
-      source, origins, image_nodes, image_containers, grouped,
+      source, origins, image_nodes, image_containers, grouped, outside_figures~,
     )
   }
   let standalone = if ordinary_page && grouped.is_empty() &&

@@ -94,6 +94,7 @@ fn collect_images(
   order_state~ : ImageOrderState = { actual_text: false, },
   on_root_commands~ : ((Array[@render.Command]) -> Unit)? = None,
   sheet_proof~ : SheetImageProof? = None,
+  outside_figures~ : Ref[Int]? = None,
 ) -> Array[String] raise {
   let warnings : Array[String] = []
   if depth > 32 {
@@ -129,9 +130,22 @@ fn collect_images(
   let structure = inherited.copy()
   let mut masking = masked
   let mut current = matrix
+  let mut outside_count = 0
+  let mut outside_valid = depth == 0 && outside_figures is Some(_)
   for command_index, command in commands {
     if sheet_proof is Some(proof) && proof.rejected {
       return warnings
+    }
+    if outside_valid {
+      match command {
+        @render.Use(_) | @render.UseAt(_, _, _) | @render.MaskBegin(_, _, _)
+        | @render.MaskEnd | @render.Mark(4, _) | @render.Ext(_) =>
+          outside_valid = false
+        @render.Mark(kind, _) if kind < 0 || kind > 14 => outside_valid = false
+        @render.Image(_, _, _, _, _) | @render.ImageSub(_, _, _, _, _, _, _, _, _) =>
+          if structure.is_empty() { outside_count += 1 }
+        _ => ()
+      }
     }
     match command {
       @render.MaskBegin(_, _, _) => masking += 1
@@ -290,6 +304,11 @@ fn collect_images(
         out[i] = { ..out[i], origin: None, }
       }
     }
+  }
+  // Commit the observation only after the whole root walk succeeds.
+  if outside_valid && structure.is_empty() && warnings.is_empty() &&
+    outside_figures is Some(count) {
+    count.val = outside_count
   }
   // Pending ActualText can escape a child and suppress a later sibling Use.
   // Its presence anywhere therefore disables ordering for this entire layer.
