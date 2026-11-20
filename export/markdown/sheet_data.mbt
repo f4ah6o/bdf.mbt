@@ -41,23 +41,24 @@ fn MarkdownSheetData::render_blocks(
   blocks : Array[String],
   view : @core.View,
   options : MarkdownOptions,
-  related : RelatedTables,
+  related : RelatedTables?,
+  overrides : Map[Int32, Array[String]],
 ) -> Array[String] {
-  // Parsed manifests already enforce unique IDs, but write_document also
-  // accepts a Document assembled by a caller.
-  let unique : Map[String, Bool] = Map([])
-  for table in related.document.manifest.tables {
-    unique[table.id] = !unique.contains(table.id)
-  }
-  let overrides : Map[Int32, Array[String]] = Map([])
-  for (position, id) in self.figures {
-    if unique.get(id) == Some(true) &&
-      related.tables.get(id) is Some(table) &&
-      table.view == view.id &&
-      table.page == 0L {
-      let table_blocks = related.blocks(id)
-      if !table_blocks.is_empty() {
-        overrides[position] = table_blocks
+  if !self.figures.is_empty() && related is Some(writer) {
+    // Parsed manifests enforce unique IDs, but callers can assemble a Document.
+    let unique : Map[String, Bool] = Map([])
+    for table in writer.document.manifest.tables {
+      unique[table.id] = !unique.contains(table.id)
+    }
+    for (position, id) in self.figures {
+      if unique.get(id) == Some(true) &&
+        writer.tables.get(id) is Some(table) &&
+        table.view == view.id &&
+        table.page == 0L {
+        let table_blocks = writer.blocks(id)
+        if !table_blocks.is_empty() {
+          overrides[position] = table_blocks
+        }
       }
     }
   }

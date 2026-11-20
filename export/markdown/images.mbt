@@ -64,6 +64,22 @@ fn placement(
 }
 
 ///|
+fn read_markdown_image_object(
+  document : @core.Document,
+  hash : String,
+  proof : SheetImageProof?,
+) -> @core.ObjectResources raise {
+  if proof is Some(state) {
+    match state.children.get(hash) {
+      Some(resources) => resources
+      None => raise MarkdownError("image object unavailable to sheet proof")
+    }
+  } else {
+    @core.decode_object_resources(document.part(hash))
+  }
+}
+
+///|
 fn collect_images(
   document : @core.Document,
   resources : @core.ObjectResources,
@@ -77,10 +93,14 @@ fn collect_images(
   nested_figures~ : Bool = false,
   order_state~ : ImageOrderState = { actual_text: false, },
   on_root_commands~ : ((Array[@render.Command]) -> Unit)? = None,
+  sheet_proof~ : SheetImageProof? = None,
 ) -> Array[String] raise {
   let warnings : Array[String] = []
   if depth > 32 {
     warnings.push("objects draw objects too deep")
+    return warnings
+  }
+  if sheet_proof is Some(proof) && !proof.charge(resources) {
     return warnings
   }
   let commands = @render.compile_object(resources.object) catch {
@@ -88,6 +108,11 @@ fn collect_images(
       warnings.push("image object could not be read")
       return warnings
     }
+  }
+  if sheet_proof is Some(proof) && commands.any(command =>
+      command is (@render.MaskBegin(_, _, _) | @render.MaskEnd | @render.Mark(4, _))) {
+    proof.rejected = true
+    return warnings
   }
   if on_root_commands is Some(observe) {
     observe(commands)
@@ -105,6 +130,9 @@ fn collect_images(
   let mut masking = masked
   let mut current = matrix
   for command_index, command in commands {
+    if sheet_proof is Some(proof) && proof.rejected {
+      return warnings
+    }
     match command {
       @render.MaskBegin(_, _, _) => masking += 1
       @render.MaskEnd => if masking > masked { masking -= 1 }
@@ -170,9 +198,7 @@ fn collect_images(
           ),
         )
       @render.Use(child) => {
-        let child_resources = @core.decode_object_resources(
-          document.part(child),
-        ) catch {
+        let child_resources = read_markdown_image_object(document, child, sheet_proof) catch {
           _ => {
             warnings.push("image child object could not be read")
             continue
@@ -190,6 +216,7 @@ fn collect_images(
             orderable=can_order,
             nested_figures~,
             order_state~,
+            sheet_proof~,
             path={
               let child_path = path.copy()
               child_path.push(command_index)
@@ -200,9 +227,7 @@ fn collect_images(
         }
       }
       @render.UseAt(child, x, y) => {
-        let child_resources = @core.decode_object_resources(
-          document.part(child),
-        ) catch {
+        let child_resources = read_markdown_image_object(document, child, sheet_proof) catch {
           _ => {
             warnings.push("image child object could not be read")
             continue
@@ -221,6 +246,7 @@ fn collect_images(
             orderable=can_order,
             nested_figures~,
             order_state~,
+            sheet_proof~,
             path={
               let child_path = path.copy()
               child_path.push(command_index)
@@ -244,6 +270,10 @@ fn collect_images(
     }
   }
   if !unclosed.is_empty() {
+    if sheet_proof is Some(proof) {
+      proof.rejected = true
+      return warnings
+    }
     for i in start..<out.length() {
       if out[i].origin is Some(origin) &&
         unclosed.contains(figure_path_key(origin)) {

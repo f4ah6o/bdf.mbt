@@ -250,15 +250,31 @@ fn markdown_sheet_blocks(
     !writer.files_only &&
     view.tiles.length() == 1 &&
     view.tiles_ref is None
+  let plan_sheet_alt = view.tiles.length() == 1 && view.tiles_ref is None
+  let mut sheet_alt : SheetFigureAlt? = None
   let mut sheet_data : MarkdownSheetData? = None
   for tile_index, tile in tiles {
     let resources = match resolve(tile.object) {
       Some(value) => value
       None => raise SheetTileReadError(tile.object)
     }
-    let (content, image_containers) = @render.extract_text_with_image_containers(
-      resources, resolve, budget,
-    )
+    let (content, image_containers) = if plan_sheet_alt &&
+      resources.object.ops.length() <= 32768 {
+      let proof = SheetImageProof::new()
+      let (source, origins, containers) = @render.extract_text_with_media_origins(
+        resources, hash => {
+          let child = resolve(hash)
+          if child is Some(value) {
+            proof.remember(hash, value)
+          }
+          child
+        },
+      )
+      sheet_alt = Some({ resources, source, origins, containers, proof })
+      (source, containers)
+    } else {
+      @render.extract_text_with_image_containers(resources, resolve, budget)
+    }
     let kept : Array[@render.TextRun] = []
     for run in content.runs {
       if run.x >= 0.0 && run.x < size && run.y >= 0.0 && run.y < size {
@@ -338,7 +354,7 @@ fn markdown_sheet_blocks(
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
       let index = MarkdownTextIndex::new(outside)
-      let structured_selected = if plan_sheet_data {
+      let structured_selected = if plan_sheet_data || sheet_alt is Some(_) {
         Some(Ref::new(false))
       } else {
         None
@@ -358,8 +374,8 @@ fn markdown_sheet_blocks(
       // A sheet grid can coexist with guessed non-cell prose. Rebuilding
       // that prose from the marks would replace text from the guess path.
       if structured_selected is Some(selected) && selected.val {
-        let figures = sheet_data_figures(outside)
-        if !figures.is_empty() {
+        let figures = if plan_sheet_data { sheet_data_figures(outside) } else { [] }
+        if !figures.is_empty() || sheet_alt is Some(_) {
           sheet_data = Some({ index, figures, })
         }
       }
@@ -397,8 +413,13 @@ fn markdown_sheet_blocks(
     Some(_) => Some(other)
   }
   guard accepted is Some(blocks) else { return None }
-  let blocks = if sheet_data is Some(plan) && related is Some(writer) {
-    plan.render_blocks(blocks, view, options, writer)
+  let blocks = if sheet_data is Some(plan) {
+    let overrides = if grid is Some(_) && sheet_alt is Some(alt) {
+      alt.blocks(document, size) catch { _ => Map([]) }
+    } else {
+      Map([])
+    }
+    plan.render_blocks(blocks, view, options, related, overrides)
   } else {
     blocks
   }
