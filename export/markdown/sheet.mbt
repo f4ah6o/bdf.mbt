@@ -261,7 +261,7 @@ fn markdown_sheet_blocks(
     let (content, image_containers) = if plan_sheet_alt &&
       resources.object.ops.length() <= 32768 {
       let proof = SheetImageProof::new()
-      let (source, origins, containers) = @render.extract_text_with_media_origins(
+      let (source, origins, containers) = @render.extract_text_with_bounded_media_origins(
         resources, hash => {
           let child = resolve(hash)
           if child is Some(value) {
@@ -270,7 +270,9 @@ fn markdown_sheet_blocks(
           child
         },
       )
-      sheet_alt = Some({ resources, source, origins, containers, proof })
+      if origins is Some(complete) {
+        sheet_alt = Some({ resources, source, origins: complete, containers, proof })
+      }
       (source, containers)
     } else {
       @render.extract_text_with_image_containers(resources, resolve, budget)

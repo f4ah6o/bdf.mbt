@@ -33,6 +33,8 @@ pub fn extract_text(@core.ObjectResources, (String) -> @core.ObjectResources? ra
 
 pub fn extract_text_with_baselines(@core.ObjectResources, (String) -> @core.ObjectResources? raise, matrix? : (Double, Double, Double, Double, Double, Double)) -> (TextContent, Array[Int32]) raise
 
+pub fn extract_text_with_bounded_media_origins(@core.ObjectResources, (String) -> @core.ObjectResources? raise) -> (TextContent, Array[FigureOrigin]?, Map[Int32, Bool]) raise
+
 pub fn extract_text_with_budget(@core.ObjectResources, (String) -> @core.ObjectResources? raise, TextExtractionBudget, matrix? : (Double, Double, Double, Double, Double, Double)) -> TextContent raise
 
 pub fn extract_text_with_figure_origins(@core.ObjectResources, (String) -> @core.ObjectResources? raise, matrix? : (Double, Double, Double, Double, Double, Double)) -> (TextContent, Array[FigureOrigin]) raise

@@ -67,3 +67,54 @@ pub fn extract_text_with_image_containers(
   )
   (content, image_containers)
 }
+
+///|
+priv struct FigureOriginLimit {
+  mut visits : Int
+  mut op_bytes : Int
+  mut stopped : Bool
+}
+
+///|
+fn FigureOriginLimit::new() -> FigureOriginLimit {
+  { visits: 16, op_bytes: 32768, stopped: false }
+}
+
+///|
+fn FigureOriginLimit::admit(
+  self : FigureOriginLimit,
+  object : @core.ObjectResources,
+) -> Bool {
+  let bytes = object.object.ops.length()
+  if self.stopped || self.visits == 0 || bytes > self.op_bytes {
+    self.stopped = true
+    return false
+  }
+  self.visits -= 1
+  self.op_bytes -= bytes
+  true
+}
+
+///|
+/// Extract the same text and image containers as the media-origin extractor,
+/// with an all-or-nothing figure sidecar. A capture can record at most 16
+/// object visits (including the root) and 32 KiB of visited opcode bytes.
+/// Text extraction and resource resolution continue normally if capture stops.
+pub fn extract_text_with_bounded_media_origins(
+  object : @core.ObjectResources,
+  resolve : (String) -> @core.ObjectResources? raise,
+) -> (TextContent, Array[FigureOrigin]?, Map[Int32, Bool]) raise {
+  let origins : Array[FigureOrigin] = []
+  let image_containers : Map[Int32, Bool] = Map([])
+  let origin_limit = FigureOriginLimit::new()
+  let (content, _) = extract_text_internal(
+    object,
+    resolve,
+    TextExtractionBudget::new(),
+    false,
+    figure_origins=Some(origins),
+    origin_limit=Some(origin_limit),
+    image_containers=Some(image_containers),
+  )
+  (content, if origin_limit.stopped { None } else { Some(origins) }, image_containers)
+}
