@@ -373,7 +373,11 @@ fn PdfGraphics::text_operator(
         Hex(value) => pdf_text_hex(value)
         _ => b""
       }
-      for glyph in font.decode(bytes) {
+      let glyphs = font.decode(bytes)
+      if !glyphs.is_empty() && heading is Some(value) {
+        self.record_heading_order(value)
+      }
+      for glyph in glyphs {
         let word_space = glyph.size == 1 &&
           glyph.code == 32L &&
           text.state.word_spacing != 0.0

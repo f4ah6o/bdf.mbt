@@ -2,7 +2,15 @@
 priv struct PdfHeading {
   id : Int64
   level : String
-} derive(Eq)
+  order : Array[Int]
+}
+
+///|
+// These values identify the same heading even when they represent different
+// MCIDs. Their paths are compared separately when processing glyphs.
+impl Eq for PdfHeading with fn equal(left, right) {
+  left.id == right.id
+}
 
 ///|
 priv struct PdfHeadingTree {
@@ -121,6 +129,7 @@ fn PdfFile::heading_in_parent_row(
   let mut heading : PdfHeading? = None
   let mut owns_page = false
   let edges : Array[PdfHeadingEdge] = []
+  let order : Array[Int] = []
   for _ in 0..<64 {
     guard budget.spend(1) else { return None }
     guard ref is PdfRef(id, _) && !seen.contains(id) &&
@@ -129,18 +138,20 @@ fn PdfFile::heading_in_parent_row(
       self.heading_deref(kids) is Some(children) else { return None }
     // Keep the reference for a single indirect child, and inspect only the
     // contents of an indirect array. Object identity is significant here.
-    let (owns_child, arity) = match children {
+    let (owns_child, arity, position) = match children {
       PdfArray(list) => {
         guard budget.spend(list.length()) else { return None }
         let mut matches = 0
-        for value in list {
+        let mut position = 0
+        for index, value in list {
           if value == child {
             matches += 1
+            position = index
           }
         }
-        (matches == 1, list.length())
+        (matches == 1, list.length(), position)
       }
-      _ => (kids == child, 1)
+      _ => (kids == child, 1, 0)
     }
     if !owns_child {
       return None
@@ -171,12 +182,13 @@ fn PdfFile::heading_in_parent_row(
         _ => return None
       }
       edges.push({ parent: id, child: key, arity })
+      order.push(position)
     }
     if pdf_heading_level(role) is Some(level) {
       if heading is Some(_) || pdf_dict_get(tree.role_map, role) is Some(_) {
         return None
       }
-      heading = Some({ id, level })
+      heading = Some({ id, level, order: order.rev() })
     } else if ![b"NonStruct", b"Span", b"Document", b"Part", b"Sect", b"Div"].contains(role) ||
       pdf_dict_get(tree.role_map, role) is Some(_) {
       return None
@@ -368,6 +380,28 @@ fn PdfGraphics::begin_heading_scope(
     outer
   }
   self.heading_scopes.push((heading, artifact))
+}
+
+///|
+fn pdf_heading_before(left : Array[Int], right : Array[Int]) -> Bool {
+  for i in 0..<Int::min(left.length(), right.length()) {
+    if left[i] != right[i] {
+      return left[i] < right[i]
+    }
+  }
+  left.length() < right.length()
+}
+
+///|
+fn PdfGraphics::record_heading_order(
+  self : PdfGraphics,
+  heading : PdfHeading,
+) -> Unit {
+  if self.last_heading_order.get(heading.id) is Some(previous) &&
+    pdf_heading_before(heading.order, previous) {
+    self.rejected_headings[heading.id] = true
+  }
+  self.last_heading_order[heading.id] = heading.order
 }
 
 ///|

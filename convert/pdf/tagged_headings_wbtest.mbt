@@ -292,3 +292,29 @@ test "PDF incomplete heading branches fall back as one element" {
   assert_eq(tagged_heading_marks(independent), [(6, "2"), (0, "")])
   assert_eq(tagged_heading_marks(independent, page=1), [])
 }
+
+
+///|
+test "PDF heading child order follows K paths rather than MCID or depth" {
+  let nested = "/Span <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (Pre) Tj /Span <</ActualText (fi)>> BDC (x) Tj EMC (x) Tj ET EMC "
+  let direct = "/Span <</MCID 1>> BDC BT /F1 12 Tf 20 165 Td (Second) Tj ET EMC "
+  let body = "BT /F1 12 Tf 20 150 Td (Body) Tj ET"
+  let nums = "0 [6 0 R 7 0 R]"
+  for reverse in [false, true] {
+    let stream = (if reverse { direct + nested } else { nested + direct }) + body
+    let control = tagged_heading_pdf(stream, tagged=false)
+    for reverse_kids in [false, true] {
+      let kids = if reverse_kids { "[1 6 0 R]" } else { "[6 0 R 1]" }
+      let heading = "<</Type /StructElem /S /H2 /Pg 3 0 R /P 5 0 R /K " + kids + ">>"
+      let input = tagged_heading_pdf(stream, heading~, nums~)
+      if reverse == reverse_kids {
+        assert_eq(
+          tagged_heading_marks(input),
+          [(6, "2"), (4, "fix"), (0, "")],
+        )
+      } else {
+        assert_eq(convert(input).bdf, convert(control).bdf)
+      }
+    }
+  }
+}

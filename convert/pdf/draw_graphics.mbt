@@ -1286,8 +1286,8 @@ fn PdfFile::graphics_page_parts(
   let admitted = pdf_heading_preflight(content, headings)
   let mut graphics = run_page(admitted)
   if !graphics.rejected_headings.is_empty() {
-    // A heading can reopen or lose part of a mixed text run even with
-    // unique MCIDs. Discard the tentative object before writing its MARKs.
+    // Use the same plain-output fallback for interrupted, mixed or
+    // out-of-order headings, before any of their MARKs are written.
     let remaining : Map[Int64, PdfHeading] = {}
     for mcid, heading in admitted {
       if !graphics.rejected_headings.contains(heading.id) {
