@@ -439,16 +439,20 @@ Read zero-based pages, call `finish` for the canonical BDF, summary and
 warnings, and close abandoned streams. The Viewer waits for the first canvas
 to paint and intersect the viewport before requesting the next page.
 
-The initial scope is single-section, single-column text with explicit
-paragraph page breaks. The package contains the content types, root
-relationships and main document parts. The geometry pass reads the document
-XML and checks that each supported paragraph fits on one line and each
-interval fits on one page. Each page response draws its own interval.
-Finish renders the full page view in document order. Natural pagination,
-tables, fields, stories, additional parts and page selections use the existing
-converter. Default conversion retains both views. With an older Worker the
+The page preview supports explicit paragraph breaks in simple packages and
+natural wrapping in single-section, single-column horizontal text. Ordinary
+styles, theme fonts, paragraph spacing, indentation and keep/widow settings
+can participate in natural pagination. Opening measures line heights and
+source ranges. A page request positions only the characters on that page,
+including a paragraph continued from the previous page. Finish writes the
+complete page view in document order. Tables, fields, headers, notes, page
+ranges and supplied fonts use the existing converter. Default conversion
+retains both views. With an older Worker the
 explicit selection privately opens the input once, closes an intermediate
 Word stream, and converts confirmed Word content in page mode.
 
 Set `BDF_DOCX_REFERENCE_SITE` to a release site built from #253
 (`ad1d72ecdce1401b6a6e31541f7a1031008e54f8`) for the Chromium test.
+
+For natural paragraph pagination also set `BDF_DOCX_NATURAL_REFERENCE_SITE` to a release site built from #254 (
+`537d38cd7028d3821aebf62a6c24840a31d5c6f6`).

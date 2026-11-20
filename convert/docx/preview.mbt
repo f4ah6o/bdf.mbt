@@ -3,6 +3,7 @@ pub struct DocxPreview {
   priv data : Bytes
   priv document : DocxTextDocument
   priv starts : Array[Int32]
+  priv natural : Array[Array[DocxPreviewLine]]
   priv title : String
 }
 
@@ -117,21 +118,23 @@ pub fn open_docx_preview(
   title~ : String = "",
 ) -> DocxPreview? raise {
   let pkg = @ooxml.open_ooxml(data)
-  let entries = pkg.archive.entries
-  guard entries.length() == 3 &&
-    pkg.has("[Content_Types].xml") &&
+  guard pkg.has("[Content_Types].xml") &&
     pkg.has("_rels/.rels") &&
     pkg.has("word/document.xml") else {
     return None
   }
+  let xml = pkg.read("word/document.xml")
+  let root = docx_text_xml(@utf8.decode(xml[:], ignore_bom=true))
+  if docx_natural_node(root, "") {
+    return docx_natural_preview(pkg, data, title)
+  }
+  guard pkg.archive.entries.length() == 3 else { return None }
   guard pkg.relationships("") is [rel] &&
     !rel.external &&
     rel.kind.has_suffix("/officeDocument") &&
     rel.target == "word/document.xml" else {
     return None
   }
-  let xml = pkg.read("word/document.xml")
-  let root = docx_text_xml(@utf8.decode(xml[:], ignore_bom=true))
   guard docx_preview_node(root, "") else { return None }
   // Only the three basic package parts are present; parsing here cannot resolve
   // images, fonts or stories from other parts.
@@ -168,12 +171,16 @@ pub fn open_docx_preview(
   }
   guard starts.length() >= 2 else { return None }
   starts.push(document.blocks.length())
-  Some({ data, document, starts, title, })
+  Some({ data, document, starts, title, natural: [], })
 }
 
 ///|
 pub fn DocxPreview::pages(self : DocxPreview) -> Int32 {
-  self.starts.length() - 1
+  if self.natural.is_empty() {
+    self.starts.length() - 1
+  } else {
+    self.natural.length()
+  }
 }
 
 ///|
@@ -204,6 +211,17 @@ pub fn DocxPreview::page(self : DocxPreview, index : Int32) -> Bytes raise {
   guard index >= 0 && index < self.pages() else {
     raise DocxInvalid("invalid preview page index")
   }
+  if !self.natural.is_empty() {
+    return docx_render_document(
+        self.document,
+        self.title,
+        self.data,
+        "pages",
+        None,
+        measured_pages=1,
+        preview_lines=Some(self.natural[index]),
+      ).bdf
+  }
   let start = self.starts[index]
   let end = self.starts[index + 1]
   let blocks = self.document.blocks[start:end].to_array()
@@ -230,5 +248,258 @@ pub fn DocxPreview::finish(self : DocxPreview) -> DocxResult raise {
     "pages",
     None,
     measured_pages=self.pages(),
+  )
+}
+
+///|
+priv struct DocxPreviewLine {
+  para : Int32
+  start : Int32
+  end : Int32
+  trailing : Bool
+  height : Double
+  first : Bool
+  last : Bool
+  previous : Char
+  top : Double
+}
+
+///|
+fn docx_natural_node(node : DocxXmlNode, parent : String) -> Bool {
+  let name = node.name()
+  if node.element.name.namespace_uri !=
+    Some("http://schemas.openxmlformats.org/wordprocessingml/2006/main") {
+    return false
+  }
+  let allowed = match parent {
+    "" => name == "document"
+    "document" => name == "body"
+    "body" => name == "p" || name == "sectPr"
+    "p" => name == "r" || name == "pPr"
+    "r" => name == "t" || name == "rPr"
+    "pPr" =>
+      [
+        "pStyle", "rPr", "spacing", "ind", "jc", "shd", "pBdr", "widowControl", "keepNext",
+        "keepLines",
+      ].contains(name)
+    "pBdr" => ["top", "bottom", "left", "right", "between"].contains(name)
+    "rPr" =>
+      [
+        "rStyle", "rFonts", "b", "bCs", "i", "iCs", "color", "sz", "szCs", "lang",
+        "u", "spacing", "w",
+      ].contains(name)
+    "sectPr" => ["pgSz", "pgMar", "cols", "docGrid"].contains(name)
+    _ => false
+  }
+  allowed && node.children.all(child => docx_natural_node(child, name))
+}
+
+///|
+fn docx_natural_preview(
+  pkg : @ooxml.OoxmlPackage,
+  data : Bytes,
+  title : String,
+) -> DocxPreview? raise {
+  guard pkg.relationship_of_type("", "/officeDocument") is Some(main) &&
+    !main.external &&
+    main.target == "word/document.xml" else {
+    return None
+  }
+  // document_text may open related stories. Admit only formatting inputs
+  // before resolving the body; unused document properties are harmless.
+  for rel in pkg.relationships(main.target) {
+    if rel.external ||
+      ![
+        "/styles", "/settings", "/theme", "/numbering", "/fontTable", "/webSettings",
+      ].any(suffix => rel.kind.has_suffix(suffix)) {
+      return None
+    }
+  }
+  let document = docx_document_text(data)
+  guard document.sections is [section] &&
+    !section.vertical &&
+    section.columns.length() == 1 &&
+    document.blocks.length() == document.paragraphs.length() else {
+    return None
+  }
+  let (_, width) = docx_section_column(section, 0)
+  let pitch = docx_section_grid_pitch(section)
+  let groups : Array[Array[DocxPreviewLine]] = []
+  for i, p in document.paragraphs {
+    let props = p.props
+    if props.frame ||
+      props.bidi ||
+      props.page_break_before ||
+      props.number_id != "" ||
+      !p.items.all(item => {
+        item.kind == "char" &&
+        !item.small_caps &&
+        item.props.vertical_align == "" &&
+        item.link == ""
+      }) {
+      return None
+    }
+    let size = if p.mark.size > 0.0 { p.mark.size } else { 10.0 }
+    let lines : Array[DocxPreviewLine] = []
+    let mut previous = '\u{0}'
+    fn record(
+      start : Int32,
+      end : Int32,
+      trailing : Bool,
+      height : Double,
+    ) -> Unit {
+      lines.push({
+        para: i,
+        start,
+        end,
+        trailing,
+        height,
+        first: lines.is_empty(),
+        last: false,
+        previous,
+        top: 0.0,
+      })
+      if trailing {
+        previous = ' '
+      } else if end > start {
+        for c in p.items[end - 1].text {
+          previous = c
+        }
+      }
+    }
+    ignore(
+      docx_layout_paragraph(
+        p.items,
+        props,
+        width,
+        pitch,
+        size,
+        false,
+        measure=Some(record),
+      ),
+    )
+    if lines.is_empty() {
+      record(
+        0,
+        0,
+        false,
+        Double::max(1.0, docx_line_box_height(size * 1.2, props, pitch)),
+      )
+    }
+    // The full paragraph emitter stops after this many placement steps.
+    if lines.length() > 100000 {
+      return None
+    }
+    let n = lines.length() - 1
+    lines[n] = { ..lines[n], last: true, }
+    groups.push(lines)
+  }
+  let pages : Array[Array[DocxPreviewLine]] = [[]]
+  let mut y = section.top
+  let bottom = section.height - section.bottom
+  fn ensure(height : Double) -> Unit {
+    if y + height > bottom + 0.01 && y > section.top + 0.01 {
+      pages.push([])
+      y = section.top
+    }
+  }
+  for i, lines in groups {
+    let props = document.paragraphs[i].props
+    y += Double::max(0.0, docx_para_before(props))
+    let mut total = 0.0
+    for line in lines {
+      total += line.height
+    }
+    let room = bottom - section.top
+    if props.keep_next && total <= room {
+      let next = if i + 1 < groups.length() {
+        groups[i + 1][0].height
+      } else {
+        0.0
+      }
+      ensure(total + next)
+    }
+    let keep = if props.keep_lines {
+      total
+    } else if props.widow_control && lines.length() > 1 {
+      lines[0].height + lines[1].height
+    } else {
+      0.0
+    }
+    if keep > 0.0 && keep <= room {
+      ensure(keep)
+    }
+    for line in lines {
+      ensure(line.height)
+      pages[pages.length() - 1].push({ ..line, top: y, })
+      y += line.height
+    }
+    y += Double::max(0.0, docx_para_after(props))
+  }
+  guard pages.length() >= 2 else { return None }
+  let title = if title == "" {
+    match pkg.core_properties().title {
+      [first, ..] => first
+      [] => ""
+    }
+  } else {
+    title
+  }
+  Some({ data, document, starts: [], natural: pages, title, })
+}
+
+///|
+fn docx_preview_emit_line(
+  flow : DocxFlow,
+  source : DocxPreviewLine,
+) -> Unit raise {
+  if source.start == source.end {
+    return
+  }
+  let p = flow.document.paragraphs[source.para]
+  let props = if source.first {
+    p.props
+  } else {
+    { ..p.props, first: 0.0, first_chars: 0.0, }
+  }
+  let size = if p.mark.size > 0.0 { p.mark.size } else { 10.0 }
+  // Source bounds already include the wrap decision. Materialize just this line.
+  let layout = docx_layout_paragraph(
+    p.items[source.start:source.end].to_array(),
+    props,
+    flow.width,
+    flow.line_pitch,
+    size,
+    false,
+    wrap=false,
+  )
+  let line = {
+    ..layout.lines[0],
+    height: source.height,
+    trailing_space: source.trailing,
+    border_top: source.first,
+    border_bottom: source.last,
+    justify: !source.last &&
+    (props.alignment == "both" || props.alignment == "distribute"),
+    distribute: !source.last && props.alignment == "distribute",
+  }
+  let (first, _) = docx_line_edges(line)
+  docx_mark_line(flow.body, source.first, source.previous, first, props)
+  docx_emit_para_line(
+    flow.body,
+    flow.writer,
+    flow.docx_package,
+    flow.document.part,
+    line,
+    flow.x0,
+    source.top,
+    flow.width,
+    flow.body_fonts,
+    flow.bookmark_pages,
+    flow.view_pages,
+    fn(typ, format) { docx_flow_field_value(flow, typ, format) },
+    flow.warnings,
+    flow.document.language,
+    flow.language,
   )
 }

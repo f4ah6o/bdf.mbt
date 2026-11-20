@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
+import {checkNatural} from './natural-test.mjs';
 import {BdfDocument,BufferSource,decodeTextIndex} from '@bdfkit/core';
 
 const site=resolve('_build/pages'), reference=process.env.BDF_DOCX_REFERENCE_SITE;
@@ -11,6 +12,8 @@ assert.ok(reference,'Set BDF_DOCX_REFERENCE_SITE to the #253 site');
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const old=await readFile(resolve(reference,'native_converter_worker.js'));
 assert.equal(digest(old),'f9c1baa22434156a3a310792a6f623e038cb2c5fc02aad8f4f00930fc639e158');
+const fixedNatural=await readFile(resolve(process.env.BDF_DOCX_NATURAL_REFERENCE_SITE??'', 'native_converter_worker.js'));
+assert.equal(digest(fixedNatural),'adff95d6a808918f36cece4757a908710246c64b482a20aaaea8f8a94f189ec6','set BDF_DOCX_NATURAL_REFERENCE_SITE to the #254 site');
 for(const [file,sha] of Object.entries({'browser.js':'96608605d086e8e7d9eb3d6ce2942181d5e902c1c7e49fe781aa45bc3902a045','viewer.js':'c5c6d0351d861c86d30afe5e357787b4ec18ee7f1998de10535e3d0ba3b8ce62'}))
  assert.equal(digest(await readFile(resolve(reference,file))),sha);
 const files={};
@@ -21,21 +24,29 @@ for(const [suffix,body] of [
  ['DocxPreview4page',"phase=index;trace('page',index);if(index===1&&selfFail())index=-1;"],
  ['DocxPreview6finish',"phase='finish';trace('finish');"],
  ['open__docx__preview_2einner',"phase='open';trace('measure');"],
+ ['16DocxTextDocument',"for(let p=0;p<param3.len;p++){const items=param3.buf[p].items;for(let i=0;i<items.len;i++)sourceItems.set(items.buf[i],[p,i]);}"],
+ ['docx__preview__emit__line',"trace('source',[source.para,source.start,source.end]);"],
  ['12DocxLineItem',"trace('glyph',param1);"],
  ['docx__object',"trace('builder');"],
  ['docx__mark__line',"trace('line',next_first);"],
  ['ObjectBuilder4mark',"trace('mark');"],
  ['DocumentWriter9add__part',"trace('part',kind);"],
  ['docx__append__page__index',"trace('index');"],
- ['11DocxPreview',"globalThis.refs=[new WeakRef(this),new WeakRef(param0),new WeakRef(param1)];"],
+ ['11DocxPreview',"globalThis.refs=[new WeakRef(this),new WeakRef(param0),new WeakRef(param1),new WeakRef(param3)];"],
 ]){
  const re=new RegExp('function \\w+'+suffix+'\\([^\\n]*?\\) \\{','g');
  assert.equal([...traced.matchAll(re)].length,1,suffix);traced=traced.replace(re,'$&'+body);
 }
+// Observe the source item at the actual text-placement instruction. This also
+// detects a renderer that accidentally lays out a whole paragraph and discards
+// the suffix after constructing it.
+const placement=/^ *\w+\(current, new \w+12DocxLineItem\([^\n]*?, char_size, [^\n]+$/gm;
+assert.equal([...traced.matchAll(placement)].length,1);
+traced=traced.replace(placement,"if(phase!=='finish')trace('placed',sourceItems.get(item));$&");
 const local=/const local = new \w+DocxTextDocument\([^;]+;/g;
 assert.equal([...traced.matchAll(local)].length,1);
 traced=traced.replace(local,'$& globalThis.pageRef=new WeakRef(local);');
-traced=`let counter,phase,fault=false;function selfFail(){return fault}function trace(kind,value){if(counter)postMessage({trace:{at:Atomics.add(counter,0,1),phase,kind,value}})}
+traced=`const sourceItems=new WeakMap();let counter,phase,fault=false;function selfFail(){return fault}function trace(kind,value){if(counter)postMessage({trace:{at:Atomics.add(counter,0,1),phase,kind,value}})}
 addEventListener('message',e=>{
  if(e.data.counter){counter=e.data.counter;e.stopImmediatePropagation()}
  if(e.data.fault){fault=true;e.stopImmediatePropagation()}
@@ -50,6 +61,7 @@ const server=createServer(async(req,res)=>{
   assert.ok(file.startsWith(base+sep));
   let bytes;
   if(name==='oracle.js')bytes=old;
+  else if(name==='natural-oracle.js')bytes=fixedNatural;
   else if(name==='native_converter_worker.js')bytes=mode==='new-old'?old:traced;
   else if(mode==='old-library' && name==='browser.js')bytes=await readFile(resolve(reference,name));
   else if(name==='viewer.js'){
@@ -77,7 +89,7 @@ try{
      if(this.observed&&mode!=='new-old')super.postMessage({counter});
      if(this.observed)this.addEventListener('message',e=>{
       if(e.data.trace)events.push(e.data.trace);
-      if(window.standard && e.data.id===this.firstId && e.data.ok)window.firstReturned=true;
+      if((window.standard || window.naturalInput) && e.data.id===this.firstId && e.data.ok)window.firstReturned=true;
      });
     }
     postMessage(msg,...args){if(this.observed){
@@ -90,7 +102,7 @@ try{
    CanvasRenderingContext2D.prototype.drawImage=function(...args){
     const result=draw.apply(this,args);
     const c=this.canvas,box=c.getBoundingClientRect();
-    if(c.closest('#preview')&&c.width&&c.height&&box.width&&box.height){
+    if((!window.naturalInput || window.firstReturned) && c.closest('#preview')&&c.width&&c.height&&box.width&&box.height){
      const d=this.getImageData(0,0,c.width,c.height).data;
      for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=3){
       const i=4*(y*c.width+x);
@@ -186,7 +198,7 @@ try{
    }else if(mode==='new-old')assert.deepEqual(state.calls.map(c=>c.type),key==='pair'?['open','close','convert']:['open']);
    console.log('PASS',mode,name,hash,'callbacks/events/adoptions',state.callbacks,state.done,state.adoptions);
   }
-  if(mode==='new-new'){await hiddenFailure(page);await direct(page);await lifetime(page);}
+  if(mode==='new-new'){await checkNatural(page);await hiddenFailure(page);await direct(page);await lifetime(page);}
   await page.close();
  }
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
@@ -198,7 +210,7 @@ async function hiddenFailure(page){
   window.events=[];window.calls=[];window.done=0;window.callbacks=0;
   document.querySelector('#preview').style.visibility='hidden';
  });
- await page.locator('#file').setInputFiles({name:'later-failure.pdf',mimeType:'application/octet-stream',buffer:files.pair});
+ await page.locator('#file').setInputFiles({name:'later-failure.pdf',mimeType:'application/octet-stream',buffer:await readFile(new URL('prose.docx',import.meta.url))});
  const prompt=page.getByRole('button',{name:'フォントなしで続ける'});
  await Promise.race([prompt.waitFor({state:'visible'}),page.waitForFunction(()=>calls.some(c=>c.type==='page'))]);
  if(await prompt.isVisible())await prompt.click();
@@ -240,12 +252,12 @@ async function direct(page){
      const args={data:bytes,options:{...defaults.options,docxPreview:{view:'pages'},progressivePreview:true,acceptedPreviewKinds:['docxPages']}};
      if(view==='pages')delete args.options.params;
      if(view==='both')delete args.options.docxPreview;
-     const plans=view==='pages'&&key!=='natural'?[[],[0],[1,0,1]]:[[]];
+     const plans=view==='pages'?[[],[0],[1,0,1]]:[[]];
      for(const indices of plans){
       const open=await a('open',args);
       if(!open.ok)throw Error(open.error);
       const {stream,previewKind}=open.result;
-      if((previewKind==='docxPages')!==(view==='pages'&&key!=='natural'))throw Error('unexpected eligibility '+key+' '+view+' '+JSON.stringify(Object.keys(open.result)));
+      if((previewKind==='docxPages')!==(view==='pages'))throw Error('unexpected eligibility '+key+' '+view+' '+JSON.stringify(Object.keys(open.result)));
       const parts=[];
       for(const index of indices){const r=await a('page',{stream,index});if(!r.ok)throw Error(r.error);parts.push(norm(r.result).bdf);}
       const final=stream!=null?(await a('finish',{stream})).result:open.result;
@@ -288,7 +300,7 @@ async function lifetime(page){
   const check=(v,msg)=>{if(!v)throw Error(msg);};
   try{
    for(const end of ['finish','close','failure']){
-    const {stream}=await current.open(data,wire);
+    const {stream}=await current.open(end==='finish'?data:natural,wire);
     check((await inspect()).live.every(Boolean),'live session');
     const parts=await Promise.all([current.page(stream,1),current.page(stream,0),current.page(stream,1)]);
     check(parts[0].bdf.every((v,i)=>v===parts[2].bdf[i]),'overlapping duplicate');
@@ -311,9 +323,11 @@ async function lifetime(page){
    const abandoned=await opening;
    let replacementId;
    const next={...replacement,open:async(...args)=>{const r=await replacement.open(...args);replacementId=r.stream;return r;}};
-   await window.testViewer.openFile(next,natural,{...options,name:'replacement.docx',onPreviewComplete:()=>newDone++});
+   let completed,failed;
+   const done=new Promise((yes,no)=>{completed=yes;failed=no});
+   await window.testViewer.openFile(next,natural,{...options,name:'replacement.docx',onPreviewComplete:()=>{newDone++;completed()},onPreviewFailure:failed});
    check(abandoned===replacementId,'independent streams must reuse ID');
-   release();await pending;
+   release();await pending;await done;
    const [late]=await Promise.allSettled([old.page(abandoned,0)]);
    check(closes===1&&replays===0&&oldDone===0&&newDone===1&&late.status==='rejected','superseded private open '+JSON.stringify({closes,replays,oldDone,newDone,late:late.status}));
    return {closes,replays,oldDone,newDone};

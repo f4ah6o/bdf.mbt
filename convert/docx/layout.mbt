@@ -210,6 +210,8 @@ fn docx_layout_paragraph(
   pitch : Double,
   mark_size : Double,
   allow_notes : Bool,
+  measure~ : ((Int, Int, Bool, Double) -> Unit)? = None,
+  wrap~ : Bool = true,
 ) -> DocxParaLayout {
   let lines : Array[DocxParaLine] = []
   let anchors : Array[DocxPlacedImage] = []
@@ -226,6 +228,11 @@ fn docx_layout_paragraph(
   let mut line_started = false
   let mut overflow_space = false
   let mut last_tab = -1
+
+  // In the plain-text measuring pass each source item is one scalar.
+  let mut source_start = 0
+  let mut source_end = 0
+  let mut last_source_space = -1
 
   fn push_text(
     text : String,
@@ -282,22 +289,27 @@ fn docx_layout_paragraph(
       line_natural
     }
     let height = Double::max(docx_line_box_height(natural, props, pitch), 1.0)
-    lines.push({
-      items: current.copy(),
-      images: current_images.copy(),
-      height,
-      align,
-      justify: false,
-      distribute: false,
-      break_before: pending_break,
-      trailing_space,
-      justify_from: Int::min(last_tab, current.length()),
-      right_indent: ind_right,
-      shade: None,
-      borders: [],
-      border_top: false,
-      border_bottom: false,
-    })
+    if measure is Some(record) {
+      record(source_start, source_end, trailing_space, height)
+      last_source_space = -1
+    } else {
+      lines.push({
+        items: current.copy(),
+        images: current_images.copy(),
+        height,
+        align,
+        justify: false,
+        distribute: false,
+        break_before: pending_break,
+        trailing_space,
+        justify_from: Int::min(last_tab, current.length()),
+        right_indent: ind_right,
+        shade: None,
+        borders: [],
+        border_top: false,
+        border_bottom: false,
+      })
+    }
     current.clear()
     last_tab = -1
     current_images.clear()
@@ -687,42 +699,72 @@ fn docx_layout_paragraph(
           let small = item.small_caps && c >= 'a' && c <= 'z'
           let char_size = if small { size * 0.8 } else { size }
           let advance = docx_char_width(c, char_size) * item.props.scale + item.props.spacing
-          if line_x + advance > right && line_started {
+          if wrap && line_x + advance > right && line_started {
             if c == ' ' {
               // Remember the invisible word boundary. Do not backtrack
               // to an older space and concatenate the words on the next line.
               overflow_space = true
               continue
             }
-            let mut space_index = -1
-            for i in 0..<current.length() {
-              let candidate = current[i]
-              if candidate.kind == "text" && candidate.text == " " {
-                space_index = i
+            if measure is Some(_) {
+              // flush() includes the moved word in the old line's maximum
+              // height, exactly as the positioned-item path below does.
+              let end = source_end
+              if last_source_space >= source_start && last_source_space + 1 < end {
+                source_end = last_source_space + 1
               }
-            }
-            if space_index >= 0 && space_index < current.length() - 1 {
-              let moved : Array[DocxLineItem] = []
-              while current.length() > space_index + 1 {
-                moved.insert(0, current.pop().unwrap())
-              }
+              let resume = source_end
               flush()
-              let mut next_x = ind_left
-              for part in moved {
-                let part_width = part.advance
-                current.push({ ..part, x: next_x, })
-                next_x += part_width
-              }
-              line_x = next_x
-              line_started = true
-              for part in moved {
-                if part.size * 1.2 > line_natural {
-                  line_natural = part.size * 1.2
+              source_start = resume
+              for k in resume..<end {
+                let part = items[k]
+                let size = if part.props.size > 0.0 { part.props.size } else { 10.0 }
+                for ch in part.text {
+                  line_x += docx_char_width(ch, size) * part.props.scale + part.props.spacing
                 }
+                line_natural = Double::max(line_natural, size * 1.2)
+                line_started = true
               }
             } else {
-              flush()
+              let mut space_index = -1
+              for i in 0..<current.length() {
+                let candidate = current[i]
+                if candidate.kind == "text" && candidate.text == " " {
+                  space_index = i
+                }
+              }
+              if space_index >= 0 && space_index < current.length() - 1 {
+                let moved : Array[DocxLineItem] = []
+                while current.length() > space_index + 1 {
+                  moved.insert(0, current.pop().unwrap())
+                }
+                flush()
+                let mut next_x = ind_left
+                for part in moved {
+                  let part_width = part.advance
+                  current.push({ ..part, x: next_x, })
+                  next_x += part_width
+                }
+                line_x = next_x
+                line_started = true
+                for part in moved {
+                  if part.size * 1.2 > line_natural {
+                    line_natural = part.size * 1.2
+                  }
+                }
+              } else {
+                flush()
+              }
             }
+          }
+          if measure is Some(_) {
+            if !line_started { source_start = item_index }
+            source_end = item_index + 1
+            if c == ' ' { last_source_space = item_index }
+            line_x += advance
+            line_started = true
+            line_natural = Double::max(line_natural, char_size * 1.2)
+            continue
           }
           let text = StringBuilder()
           text.write_char(c)
@@ -737,6 +779,9 @@ fn docx_layout_paragraph(
     }
   }
   flush()
+  if measure is Some(_) {
+    return { lines, anchors, notes, trailing_break: pending_break }
+  }
   if lines.is_empty() && pending_break == "" {
     // An empty paragraph still occupies one line.
     let natural = mark_size * 1.2
@@ -4400,6 +4445,7 @@ fn docx_layout_document(
   total_pages : Int32,
   writer : @core.DocumentWriter,
   docx_package : @ooxml.OoxmlPackage,
+  preview_lines~ : Array[DocxPreviewLine]? = None,
   bookmarks~ : Map[String, DocxBookmarkPage] = Map([]),
   keep~ : Array[Bool] = [],
   view_pages~ : Map[Int32, Int32] = Map([]),
@@ -4469,22 +4515,26 @@ fn docx_layout_document(
     page_notes: [],
   }
   docx_flow_new_page(flow)
-  for i, block in document.blocks {
-    let index = match block {
-      DocxParaBlock(paragraph) => paragraph.section_index
-      DocxTableBlock(table) => table.section_index
-    }
-    if index != flow.section_index {
-      docx_flow_section(flow, index)
-    }
-    let next = if i + 1 < document.blocks.length() {
-      Some(document.blocks[i + 1])
-    } else {
-      None
-    }
-    match block {
-      DocxParaBlock(paragraph) => docx_flow_emit_paragraph(flow, paragraph, next~)
-      DocxTableBlock(table) => docx_flow_emit_table(flow, table)
+  if preview_lines is Some(selected) {
+    for line in selected { docx_preview_emit_line(flow, line) }
+  } else {
+    for i, block in document.blocks {
+      let index = match block {
+        DocxParaBlock(paragraph) => paragraph.section_index
+        DocxTableBlock(table) => table.section_index
+      }
+      if index != flow.section_index {
+        docx_flow_section(flow, index)
+      }
+      let next = if i + 1 < document.blocks.length() {
+        Some(document.blocks[i + 1])
+      } else {
+        None
+      }
+      match block {
+        DocxParaBlock(paragraph) => docx_flow_emit_paragraph(flow, paragraph, next~)
+        DocxTableBlock(table) => docx_flow_emit_table(flow, table)
+      }
     }
   }
   docx_flow_flush_page(flow)
@@ -4576,6 +4626,7 @@ fn docx_render_document(
   views : String,
   selection : Array[@convert.PageSpan]?,
   measured_pages~ : Int = 0,
+  preview_lines~ : Array[DocxPreviewLine]? = None,
 ) -> DocxResult raise {
   let docx_package = @ooxml.open_ooxml(data) catch {
     _ => raise DocxInvalid("invalid DOCX package")
@@ -4613,6 +4664,7 @@ fn docx_render_document(
       page_count,
       writer,
       docx_package,
+      preview_lines~,
       bookmarks=bookmark_pages,
       keep~,
       view_pages~,
