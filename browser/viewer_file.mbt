@@ -152,10 +152,11 @@ extern "js" fn viewer_preview_complete(
 
 ///|
 extern "js" fn viewer_preview_failure(
+  dom : ViewerDom,
   options : ViewerFileOptions,
   message : String,
 ) -> Unit =
-  #|(options,message) => options?.onPreviewFailure?.(new Error(message))
+  #|(dom,options,message) => options?.onPreviewFailure?.(dom.errors.get(message)??new Error(message))
 
 ///|
 extern "js" fn viewer_wait_first_paint(
@@ -211,7 +212,9 @@ extern "js" fn viewer_refresh_final_layers(
   #|   delete frame.dataset.bdfContentReady;
   #|   frame.querySelector('.bdfTextLayer')?.remove();
   #|   const box=frame.getBoundingClientRect();
-  #|   if(box.bottom>=area.top && box.top<=area.bottom)visible.push(render(index,canvas));
+  #|   if(box.bottom>=area.top && box.top<=area.bottom)visible.push(render(index,canvas).then(()=>{
+  #|     if(!canvas.isConnected || canvas.dataset.loaded!=='ready'||frame.dataset.bdfContentReady!=='true')throw new Error('Final PDF page '+(index+1)+' is unavailable');
+  #|   }));
   #| }
   #| await Promise.all(visible);
   #|}
@@ -249,6 +252,7 @@ async fn ViewerController::open_file(
     viewer_register_preview(self.dom, options)
   }
   errdefer (if serial == self.document_serial {
+    viewer_preview_lock(self.dom, self.provisional_document)
     viewer_clear_preview(self.dom)
   })
   let streaming = viewer_converter_streams(converter)
@@ -265,6 +269,7 @@ async fn ViewerController::open_file(
   errdefer (if viewer_conversion_has_stream(result) {
     viewer_conversion_close(converter, viewer_conversion_stream(result))
   })
+  self.provisional_document = progressive && viewer_conversion_has_stream(result)
   let manifest = self.open_source(
     viewer_conversion_source(result),
     viewer_password_none(),
@@ -397,13 +402,14 @@ async fn ViewerController::fill_pages(
         if self.current is Some(view) {
           viewer_refresh_final_layers(self.dom, (index, canvas) => {
             @js_async.Promise::from_async(() => {
-              self.render_page(view, index, canvas, self.generation)
+              self.render_page(view, index, canvas, self.generation, require_content=true)
             })
           }).wait()
         }
         if serial != self.document_serial {
           return
         }
+        self.provisional_document = false
         viewer_preview_lock(self.dom, false)
         viewer_clear_preview(self.dom)
         viewer_preview_complete(options, whole)
@@ -421,7 +427,7 @@ async fn ViewerController::fill_pages(
       if serial == self.document_serial {
         if progressive {
           viewer_clear_preview(self.dom)
-          viewer_preview_failure(options, error.to_string())
+          viewer_preview_failure(self.dom, options, error.to_string())
         }
         viewer_dom_failure(self.dom, error.to_string())
       } else {

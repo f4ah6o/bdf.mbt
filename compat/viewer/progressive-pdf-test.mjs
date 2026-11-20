@@ -1,4 +1,6 @@
-// Run against a built site. The optional reference is the original native Worker.
+// Build #241 (b1a082cd) with moon build native_converter_worker --target js --release.
+// Set BDF_REFERENCE_WORKER to that bundle before running the acceptance suite.
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -8,15 +10,40 @@ import { BdfDocument, BufferSource, extractContent } from '@bdfkit/core';
 
 const root = resolve('_build/pages');
 const native = await readFile(resolve(root, 'native_converter_worker.js'), 'utf8');
-const reference = await readFile(
-  process.env.BDF_REFERENCE_WORKER ?? resolve(root, 'native_converter_worker.js'),
-  'utf8',
+assert.ok(
+  process.env.BDF_REFERENCE_WORKER,
+  'BDF_REFERENCE_WORKER must identify the fixed #241 Worker',
+);
+const reference = await readFile(process.env.BDF_REFERENCE_WORKER, 'utf8');
+assert.equal(
+  createHash('sha256').update(reference).digest('hex'),
+  'a24ea450d303c3c9cbf894fae5f36205068b7463df892150c4a396a86f79754b',
+  '#241 release Worker digest',
 );
 function instrument(source, smallBudget, trace) {
   if (smallBudget) {
     const limit = 'collector.budget.reused >= 134217728';
     assert.ok(source.includes(limit), 'shared extraction budget');
     source = source.replace(limit, 'collector.budget.reused >= 0');
+    const index =
+      /^function (\w+pdf__collect__index)\(index, objects, object, budget, page, preserve_pdf_separators\) \{/m;
+    assert.match(source, index);
+    source = source.replace(
+      index,
+      (_, name) => `let idxActive=false;
+      function ${name}(...args) {
+        idxActive=true;
+        try {
+          const error=${name}_observed(...args);
+          if(error) self.postMessage({idxFailure:args[4]+1,message:String(error)});
+          return error;
+        } finally {idxActive=false}
+      }
+      function ${name}_observed(index, objects, object, budget, page, preserve_pdf_separators) {`,
+    );
+    const runLimit = 'self.runs.len >= 4194304';
+    assert.ok(source.includes(runLimit));
+    source = source.replace(runLimit, 'self.runs.len >= (idxActive ? 4 : 4194304)');
   }
   if (trace) {
     const entry = /^function \w+graphics__page__parts_2einner\(self, page, [^\n]+\{$/m;
@@ -30,7 +57,7 @@ function instrument(source, smallBudget, trace) {
   return source;
 }
 
-function fixture(repeat) {
+function fixture(repeat, manyRuns = false) {
   const stream = (content, dict = '') =>
     `<</Length ${content.length} ${dict}>>\nstream\n${content}\nendstream`;
   const text = (id, y, value) =>
@@ -55,8 +82,17 @@ function fixture(repeat) {
     '<</Type /StructElem /S /LI /P 6 0 R /K 10 0 R>>',
     '<</Type /StructElem /S /Span /P 9 0 R /Pg 3 0 R /K 1>>',
     '<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>',
-    '<</Type /Page /Parent 2 0 R /Contents 13 0 R /Resources <</XObject <</Form 16 0 R>>>>>>',
-    stream((repeat ? common : '') + '/Form Do'),
+    '<</Type /Page /Parent 2 0 R /Contents 13 0 R /Resources <</Font <</F1 11 0 R>> /XObject <</Form 16 0 R>>>>>>',
+    stream(
+      (repeat ? common : '') +
+        '/Form Do ' +
+        (manyRuns
+          ? Array.from(
+              { length: 6 },
+              (_, i) => `BT /F1 10 Tf 20 ${180 - i * 16} Td (Row ${i}) Tj ET`,
+            ).join(' ')
+          : ''),
+    ),
     '<</Type /StructElem /S /H2 /P 5 0 R /K 15 0 R>>',
     '<</Type /StructElem /S /Span /P 14 0 R /Pg 3 0 R /K 2>>',
     stream(
@@ -88,7 +124,11 @@ const server = createServer(async (req, res) => {
         ? instrument(native, true, true)
         : name === '/reference.js'
           ? instrument(reference, true, false)
-          : await readFile(path);
+          : name === '/normal.js'
+            ? native
+            : name === '/reference-normal.js'
+              ? reference
+              : await readFile(path);
     res.setHeader(
       'content-type',
       { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }[extname(path)] ??
@@ -114,7 +154,7 @@ try {
         super(...args);
         this.requests = new Map();
         this.addEventListener('message', ({ data }) => {
-          if (data?.pdfEntry) trace.push(data);
+          if (data?.pdfEntry || data?.idxFailure) trace.push(data);
           const req = this.requests.get(data.id);
           if (req?.type === 'page' && req.index === 0 && data.result?.bdf)
             window.firstParts.push(Array.from(data.result.bdf));
@@ -122,6 +162,18 @@ try {
         });
       }
       postMessage(req, ...rest) {
+        if (req.type === 'open') this.replaced = false;
+        if (req.type === 'replace') this.replaced = true;
+        if (this.replaced && req.type === window.failFinal && req.view && req.page === 0) {
+          queueMicrotask(() =>
+            this.dispatchEvent(
+              new MessageEvent('message', {
+                data: { id: req.id, ok: false, error: 'injected final ' + req.type },
+              }),
+            ),
+          );
+          return;
+        }
         if (req.type === 'page') this.requests.set(req.id, req);
         return super.postMessage(req, ...rest);
       }
@@ -150,15 +202,17 @@ try {
   await page.waitForFunction(
     () => document.querySelector('#download')?.download === 'upstream-demo.bdf',
   );
-  for (const repeat of [false, true]) {
-    const name = repeat ? 'overflow.pdf' : 'success.pdf';
-    const pdf = fixture(repeat);
+  for (const name of ['success.pdf', 'overflow.pdf', 'index-only.pdf']) {
+    const repeat = name === 'overflow.pdf';
+    const indexOnly = name === 'index-only.pdf';
+    const pdf = fixture(repeat, indexOnly);
     await page.evaluate(() => {
       trace.length = 0;
       firstParts.length = 0;
     });
     await page.locator('#file').setInputFiles({ name, mimeType: 'application/pdf', buffer: pdf });
-    if (!repeat) await page.getByRole('button', { name: 'フォントなしで続ける' }).click();
+    if (name === 'success.pdf')
+      await page.getByRole('button', { name: 'フォントなしで続ける' }).click();
     await page.waitForFunction(
       (name) =>
         document.querySelector('#download').download === name.replace('.pdf', '.bdf') &&
@@ -166,7 +220,7 @@ try {
       name,
     );
     const observation = await page.evaluate(
-      async ({ data, repeat }) => {
+      async ({ data, indexOnly }) => {
         const observed = trace.slice();
         const { bdf_create_native_converter } = await import('/browser.js');
         const worker = bdf_create_native_converter('/reference.js');
@@ -228,6 +282,27 @@ try {
             return value;
           }
           try {
+            if (indexOnly) {
+              const normal = bdf_create_native_converter('/normal.js');
+              const normalReference = bdf_create_native_converter('/reference-normal.js');
+              try {
+                const [full, original] = await Promise.all([
+                  normal.convert(input, options),
+                  normalReference.convert(input, options),
+                ]);
+                result.normal = {
+                  warnings: full.warnings,
+                  summary: full.summary,
+                  lists: (await semantics(full.bdf)).lists,
+                  same:
+                    full.bdf.length === original.bdf.length &&
+                    full.bdf.every((v, i) => v === original.bdf[i]),
+                };
+              } finally {
+                normal.terminate();
+                normalReference.terminate();
+              }
+            }
             result.referenceSemantics = await semantics(expected.bdf);
             result.actualSemantics = await semantics(bytes);
           } finally {
@@ -240,7 +315,7 @@ try {
           worker.terminate();
         }
       },
-      { data: [...pdf], repeat },
+      { data: [...pdf], indexOnly },
     );
     const { observed, same, warnings, summary, expectedSummary } = observation;
     const entries = observed.filter((x) => x.pdfEntry);
@@ -270,13 +345,33 @@ try {
     assert.ok(initial.nodes.some((node) => node.kind === 'heading'));
     assert.ok(!initial.nodes.some((node) => node.kind === 'list'));
     assert.ok(initial.runs.some((run) => run.text.includes('First item')));
-    assert.equal(observation.lists, repeat ? 0 : 1);
+    assert.equal(observation.lists, repeat || indexOnly ? 0 : 1);
+    assert.deepEqual(
+      observed.filter((e) => e.idxFailure).map((e) => e.idxFailure),
+      repeat || indexOnly ? [2] : [],
+    );
+    if (indexOnly) {
+      assert.deepEqual(observation.normal, {
+        warnings: [],
+        summary: '2 page(s), 0 shared prefix(es) saving 0 bytes',
+        lists: 1,
+        same: true,
+      });
+      assert.equal(summary, observation.normal.summary);
+      assert.deepEqual(warnings, ['text index: bdf: too many text runs']);
+    }
     assert.deepEqual(observation.referenceSemantics, observation.actualSemantics);
     assert.equal(observation.actualSemantics.matches, 1);
     assert.match(observation.actualSemantics.copy, /Second item/);
     console.log(
       name,
-      JSON.stringify({ observed, summary, warnings, semantics: observation.actualSemantics }),
+      JSON.stringify({
+        observed,
+        summary,
+        warnings,
+        normal: observation.normal,
+        semantics: observation.actualSemantics,
+      }),
     );
   }
   const api = await page.evaluate(
@@ -453,11 +548,149 @@ try {
   }
   console.log('Superseded open and finish', races);
   const encrypted = await readFile(resolve(root, 'samples/pdf-encrypted.pdf'));
+  const recovery = await page.evaluate(
+    async ({ plain, encrypted }) => {
+      const { bdf_create_viewer, bdf_create_native_converter, bdf_selection_text } = await import(
+        '/browser.js'
+      );
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;top:0;width:300px;height:300px';
+      document.body.append(host);
+      const viewer = bdf_create_viewer(host, { workerUrl: '/render_worker.js' });
+      const worker = bdf_create_native_converter('/normal.js');
+      let complete = 0,
+        done = 0;
+      viewer.addEventListener('conversiondone', () => done++);
+      viewer.addEventListener('error', (e) => e.preventDefault());
+      try {
+        const original = await worker.convert(Uint8Array.from(plain), { name: 'original.pdf' });
+        await viewer.open({ kind: 'buffer', buffer: original.bdf.slice().buffer });
+        const before = await viewer.find('First item');
+        const failures = [];
+        for (const password of ['wrong', 'still-wrong']) {
+          try {
+            await viewer.openFile(worker, Uint8Array.from(encrypted), {
+              name: 'encrypted.pdf',
+              password,
+              progressivePreview: true,
+            });
+            throw new Error('accepted bad password');
+          } catch (e) {
+            failures.push(String(e.message));
+          }
+        }
+        // Abandon the retry and continue using the original selection and index.
+        const after = await viewer.find('First item');
+        const layer = host.querySelector('.bdfTextLayer');
+        const range = document.createRange();
+        range.selectNodeContents(layer);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const copy = bdf_selection_text(host);
+        selection.removeAllRanges();
+        const restored = !host.hasAttribute('data-bdf-preview-pending');
+        // Cancel a pending retry by choosing the old BDF before the wrong-password response returns.
+        const pending = Promise.withResolvers(),
+          release = Promise.withResolvers();
+        const open = worker.open.bind(worker);
+        worker.open = async (...args) => {
+          try {
+            return await open(...args);
+          } catch (e) {
+            pending.resolve();
+            await release.promise;
+            throw e;
+          }
+        };
+        const retry = viewer
+          .openFile(worker, Uint8Array.from(encrypted), {
+            name: 'retry.pdf',
+            password: 'wrong',
+            progressivePreview: true,
+          })
+          .catch((e) => e.message);
+        await pending.promise;
+        await viewer.open({ kind: 'buffer', buffer: original.bdf.slice().buffer });
+        release.resolve();
+        const cancelledMessage = await retry;
+        worker.open = open;
+        const cancelledRestored =
+          !host.hasAttribute('data-bdf-preview-pending') &&
+          (await viewer.find('First item')).total === 1;
+        const rendering = [];
+        for (const op of ['page', 'content']) {
+          const replace = viewer.renderer.replace.bind(viewer.renderer);
+          const originalMethod = viewer.renderer[op].bind(viewer.renderer);
+          viewer.renderer.replace = async (...args) => {
+            const manifest = await replace(...args);
+            viewer.renderer[op] = async () => {
+              throw new Error('injected final ' + op);
+            };
+            return manifest;
+          };
+          let rejectPreview;
+          const failure = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('no final rendering outcome')), 10000);
+            rejectPreview = (message) => {
+              clearTimeout(timer);
+              resolve(message);
+            };
+          });
+          await viewer.openFile(worker, Uint8Array.from(plain), {
+            name: 'final.pdf',
+            progressivePreview: true,
+            onPreviewComplete: () => complete++,
+            onPreviewFailure: (e) => rejectPreview(e.message),
+          });
+          const message = await failure;
+          rendering.push({ op, message, locked: host.hasAttribute('data-bdf-preview-pending') });
+          viewer.renderer.replace = replace;
+          viewer.renderer[op] = originalMethod;
+        }
+        return {
+          before: before.total,
+          after: after.total,
+          restored,
+          copy,
+          failures,
+          cancelledMessage,
+          cancelledRestored,
+          complete,
+          done,
+          rendering,
+        };
+      } finally {
+        viewer.destroy();
+        worker.terminate();
+        host.remove();
+      }
+    },
+    { plain: [...fixture(false)], encrypted: [...encrypted] },
+  );
+  assert.equal(recovery.before, 1);
+  assert.equal(recovery.after, 1);
+  assert.ok(recovery.restored);
+  assert.match(recovery.copy, /First item/);
+  for (const message of recovery.failures) assert.match(message, /password|encrypted/i);
+  assert.ok(recovery.cancelledRestored);
+  assert.match(recovery.cancelledMessage, /incorrect/i);
+  assert.equal(recovery.complete, 0);
+  assert.equal(recovery.done, 0);
+  for (const r of recovery.rendering) {
+    assert.ok(r.locked);
+    assert.match(r.message, new RegExp('injected final ' + r.op));
+  }
+  console.log('Final rendering failures and abandoned authentication retry', recovery);
   await page.locator('#pdf-password').fill('incorrect');
   await page
     .locator('#file')
     .setInputFiles({ name: 'protected.pdf', mimeType: 'application/pdf', buffer: encrypted });
   await page.waitForFunction(() => !document.querySelector('#pdf-retry').disabled);
+  assert.ok(await page.locator('#search').isEnabled());
+  assert.equal(await page.locator('#download').getAttribute('download'), 'index-only.bdf');
+  assert.ok(await page.locator('#download').isVisible());
+  assert.ok(await page.locator('[data-export-run="pdf"]').isEnabled());
   await page.locator('#pdf-password').fill('demo');
   await page.locator('#pdf-retry').click();
   await page.waitForFunction(
@@ -465,6 +698,23 @@ try {
       document.querySelector('#download').download === 'protected.bdf' &&
       !document.querySelector('#download').hidden,
   );
+  await page.evaluate(() => {
+    window.failFinal = 'content';
+  });
+  await page.locator('#file').setInputFiles({
+    name: 'final-failure.pdf',
+    mimeType: 'application/pdf',
+    buffer: fixture(false),
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#status').textContent.includes('injected final content') &&
+      !document.querySelector('#file').disabled,
+  );
+  assert.ok(await page.locator('#download').isHidden());
+  assert.equal(await page.locator('#download').getAttribute('href'), null);
+  assert.ok(await page.locator('[data-export-run="pdf"]').isDisabled());
+  assert.ok(await page.locator('#search').isDisabled());
   console.log('Encrypted PDF retry passed');
 } finally {
   await browser?.close();

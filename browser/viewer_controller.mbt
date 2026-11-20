@@ -51,6 +51,7 @@ priv struct ViewerController {
   mut sheet_request : Int32
   mut music_mode : String
   mut document_serial : Int32
+  mut provisional_document : Bool
   mut active_stream : ViewerStream?
   mut find_hits : ViewerHits?
   mut find_cache : ViewerFindCache?
@@ -70,6 +71,7 @@ async fn ViewerController::open(
 ) -> RenderValue {
   self.document_serial += 1
   self.cancel_stream()
+  self.provisional_document = false
   self.open_source(source, password, self.document_serial)
 }
 
@@ -244,6 +246,7 @@ async fn ViewerController::render_page(
   index : Int32,
   canvas : ViewerCanvas,
   generation : Int32,
+  require_content? : Bool = false,
 ) -> Unit {
   let request = viewer_canvas_start(canvas)
   if request < 0 {
@@ -273,6 +276,7 @@ async fn ViewerController::render_page(
         viewer_renderer_content(self.renderer, view.id, index),
       ).wait() catch {
         error => {
+          if require_content { raise error }
           viewer_forget_error(self.dom, error.to_string())
           render_null()
         }
@@ -292,6 +296,7 @@ async fn ViewerController::render_page(
     }
   } catch {
     error => {
+      if require_content { raise error }
       if generation == self.generation &&
         viewer_canvas_request_matches(canvas, request, revision) {
         viewer_canvas_error(canvas)

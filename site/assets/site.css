@@ -297,6 +297,7 @@ dialog.password .buttons { display: flex; justify-content: flex-end; gap: .5rem;
 .formtabs { display: flex; margin-bottom: .75rem; }
 .formtabs button { flex: 1; padding: .55rem .8rem; font-size: 1rem; }
 .sample-style { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin: 1rem 0; }
+#download[hidden],
 .sample-style[hidden] { display: none; }
 .sample-style label { font-size: .875rem; font-weight: 600; }
 .sample-style select { max-width: 100%; padding: .3rem .5rem; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }

@@ -278,11 +278,10 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       }
       let result;
       if (isPdf && activeConverter.progressivePdf) {
+        let previousDocument = openDocument;
         openDocument = null;
         download.hidden = true;
         download.removeAttribute("href");
-        if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-        downloadUrl = null;
         document.dispatchEvent(new CustomEvent("bdf:document"));
         const search = $("#search");
         search.disabled = true;
@@ -293,6 +292,9 @@ async function openBytes(name, input, retry = false, useFonts = true) {
             options.onPreviewFailure = reject;
           });
           const opened = viewer.openFile(activeConverter, input, options).then(outline => {
+            previousDocument = null;
+            if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+            downloadUrl = null;
             viewer.stage.scrollTop = 0;
             viewer.stage.scrollLeft = 0;
             $("#document-name").textContent = name;
@@ -303,7 +305,13 @@ async function openBytes(name, input, retry = false, useFonts = true) {
           [, result] = await Promise.all([opened, completed]);
           manifest = viewer.document;
         } finally {
-          search.disabled = false;
+          search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
+          if (!previewOpened && previousDocument && !search.disabled) {
+            openDocument = previousDocument;
+            download.href = downloadUrl;
+            download.hidden = false;
+            document.dispatchEvent(new CustomEvent("bdf:document", { detail: { name: previousDocument.name } }));
+          }
         }
       } else {
         result = await activeConverter.convert(input, options);
@@ -319,6 +327,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
     }
     $("#document-name").textContent = name;
     $("#document-meta").textContent = summary;
+    $("#search").disabled = false;
     $("#search").value = "";
     $("#search-status").textContent = "";
     showViews(manifest, !previewOpened);

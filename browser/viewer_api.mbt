@@ -94,6 +94,7 @@ pub fn bdf_create_viewer(
     music_mode: viewer_option_string(options, "musicMode", "score"),
     document_serial: 0,
     active_stream: None,
+    provisional_document: false,
     find_hits: None,
     find_cache: None,
     find_query: "",
