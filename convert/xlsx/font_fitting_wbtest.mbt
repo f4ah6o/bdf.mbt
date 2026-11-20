@@ -257,3 +257,20 @@ test "XLSX measured rich wrapping commits drawing and row heights together" {
   assert_eq(runs["B3"], ["peer"])
   assert_eq(runs["A4"], ["WWWWWWW", "W", "WWWWWWWW"])
 }
+
+///|
+test "XLSX search joins measured forced wraps in sheet and print views" {
+  let workbook = fixture_workbook(measured_rich_wrap_workbook)
+  let font = fixture_workbook(measured_rich_wrap_font)
+  for views in ["sheet", "print", "both"] {
+    let doc = @core.open_single(
+      convert_plain_with_font(workbook, font, views~).bdf,
+    )
+    for view in doc.manifest.views {
+      let index = @core.decode_text_index(doc.part(view.text_index.unwrap()))
+      let search = @core.TextSearch::new(index)
+      assert_eq(search.search("WWWWWWWWWWWWWWWW").length(), 1)
+      assert_eq(search.search("iiiiiiiipeer").length(), 0)
+    }
+  }
+}

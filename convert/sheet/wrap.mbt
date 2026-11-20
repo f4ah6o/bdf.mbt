@@ -250,7 +250,9 @@ pub fn measure_wrapped_rich_text(
     sized_rich_fit_advance(Some(face), c, bolds.get(index).unwrap_or(false), size)
   })
   let ranges : Array[(Int, Int)] = []
-  let lines = rich_wrap_lines(items, width, base_size, Some(ranges))
+  let lines = rich_wrap_lines(
+    items, width, base_size, Some(ranges), join_forced_breaks=true,
+  )
   let mut height = 0.0
   let mut top = 0.0
   let mut bottom = 0.0
@@ -276,6 +278,7 @@ fn rich_wrap_lines(
   width : Double,
   base_size : Double,
   ranges : Array[(Int, Int)]?,
+  join_forced_breaks~ : Bool = false,
 ) -> Array[RichWrappedLine] {
   let available = Double::max(width, 0.0)
   let lines : Array[RichWrappedLine] = []
@@ -360,7 +363,16 @@ fn rich_wrap_lines(
       break
     }
     explicit = false
-    cjk_wrap = line_break_joins(items[end - 1].character, items[end].character)
+    let previous = items[end - 1].character
+    let next = items[end].character
+    // A width-forced split within a word has no separator in the source.
+    cjk_wrap = line_break_joins(previous, next) ||
+      (
+        join_forced_breaks &&
+        last_break < 0 &&
+        !previous.is_whitespace() &&
+        !next.is_whitespace()
+      )
     wrapped = true
     start = end
     while start < items.length() &&
