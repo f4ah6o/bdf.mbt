@@ -258,3 +258,35 @@ test "PDF internal links compare the serialized hitbox with the original PDF ori
     assert_eq(destination_link_bounds(shifted, kind~), [])
   }
 }
+
+///|
+test "PDF internal links verify the original and reconstructed far edges" {
+  let destination = "/Subtype /Link /Dest /p2"
+  let huge = "1000000000000000000"
+  let overflow = "1" + "0".repeat(310) + ".0"
+  let cases = [
+    ("-" + huge + " 20 40 40", ""),
+    ("40 40 -" + huge + " 20", ""),
+    ("20 -" + huge + " 40 40", ""),
+    ("-" + huge + " 20 0 40", " /MediaBox [-60 0 180 200] /CropBox [-40 0 160 200]"),
+    ("-" + overflow + " 20 40 40", ""),
+    ("20 20 " + overflow + " 40", ""),
+  ]
+  for kind in ["fixed", "flow"] {
+    for rotate in [false, true] {
+      for (rect, page_boxes) in cases {
+        let input = destination_link_pdf(destination, rotate~, page_boxes~, rect~)
+        let omitted = destination_link_pdf(
+          "/Subtype /Link /Dest /missing",
+          rotate~,
+          page_boxes~,
+          rect~,
+        )
+        assert_eq(convert(input, kind~).bdf, convert(omitted, kind~).bdf, msg=rect)
+      }
+      let ordinary = destination_link_pdf(destination, rotate~)
+      let reversed = destination_link_pdf(destination, rotate~, rect="30 40 10 20")
+      assert_eq(destination_link_bounds(reversed, kind~), destination_link_bounds(ordinary, kind~))
+    }
+  }
+}

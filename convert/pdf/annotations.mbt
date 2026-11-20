@@ -1,5 +1,5 @@
 ///|
-fn pdf_annotation_rect(
+fn pdf_annotation_endpoints(
   file : PdfFile,
   dict : PdfObject,
 ) -> (Double, Double, Double, Double)? raise PdfStreamError {
@@ -21,7 +21,7 @@ fn pdf_annotation_rect(
   if x1 <= x0 || y1 <= y0 {
     return None
   }
-  Some((x0, y0, x1 - x0, y1 - y0))
+  Some((x0, y0, x1, y1))
 }
 
 ///|
@@ -70,13 +70,13 @@ fn pdf_link_finite(value : Float) -> Bool {
 
 ///|
 fn pdf_internal_link_corners(
-  rect : (Double, Double, Double, Double),
+  endpoints : (Double, Double, Double, Double),
   matrix : (Double, Double, Double, Double, Double, Double),
-) -> Array[(Double, Double)]? {
-  let (x, y, width, height) = rect
-  if width <= 0.0 ||
-    height <= 0.0 ||
-    [x, y, width, height].any(value => value.is_nan() || value.is_inf()) {
+) -> (Array[(Double, Double)], (Double, Double, Double, Double))? {
+  let (x0, y0, x1, y1) = endpoints
+  if x1 <= x0 ||
+    y1 <= y0 ||
+    [x0, y0, x1, y1].any(value => value.is_nan() || value.is_inf()) {
     return None
   }
   let (a, b, c, d, e, f) = matrix
@@ -84,9 +84,7 @@ fn pdf_internal_link_corners(
   if determinant == 0.0 || determinant.is_nan() || determinant.is_inf() {
     return None
   }
-  let x1 = x + width
-  let y1 = y + height
-  let corners = [(x, y), (x1, y), (x1, y1), (x, y1)].map(fn(point) {
+  let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(fn(point) {
     let (u, v) = point
     (a * u + c * v + e, b * u + d * v + f)
   })
@@ -111,7 +109,7 @@ fn pdf_internal_link_corners(
     pdf_link_finite(height) &&
     width > 0.0F &&
     height > 0.0F {
-    Some(corners)
+    Some((corners, (left, top, right, bottom)))
   } else {
     None
   }
@@ -157,7 +155,7 @@ fn pdf_link_edge_matches(
 fn PdfGraphics::internal_link_matches(
   self : PdfGraphics,
   rect : (Float, Float, Float, Float),
-  expected : Array[(Double, Double)],
+  expected : (Array[(Double, Double)], (Double, Double, Double, Double)),
   correction : (Float, Float, Float, Float, Float, Float)?,
 ) -> Bool {
   let matrix = match correction {
@@ -165,43 +163,47 @@ fn PdfGraphics::internal_link_matches(
     None => self.emitted.matrix
   }
   let (x, y, width, height) = rect
-  let unpacked = (
-    x.to_double(),
-    y.to_double(),
-    width.to_double(),
-    height.to_double(),
-  )
-  guard pdf_internal_link_corners(unpacked, matrix) is Some(actual) else {
+  let x0 = x.to_double()
+  let y0 = y.to_double()
+  let endpoints = (x0, y0, x0 + width.to_double(), y0 + height.to_double())
+  guard pdf_internal_link_corners(endpoints, matrix)
+    is Some((corners, (left, top, right, bottom))) else {
     return false
   }
-  for index, point in actual {
+  let (expected_corners, (_, _, expected_right, expected_bottom)) = expected
+  for index, point in corners {
     let (x, y) = point
-    let (expected_x, expected_y) = expected[index]
+    let (expected_x, expected_y) = expected_corners[index]
     if !pdf_link_edge_matches(x, expected_x, self.page_width) ||
       !pdf_link_edge_matches(y, expected_y, self.page_height) {
       return false
     }
   }
-  true
+  // Text extraction returns the bounding box as an origin and extent. Also
+  // check the far edges a consumer recovers from those Double values.
+  pdf_link_edge_matches(left + (right - left), expected_right, self.page_width) &&
+  pdf_link_edge_matches(top + (bottom - top), expected_bottom, self.page_height)
 }
 
 ///|
 fn PdfGraphics::emit_internal_annotation_link(
   self : PdfGraphics,
-  rect : (Double, Double, Double, Double),
+  endpoints : (Double, Double, Double, Double),
   url : String,
   base : (Double, Double, Double, Double, Double, Double),
   correction : (Double, Double, Double, Double, Double, Double)?,
 ) -> Unit {
-  // Establish the reference before serialization can lose a small offset
-  // relative to a large PDF page or crop origin.
-  guard pdf_internal_link_corners(rect, base) is Some(expected) else { return }
-  let (x, y, width, height) = rect
+  // The reference comes directly from the parsed endpoints. Even a Double
+  // extent cannot always recover the far endpoint of a large rectangle.
+  guard pdf_internal_link_corners(endpoints, base) is Some(expected) else {
+    return
+  }
+  let (x0, y0, x1, y1) = endpoints
   let rect = (
-    Float::from_double(x),
-    Float::from_double(y),
-    Float::from_double(width),
-    Float::from_double(height),
+    Float::from_double(x0),
+    Float::from_double(y0),
+    Float::from_double(x1 - x0),
+    Float::from_double(y1 - y0),
   )
   let mut stored = correction.map(pdf_link_stored_matrix)
   if !self.internal_link_matches(rect, expected, stored) {
@@ -260,10 +262,12 @@ fn PdfGraphics::emit_annotations(
       !pdf_oc_visible(file, self.optional_content, oc) {
       continue
     }
-    let rect = match pdf_annotation_rect(file, dict) {
+    let endpoints = match pdf_annotation_endpoints(file, dict) {
       Some(value) => value
       None => continue
     }
+    let (x0, y0, x1, y1) = endpoints
+    let rect = (x0, y0, x1 - x0, y1 - y0)
     let uri = pdf_annotation_url(file, dict)
     if uri != "" {
       let (x, y, width, height) = rect
@@ -277,7 +281,9 @@ fn PdfGraphics::emit_annotations(
     } else if subtype is PdfName(b"Link") && link_targets is Some(targets) {
       let url = pdf_annotation_internal_url(file, dict, targets)
       if url != "" {
-        self.emit_internal_annotation_link(rect, url, base, link_correction)
+        self.emit_internal_annotation_link(
+          endpoints, url, base, link_correction,
+        )
       }
     }
     match subtype {
