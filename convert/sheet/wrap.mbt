@@ -161,11 +161,66 @@ pub(all) struct RichWrappedLine {
 }
 
 ///|
+/// Measured line breaks and their vertical extent relative to the text block.
+pub struct MeasuredRichWrap {
+  lines : Array[RichWrappedLine]
+  height : Double
+  top : Double
+  bottom : Double
+}
+
+///|
 priv struct RichWrapItem {
   character : Char
   width : Double
   size : Double
+  draw_size : Double
+  shift : Double
   is_break : Bool
+}
+
+///|
+fn rich_wrap_items(
+  runs : Array[RichMeasureRun],
+  advance : (Int, Char, Double) -> Double,
+) -> Array[RichWrapItem] {
+  let items : Array[RichWrapItem] = []
+  for index, run in runs {
+    if items.length() >= 1024 {
+      break
+    }
+    let draw_size = if run.vertical != "" {
+      run.size * (2.0 / 3.0)
+    } else {
+      run.size
+    }
+    let shift = if run.vertical == "superscript" {
+      run.size * 0.33
+    } else if run.vertical == "subscript" {
+      -run.size * 0.15
+    } else {
+      0.0
+    }
+    for character in run.text {
+      let character = if character == '\t' { ' ' } else { character }
+      let is_break = character == '\n'
+      if !is_break && character.to_int() < 0x20 {
+        continue
+      }
+      items.push({
+        character,
+        width: if is_break { 0.0 } else { advance(index, character, draw_size) },
+        size: run.size,
+        draw_size,
+        shift,
+        is_break,
+      })
+      if items.length() >= 1024 {
+        break
+      }
+    }
+  }
+  items
 }
 
 ///|
@@ -175,41 +230,53 @@ pub fn wrap_rich_text(
   width : Double,
   base_size : Double,
 ) -> Array[RichWrappedLine] {
-  let items : Array[RichWrapItem] = []
-  let mut shown = 0
-  for run in runs {
-    if shown >= 1024 {
-      break
-    }
-    for character in run.text {
-      if character == '\n' {
-        items.push({ character, width: 0.0, size: run.size, is_break: true, })
-      } else {
-        let character = if character == '\t' { ' ' } else { character }
-        if character.to_int() < 0x20 {
-          continue
-        }
-        items.push({
-          character,
-          width: sized_fallback_advance(
-            character,
-            false,
-            if run.vertical != "" {
-              run.size * (2.0 / 3.0)
-            } else {
-              run.size
-            },
-          ),
-          size: run.size,
-          is_break: false,
-        })
+  let items = rich_wrap_items(runs, (_, c, size) => {
+    sized_fallback_advance(c, false, size)
+  })
+  rich_wrap_lines(items, width, base_size, None)
+}
+
+///|
+/// Wrap runs using the supplied face and preserve the resulting text extent
+/// for both the row-height decision and drawing.
+pub fn measure_wrapped_rich_text(
+  runs : Array[RichMeasureRun],
+  bolds : Array[Bool],
+  width : Double,
+  base_size : Double,
+  face : @sfnt.Font,
+) -> MeasuredRichWrap {
+  let items = rich_wrap_items(runs, (index, c, size) => {
+    sized_rich_fit_advance(Some(face), c, bolds.get(index).unwrap_or(false), size)
+  })
+  let ranges : Array[(Int, Int)] = []
+  let lines = rich_wrap_lines(items, width, base_size, Some(ranges))
+  let mut height = 0.0
+  let mut top = 0.0
+  let mut bottom = 0.0
+  for i, line in lines {
+    let baseline = height + face.metrics.ascent * line.size
+    let (start, end) = ranges[i]
+    for j in start..<end {
+      let item = items[j]
+      if !break_space(item.character) {
+        let shifted = baseline - item.shift
+        top = Double::min(top, shifted - face.metrics.ascent * item.draw_size)
+        bottom = Double::max(bottom, shifted + face.metrics.descent * item.draw_size)
       }
-      shown += 1
-      if shown >= 1024 {
-        break
-      }
     }
+    height = baseline + face.metrics.descent * line.size
   }
+  { lines, height, top, bottom: Double::max(height, bottom), }
+}
+
+///|
+fn rich_wrap_lines(
+  items : Array[RichWrapItem],
+  width : Double,
+  base_size : Double,
+  ranges : Array[(Int, Int)]?,
+) -> Array[RichWrappedLine] {
   let available = Double::max(width, 0.0)
   let lines : Array[RichWrappedLine] = []
   let mut start = 0
@@ -265,6 +332,9 @@ pub fn wrap_rich_text(
         base_size
       },
     })
+    if ranges is Some(ranges) {
+      ranges.push((start, end))
+    }
     if broke_at >= 0 {
       start = broke_at + 1
       explicit = true
@@ -279,6 +349,9 @@ pub fn wrap_rich_text(
           cjk_wrap: false,
           size: base_size,
         })
+        if ranges is Some(ranges) {
+          ranges.push((start, start))
+        }
         break
       }
       continue
