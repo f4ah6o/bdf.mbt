@@ -5,9 +5,16 @@ fn destination_link_pdf(
   unbalanced~ : Bool = false,
   include~ : Bool = true,
   duplicate_page~ : Bool = false,
+  rect~ : String = "10 20 30 40",
+  suffix~ : String = "",
 ) -> Bytes {
   let rotation = if rotate { " /Rotate 90" } else { "" }
   let annotation = if include { " /Annots [6 0 R]" } else { "" }
+  let content = if unbalanced {
+    "0 1 0 rg 1 2 3 4 re f 2 0 0 2 30 40 cm"
+  } else {
+    "0 1 0 rg 1 2 3 4 re f"
+  }
   pdf_test_pdf([
     b"<< /Type /Catalog /Pages 2 0 R /Dests 7 0 R /OCProperties << /OCGs [11 0 R] /D << /OFF [11 0 R] >> >> >>",
     if duplicate_page {
@@ -18,12 +25,8 @@ fn destination_link_pdf(
     b"<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>",
     @utf8.encode("<< /Type /Page /Parent 2 0 R /Contents 5 0 R" +
       annotation + rotation + " >>"),
-    pdf_test_stream("", if unbalanced {
-      b"0 1 0 rg 1 2 3 4 re f 2 0 0 2 30 40 cm"
-    } else {
-      b"0 1 0 rg 1 2 3 4 re f"
-    }),
-    @utf8.encode("<< /Type /Annot /Rect [10 20 30 40] " + entries + " >>"),
+    pdf_test_stream("", @utf8.encode(content + suffix)),
+    @utf8.encode("<< /Type /Annot /Rect [" + rect + "] " + entries + " >>"),
     b"<< /p2 [3 0 R /XYZ null 200 null] /wrapped 8 0 R /loop 9 0 R >>",
     b"<< /D /p2 >>",
     b"<< /D /loop >>",
@@ -161,4 +164,22 @@ test "PDF internal links omit ambiguous duplicate output page references" {
   let without = convert(destination_link_pdf("", include=false, duplicate_page=true))
   assert_eq(result.pages, 3)
   assert_eq(result.bdf, without.bdf)
+}
+
+
+///|
+test "PDF internal links omit hitboxes invalid at stored BDF precision" {
+  let destination = "/Subtype /Link /Dest /p2"
+  let cases = [
+    ("0 0 1" + "0".repeat(40) + ".0 20", ""),
+    ("0 0 0." + "0".repeat(49) + "1 20", ""),
+    ("10 20 30 40", " 1 1 1 1.00000000001 0 0 cm"),
+  ]
+  for (rect, suffix) in cases {
+    for kind in ["fixed", "flow"] {
+      let input = destination_link_pdf(destination, rect~, suffix~)
+      let omitted = destination_link_pdf("", include=false, suffix~)
+      assert_eq(convert(input, kind~).bdf, convert(omitted, kind~).bdf)
+    }
+  }
 }

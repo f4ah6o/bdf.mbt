@@ -37,6 +37,7 @@ priv struct PdfDrawState {
 
 ///|
 priv struct PdfEmittedState {
+  mut matrix : (Double, Double, Double, Double, Double, Double)
   mut fill : UInt32?
   mut stroke : UInt32?
   mut line : (Double, Byte, Byte, Double)?
@@ -119,6 +120,7 @@ fn PdfDrawState::copy(self : PdfDrawState) -> PdfDrawState {
 ///|
 fn PdfEmittedState::copy(self : PdfEmittedState) -> PdfEmittedState {
   {
+    matrix: self.matrix,
     fill: self.fill,
     stroke: self.stroke,
     line: self.line,
@@ -196,6 +198,7 @@ fn PdfGraphics::new(
       soft_mask: None,
     },
     emitted: {
+      matrix: (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
       fill: None,
       stroke: None,
       line: None,
@@ -220,20 +223,41 @@ fn PdfGraphics::new(
 }
 
 ///|
+// BDF extraction composes the serialized Float operands in Double without
+// the fused products used for the PDF interpreter's own graphics state.
+fn pdf_bdf_transform(
+  current : (Double, Double, Double, Double, Double, Double),
+  next : (Float, Float, Float, Float, Float, Float),
+) -> (Double, Double, Double, Double, Double, Double) {
+  let (a, b, c, d, e, f) = current
+  let (g, h, i, j, k, l) = next
+  let (g, h, i, j, k, l) = (
+    g.to_double(), h.to_double(), i.to_double(), j.to_double(),
+    k.to_double(), l.to_double(),
+  )
+  (
+    a * g + c * h,
+    b * g + d * h,
+    a * i + c * j,
+    b * i + d * j,
+    a * k + c * l + e,
+    b * k + d * l + f,
+  )
+}
+
+///|
 fn PdfGraphics::transform(
   self : PdfGraphics,
   matrix : (Double, Double, Double, Double, Double, Double),
 ) -> Unit {
   self.state.matrix = pdf_matrix_mul(matrix, self.state.matrix)
   let (a, b, c, d, e, f) = matrix
-  self.object.transform(
-    Float::from_double(a),
-    Float::from_double(b),
-    Float::from_double(c),
-    Float::from_double(d),
-    Float::from_double(e),
-    Float::from_double(f),
+  let (a, b, c, d, e, f) = (
+    Float::from_double(a), Float::from_double(b), Float::from_double(c),
+    Float::from_double(d), Float::from_double(e), Float::from_double(f),
   )
+  self.emitted.matrix = pdf_bdf_transform(self.emitted.matrix, (a, b, c, d, e, f))
+  self.object.transform(a, b, c, d, e, f)
 }
 
 ///|

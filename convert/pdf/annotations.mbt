@@ -64,31 +64,92 @@ fn pdf_annotation_url(file : PdfFile, dict : PdfObject) -> String {
 }
 
 ///|
+fn pdf_link_finite(value : Float) -> Bool {
+  !value.is_nan() && !value.is_inf()
+}
+
+///|
+fn pdf_internal_link_bounds(
+  rect : (Float, Float, Float, Float),
+  matrix : (Double, Double, Double, Double, Double, Double),
+) -> Bool {
+  let (x, y, width, height) = rect
+  if width <= 0.0F || height <= 0.0F ||
+    ![x, y, width, height].all(pdf_link_finite) {
+    return false
+  }
+  let (a, b, c, d, e, f) = matrix
+  let determinant = a * d - b * c
+  if determinant == 0.0 || determinant.is_nan() || determinant.is_inf() {
+    return false
+  }
+  let x0 = x.to_double()
+  let y0 = y.to_double()
+  let x1 = x0 + width.to_double()
+  let y1 = y0 + height.to_double()
+  let first_x = a * x0 + c * y0 + e
+  let first_y = b * x0 + d * y0 + f
+  if !pdf_link_finite(Float::from_double(first_x)) ||
+    !pdf_link_finite(Float::from_double(first_y)) {
+    return false
+  }
+  let mut left = first_x
+  let mut top = first_y
+  let mut right = first_x
+  let mut bottom = first_y
+  for (u, v) in [(x1, y0), (x0, y1), (x1, y1)] {
+    let px = a * u + c * v + e
+    let py = b * u + d * v + f
+    if !pdf_link_finite(Float::from_double(px)) ||
+      !pdf_link_finite(Float::from_double(py)) {
+      return false
+    }
+    left = left.min(px)
+    top = top.min(py)
+    right = right.max(px)
+    bottom = bottom.max(py)
+  }
+  let width = Float::from_double(right - left)
+  let height = Float::from_double(bottom - top)
+  pdf_link_finite(width) && pdf_link_finite(height) &&
+    width > 0.0F && height > 0.0F
+}
+
+///|
 fn PdfGraphics::emit_annotation_link(
   self : PdfGraphics,
   rect : (Double, Double, Double, Double),
   url : String,
   correction : (Double, Double, Double, Double, Double, Double)?,
+  internal~ : Bool = false,
 ) -> Unit {
-  if correction is Some((a, b, c, d, e, f)) {
-    let m = [a, b, c, d, e, f].map(Float::from_double)
-    if m.any(value => value.is_nan() || value.is_inf()) {
+  let (x, y, width, height) = rect
+  let (x, y, width, height) = (
+    Float::from_double(x), Float::from_double(y),
+    Float::from_double(width), Float::from_double(height),
+  )
+  let stored = correction.map(fn(matrix) {
+    let (a, b, c, d, e, f) = matrix
+    (
+      Float::from_double(a), Float::from_double(b), Float::from_double(c),
+      Float::from_double(d), Float::from_double(e), Float::from_double(f),
+    )
+  })
+  if internal {
+    let matrix = match stored {
+      Some(m) => pdf_bdf_transform(self.emitted.matrix, m)
+      None => self.emitted.matrix
+    }
+    if !pdf_internal_link_bounds((x, y, width, height), matrix) {
       return
     }
-    // A new internal link is in default page coordinates, independent of
-    // any transform left by the page's content stream.
-    self.object.save()
-    self.object.transform(m[0], m[1], m[2], m[3], m[4], m[5])
   }
-  let (x, y, width, height) = rect
-  self.object.link(
-    Float::from_double(x),
-    Float::from_double(y),
-    Float::from_double(width),
-    Float::from_double(height),
-    url,
-  )
-  if correction is Some(_) {
+  if stored is Some((a, b, c, d, e, f)) {
+    self.object.save()
+    self.object.transform(a, b, c, d, e, f)
+  }
+  self.object.link(x, y, width, height, url)
+  if stored is Some(_) {
     self.object.restore()
   }
 }
@@ -132,7 +193,9 @@ fn PdfGraphics::emit_annotations(
     } else if subtype is PdfName(b"Link") && link_targets is Some(targets) {
       let url = pdf_annotation_internal_url(file, dict, targets)
       if url != "" {
-        self.emit_annotation_link(rect, url, link_correction)
+        self.emit_annotation_link(
+          rect, url, link_correction, internal=true,
+        )
       }
     }
     match subtype {
