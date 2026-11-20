@@ -66,7 +66,7 @@ extern "js" fn viewer_dom_new(
   #| surface.style.cssText=mode==='lightbox'?'position:fixed;inset:0;z-index:2147483647;background:#000b;display:none;padding:3vmin;box-sizing:border-box':'width:100%;height:100%;min-height:0;box-sizing:border-box';
   #| stage.style.cssText='width:100%;height:100%;overflow:auto;box-sizing:border-box;overscroll-behavior:contain';stage.setAttribute('role','region');stage.setAttribute('aria-label','Document pages');stage.tabIndex=0;
   #| box.style.cssText='position:relative;width:100%;height:100%;min-height:0';box.append(stage);surface.append(box);host.append(surface);
-  #| return {host,options:options??{},renderer,owned,mode,surface,stage,box,observer:null,resize:null,frame:0,near:new Set(),pageUpdates:new Set(),errors:new Map(),errorSerial:0,manifest:undefined,view:undefined,layout:options?.layout??'single'};
+  #| return {host,options:options??{},renderer,owned,mode,surface,stage,box,observer:null,resize:null,frame:0,near:new Set(),pageFrames:new Map(),pageUpdates:new Set(),errors:new Map(),errorSerial:0,manifest:undefined,view:undefined,layout:options?.layout??'single'};
   #|}
 
 ///|
@@ -147,7 +147,7 @@ fn[X] viewer_remember_transient(
 
 ///|
 extern "js" fn viewer_dom_clear(dom : ViewerDom) -> Unit =
-  #|(dom) => {dom.sheetTextDispose?.();dom.sheetTextDispose=undefined;dom.selectionDispose?.();dom.selectionDispose=undefined;dom.observer?.disconnect();dom.observer=null;dom.near.clear();cancelAnimationFrame(dom.frame);dom.frame=0;dom.sheetDraw=undefined;dom.schedule=undefined;dom.stage.onscroll=null;dom.stage.replaceChildren()}
+  #|(dom) => {dom.sheetTextDispose?.();dom.sheetTextDispose=undefined;dom.selectionDispose?.();dom.selectionDispose=undefined;dom.observer?.disconnect();dom.observer=null;dom.near.clear();dom.pageFrames.clear();cancelAnimationFrame(dom.frame);dom.frame=0;dom.sheetDraw=undefined;dom.schedule=undefined;dom.stage.onscroll=null;dom.stage.replaceChildren()}
 
 ///|
 extern "js" fn viewer_dom_background(dom : ViewerDom, sheet : Bool) -> Unit =
@@ -169,7 +169,7 @@ extern "js" fn viewer_dom_page(
   width : Double,
   height : Double,
 ) -> Unit =
-  #|(dom,row,index,width,height) => {const frame=document.createElement('div');frame.dataset.bdfPage=String(index);frame.style.cssText=`position:relative;flex:none;width:${width}px;height:${height}px;background:white;`;const canvas=document.createElement('canvas');canvas.style.cssText='display:block;width:100%;height:100%';if(dom.pageUpdates.has(JSON.stringify([dom.view?.id,index])))canvas.dataset.contentUpdating='true';frame.append(canvas);row.append(frame);dom.observer.observe(frame)}
+  #|(dom,row,index,width,height) => {const frame=document.createElement('div');frame.dataset.bdfPage=String(index);frame.style.cssText=`position:relative;flex:none;width:${width}px;height:${height}px;background:white;`;const canvas=document.createElement('canvas');canvas.style.cssText='display:block;width:100%;height:100%';if(dom.pageUpdates.has(JSON.stringify([dom.view?.id,index])))canvas.dataset.contentUpdating='true';frame.append(canvas);row.append(frame);dom.pageFrames.set(index,frame);dom.observer.observe(frame)}
 
 ///|
 extern "js" fn viewer_dom_host(dom : ViewerDom) -> BrowserHost =

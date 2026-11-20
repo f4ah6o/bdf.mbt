@@ -21,6 +21,21 @@ The npm script line for package.json (not edited here) is:
 "test:viewer": "node compat/viewer/api-test.mjs"
 ```
 
+## Same-view page navigation
+
+`scrollToPage(index)` uses a zero-based page index. A text-layer anchor with
+`#page=N` uses a one-based destination. A regular click or Enter on such an
+anchor scrolls the current viewer to its page frame without changing the host
+URL. The viewer leaves modified clicks, external links, cross-view links,
+and invalid destinations to their existing browser behavior.
+
+Run the focused Chromium regression after building the browser package:
+
+```sh
+moon build --target js browser
+node compat/viewer/page-links-test.mjs
+```
+
 ## What the test covers
 
 - Constructor surface: `Viewer.name`, `Viewer.length`,
