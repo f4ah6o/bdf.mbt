@@ -64,7 +64,8 @@ ${header({ base })}
 <section aria-labelledby="api">
 <h2 id="api">組み込み時の有効化</h2>
 <p>変換クライアントの <code>ready</code> を待ち、<code>converter.progressivePdf === true</code> を確認します。PDF を <code>viewer.openFile(converter, bytes, options)</code> に渡すときに <code>name</code> と <code>progressivePreview: true</code> を指定します。</p>
-<p><code>openFile</code> が最初に返すのは暫定の文書情報です。Worker の <code>finish</code> が検索索引などを確定して完成版 BDF を返し、ビューアは完成版への切り替え後に <code>onPreviewComplete</code> にその結果を渡します。逐次処理の失敗は <code>onPreviewFailure</code> で受け取れます。</p>
+<p><code>openFile</code> が最初に返すのは暫定の文書情報です。Worker の <code>finish</code> が検索索引などを確定して完成版 BDF を返し、ビューアは完成版への切り替え後に <code>onPreviewComplete</code> にその結果を渡します。</p>
+<p>呼び出し側は <code>openFile()</code> の Promise の reject と <code>onPreviewFailure</code> の両方を処理します。PDF のパスワードが違う場合など、初期変換に失敗すると <code>openFile()</code> が reject します。後続ページの処理や完成版への切り替えに失敗すると <code>onPreviewFailure</code> が呼ばれます。完成版を待つ場合は、<code>onPreviewComplete</code> で resolve し <code>onPreviewFailure</code> で reject する Promise を作り、<code>openFile()</code> の Promise と一緒に <code>Promise.all()</code> で待ちます。</p>
 <p>対応能力を通知しない Worker には従来の変換経路を使います。完成版 BDF だけが必要な場合は <code>converter.convert</code> で一括変換できます。<a href="../docs/api.html">bdf.mbt の API</a></p>
 </section>
 </main>
