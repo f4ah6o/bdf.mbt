@@ -65,6 +65,7 @@ fn pdf_graphics_document_full(
   no_share_prefix~ : Bool = false,
   source~ : String = "pdf",
   password~ : String = "",
+  index_budget~ : @render.TextExtractionBudget = @render.TextExtractionBudget::new(),
 ) -> (Bytes, Array[String], Int32, Int64) raise PdfStreamError {
   if !["", "crop", "media", "bleed", "trim", "art"].contains(box) {
     raise InvalidStream("unknown PDF page box")
@@ -85,6 +86,11 @@ fn pdf_graphics_document_full(
     {}
   } else {
     file.page_heading_rows(catalog, pages)
+  }
+  let list_rows = if no_text_index {
+    {}
+  } else {
+    file.page_list_rows(catalog, pages)
   }
   let metadata = file.metadata()
   let document_title = if title == "" { metadata.title } else { title }
@@ -117,14 +123,16 @@ fn pdf_graphics_document_full(
   let bodies : Array[Int32] = []
   let geometry : Array[PdfPageGeometry] = []
   let heading_pages : Array[Bool] = []
+  let pending_lists : Map[Int, Array[PdfListMark]] = {}
   for page in pages {
-    let headings = match page.reference {
-      Some(PdfRef(number, _)) => heading_rows.get(number).unwrap_or({})
-      _ => {}
+    let (headings, lists) = match page.reference {
+      Some(PdfRef(number, _)) =>
+        (heading_rows.get(number).unwrap_or({}), list_rows.get(number).unwrap_or({}))
+      _ => ({}, {})
     }
     heading_pages.push(!headings.is_empty())
-    let (page_geometry, object, children, font_ids, images, fonts, page_warnings
-    ) = file.graphics_page_parts(page, box, link_targets~, headings~)
+    let (page_geometry, object, children, font_ids, images, fonts, page_warnings, marks) =
+      file.graphics_page_parts(page, box, link_targets~, headings~, lists~)
     for warning in page_warnings {
       if !warnings.contains(warning) {
         warnings.push(warning)
@@ -145,6 +153,7 @@ fn pdf_graphics_document_full(
       )
     }
     let body_id = pending.length()
+    if !marks.is_empty() { pending_lists[body_id] = marks }
     let child_ids : Array[Int32] = []
     let child_bounds : Array[(Float, Float, Float, Float)] = []
     for i, child in children {
@@ -193,16 +202,19 @@ fn pdf_graphics_document_full(
       error => warnings.push("prefix sharing: " + error.to_string())
     }
   }
-  let objects : Map[String, @core.ObjectResources] = Map([])
+  let objects : Map[String, @core.ObjectResources] = {}
+  // Resolve original resources and their index first. Candidate lists only
+  // alter page bodies, so child hashes stay valid if the candidate is used.
+  let staged = !pending_lists.is_empty()
+  let object_writer = if staged { @core.DocumentWriter::new() } else { writer }
   for i in 0..<pending.length() {
     if i < original_count && replaced.contains(i) {
       continue
     }
-    ignore(pdf_finalize_pending(pending, i, writer, objects))
+    ignore(pdf_finalize_pending(pending, i, object_writer, objects))
   }
-  let output_pages : Array[Json] = []
   let index : Array[@core.IndexRun] = []
-  let budget = @render.TextExtractionBudget::new()
+  let list_objects : Map[Int, @core.ObjectResources] = {}
   let mut index_error : String? = None
   for i, body in selected_bodies {
     let item = pending[body]
@@ -210,10 +222,41 @@ fn pdf_graphics_document_full(
       let object = @core.encode_object_resources(item.resources) catch {
         _ => raise InvalidStream("PDF object encoding failed")
       }
+      let first = index.length()
       index_error = pdf_collect_index(
-        index, objects, object, budget, i, heading_pages[i],
+        index, objects, object, index_budget, i, heading_pages[i],
       )
+      // Prefix sharing can rewrite a body. Its original offsets are unsafe.
+      if index_error is None && pending_lists.get(body) is Some(marks) {
+        let candidate = pdf_list_tag_object(item.resources, marks)
+                if pdf_list_index_matches(
+          item.resources, candidate, marks, objects, index[first:], i,
+          heading_pages[i],
+        ) {
+          list_objects[body] = candidate
+        }
+      }
     }
+  }
+  if staged {
+    object_writer.parts.clear()
+    if index_error is None {
+      for body, candidate in list_objects {
+        let original = pending[body]
+        pending[body] = { ..original, resources: candidate }
+      }
+    }
+    for item in pending { item.phase = 0 }
+    for i in 0..<pending.length() {
+      if i < original_count && replaced.contains(i) {
+        continue
+      }
+      ignore(pdf_finalize_pending(pending, i, writer, objects))
+    }
+  }
+  let output_pages : Array[Json] = []
+  for i, body in selected_bodies {
+    let item = pending[body]
     let width = Float::from_double(geometry[i].width)
     let height = Float::from_double(geometry[i].height)
     let layer = Json::object({
@@ -285,27 +328,31 @@ fn pdf_collect_index(
       a: page,
       b: 0,
       ordinal: run.ordinal,
-      separator: if i == 0 {
-        2
-      } else if preserve_pdf_separators && run.separator == 2 {
-        // PDF heading/paragraph MARKs add breaks for structural extraction.
-        // For search, retain the geometric separator used before those MARKs.
-        let previous = content.runs[i - 1]
-        let size = if previous.size > 0.0 { previous.size } else { 10.0 }
-        if (run.y - previous.y).abs() > size * 0.5 ||
-          previous.advance == 0.0 ||
-          run.x - (previous.x + previous.advance) > 0.20000000298023224 * size {
-          1
-        } else {
-          0
-        }
-      } else {
-        run.separator
-      },
+      separator: pdf_index_separator(content.runs, i, preserve_pdf_separators),
       text: run.text,
     })
   }
   None
+}
+
+///|
+fn pdf_index_separator(
+  runs : Array[@render.TextRun],
+  i : Int,
+  preserve_pdf_separators : Bool,
+) -> Int {
+  if i == 0 { return 2 }
+  let run = runs[i]
+  if !preserve_pdf_separators || run.separator != 2 { return run.separator }
+  // Preserve the existing PDF heading index's geometric boundaries.
+  let previous = runs[i - 1]
+  let size = if previous.size > 0.0 { previous.size } else { 10.0 }
+  if (run.y - previous.y).abs() > size * 0.5 || previous.advance == 0.0 ||
+    run.x - (previous.x + previous.advance) > 0.20000000298023224 * size {
+    1
+  } else {
+    0
+  }
 }
 
 ///|

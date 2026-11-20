@@ -670,6 +670,9 @@ fn PdfGraphics::draw_form_xobject(
   if self.form_depth == 0 && self.heading_scopes.last() is Some((Some(value), _)) {
     self.rejected_headings[value.id] = true
   }
+  if self.form_depth == 0 && self.list_scan is Some(scan) {
+    scan.reject(scan.current())
+  }
   let group = match file.page_deref(pdf_dict_get(dict, b"Group")) {
     PdfNull => None
     PdfDict(_) => Some(file.page_deref(pdf_dict_get(dict, b"Group")))
@@ -877,19 +880,33 @@ fn PdfGraphics::execute(
       let count = args.length()
       if count >= 2 {
         let property = Some(args[count - 1])
+        let inherited_actual = self.actual_text is Some(_)
         self.begin_marked_content(property)
-        self.begin_heading_scope(args[count - 2], property)
+        let tag = args[count - 2]
+        self.begin_heading_scope(tag, property)
+        if self.form_depth == 0 && self.list_scan is Some(scan) {
+          if count != 2 || !(tag is Name(_)) { scan.invalid = true }
+          scan.begin(tag, property, self.hidden > 0, inherited_actual)
+        }
       }
       return
     }
     b"BMC" => {
       if args.length() >= 1 {
         self.begin_marked_content(None)
-        self.begin_heading_scope(args[args.length() - 1], None)
+        let tag = args[args.length() - 1]
+        self.begin_heading_scope(tag, None)
+        if self.form_depth == 0 && self.list_scan is Some(scan) {
+          if args.length() != 1 || !(tag is Name(_)) { scan.invalid = true }
+          scan.begin(tag, None, self.hidden > 0, false)
+        }
       }
       return
     }
     b"EMC" => {
+      if self.form_depth == 0 && self.list_scan is Some(scan) {
+        if scan.scopes.pop() is None { scan.invalid = true }
+      }
       if self.marked_content.pop() is Some(frame) {
         if frame.hidden { self.hidden -= 1 }
         self.actual_text = frame.outer
@@ -1219,6 +1236,9 @@ fn PdfGraphics::run_ops(
       }
       Operator(op) => {
         if op == b"BI" {
+          if self.form_depth == 0 && self.list_scan is Some(scan) {
+            scan.invalid = true
+          }
           self.inline_image(lexer)
         } else {
           self.execute(op, args)
@@ -1251,6 +1271,7 @@ fn PdfFile::graphics_page_parts(
   which : String,
   link_targets~ : PdfLinkTargets? = None,
   headings~ : Map[Int64, PdfHeading] = {},
+  lists~ : Map[Int64, PdfListTarget] = {},
 ) -> (
   PdfPageGeometry,
   Bytes,
@@ -1259,6 +1280,7 @@ fn PdfFile::graphics_page_parts(
   Array[Bytes],
   Array[Bytes],
   Array[String],
+  Array[PdfListMark],
 ) raise PdfStreamError {
   match page.error {
     Some(message) => raise InvalidStream(message)
@@ -1279,6 +1301,13 @@ fn PdfFile::graphics_page_parts(
       optional_content~,
     )
     graphics.headings = admitted
+    if !lists.is_empty() && content.length() <= 8388608 {
+      let scan = PdfListScan::new(lists)
+      for mcid, target in lists {
+        if headings.contains(mcid) { scan.reject(Some(target)) }
+      }
+      graphics.list_scan = Some(scan)
+    }
     graphics.run(content)
     graphics
   }
@@ -1299,6 +1328,10 @@ fn PdfFile::graphics_page_parts(
       // If removing tags changes run boundaries, keep a bounded fallback.
       graphics = run_page({})
     }
+  }
+  let list_marks = match graphics.list_scan {
+    Some(scan) => scan.finish(graphics.object.ops.length())
+    None => []
   }
   graphics.draw_annotations(page.dict, geometry.matrix, link_targets~)
   let encoded = graphics.object.encode() catch {
@@ -1327,6 +1360,7 @@ fn PdfFile::graphics_page_parts(
     graphics.images,
     graphics.font_parts,
     graphics.warnings,
+    list_marks,
   )
 }
 
@@ -1336,7 +1370,7 @@ fn PdfFile::graphics_page(
   page : PdfPageLeaf,
   which : String,
 ) -> (PdfPageGeometry, Bytes) raise PdfStreamError {
-  let (geometry, encoded, children, _, images, fonts, _) = self.graphics_page_parts(
+  let (geometry, encoded, children, _, images, fonts, _, _) = self.graphics_page_parts(
     page, which,
   )
   if !children.is_empty() || !images.is_empty() || !fonts.is_empty() {
