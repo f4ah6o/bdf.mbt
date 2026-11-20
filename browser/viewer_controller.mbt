@@ -279,15 +279,7 @@ async fn ViewerController::render_page(
         } else if view.pages.get(index) is Some(page) {
           let zoom = self.viewer.zoom
           viewer_canvas_mount_text(canvas, data, viewer_content_ready(content), frame => {
-            render_text_layer(
-              frame,
-              data,
-              0.0,
-              0.0,
-              page.width * zoom,
-              page.height * zoom,
-              zoom,
-            )
+            render_page_text_layer(frame, data, page.width, page.height, zoom)
           })
         }
       }
@@ -337,15 +329,7 @@ async fn ViewerController::prepare_selection_page(
       data,
       viewer_content_ready(content),
       frame => {
-        render_text_layer(
-          frame,
-          data,
-          0.0,
-          0.0,
-          page.width * zoom,
-          page.height * zoom,
-          zoom,
-        )
+        render_page_text_layer(frame, data, page.width, page.height, zoom)
       },
     )
   }
