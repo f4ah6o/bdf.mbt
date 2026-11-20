@@ -367,3 +367,20 @@ slide or an early `finish` converts the remaining prefix synchronously. A queued
 takes effect at the next request boundary. When another file is selected, the site aborts
 the obsolete preview immediately and the Viewer discards its in-flight reply. Only the
 current document publishes completion and enables its finished BDF download.
+
+### DocuWorks preview
+
+Native Workers advertise `progressiveXdw` for XDW documents and XBD binders.
+With `open(data, {progressivePreview: true})`, a nonempty fixed page view
+returns a provisional outline with page sizes and a stream. Opening expands
+the shared properties block. Each page's drawings, pictures, annotations and
+text index runs are decoded only when rendering through that page. Binder
+pages retain record order across child documents. A later page request or
+early finish may synchronously render the remaining prefix before the Worker
+can process a queued close. Finish returns the canonical BDF, summary and warnings.
+
+Default open returns the completed BDF with `pages: 0` and no stream.
+Explicit page selections and alternate views keep that behavior, including
+the historical handling of XDW page selections. For Chromium regression tests
+set `BDF_XDW_REFERENCE_WORKER` to the release native Worker from
+`caad48cc10aef77bab9bb8ba2e9d9d88d08c8cae`.

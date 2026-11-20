@@ -29,10 +29,7 @@ fn XdwDocument::drawing_of(self : XdwDocument, record : Int) -> XdwDrawing? rais
       Some(pair) => pair
       None => return None
     }
-    if n < 0 || n >= self.entries.length() {
-      return None
-    }
-    let e = self.entries[n]
+    guard self.entry(n) is Some(e) else { return None }
     let kind = match e.kind() {
       Some(k) => k
       None => return None
@@ -93,7 +90,7 @@ fn xdw_read_ref(v : Bytes) -> (Int, Int) raise {
 ///|
 /// The pictures (attributes 301…) an object's drawing uses, as stored:
 /// a 16-byte header (size, 0, width, height) then JPEG data, or a DIB.
-fn XdwDocument::pictures(self : XdwDocument, record : Int) -> Array[Bytes] {
+fn XdwDocument::pictures(self : XdwDocument, record : Int) -> Array[Bytes] raise XdwError {
   let out : Array[Bytes] = []
   if record < 0 || record >= self.records.length() {
     return out
@@ -335,6 +332,7 @@ fn XdwDocument::xdw_draw_body(
   let data = pic.data
   let file_kind = @metafile.kind(data)
   if file_kind != "" {
+    let pictures = self.pictures(obj.record)
     let warns = try @metafile.draw_into(
         object,
         writer,
@@ -343,7 +341,7 @@ fn XdwDocument::xdw_draw_body(
         y,
         w,
         h,
-        pics=self.pictures(obj.record),
+        pics=pictures,
         annotation=pic.annotation,
       ) catch {
       @metafile.MetafileInvalid(message) => {
@@ -445,6 +443,7 @@ fn XdwDocument::xdw_draw_body(
 ///|
 /// One page's layers and the index runs they carry.
 priv struct XdwPageLayers {
+  objects : Array[String]
   layers : Array[Json]
   runs : Array[@core.IndexRun]
   /// Whether the page drew text or carries annotation text, so the index part
@@ -585,6 +584,7 @@ fn XdwDocument::xdw_page_layers(
     None => ()
   }
   {
+    objects: match annotation_hash { Some(hash) => [body_hash, hash]; None => [body_hash] },
     layers,
     runs,
     saw_text: body_drawn > 0 || annotation_drawn > 0,
@@ -604,72 +604,9 @@ pub fn xdw_convert(
 ) -> XdwResult raise {
   let doc = xdw_open_with(data, Limits::default())
   doc.include_hidden = include_hidden
-  let meta : Map[String, Json] = {
-    "source": Json::string("xdw"),
-    "generator": Json::string("bdf-moonbit/0.1"),
-  }
-  let final_title = if title != "" { title } else { xdw_document_title(doc) }
-  if final_title != "" {
-    meta["dc"] = Json::object({ "title": Json::string(final_title) })
-  }
-  let writer = @core.DocumentWriter::new(meta=Json::object(meta))
-  let warnings : Array[String] = []
-  let pages : Array[Json] = []
-  let index_runs : Array[@core.IndexRun] = []
-  // Whether any page drew text or carries annotation text, and whether a
-  // page's text could not be read back. An index that is present but empty
-  // must still be written: the reader rebuilds a missing index from the object
-  // stream, which would bring back exactly the text this index leaves out.
-  let mut saw_text = false
-  let mut index_failed = false
-  for i in 0..<doc.pages.length() {
-    let page = doc.pages[i]
-    let width = page.w.to_double() * xdw_px2pt
-    let height = page.h.to_double() * xdw_px2pt
-    let built = doc.xdw_page_layers(page, i, writer, warnings)
-    if built.saw_text {
-      saw_text = true
-    }
-    if built.index_failed {
-      index_failed = true
-    }
-    index_runs.append(built.runs)
-    pages.push(
-      Json::object({
-        "w": Json::number(width, repr=width.to_string()),
-        "h": Json::number(height, repr=height.to_string()),
-        "layers": Json::array(built.layers),
-      }),
-    )
-  }
-  let view : Map[String, Json] = {
-    "id": Json::string("pages"),
-    "kind": Json::string("fixed"),
-    "pages": Json::array(pages),
-  }
-  if final_title != "" {
-    view["title"] = Json::string(final_title)
-  }
-  if xdw_index_part_needed(saw_text, index_failed) {
-    let index_hash = writer.add_part("idx", @core.encode_text_index(index_runs)) catch {
-      error => raise XdwCorrupt("the text index could not be stored: " + error.to_string())
-    }
-    view["textIndex"] = Json::string(index_hash)
-  }
-  writer.add_view(Json::object(view))
-  let bdf = writer.write_single() catch {
-    error => raise XdwCorrupt("the document could not be written: " + error.to_string())
-  }
-  let summary = match doc.container.generation {
-    Some(g) => "\{doc.pages.length()} page(s), generation \{g}, \{warnings.length()} warning(s)"
-    None => "\{doc.pages.length()} page(s), \{warnings.length()} warning(s)"
-  }
-  {
-    bdf,
-    pages: doc.pages.length(),
-    summary,
-    warnings,
-  }
+  let output = XdwOutput::new(if title != "" { title } else { xdw_document_title(doc) })
+  for i, page in doc.pages { output.append(doc, page, i) }
+  output.finish(doc.container.generation)
 }
 
 ///|

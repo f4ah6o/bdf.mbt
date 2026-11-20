@@ -58,6 +58,8 @@ pub fn xdw_detect(Bytes) -> Bool
 
 pub fn xdw_kind_name(Int64) -> String
 
+pub fn xdw_open_preview(Bytes, include_hidden? : Bool) -> XdwSession? raise
+
 // Errors
 #derive(Show)
 pub suberror XdwError {
@@ -67,6 +69,7 @@ pub suberror XdwError {
   XdwProtected
   XdwInvalidParam(String)
 }
+pub fn XdwError::to_string(Self) -> String
 
 // Types and methods
 pub(all) struct Limits {
@@ -87,6 +90,14 @@ pub(all) struct XdwResult {
   summary : String
   warnings : Array[String]
 }
+
+pub struct XdwSession {
+  // private fields
+}
+pub fn XdwSession::finish(Self) -> XdwResult raise
+pub fn XdwSession::outline(Self) -> Bytes raise
+pub fn XdwSession::page(Self, Int32) -> Bytes raise
+pub fn XdwSession::pages(Self) -> Int32
 
 // Type aliases
 

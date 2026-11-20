@@ -71,6 +71,7 @@ test "an invalid include_hidden is reported, not silently defaulted" {
 test "the xdw request entry reports an invalid include_hidden" {
   xdw_test_capture_start()
   native_convert_xdw(
+    pages_test_state(),
     xdw_test_request("{\"include_hidden\":\"bogus\"}"),
     b"",
     false,
@@ -85,6 +86,7 @@ test "the xdw request entry reports an invalid include_hidden" {
 test "the xdw request entry converts with include_hidden=1" {
   xdw_test_capture_start()
   native_convert_xdw(
+    pages_test_state(),
     xdw_test_request("{\"include_hidden\":\"1\"}"),
     xdw_test_bytes(),
     false,
@@ -98,7 +100,7 @@ test "the xdw request entry converts with include_hidden=1" {
 ///|
 test "the xdw request entry converts with the default options" {
   xdw_test_capture_start()
-  native_convert_xdw(xdw_test_request("{}"), xdw_test_bytes(), false)
+  native_convert_xdw(pages_test_state(), xdw_test_request("{}"), xdw_test_bytes(), false)
   let posted = xdw_test_capture_take()
   xdw_test_capture_stop()
   assert_true(posted.contains("\"ok\":true"))

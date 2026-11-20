@@ -200,6 +200,7 @@ priv struct XdwDocument {
   b : Bytes
   container : XdwContainer
   records : Array[PropRecord]
+  deferred_entries : Map[Int, Entry]?
   entries : Array[Entry]
   /// Pages in document order.
   mut pages : Array[XdwPage]
@@ -231,6 +232,7 @@ fn xdw_open_with(b : Bytes, limits : Limits) -> XdwDocument raise XdwError {
     b,
     container,
     records,
+    deferred_entries: None,
     entries,
     pages: [],
     ext_defs: Map::new(),
@@ -248,7 +250,7 @@ fn xdw_open_with(b : Bytes, limits : Limits) -> XdwDocument raise XdwError {
 
 ///|
 /// Re-read pages and definitions after the records changed.
-fn xdw_refresh(doc : XdwDocument) -> Unit {
+fn xdw_refresh(doc : XdwDocument) -> Unit raise XdwError {
   doc.ext_defs.clear()
   for i in 0..<doc.records.length() {
     let a = doc.records[i].get(A_DEFS)
@@ -273,12 +275,21 @@ fn xdw_refresh(doc : XdwDocument) -> Unit {
 }
 
 ///|
+/// Resolve a directory entry on first use in a preview session.
+fn XdwDocument::entry(self : XdwDocument, n : Int) -> Entry? raise XdwError {
+  guard self.deferred_entries is Some(entries) else { return self.entries.get(n) }
+  guard self.container.trailer.offsets.get(n) is Some(offset) else { return None }
+  if entries.get(n) is Some(entry) { return Some(entry) }
+  let entry = xdw_parse_entry(self.b, offset, self.limits)
+  entries[n] = entry
+  Some(entry)
+}
+
+///|
 /// Body of entry `n` from offset `at` within it, as raw data.
-fn XdwDocument::entry_body_at(self : XdwDocument, n : Int, at : Int) -> Bytes? {
-  if n < 0 || n >= self.entries.length() {
-    return None
-  }
-  let (bo, bl) = self.entries[n].body_range
+fn XdwDocument::entry_body_at(self : XdwDocument, n : Int, at : Int) -> Bytes? raise XdwError {
+  guard self.entry(n) is Some(entry) else { return None }
+  let (bo, bl) = entry.body_range
   let offset = at
   if offset < bo || offset > bo + bl {
     return None
@@ -336,20 +347,16 @@ fn XdwDocument::named_ints(
 ///|
 /// Body of entry `n` (the file's own or one added since opening): the
 /// stored data. `Fields` bodies when compressed keep their stored form.
-fn XdwDocument::entry_data(self : XdwDocument, n : Int) -> Bytes? {
-  if n < 0 || n >= self.entries.length() {
-    return None
-  }
-  Some(self.entries[n].data(self.b))
+fn XdwDocument::entry_data(self : XdwDocument, n : Int) -> Bytes? raise XdwError {
+  guard self.entry(n) is Some(entry) else { return None }
+  Some(entry.data(self.b))
 }
 
 ///|
 /// The data of entry `n` as the program uses it: expanded when compressed.
 fn XdwDocument::entry_expanded(self : XdwDocument, n : Int) -> Bytes? raise {
-  if n < 0 || n >= self.entries.length() {
-    return None
-  }
-  Some(self.entries[n].expanded(self.b, self.limits))
+  guard self.entry(n) is Some(entry) else { return None }
+  Some(entry.expanded(self.b, self.limits))
 }
 
 ///|
