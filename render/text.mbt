@@ -263,6 +263,7 @@ fn collect_object(
   repeated : Bool,
   clip : TextRect?,
   figure_origins~ : Array[FigureOrigin]? = None,
+  origin_limit~ : FigureOriginLimit? = None,
   path~ : Array[Int32]? = None,
 ) -> Unit raise {
   let commands = compile_object(object.object)
@@ -403,7 +404,7 @@ fn collect_object(
             collector.flush_alt(st)
             collector.mark(2)
             collector.structure(kind, payload, st)
-            if kind == 10 {
+            if kind == 10 && !(origin_limit is Some(limit) && limit.stopped) {
               if figure_origins is Some(origins) && path is Some(parent_path) {
                 let origin = parent_path.copy()
                 origin.push(command_index)
@@ -481,11 +482,15 @@ fn collect_object(
             repeated || again,
             st.clip,
             figure_origins~,
-            path=path.map(parent_path => {
-              let child_path = parent_path.copy()
-              child_path.push(command_index)
-              child_path
-            }),
+            origin_limit~,
+            path=match path {
+              Some(parent_path) if !(origin_limit is Some(limit) && !limit.admit(c)) => {
+                let child_path = parent_path.copy()
+                child_path.push(command_index)
+                Some(child_path)
+              }
+              _ => None
+            },
           )
         }
       }
@@ -552,6 +557,7 @@ fn extract_text_internal(
   budget : TextExtractionBudget,
   collect_baselines : Bool,
   figure_origins~ : Array[FigureOrigin]? = None,
+  origin_limit~ : FigureOriginLimit? = None,
   image_containers~ : Map[Int32, Bool]? = None,
   matrix~ : Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
 ) -> (TextContent, Array[Int32]) raise {
@@ -589,7 +595,12 @@ fn extract_text_internal(
       false,
       None,
       figure_origins~,
-      path=figure_origins.map(_ => []),
+      origin_limit~,
+      path=if origin_limit is Some(limit) && !limit.admit(object) {
+        None
+      } else {
+        figure_origins.map(_ => [])
+      },
     )
     collector.flush_alt({
       matrix,
