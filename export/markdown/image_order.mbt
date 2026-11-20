@@ -139,6 +139,7 @@ fn ordered_figure_blocks(
   options : MarkdownOptions,
   related~ : RelatedTables? = None,
   figure_order~ : RelatedFigureOrder? = None,
+  text_only_figures~ : Bool = false,
   list_edges~ : MarkdownLayerListEdges? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
@@ -193,7 +194,15 @@ fn ordered_figure_blocks(
     related_figure_blocks(csv, text_index, order, grouped, options, can_order)
   }
   let blocks = if moved.is_empty() && figure_order is None {
-    content_blocks(text_index, options, list_edges~, embedded_bold~)
+    // Base acceptance on the unchanged structural probe. A figure whose
+    // text already reaches the guessed fallback must stay on that path.
+    content_blocks(
+      text_index,
+      options,
+      list_edges~,
+      embedded_bold~,
+      text_only_figures=text_only_figures && images.is_empty() && !structured.is_empty(),
+    )
   } else {
     structured_blocks(text_index, options, overrides=grouped, list_edges~, embedded_bold~)
   }

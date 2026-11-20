@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown retains extracted paragraphs and links inside supported
+  text-only figures, including transparent text already present in extraction.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown keeps explicit line feeds in supported ordinary replacement
   text for formulas and other outlined content.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
