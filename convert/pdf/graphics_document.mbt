@@ -127,12 +127,15 @@ fn pdf_graphics_document_full(
   for page in pages {
     let (headings, lists) = match page.reference {
       Some(PdfRef(number, _)) =>
-        (heading_rows.get(number).unwrap_or({}), list_rows.get(number).unwrap_or({}))
+        (
+          heading_rows.get(number).unwrap_or({}),
+          list_rows.get(number).unwrap_or({}),
+        )
       _ => ({}, {})
     }
     heading_pages.push(!headings.is_empty())
-    let (page_geometry, object, children, font_ids, images, fonts, page_warnings, marks) =
-      file.graphics_page_parts(page, box, link_targets~, headings~, lists~)
+    let (page_geometry, object, children, font_ids, images, fonts, page_warnings, marks
+    ) = file.graphics_page_parts(page, box, link_targets~, headings~, lists~)
     for warning in page_warnings {
       if !warnings.contains(warning) {
         warnings.push(warning)
@@ -229,8 +232,13 @@ fn pdf_graphics_document_full(
       // Prefix sharing can rewrite a body. Its original offsets are unsafe.
       if index_error is None && pending_lists.get(body) is Some(marks) {
         let candidate = pdf_list_tag_object(item.resources, marks)
-                if pdf_list_index_matches(
-          item.resources, candidate, marks, objects, index[first:], i,
+        if pdf_list_index_matches(
+          item.resources,
+          candidate,
+          marks,
+          objects,
+          index[first:],
+          i,
           heading_pages[i],
         ) {
           list_objects[body] = candidate
