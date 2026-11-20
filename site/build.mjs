@@ -4,6 +4,7 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { home } from "./home.mjs";
+import { pdfPreview } from "./pdf-preview.mjs";
 import { docPage, renderMarkdown } from "./docs.mjs";
 import { PAGES } from "./nav.mjs";
 
@@ -76,6 +77,8 @@ for (const [from, to] of aliases) {
 
 /** ページ。 */
 await writeFile(join(out, "index.html"), home());
+await mkdir(join(out, "pdf-preview"));
+await writeFile(join(out, "pdf-preview/index.html"), pdfPreview());
 for (const name of await readdir(join(site, "pages"))) {
   await copyTree(join(site, "pages", name), join(out, name));
 }
@@ -83,6 +86,7 @@ for (const name of await readdir(join(site, "pages"))) {
 /** 上流の文書のうち、Go 固有の手順を含むページの冒頭に置く断り書き。 */
 const NOTES = {
   "formats/index": "bdf.mbt は MHTML（<code>.mht</code>、<code>.mhtml</code>）に未対応です。基板、楽譜、EPUB の形式は移植対象から除外しています。",
+  "formats/pdf": "bdf.mbt のビューアでは、変換済みのページから読める<a href=\"../../pdf-preview/\">PDF の逐次表示</a>を利用できます。",
   "formats/document": "bdf.mbt は MHTML（<code>.mht</code>、<code>.mhtml</code>）に未対応です。",
   why: "bdf.mbt は MHTML（<code>.mht</code>、<code>.mhtml</code>）に未対応です。基板、楽譜、EPUB の形式は移植対象から除外しています。",
   "getting-started": "bdf.mbt では、ビルドは <code>moon build</code>、変換はブラウザの変換 Worker か wasm-gc の入口から呼びます。<code>bdf</code> コマンドはありません。",
@@ -127,7 +131,7 @@ for (const page of PAGES) {
 log("docs: " + docs + " pages");
 
 /** サイトの地図。 */
-const urls = ["index.html", "viewer/index.html", "thumbnail/index.html", "text/index.html", "form/index.html", "wasm-gc.html",
+const urls = ["index.html", "pdf-preview/index.html", "viewer/index.html", "thumbnail/index.html", "text/index.html", "form/index.html", "wasm-gc.html",
   ...PAGES.map((page) => "docs/" + page.id + ".html")];
 await writeFile(join(out, "sitemap.txt"), urls.join("\n") + "\n");
 

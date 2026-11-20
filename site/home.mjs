@@ -160,6 +160,13 @@ ${header({ current: "home" })}
 <p class="format-note">PDF が PostScript をベースにした印刷向けのポータブル文書形式であるのに対し、BDF は Canvas 2D の描画命令を基盤とした、ブラウザ表示向けの軽量な中間形式です。サーバーでの事前生成と、WebAssembly を使ったブラウザ内でのリアルタイム変換に対応します。</p>
 <p class="actions"><a class="button primary" href="viewer/">ビューアを開く</a> <a class="button" href="docs/index.html">ドキュメントを読む</a> <a class="button" href="${REPO}">GitHub</a></p>
 </section>
+<section class="wrap" aria-labelledby="pdf-preview-title">
+<div class="pdf-preview-callout">
+<h2 id="pdf-preview-title">PDF は、変換中でも先頭ページから読める</h2>
+<p>最初のページを表示してから、残りのページを変換します。</p>
+<a class="button" href="pdf-preview/">PDF の逐次表示を見る</a>
+</div>
+</section>
 <section class="wrap" aria-labelledby="demo-title">
 <h2 id="demo-title">BDF から描いた PDF</h2>
 <p class="lead">上流 BDF で作った BDF ファイルを、bdf.mbt のレンダラで表示します。ページめくり、テキストの選択、検索、拡大ができます。</p>
