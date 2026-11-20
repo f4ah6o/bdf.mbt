@@ -64,11 +64,43 @@ fn pdf_annotation_url(file : PdfFile, dict : PdfObject) -> String {
 }
 
 ///|
+fn PdfGraphics::emit_annotation_link(
+  self : PdfGraphics,
+  rect : (Double, Double, Double, Double),
+  url : String,
+  correction : (Double, Double, Double, Double, Double, Double)?,
+) -> Unit {
+  if correction is Some((a, b, c, d, e, f)) {
+    let m = [a, b, c, d, e, f].map(Float::from_double)
+    if m.any(value => value.is_nan() || value.is_inf()) {
+      return
+    }
+    // A new internal link is in default page coordinates, independent of
+    // any transform left by the page's content stream.
+    self.object.save()
+    self.object.transform(m[0], m[1], m[2], m[3], m[4], m[5])
+  }
+  let (x, y, width, height) = rect
+  self.object.link(
+    Float::from_double(x),
+    Float::from_double(y),
+    Float::from_double(width),
+    Float::from_double(height),
+    url,
+  )
+  if correction is Some(_) {
+    self.object.restore()
+  }
+}
+
+///|
 fn PdfGraphics::emit_annotations(
   self : PdfGraphics,
   file : PdfFile,
   values : Array[PdfObject],
   correction~ : (Double, Double, Double, Double, Double, Double)? = None,
+  link_correction~ : (Double, Double, Double, Double, Double, Double)? = None,
+  link_targets~ : PdfLinkTargets? = None,
 ) -> Unit raise PdfStreamError {
   for value in values {
     let dict = file.page_deref(Some(value))
@@ -94,16 +126,14 @@ fn PdfGraphics::emit_annotations(
       Some(value) => value
       None => continue
     }
-    let url = pdf_annotation_url(file, dict)
-    if url != "" {
-      let (x, y, width, height) = rect
-      self.object.link(
-        Float::from_double(x),
-        Float::from_double(y),
-        Float::from_double(width),
-        Float::from_double(height),
-        url,
-      )
+    let uri = pdf_annotation_url(file, dict)
+    if uri != "" {
+      self.emit_annotation_link(rect, uri, None)
+    } else if subtype is PdfName(b"Link") && link_targets is Some(targets) {
+      let url = pdf_annotation_internal_url(file, dict, targets)
+      if url != "" {
+        self.emit_annotation_link(rect, url, link_correction)
+      }
     }
     match subtype {
       PdfName(b"Link") => continue
@@ -133,6 +163,7 @@ fn PdfGraphics::draw_annotations(
   self : PdfGraphics,
   page_dict : PdfObject,
   base : (Double, Double, Double, Double, Double, Double),
+  link_targets~ : PdfLinkTargets? = None,
 ) -> Unit raise PdfStreamError {
   let file = match self.file {
     Some(value) => value
@@ -146,16 +177,28 @@ fn PdfGraphics::draw_annotations(
     return
   }
   if self.state.matrix == base {
-    self.emit_annotations(file, values)
+    self.emit_annotations(file, values, link_correction=Some(base), link_targets~)
   } else {
     let inverse = match pdf_matrix_inverse(self.state.matrix) {
       Some(value) => value
       None => return
     }
-    // Links are in page space and need no transform; annotation appearances
-    // are drawn through the correction so they stay upright.
+    // The graphics state starts with the page matrix and then records that
+    // matrix in the object as well. The existing appearance correction
+    // cancels the emitted matrix. Internal link rectangles still need the
+    // default page matrix applied once after that cancellation.
+    let correction = pdf_matrix_mul(base, inverse)
+    let link_correction = if self.state.matrix == pdf_matrix_mul(base, base) {
+      None
+    } else {
+      Some(pdf_matrix_mul(base, correction))
+    }
     self.emit_annotations(
-      file, values, correction=Some(pdf_matrix_mul(base, inverse)),
+      file,
+      values,
+      correction=Some(correction),
+      link_correction~,
+      link_targets~,
     )
   }
 }

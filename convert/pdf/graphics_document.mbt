@@ -79,6 +79,7 @@ fn pdf_graphics_document_full(
   if left != 0 {
     raise InvalidStream("PDF page tree has omitted repetitions")
   }
+  let link_targets = Some(PdfLinkTargets::new(file, catalog, pages))
   let metadata = file.metadata()
   let document_title = if title == "" { metadata.title } else { title }
   let fields : Map[String, Json] = Map([])
@@ -111,7 +112,7 @@ fn pdf_graphics_document_full(
   let geometry : Array[PdfPageGeometry] = []
   for page in pages {
     let (page_geometry, object, children, font_ids, images, fonts, page_warnings
-    ) = file.graphics_page_parts(page, box)
+    ) = file.graphics_page_parts(page, box, link_targets~)
     for warning in page_warnings {
       if !warnings.contains(warning) {
         warnings.push(warning)

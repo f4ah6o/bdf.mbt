@@ -1,0 +1,164 @@
+///|
+fn destination_link_pdf(
+  entries : String,
+  rotate~ : Bool = false,
+  unbalanced~ : Bool = false,
+  include~ : Bool = true,
+  duplicate_page~ : Bool = false,
+) -> Bytes {
+  let rotation = if rotate { " /Rotate 90" } else { "" }
+  let annotation = if include { " /Annots [6 0 R]" } else { "" }
+  pdf_test_pdf([
+    b"<< /Type /Catalog /Pages 2 0 R /Dests 7 0 R /OCProperties << /OCGs [11 0 R] /D << /OFF [11 0 R] >> >> >>",
+    if duplicate_page {
+      b"<< /Type /Pages /Kids [4 0 R 3 0 R 3 0 R] /Count 3 /MediaBox [0 0 200 200] >>"
+    } else {
+      b"<< /Type /Pages /Kids [4 0 R 3 0 R] /Count 2 /MediaBox [0 0 200 200] >>"
+    },
+    b"<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>",
+    @utf8.encode("<< /Type /Page /Parent 2 0 R /Contents 5 0 R" +
+      annotation + rotation + " >>"),
+    pdf_test_stream("", if unbalanced {
+      b"0 1 0 rg 1 2 3 4 re f 2 0 0 2 30 40 cm"
+    } else {
+      b"0 1 0 rg 1 2 3 4 re f"
+    }),
+    @utf8.encode("<< /Type /Annot /Rect [10 20 30 40] " + entries + " >>"),
+    b"<< /p2 [3 0 R /XYZ null 200 null] /wrapped 8 0 R /loop 9 0 R >>",
+    b"<< /D /p2 >>",
+    b"<< /D /loop >>",
+    b"<< /AA << /E << /S /URI /URI (https://parent.example/) >> >> >>",
+    b"<< /Type /OCG /Name (Hidden) >>",
+  ])
+}
+
+///|
+fn destination_link_commands(
+  input : Bytes,
+  kind~ : String = "fixed",
+) -> Array[(Double, Double, Double, Double, String)] raise {
+  let result = convert(input, kind~)
+  let doc = @core.open_single(result.bdf)
+  assert_eq(doc.manifest.views[0].pages.length(), 2)
+  let body = doc.manifest.views[0].pages[0].layers[0].object
+  let resources = @core.decode_object_resources(doc.part(body))
+  let links = []
+  for command in @render.compile_object(resources.object) {
+    if command is Link(x, y, w, h, url) {
+      links.push((x, y, w, h, url))
+    }
+  }
+  links
+}
+
+///|
+fn destination_link_bounds(input : Bytes) -> Array[(Double, Double, Double, Double)] raise {
+  let doc = @core.open_single(convert(input).bdf)
+  let part = doc.manifest.views[0].pages[0].layers[0].object
+  let resources = @core.decode_object_resources(doc.part(part))
+  @render.extract_text(resources, _ => None).links.map(link => {
+    (link.x, link.y, link.width, link.height)
+  })
+}
+
+///|
+test "PDF internal link hitbox remains in default user space after content transforms" {
+  for rotate in [false, true] {
+    let entry = "/Subtype /Link /Dest /p2"
+    let ordinary = destination_link_bounds(destination_link_pdf(entry, rotate~))
+    let transformed = destination_link_bounds(
+      destination_link_pdf(entry, rotate~, unbalanced=true),
+    )
+    assert_eq(transformed, ordinary)
+    let expected = if rotate { (20.0, 10.0, 20.0, 20.0) } else {
+      (10.0, 160.0, 20.0, 20.0)
+    }
+    assert_eq(ordinary, [expected])
+  }
+}
+
+///|
+test "PDF internal link resolves the real output page order and named destinations" {
+  for kind in ["fixed", "flow"] {
+    for destination in [
+      "/Dest [3 0 R /Fit]",
+      "/Dest /p2",
+      "/Dest /wrapped",
+      "/Dest (p2)",
+      "/Dest <7032>",
+      "/A << /S /GoTo /D /p2 >>",
+      "/A << /S /GoTo /D [3 0 R /Fit] >> /Dest [4 0 R /Fit]",
+    ] {
+      let input = destination_link_pdf("/Subtype /Link " + destination)
+      assert_eq(
+        destination_link_commands(input, kind~),
+        [(10.0, 20.0, 20.0, 20.0, "#page=2")],
+      )
+    }
+  }
+  for rotate in [false, true] {
+    for unbalanced in [false, true] {
+      let uri = destination_link_commands(destination_link_pdf(
+        "/Subtype /Link /A << /S /URI /URI (https://example.test/) >>",
+        rotate~,
+        unbalanced~,
+      ))
+      let internal = destination_link_commands(destination_link_pdf(
+        "/Subtype /Link /Dest /p2", rotate~, unbalanced~,
+      ))
+      assert_eq(internal, uri.map(fn(link) {
+        let (x, y, w, h, _) = link
+        (x, y, w, h, "#page=2")
+      }))
+    }
+  }
+}
+
+///|
+test "PDF unresolved destinations leave the body and legacy URI behavior unchanged" {
+  let omitted = convert(destination_link_pdf("", include=false)).bdf
+  for bad in [
+    "/Subtype /Link /Dest [99 0 R /Fit]",
+    "/Subtype /Link /Dest [3 1 R /Fit]",
+    "/Subtype /Link /Dest [5 0 R /Fit]",
+    "/Subtype /Link /Dest []",
+    "/Subtype /Link /Dest [3 0 R]",
+    "/Subtype /Link /Dest [3 0 R /FitR 1 2 3]",
+    "/Subtype /Link /Dest [3 0 R /XYZ () null null]",
+    "/Subtype /Link /Dest [0 /Fit]",
+    "/Subtype /Link /Dest /loop",
+    "/Subtype /Link /Dest /missing",
+    "/Subtype /Link /Dest /p2 /A << /S /GoTo /D /missing >>",
+    "/Subtype /Link /Dest /p2 /A << /S /GoToR /D /p2 /F (foreign.pdf) >>",
+    "/Subtype /Link /Dest /p2 /A << /S /JavaScript /JS (noop) >>",
+    "/Subtype /Link /Dest /p2 /A 99 0 R",
+    "/Subtype /Link /Dest /p2 /F 2",
+    "/Subtype /Link /Dest /p2 /F 32",
+    "/Subtype /Link /Dest /p2 /OC 11 0 R",
+    "/Subtype /Widget /Dest /p2",
+  ] {
+    assert_eq(convert(destination_link_pdf(bad)).bdf, omitted, msg=bad)
+  }
+  for entries in [
+    "/Subtype /Link /Dest /p2 /A << /S /URI /URI (https://parent.example/) >>",
+    "/Subtype /Link /Dest /p2 /AA << /E << /S /URI /URI (https://parent.example/) >> >>",
+    "/Subtype /Link /A << /S /GoTo /D /p2 >> /Parent 10 0 R",
+  ] {
+    assert_eq(
+      destination_link_commands(destination_link_pdf(entries)),
+      [(10.0, 20.0, 20.0, 20.0, "https://parent.example/")],
+    )
+  }
+}
+
+
+///|
+test "PDF internal links omit ambiguous duplicate output page references" {
+  let result = convert(destination_link_pdf(
+    "/Subtype /Link /Dest /p2",
+    duplicate_page=true,
+  ))
+  let without = convert(destination_link_pdf("", include=false, duplicate_page=true))
+  assert_eq(result.pages, 3)
+  assert_eq(result.bdf, without.bdf)
+}
