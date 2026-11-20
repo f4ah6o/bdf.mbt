@@ -1088,6 +1088,7 @@ fn content_blocks(
   list_edges~ : MarkdownLayerListEdges? = None,
   table_rendered~ : Ref[Bool]? = None,
   prose_preserved~ : Ref[Bool]? = None,
+  structured_selected~ : Ref[Bool]? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -1107,6 +1108,9 @@ fn content_blocks(
   if has_structure || paragraphs > 1 {
     let blocks = structured_blocks(text_index, options, list_edges~, table_rendered~)
     if blocks.length() > 0 {
+      if structured_selected is Some(selected) {
+        selected.val = true
+      }
       return blocks
     }
   }

@@ -338,11 +338,10 @@ fn markdown_sheet_blocks(
         node.parent >= 0 && outside.nodes[node.parent].kind == "table")
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
       let index = MarkdownTextIndex::new(outside)
-      if plan_sheet_data {
-        let figures = sheet_data_figures(outside)
-        if !figures.is_empty() {
-          sheet_data = Some({ index, figures, })
-        }
+      let structured_selected = if plan_sheet_data {
+        Some(Ref::new(false))
+      } else {
+        None
       }
       let tile_blocks = content_blocks(
         index,
@@ -354,7 +353,16 @@ fn markdown_sheet_blocks(
         } else {
           None
         },
+        structured_selected~,
       )
+      // A sheet grid can coexist with guessed non-cell prose. Rebuilding
+      // that prose from the marks would replace text from the guess path.
+      if structured_selected is Some(selected) && selected.val {
+        let figures = sheet_data_figures(outside)
+        if !figures.is_empty() {
+          sheet_data = Some({ index, figures, })
+        }
+      }
       previous_tile_list = append_markdown_block_group(
         other, tile_blocks, list_edges, previous_tile_list,
       )

@@ -27,6 +27,7 @@ fn sheet_data_fixture(
   nested~ : Bool = false,
   lists~ : Bool = false,
   draw~ : String = "text",
+  prose~ : Bool = true,
 ) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let table : @parquet.Table = {
@@ -50,9 +51,11 @@ fn sheet_data_fixture(
     object.fill_text("Grid", 10.0F, 12.0F, 30.0F)
     object.mark(@core.MARK_END, "")
   }
-  object.mark(@core.MARK_PARAGRAPH, "")
-  object.fill_text("Before", 10.0F, 24.0F, 30.0F)
-  object.mark(@core.MARK_END, "")
+  if prose {
+    object.mark(@core.MARK_PARAGRAPH, "")
+    object.fill_text("Before", 10.0F, 24.0F, 30.0F)
+    object.mark(@core.MARK_END, "")
+  }
   if lists {
     sheet_data_list(object, "8.", "Eight", 28.0F)
   }
@@ -82,9 +85,11 @@ fn sheet_data_fixture(
   if lists {
     sheet_data_list(object, "3.", "Three", 57.0F)
   }
-  object.mark(@core.MARK_PARAGRAPH, "")
-  object.fill_text("After", 10.0F, 68.0F, 30.0F)
-  object.mark(@core.MARK_END, "")
+  if prose {
+    object.mark(@core.MARK_PARAGRAPH, "")
+    object.fill_text("After", 10.0F, 68.0F, 30.0F)
+    object.mark(@core.MARK_END, "")
+  }
   let hash = writer.add_part("obj", object.encode())
   let view : Map[String, Json] = {
     "id": Json::string("sheet"),
@@ -276,4 +281,21 @@ test "sheet DATA rejects duplicate IDs in a caller-assembled document" {
   assert_eq(result.tables, 0)
   assert_true(result.files.is_empty())
   assert_true(result.warnings.is_empty())
+}
+
+///|
+test "sheet DATA keeps guessed figure text when the grid alone was structured" {
+  for payload in ["valid", "missing", "invalid"] {
+    let bytes = sheet_data_fixture(rows=101, prose=false, payload~)
+    let result = write_bytes(bytes, MarkdownOptions::new())
+    let disabled = write_bytes(bytes, {
+      ..MarkdownOptions::new(),
+      tables: "none",
+    })
+    assert_true(disabled.markdown.contains("Drawn figure label"))
+    assert_eq(result.markdown, disabled.markdown)
+    assert_eq(result.tables, 0)
+    assert_true(result.files.is_empty())
+    assert_true(result.warnings.is_empty())
+  }
 }
