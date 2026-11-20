@@ -561,7 +561,7 @@ try {
       window.__posted = [];
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, transfer) {
-        if (message?.type === "convert") window.__posted.push(message.options);
+        if (message?.options?.name && ["convert", "open"].includes(message.type)) window.__posted.push(message.options);
         return post.call(this, message, transfer);
       };
     }, stixBase64);
@@ -644,7 +644,7 @@ try {
       window.__posted = [];
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, transfer) {
-        if (message?.type === "convert" || message?.type === "open") window.__posted.push(message.options);
+        if (message?.options?.name && ["convert", "open"].includes(message.type)) window.__posted.push(message.options);
         return post.call(this, message, transfer);
       };
     }, stixBase64);
@@ -655,7 +655,9 @@ try {
     await page.check("#local-fonts-face-0");
     await page.click("#local-fonts button:has-text('選択した書体を使う')");
     await page.waitForFunction(() => /1 書体を読み込みました/.test(document.querySelector("#local-fonts .status")?.textContent ?? ""));
+    const previous = await page.evaluate(() => window.__posted.length);
     await page.click('#samples button:text-is("PDF（20 ページ）")');
+    await page.waitForFunction(count => window.__posted.length > count, previous);
     await page.waitForFunction(() => document.querySelector("#document-name")?.textContent === "demo.pdf", null, { timeout: 180000 });
     assert.equal((await page.evaluate(() => window.__posted.at(-1))).fontFiles, undefined, "PDF gets no fontFiles");
     await page.click('#samples button:text-is("Word")');
