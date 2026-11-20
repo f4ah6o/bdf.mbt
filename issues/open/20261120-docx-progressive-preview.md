@@ -52,4 +52,4 @@ native_convert_docx は文書全体を変換してからページ抽出用 strea
 
 ## 注記
 
-PDF 実装と独立レビューの結果を確認してから、この形式の着手順を決める。
+実装順は PDF → PowerPoint → XDW → XLSX → Word。各形式は直前の形式の統合・検証後に着手する。

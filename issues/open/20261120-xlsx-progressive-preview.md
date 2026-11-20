@@ -32,6 +32,8 @@ native_convert_xlsx は workbook 全体を変換し、指定フォント、views
 
 先行する [PDF の逐次プレビュー](20261120-pdf-progressive-preview.md) で検証した Worker セッションと Viewer の描画待ちを共用する。実装前に現行の形式別オプションと変換単位を再確認する。
 
+既定の convert/open は現在の完成 BDF、警告、summary と open 応答（pages=0、stream なし）を維持する。能力通知に対応した converter に progressivePreview: true を渡した open で、有効なページ表を返せる対象ビューに限り、新規 stream と outline を返す。未対応ビュー・空の対象は従来応答を使う。既定と明示モードを同一入力で比較し、逐次 finish の完成内容を検証する。
+
 ## 受け入れ条件
 
 - [ ] 実 Chromium の表示中の2ページ文書で、第1ページの内容 bitmap が canvas に描かれた瞬間、第2ページの本文変換入口を一度も通過していない。その後、第2ページも表示される。
@@ -52,4 +54,4 @@ native_convert_xlsx は workbook 全体を変換し、指定フォント、views
 
 ## 注記
 
-PDF 実装と独立レビューの結果を確認してから、この形式の着手順を決める。
+実装順は PDF → PowerPoint → XDW → XLSX → Word。各形式は直前の形式の統合・検証後に着手する。
