@@ -48,7 +48,7 @@ fn native_named_office_format(lower : String) -> String {
 
 ///|
 extern "js" fn native_converter_formats(request : ConverterRequest) -> Unit =
-  #|(request) => self.postMessage({id:0,ok:true,progressivePdf:true,progressivePptx:true,formats:[{name:'csv',description:'CSV or TSV (comma-, tab-, semicolon- or bar-separated values)',extensions:['.csv','.tsv','.tab']},{name:'xlsx',description:'Excel workbook (styled worksheets, drawings, charts and chart sheets)',extensions:['.xlsx','.xlsm','.xltx','.xltm']},{name:'docx',description:'Word document (flow and scroll views, tables, columns)',extensions:['.docx','.docm','.dotx','.dotm']},{name:'pptx',description:'PowerPoint presentation (slides, master/layout layers, charts, Office Math)',extensions:['.pptx','.pptm','.ppsx','.ppsm','.potx','.potm']},{name:'font',description:'Font file (TrueType, OpenType, WOFF)',extensions:['.ttf','.otf','.ttc','.otc','.woff','.woff2']},{name:'pdf',description:'PDF document (checked subset)',extensions:['.pdf']},{name:'image',description:'Image stored as it is: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG',extensions:['.png','.apng','.jpg','.jpeg','.jpe','.jfif','.gif','.webp','.avif','.bmp','.ico','.svg']},{name:'ai',description:'Adobe Illustrator artwork',extensions:['.ai']},{name:'tiff',description:'TIFF image, one page or more',extensions:['.tif','.tiff']},{name:'psd',description:'Photoshop document',extensions:['.psd','.psb']},{name:'emf',description:'Windows metafile',extensions:['.emf','.wmf']},{name:'xdw',description:'DocuWorks document (vector and scanned pages with annotations; binder .xbd)',extensions:['.xdw','.xbd']},{name:'idml',description:'InDesign document (IDML)',extensions:['.idml']},{name:'visio',description:'Visio drawing',extensions:['.vsdx','.vsdm','.vstx','.vstm']},{name:'markdown',description:'Markdown document (CommonMark/GFM scroll and pages views)',extensions:['.md','.markdown','.mdown','.mkd','.mdx']},{name:'html',description:'HTML document (reader mode)',extensions:['.html','.htm','.xhtml']},{name:'audio',description:'Audio file (MP3, AAC, M4A, FLAC, Ogg Vorbis/Opus, WAV, AIFF)',extensions:['.mp3','.m4a','.m4b','.m4p','.aac','.flac','.ogg','.oga','.opus','.spx','.wav','.wave','.aif','.aiff','.aifc']},{name:'hpgl',description:'HP-GL/2 plot file (PCL/HP RTL raster not supported)',extensions:['.plt','.hpgl','.hgl','.hpg','.hp2','.rtl']},{name:'jww',description:'Jw_cad drawing',extensions:['.jww']},{name:'dxf',description:'AutoCAD DXF drawing (text and binary; model space)',extensions:['.dxf']},{name:'sxf',description:'SXF drawing (SFC; P21/P2Z not yet supported)',extensions:['.sfc','.p21','.p2z']},{name:'cgm',description:'Computer Graphics Metafile (binary)',extensions:['.cgm','.cgz']},{name:'drawio',description:'draw.io diagram (practical shape subset)',extensions:['.drawio','.dio','.drawio.svg','.drawio.png']},{name:'parquet',description:'Apache Parquet table',extensions:['.parquet','.parq','.pqt']}]})
+  #|(request) => self.postMessage({id:0,ok:true,progressivePdf:true,progressivePptx:true,progressiveXdw:true,formats:[{name:'csv',description:'CSV or TSV (comma-, tab-, semicolon- or bar-separated values)',extensions:['.csv','.tsv','.tab']},{name:'xlsx',description:'Excel workbook (styled worksheets, drawings, charts and chart sheets)',extensions:['.xlsx','.xlsm','.xltx','.xltm']},{name:'docx',description:'Word document (flow and scroll views, tables, columns)',extensions:['.docx','.docm','.dotx','.dotm']},{name:'pptx',description:'PowerPoint presentation (slides, master/layout layers, charts, Office Math)',extensions:['.pptx','.pptm','.ppsx','.ppsm','.potx','.potm']},{name:'font',description:'Font file (TrueType, OpenType, WOFF)',extensions:['.ttf','.otf','.ttc','.otc','.woff','.woff2']},{name:'pdf',description:'PDF document (checked subset)',extensions:['.pdf']},{name:'image',description:'Image stored as it is: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG',extensions:['.png','.apng','.jpg','.jpeg','.jpe','.jfif','.gif','.webp','.avif','.bmp','.ico','.svg']},{name:'ai',description:'Adobe Illustrator artwork',extensions:['.ai']},{name:'tiff',description:'TIFF image, one page or more',extensions:['.tif','.tiff']},{name:'psd',description:'Photoshop document',extensions:['.psd','.psb']},{name:'emf',description:'Windows metafile',extensions:['.emf','.wmf']},{name:'xdw',description:'DocuWorks document (vector and scanned pages with annotations; binder .xbd)',extensions:['.xdw','.xbd']},{name:'idml',description:'InDesign document (IDML)',extensions:['.idml']},{name:'visio',description:'Visio drawing',extensions:['.vsdx','.vsdm','.vstx','.vstm']},{name:'markdown',description:'Markdown document (CommonMark/GFM scroll and pages views)',extensions:['.md','.markdown','.mdown','.mkd','.mdx']},{name:'html',description:'HTML document (reader mode)',extensions:['.html','.htm','.xhtml']},{name:'audio',description:'Audio file (MP3, AAC, M4A, FLAC, Ogg Vorbis/Opus, WAV, AIFF)',extensions:['.mp3','.m4a','.m4b','.m4p','.aac','.flac','.ogg','.oga','.opus','.spx','.wav','.wave','.aif','.aiff','.aifc']},{name:'hpgl',description:'HP-GL/2 plot file (PCL/HP RTL raster not supported)',extensions:['.plt','.hpgl','.hgl','.hpg','.hp2','.rtl']},{name:'jww',description:'Jw_cad drawing',extensions:['.jww']},{name:'dxf',description:'AutoCAD DXF drawing (text and binary; model space)',extensions:['.dxf']},{name:'sxf',description:'SXF drawing (SFC; P21/P2Z not yet supported)',extensions:['.sfc','.p21','.p2z']},{name:'cgm',description:'Computer Graphics Metafile (binary)',extensions:['.cgm','.cgz']},{name:'drawio',description:'draw.io diagram (practical shape subset)',extensions:['.drawio','.dio','.drawio.svg','.drawio.png']},{name:'parquet',description:'Apache Parquet table',extensions:['.parquet','.parq','.pqt']}]})
 
 ///|
 /// A plain JavaScript array of strings. A MoonBit `Array[String]` reaches
@@ -184,6 +184,7 @@ priv struct NativePdfStream {
 ///|
 priv struct NativeConverterState {
   pdf_streams : Map[Int, NativePdfStream]
+  xdw_streams : Map[Int, @xdw.XdwSession]
   pptx_streams : Map[Int, @pptx.PptxSession]
   mut ready : Bool
   streams : Map[Int32, NativeStream]
@@ -208,6 +209,7 @@ async fn NativeConverterState::dispatch(
   if kind == "close" {
     let id = converter_request_stream(request)
     self.pdf_streams.remove(id)
+    self.xdw_streams.remove(id)
     self.pptx_streams.remove(id)
     self.streams.remove(id)
     converter_reply_value(request, converter_null_value())
@@ -222,6 +224,14 @@ async fn NativeConverterState::dispatch(
       }
       let (bdf, _) = native_select_pages_spec(pdf.selection, whole.bdf, whole.pages)
       native_converter_result(request, bdf, "pdf", whole.summary, whole.warnings, false)
+      return
+    }
+    if self.xdw_streams.get(id) is Some(session) {
+      self.xdw_streams.remove(id)
+      let whole = session.finish() catch {
+        error => { native_converter_error(request, error.to_string(), ""); return }
+      }
+      native_converter_result(request, whole.bdf, "xdw", whole.summary, whole.warnings, false)
       return
     }
     if self.pptx_streams.get(id) is Some(session) {
@@ -268,6 +278,18 @@ async fn NativeConverterState::dispatch(
           native_converter_error(request, "pdf: " + message, "")
           return
         }
+      }
+      native_converter_page_result(request, bdf)
+      return
+    }
+    if self.xdw_streams.get(id) is Some(session) {
+      let index = native_converter_request_page(request)
+      guard index >= 0 && index < session.pages() else {
+        converter_reply_error(request, "invalid XDW page index")
+        return
+      }
+      let bdf = session.page(index) catch {
+        error => { self.xdw_streams.remove(id); native_converter_error(request, error.to_string(), ""); return }
       }
       native_converter_page_result(request, bdf)
       return
@@ -595,7 +617,7 @@ async fn NativeConverterState::dispatch(
     return
   }
   if format == "xdw" || (format == "" && @xdw.xdw_detect(data)) {
-    native_convert_xdw(request, data, kind == "open")
+    native_convert_xdw(self, request, data, kind == "open")
     return
   }
   if format == "hpgl" || (format == "" && @hpgl.detect(head)) {
@@ -1188,7 +1210,16 @@ fn native_xdw_options(request : ConverterRequest) -> @xdw.Params raise @xdw.XdwE
 }
 
 ///|
+extern "js" fn native_xdw_full_view(request : ConverterRequest) -> Bool =
+  #|({options={}}) => {
+  #| const {pages,view,views,params}=options;
+  #| return (pages==null || pages==='') &&
+  #|   [view,views,params?.view,params?.views].every(v=>v==null || v==='' || v==='pages');
+  #|}
+
+///|
 fn native_convert_xdw(
+  state : NativeConverterState,
   request : ConverterRequest,
   data : Bytes,
   opened : Bool,
@@ -1200,6 +1231,21 @@ fn native_convert_xdw(
     }
     error => {
       native_converter_error(request, error.to_string(), "")
+      return
+    }
+  }
+  if opened && native_progressive_preview(request) && native_xdw_full_view(request) {
+    let session = @xdw.xdw_open_preview(data, include_hidden=options.include_hidden) catch {
+      error => { native_converter_error(request, error.to_string(), ""); return }
+    }
+    if session is Some(session) {
+      let outline = session.outline() catch {
+        error => { native_converter_error(request, error.to_string(), ""); return }
+      }
+      let id = state.next_stream
+      state.next_stream += 1
+      state.xdw_streams[id] = session
+      native_converter_stream_open(request, outline, "xdw", "", [], session.pages(), id, provisional=true)
       return
     }
   }
@@ -1808,6 +1854,7 @@ pub fn bdf_install_native_converter_worker() -> Unit {
     ready: false,
     pdf_streams: {},
     pptx_streams: {},
+    xdw_streams: {},
     streams: Map([]),
     next_stream: 0,
   }

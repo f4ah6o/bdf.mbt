@@ -155,6 +155,7 @@ fn x_doc(records : Array[PropRecord], entries : Array[Entry]) -> XdwDocument {
     },
     records,
     entries,
+    deferred_entries: None,
     pages: [],
     ext_defs: Map([]),
     limits: Limits::default(),

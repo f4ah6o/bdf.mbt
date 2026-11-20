@@ -137,7 +137,7 @@ extern "js" fn viewer_progressive(
   converter : ViewerConverter,
   options : ViewerFileOptions,
 ) -> Bool =
-  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true) && options?.progressivePreview===true
+  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true) && options?.progressivePreview===true
 
 ///|
 extern "js" fn viewer_preview_lock(dom : ViewerDom, locked : Bool) -> Unit =

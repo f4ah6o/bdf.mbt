@@ -280,34 +280,60 @@ fn xdw_read_len(b : Bytes, i : Int) -> (Int, Int) raise XdwError {
 
 ///|
 fn xdw_props_parse(b : Bytes) -> Array[PropRecord] raise XdwError {
-  let out : Array[PropRecord] = []
-  let mut i = 0
-  while i < b.length() {
-    let (class, tag, v, len, end) = xdw_element5(b, i, b.length())
-    if tag != 2 || class != 0x60 {
-      raise xdw_bad(i)
-    }
-    // depth
-    let (t0, v0, l0, e0) = xdw_depth(b, v, end)
-    if t0 != 0 || l0 != 1 {
-      raise xdw_bad(v)
-    }
-    let depth = b[v0].to_int()
-    // type
-    let (c1, t1, v1, l1, e1) = xdw_element5(b, e0, end)
-    if t1 != 2 || c1 != 0x60 {
-      raise xdw_bad(e0)
-    }
-    let kind = b[v1 : v1 + l1].to_owned()
-    let attrs : Array[PropAttr] = []
-    let mut j = e1
-    while j < end {
-      let (c, t, va, la, ea) = xdw_element5(b, j, end)
-      attrs.push({ class: c, tag: t, value: b[va : va + la].to_owned() })
-      j = ea
-    }
-    out.push({ depth, kind, attrs })
-    i = end
+  xdw_records_range(b, 0, b.length())
+}
+
+///|
+fn xdw_records_range(
+  b : Bytes,
+  start : Int32,
+  stop : Int32,
+) -> Array[PropRecord] raise XdwError {
+  let records = []
+  let mut at = start
+  while at < stop {
+    let (record, end) = xdw_record(b, at, stop)
+    records.push(record)
+    at = end
   }
-  out
+  records
+}
+
+///|
+fn xdw_record(
+  b : Bytes,
+  at : Int32,
+  stop : Int32,
+  outline~ : Bool = false,
+  title_record~ : Bool = false,
+) -> (PropRecord, Int32) raise XdwError {
+  let (class, tag, v, _, end) = xdw_element5(b, at, stop)
+  if tag != 2 || class != 0x60 {
+    raise xdw_bad(at)
+  }
+  // depth
+  let (t0, v0, l0, e0) = xdw_depth(b, v, end)
+  if t0 != 0 || l0 != 1 {
+    raise xdw_bad(v)
+  }
+  let depth = b[v0].to_int()
+  // type
+  let (c1, t1, v1, l1, e1) = xdw_element5(b, e0, end)
+  if t1 != 2 || c1 != 0x60 {
+    raise xdw_bad(e0)
+  }
+  let kind = if outline && l1 > 8 { b"" } else { b[v1:v1 + l1].to_owned() }
+  let page_size = outline && xdw_num(kind) == K_PAGE
+  let attrs : Array[PropAttr] = []
+  let mut j = e1
+  while j < end {
+    let (c, t, va, la, ea) = xdw_element5(b, j, end)
+    if !outline ||
+      (page_size && t == 5) ||
+      (title_record && (t == 4 || t == A_NAME_W)) {
+      attrs.push({ class: c, tag: t, value: b[va:va + la].to_owned(), })
+    }
+    j = ea
+  }
+  ({ depth, kind, attrs, }, end)
 }

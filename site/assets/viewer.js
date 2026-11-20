@@ -281,7 +281,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       }
       let result;
       const progressive = (isPdf && activeConverter.progressivePdf) ||
-        (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx);
+        (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx) ||
+        (/\.(?:xdw|xbd)$/i.test(name) && activeConverter.progressiveXdw);
       if (progressive) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;
