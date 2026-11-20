@@ -414,6 +414,7 @@ fn render_node(
   index : Int32,
   options : MarkdownOptions,
   in_cell~ : Bool = false,
+  figure_paragraph~ : Bool = false,
   table_rendered~ : Ref[Bool]? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
@@ -444,7 +445,8 @@ fn render_node(
       }
     }
     "paragraph" => {
-      let ordinary_prose = !in_cell && is_root_prose_paragraph(node)
+      let ordinary_prose = !in_cell &&
+        (is_root_prose_paragraph(node) || figure_paragraph)
       let quoted_prose = !in_cell && node.parent == -1 &&
         node.quote == 1 && !node.code
       let runs = text_index.runs_for(index, include_empty=true)
@@ -454,8 +456,15 @@ fn render_node(
       } else {
         None
       }
+      // A neighboring figure can paint at the same coordinates. Only links
+      // owned by this extracted paragraph can annotate newly recovered text.
+      let inline_content = if figure_paragraph && !runs.is_empty() {
+        { ..content, links: content.links.filter(link => link.node == index) }
+      } else {
+        content
+      }
       let text = markdown_inline(
-        content,
+        inline_content,
         runs,
         options,
         protect_links=ordinary_prose || quoted_prose,
@@ -819,10 +828,54 @@ fn compact_list_lines(
 }
 
 ///|
+fn render_text_only_figure(
+  text_index : MarkdownTextIndex,
+  index : Int32,
+  options : MarkdownOptions,
+) -> Array[String] {
+  let node = text_index.content.nodes[index]
+  guard text_index.ranges() is Some(_) &&
+    node.quote == 0 && !node.code && node.alt.unwrap_or("") == "" &&
+    node.data is None else {
+    return []
+  }
+  let paragraphs = text_index.children(index)
+  guard !paragraphs.is_empty() && paragraphs.all(child => {
+    let paragraph = text_index.content.nodes[child]
+    paragraph.kind == "paragraph" && paragraph.quote == 0 && !paragraph.code &&
+      text_index.children(child).is_empty()
+  }) else {
+    return []
+  }
+  // Reject directly owned runs and any ownership order that would require
+  // moving runs to group them by their child paragraph.
+  let mut previous = index
+  for run in text_index.runs_for(index, include_empty=true) {
+    if run.node == index || run.node < previous {
+      return []
+    }
+    previous = run.node
+  }
+  let blocks = []
+  for paragraph in paragraphs {
+    for block in render_node(text_index, paragraph, options, figure_paragraph=true) {
+      // The paragraph-start protection applies to a single Markdown line.
+      // Leave a figure on the old path if a run can open another block.
+      if block.contains("\r") || block.contains("\n") {
+        return []
+      }
+      blocks.push(escaped_list_marker(block).unwrap_or(block))
+    }
+  }
+  blocks
+}
+
+///|
 fn structured_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
   overrides~ : Map[Int32, Array[String]] = Map([]),
+  text_only_figures~ : Bool = false,
   list_edges~ : MarkdownLayerListEdges? = None,
   table_rendered~ : Ref[Bool]? = None,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
@@ -882,6 +935,8 @@ fn structured_blocks(
     let mut rendered = match (override, marked) {
       (Some(blocks), _) => blocks
       (_, Some(list)) => [list]
+      _ if text_only_figures && node.kind == "figure" =>
+        render_text_only_figure(text_index, index, options)
       _ => render_node(text_index, index, options, table_rendered~)
     }
     if override is None && is_root_prose_paragraph(node) &&
@@ -1169,6 +1224,7 @@ fn content_blocks(
   table_rendered~ : Ref[Bool]? = None,
   prose_preserved~ : Ref[Bool]? = None,
   structured_selected~ : Ref[Bool]? = None,
+  text_only_figures~ : Bool = false,
   embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
   let content = text_index.content
@@ -1187,7 +1243,9 @@ fn content_blocks(
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(text_index, options, list_edges~, table_rendered~, embedded_bold~)
+    let blocks = structured_blocks(
+      text_index, options, text_only_figures~, list_edges~, table_rendered~, embedded_bold~,
+    )
     if blocks.length() > 0 {
       if structured_selected is Some(selected) {
         selected.val = true
@@ -1355,17 +1413,15 @@ fn view_blocks(
       )
       layer_index += 1
       let images : Array[ImagePlacement] = []
-      for
-        warning in collect_images(
-          document,
-          resources,
-          (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
-          0,
-          images,
-          nested_figures=related is Some(_),
-        ) {
-        warnings.push(warning)
-      }
+      let image_warnings = collect_images(
+        document,
+        resources,
+        (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+        0,
+        images,
+        nested_figures=related is Some(_),
+      )
+      warnings.append(image_warnings)
       let figure_order = related.bind(csv => related_figure_order(content, origins, images, csv))
       let image_blocks : Array[String] = []
       for index, image in images {
@@ -1402,6 +1458,7 @@ fn view_blocks(
         options,
         related~,
         figure_order~,
+        text_only_figures=image_warnings.is_empty() && image_containers.is_empty(),
         embedded_bold=Some(embedded_bold),
         list_edges=if track_list_edges { Some(list_edges) } else { None },
       )
