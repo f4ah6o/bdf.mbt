@@ -7,8 +7,16 @@ fn tagged_heading_pdf(
   leaf~ : String = "<</Type /StructElem /S /NonStruct /P 7 0 R /Pg 3 0 R /K 0>>",
   heading~ : String = "<</Type /StructElem /S /H2 /P 5 0 R /K 6 0 R>>",
   tagged~ : Bool = true,
+  second_leaf~ : String = "null",
+  extra_streams~ : Array[String] = [],
 ) -> Bytes {
-  pdf_test_pdf([
+  let contents = if extra_streams.is_empty() {
+    "4 0 R"
+  } else {
+    let refs = extra_streams.mapi((i, _) => "\{11 + i} 0 R")
+    "[4 0 R " + refs.join(" ") + "]"
+  }
+  let objects = [
     if tagged {
       @utf8.encode(
         "<</Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R " +
@@ -19,7 +27,11 @@ fn tagged_heading_pdf(
       @utf8.encode("<</Type /Catalog /Pages 2 0 R " + catalog_extra + ">>")
     },
     b"<</Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 200 200]>>",
-    b"<</Type /Page /Parent 2 0 R /Contents 4 0 R /StructParents 0 /Resources <</Properties <</Hidden 8 0 R>> /XObject <</Nested 9 0 R>>>>>>",
+    @utf8.encode(
+      "<</Type /Page /Parent 2 0 R /Contents " +
+      contents +
+      " /StructParents 0 /Resources <</Properties <</Hidden 8 0 R>> /XObject <</Nested 9 0 R>>>>>>",
+    ),
     pdf_test_stream("", @utf8.encode(stream)),
     @utf8.encode(
       "<</Type /StructTreeRoot /K [7 0 R] /ParentTree <</Nums [" +
@@ -34,7 +46,12 @@ fn tagged_heading_pdf(
     pdf_test_stream(
       "/Subtype /Form /BBox [0 0 200 200]", b"/NonStruct <</MCID 0>> BDC BT /F1 12 Tf (Nested) Tj ET EMC",
     ),
-  ])
+    @utf8.encode(second_leaf),
+  ]
+  for data in extra_streams {
+    objects.push(pdf_test_stream("", @utf8.encode(data)))
+  }
+  pdf_test_pdf(objects)
 }
 
 ///|
@@ -160,4 +177,37 @@ test "PDF tagged headings preserve the existing search index across a heading bo
     convert(input, no_text_index=true).bdf,
     convert(control, no_text_index=true).bdf,
   )
+}
+
+///|
+test "PDF rejects non-contiguous output of the same heading across MCIDs" {
+  let first = "/NonStruct <</MCID 0>> BDC BT /F1 12 Tf 20 185 Td (First) Tj ET EMC\n"
+  let second = "/NonStruct <</MCID 1>> BDC BT /F1 12 Tf 20 170 Td (Second) Tj ET EMC\n"
+  let body = "BT /F1 12 Tf 20 150 Td (Body) Tj ET\n"
+  let empty = "BT /F1 12 Tf ET\n"
+  let heading = "<</Type /StructElem /S /H2 /P 5 0 R /K [6 0 R 10 0 R]>>"
+  let second_leaf = "<</Type /StructElem /S /NonStruct /P 7 0 R /Pg 3 0 R /K 1>>"
+  let nums = "0 [6 0 R 10 0 R]"
+  for gap in ["", empty, body] {
+    for split in [true, false] {
+      let (stream, extra_streams) = if split {
+        (first, [gap + second])
+      } else {
+        (first + gap + second, [])
+      }
+      let tagged = tagged_heading_pdf(
+        stream,
+        heading~,
+        second_leaf~,
+        nums~,
+        extra_streams~,
+      )
+      if gap == body {
+        let plain = tagged_heading_pdf(stream, extra_streams~, tagged=false)
+        assert_eq(convert(tagged).bdf, convert(plain).bdf)
+      } else {
+        assert_eq(tagged_heading_marks(tagged), [(6, "2")])
+      }
+    }
+  }
 }

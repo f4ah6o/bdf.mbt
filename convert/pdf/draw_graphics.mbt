@@ -1262,16 +1262,40 @@ fn PdfFile::graphics_page_parts(
   }
   let geometry = self.page_geometry(page, which)
   let content = self.page_content(page.dict)
-  let graphics = PdfGraphics::new(
-    geometry.width,
-    geometry.height,
-    geometry.matrix,
-    file=Some(self),
-    resources=page.attrs.resources,
-    optional_content=pdf_optional_content(self),
-  )
-  graphics.headings = pdf_heading_preflight(content, headings)
-  graphics.run(content)
+  let optional_content = pdf_optional_content(self)
+  fn run_page(
+    admitted : Map[Int64, PdfHeading],
+  ) -> PdfGraphics raise PdfStreamError {
+    let graphics = PdfGraphics::new(
+      geometry.width,
+      geometry.height,
+      geometry.matrix,
+      file=Some(self),
+      resources=page.attrs.resources,
+      optional_content~,
+    )
+    graphics.headings = admitted
+    graphics.run(content)
+    graphics
+  }
+
+  let admitted = pdf_heading_preflight(content, headings)
+  let mut graphics = run_page(admitted)
+  if !graphics.split_headings.is_empty() {
+    // A heading can reopen even with unique MCIDs when other text interrupts
+    // its runs. Discard the tentative object before writing any of its MARKs.
+    let remaining : Map[Int64, PdfHeading] = {}
+    for mcid, heading in admitted {
+      if !graphics.split_headings.contains(heading.id) {
+        remaining[mcid] = heading
+      }
+    }
+    graphics = run_page(remaining)
+    if !graphics.split_headings.is_empty() {
+      // If removing tags changes run boundaries, keep a bounded fallback.
+      graphics = run_page({})
+    }
+  }
   graphics.draw_annotations(page.dict, geometry.matrix, link_targets~)
   let encoded = graphics.object.encode() catch {
     _ => raise InvalidStream("PDF graphics output failed")

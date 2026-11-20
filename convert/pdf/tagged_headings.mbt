@@ -310,7 +310,13 @@ fn PdfGraphics::emit_heading(self : PdfGraphics, heading : PdfHeading?) -> Unit 
     return
   }
   match heading {
-    Some(value) => self.object.mark(@core.MARK_HEADING, value.level)
+    Some(value) => {
+      if self.started_headings.contains(value.id) {
+        self.split_headings[value.id] = true
+      }
+      self.started_headings[value.id] = true
+      self.object.mark(@core.MARK_HEADING, value.level)
+    }
     None => self.object.mark(@core.MARK_PARAGRAPH, "")
   }
   self.emitted_heading = heading
