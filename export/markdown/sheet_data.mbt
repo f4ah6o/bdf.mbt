@@ -43,6 +43,7 @@ fn MarkdownSheetData::render_blocks(
   options : MarkdownOptions,
   related : RelatedTables?,
   overrides : Map[Int32, Array[String]],
+  caption : SheetDataCaption?,
 ) -> Array[String] {
   if !self.figures.is_empty() && related is Some(writer) {
     // Parsed manifests enforce unique IDs, but callers can assemble a Document.
@@ -57,7 +58,12 @@ fn MarkdownSheetData::render_blocks(
         table.page == 0L {
         let table_blocks = writer.blocks(id)
         if !table_blocks.is_empty() {
-          overrides[position] = table_blocks
+          overrides[position] = if caption is Some(label) &&
+            label.position == position && label.id == id {
+            [label.literal, ..table_blocks]
+          } else {
+            table_blocks
+          }
         }
       }
     }

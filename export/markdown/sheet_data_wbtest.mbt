@@ -29,6 +29,8 @@ fn sheet_data_fixture(
   draw~ : String = "text",
   prose~ : Bool = true,
   sibling~ : Bool = false,
+  figure_label~ : String = "Existing figure",
+  duplicate_mark~ : Bool = false,
 ) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let table : @parquet.Table = {
@@ -64,9 +66,12 @@ fn sheet_data_fixture(
     object.mark(@core.MARK_FIGURE, "Wrap")
   }
   for y in (if repeat { [37.0F, 48.0F] } else { [37.0F] }) {
-    object.mark(@core.MARK_FIGURE, "Existing figure")
+    object.mark(@core.MARK_FIGURE, figure_label)
     if reference != "" {
       object.mark(@core.MARK_DATA, reference)
+      if duplicate_mark {
+        object.mark(@core.MARK_DATA, reference)
+      }
     }
     if draw == "replacement" {
       object.mark(@core.MARK_ALT_TEXT, "Replacement")
@@ -137,7 +142,7 @@ test "sheet DATA inline follows the explicit figure between visible blocks" {
     let result = write_bytes(bytes, { ..MarkdownOptions::new(), tables: mode, })
     assert_true(
       result.markdown.contains(
-        "Before\n\n| Preview |\n|---|\n| datum 0 |\n\nAfter",
+        "Before\n\n*Existing figure*\n\n| Preview |\n|---|\n| datum 0 |\n\nAfter",
       ),
     )
     assert_eq(result.tables, 1)
@@ -327,4 +332,55 @@ test "sheet DATA keeps guessed figure text when the grid alone was structured" {
       assert_true(state.names.is_empty())
     }
   }
+}
+
+///|
+test "sheet DATA emits one literal caption immediately before its existing preview" {
+  for rows in [100, 101] {
+    let bytes = sheet_data_fixture(rows~, figure_label="Chart &copy;")
+    for mode in ["", "inline", "files", "none"] {
+      let result = write_bytes(bytes, { ..MarkdownOptions::new(), tables: mode, })
+      if mode == "" || mode == "inline" {
+        assert_true(result.markdown.contains("Before\n\n*Chart &amp;copy;*\n\n| Preview |"))
+        assert_true(result.markdown.contains("| datum 99 |"))
+        assert_false(result.markdown.contains("| datum 100 |"))
+        if rows == 101 {
+          assert_eq(result.files.length(), 1)
+          assert_eq(result.files[0].name, "data.csv")
+          assert_true(@utf8.decode(result.files[0].bytes).has_suffix("datum 100\n"))
+          assert_true(result.markdown.contains("](data.csv)\n\nAfter"))
+        } else {
+          assert_true(result.files.is_empty())
+          assert_true(result.markdown.contains("| datum 99 |\n\nAfter"))
+        }
+      } else {
+        assert_false(result.markdown.contains("*Chart"))
+      }
+      assert_true(result.warnings.is_empty())
+    }
+  }
+}
+
+///|
+test "sheet DATA with ambiguous marks, unsafe label or failed preview gains no caption" {
+  for bytes in [
+    sheet_data_fixture(figure_label="Chart", duplicate_mark=true),
+    sheet_data_fixture(figure_label="Chart", repeat=true),
+    sheet_data_fixture(figure_label="Chart", nested=true),
+    sheet_data_fixture(figure_label="Chart", payload="missing"),
+    sheet_data_fixture(figure_label="Chart", payload="invalid"),
+    sheet_data_fixture(figure_label="Chart", table_view="other"),
+    sheet_data_fixture(figure_label="Chart", lists=true),
+    sheet_data_fixture(figure_label="Chart https://example.test"),
+    sheet_data_fixture(figure_label="Chart\nsecond"),
+  ] {
+    let result = write_bytes(bytes, MarkdownOptions::new())
+    assert_false(result.markdown.contains("*Chart"))
+  }
+  let repeated_mark = write_bytes(
+    sheet_data_fixture(figure_label="Chart", duplicate_mark=true), MarkdownOptions::new(),
+  )
+  assert_true(repeated_mark.markdown.contains("Before\n\n| Preview |"))
+  assert_eq(repeated_mark.tables, 1)
+  assert_true(repeated_mark.warnings.is_empty())
 }

@@ -137,6 +137,16 @@ fn collect_images(
       @render.MaskBegin(_, _, _) => masking += 1
       @render.MaskEnd => if masking > masked { masking -= 1 }
       @render.Mark(kind, payload) if masking == 0 => {
+        // The text extractor keeps the last DATA value on a figure. The
+        // caption needs the unique original mark from the same figure.
+        if kind == 14 && sheet_proof is Some(proof) &&
+          proof.caption is Some(caption) {
+          if caption.seen || payload != caption.id ||
+            image_figure_origin(structure) != Some(caption.origin) {
+            caption.ambiguous = true
+          }
+          caption.seen = true
+        }
         let origin = path.copy()
         origin.push(command_index)
         image_structure_mark(

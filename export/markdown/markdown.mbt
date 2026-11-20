@@ -937,44 +937,51 @@ fn append_image_free_figure_alternatives(
       !image_containers.contains(index) && !blocks.contains(index) else {
       continue
     }
-    let text = payload.trim(chars=" ")
-    // Match Go's outer ASCII spaces. Keep other whitespace at the boundary
-    // on the old path rather than dropping it to make emphasis parse.
-    guard !text.is_empty() && text.length() == markdown_trim_prose(payload).length() &&
-      !payload.iter().any(ch => {
-        let code = ch.to_int()
-        code < 32 || (code >= 127 && code <= 159) || code == 0x2028 || code == 0x2029
-      }) else {
-      continue
+    if markdown_figure_alt_literal(payload) is Some(literal) {
+      blocks[index] = [literal]
     }
-    let text = text.to_owned()
-    let escaped = markdown_escape(text)
-    let parts = text.split("&")
-    ignore(parts.next())
-    let has_reference = parts.any(part => {
-      if part.find(";") is Some(end) && end > 0 {
-        part[:end].iter().all(ch =>
-          ch.is_ascii_alphabetic() || ch.is_ascii_digit() || ch == '#',
-        )
-      } else {
-        false
-      }
-    })
-    // GFM autolinks operate on source text. Escaping inside one can change
-    // its destination or turn part of the label into a separate link.
-    if escaped != text || has_reference {
-      if text.contains("://") || text.to_lower().contains("www.") || text.contains("@") {
-        continue
-      }
-    }
-    // Character references still parse when raw HTML is disabled.
-    let literal = if has_reference {
-      escaped.replace_all(old="&", new="&amp;")
-    } else {
-      escaped
-    }
-    blocks[index] = ["*" + literal + "*"]
   }
+}
+
+///|
+fn markdown_figure_alt_literal(payload : String) -> String? {
+  let text = payload.trim(chars=" ")
+  // Match Go's outer ASCII spaces. Keep other whitespace at the boundary
+  // on the old path rather than dropping it to make emphasis parse.
+  guard !text.is_empty() && text.length() == markdown_trim_prose(payload).length() &&
+    !payload.iter().any(ch => {
+      let code = ch.to_int()
+      code < 32 || (code >= 127 && code <= 159) || code == 0x2028 || code == 0x2029
+    }) else {
+    return None
+  }
+  let text = text.to_owned()
+  let escaped = markdown_escape(text)
+  let parts = text.split("&")
+  ignore(parts.next())
+  let has_reference = parts.any(part => {
+    if part.find(";") is Some(end) && end > 0 {
+      part[:end].iter().all(ch =>
+        ch.is_ascii_alphabetic() || ch.is_ascii_digit() || ch == '#',
+      )
+    } else {
+      false
+    }
+  })
+  // GFM autolinks operate on source text. Escaping inside one can change
+  // its destination or turn part of the label into a separate link.
+  if escaped != text || has_reference {
+    if text.contains("://") || text.to_lower().contains("www.") || text.contains("@") {
+      return None
+    }
+  }
+  // Character references still parse when raw HTML is disabled.
+  let literal = if has_reference {
+    escaped.replace_all(old="&", new="&amp;")
+  } else {
+    escaped
+  }
+  Some("*" + literal + "*")
 }
 
 ///|
