@@ -1468,7 +1468,23 @@ fn view_blocks(
   let mut image_count = 0
   let resolve = object_resolver(document)
   if view.kind == "sheet" {
-    let sheet = markdown_sheet_blocks(document, view, options, resolve, related) catch {
+    let emit_picture = if options.images == "none" {
+      None
+    } else {
+      Some((image : ImagePlacement) => {
+        let already = emitted.contains(image.hash)
+        let block = image_markdown(
+          document, image, image.alt, options.images, files, warnings, emitted,
+        )
+        if block != "" && !already {
+          image_count += 1
+        }
+        block
+      })
+    }
+    let sheet = markdown_sheet_blocks(
+      document, view, options, resolve, related, emit_picture~,
+    ) catch {
       SheetTileReadError(hash) => {
         if !view.tiles.is_empty() {
           raise MarkdownError(
@@ -1491,7 +1507,7 @@ fn view_blocks(
       }
     }
     match sheet {
-      Some(values) => return (values, 0)
+      Some(values) => return (values, image_count)
       None => ()
     }
     let runs = @render.view_text_index(

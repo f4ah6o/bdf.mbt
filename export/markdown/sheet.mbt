@@ -212,6 +212,7 @@ fn markdown_sheet_blocks(
   options : MarkdownOptions,
   resolve : (String) -> @core.ObjectResources? raise,
   related : RelatedTables?,
+  emit_picture~ : ((ImagePlacement) -> String)? = None,
 ) -> Array[String]? raise {
   let tiles = if !view.tiles.is_empty() {
     [
@@ -416,12 +417,16 @@ fn markdown_sheet_blocks(
   }
   guard accepted is Some(blocks) else { return None }
   let blocks = if sheet_data is Some(plan) {
-    let (overrides, caption) = if grid is Some(_) && sheet_alt is Some(alt) {
-      alt.blocks(document, size, plan.figures) catch { _ => (Map([]), None) }
+    let (overrides, caption, picture) = if grid is Some(_) && sheet_alt is Some(alt) {
+      alt.blocks(document, size, plan.figures, want_picture=emit_picture is Some(_)) catch {
+        _ => (Map([]), None, None)
+      }
     } else {
-      (Map([]), None)
+      (Map([]), None, None)
     }
-    plan.render_blocks(blocks, view, options, related, overrides, caption)
+    plan.render_blocks(
+      blocks, view, options, related, overrides, caption, picture, emit_picture,
+    )
   } else {
     blocks
   }
