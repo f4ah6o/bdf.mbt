@@ -241,6 +241,40 @@ try {
     assert.equal(await page.evaluate(() => doneCount), before + 1);
   }
 
+  // Two copies of the self-authored bar chart with different series values.
+  const charts = await readFile(new URL('./two-chart-slides.pptx', import.meta.url));
+  const chartResults = await page.evaluate(async data => {
+    const { bdf_create_native_converter } = await import('/browser.js');
+    const current = bdf_create_native_converter('/native_converter_worker.js');
+    const reference = bdf_create_native_converter('/batch-reference.js');
+    try {
+      const input = Uint8Array.from(data);
+      const options = { name: 'charts.pptx' };
+      const opened = await current.open(input, { ...options, progressivePreview: true });
+      const preview = await current.page(opened.stream, 1);
+      const whole = await current.finish(opened.stream);
+      const batch = await reference.convert(input, options);
+      return [[...preview.bdf], [...whole.bdf], [...batch.bdf]];
+    } finally {
+      current.terminate();
+      reference.terminate();
+    }
+  }, [...charts]);
+  const [previewBytes, wholeBytes, batchBytes] = chartResults.map(bytes => Buffer.from(bytes));
+  assert.ok(wholeBytes.equals(batchBytes), 'the canonical chart pages match the fixed batch worker');
+  const preview = await BdfDocument.open(new BufferSource(previewBytes));
+  const whole = await BdfDocument.open(new BufferSource(wholeBytes));
+  assert.equal(preview.manifest.views.find(view => view.id === 'slides').pages.length, 1);
+  assert.equal(whole.manifest.views.find(view => view.id === 'slides').pages.length, 2);
+  const [firstChart, secondChart] = whole.manifest.tables;
+  assert.deepEqual(whole.manifest.tables.map(({ id, page }) => [id, page]), [['chart-1', 1], ['chart-2', 2]]);
+  assert.notEqual(firstChart.part, secondChart.part);
+  assert.deepEqual(preview.manifest.tables, [{ ...secondChart, page: 1 }]);
+  const parquet = await preview.part(secondChart.part);
+  assert.equal(Buffer.from(parquet.subarray(0, 4)).toString(), 'PAR1');
+  assert.deepEqual(parquet, await whole.part(secondChart.part));
+  console.log('PASS: standalone chart on local page 1, canonical page 2 and identical Parquet');
+
   const distinct = fixture({ distinctMasters: true });
   const broken = fixture({ broken: true });
   const font = await readFile('site/form/fonts/MPLUS1p-Regular.ttf');

@@ -154,6 +154,10 @@ pub fn DocumentWriter::write_preview(
 ) -> Bytes raise {
   let preview = DocumentWriter::new(meta=self.meta)
   preview.add_view(view)
+  let single_page_view = match view {
+    { "id": String(id), "pages": Array(pages), .. } if pages.length() == 1 => Some(id)
+    _ => None
+  }
   let pending = objects.copy()
   let parts : Map[String, WriterPart] = {}
   for part in self.parts { parts[part.hash] = part }
@@ -175,7 +179,15 @@ pub fn DocumentWriter::write_preview(
       if !tables.is_empty() {
         for id in table_refs(resource.object) {
           if tables.get(id) is Some(table) && !used_tables.contains(id) {
-            preview.add_table(table)
+            // Keep the canonical manifest intact when projecting one slide.
+            if single_page_view is Some(id) && table is Object(fields) &&
+              table_string(table, "view") == id && table_integer(table, "page") > 0L {
+              let local = fields.copy()
+              local["page"] = Json::number(1)
+              preview.add_table(Json::object(local))
+            } else {
+              preview.add_table(table)
+            }
             pending.push(table_string(table, "part"))
             used_tables[id] = true
           }
