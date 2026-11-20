@@ -415,6 +415,7 @@ fn render_node(
   options : MarkdownOptions,
   in_cell~ : Bool = false,
   table_rendered~ : Ref[Bool]? = None,
+  embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
   let content = text_index.content
   let blocks : Array[String] = []
@@ -446,12 +447,20 @@ fn render_node(
       let ordinary_prose = !in_cell && is_root_prose_paragraph(node)
       let quoted_prose = !in_cell && node.parent == -1 &&
         node.quote == 1 && !node.code
+      let runs = text_index.runs_for(index, include_empty=true)
+      let embedded_bold = if ordinary_prose && embedded_bold is Some(_) &&
+        markdown_bold_boundaries(content, runs, options) {
+        embedded_bold
+      } else {
+        None
+      }
       let text = markdown_inline(
         content,
-        text_index.runs_for(index, include_empty=true),
+        runs,
         options,
         protect_links=ordinary_prose || quoted_prose,
         preserve_nonbreaking_space=ordinary_prose || quoted_prose,
+        embedded_bold~,
       )
       if text != "" {
         blocks.push(markdown_escape_start(text, tab_markers=ordinary_prose))
@@ -775,9 +784,21 @@ fn structured_blocks(
   overrides~ : Map[Int32, Array[String]] = Map([]),
   list_edges~ : MarkdownLayerListEdges? = None,
   table_rendered~ : Ref[Bool]? = None,
+  embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
   let content = text_index.content
   let entries : Array[(Int32, String)] = []
+  let bold_paragraphs : Array[(Int32, Int32)] = []
+  let bold_candidates : Map[Int32, Bool] = Map([])
+  if embedded_bold is Some(_) {
+    for run in content.runs {
+      if !run.alt_text && run.font is Some({ hash: Some(_), weight, .. }) &&
+        weight < 600 && content.nodes.get(run.node) is Some(node) &&
+        is_root_prose_paragraph(node) {
+        bold_candidates[run.node] = true
+      }
+    }
+  }
   let code_lines : Array[String] = []
   let mut code_depth = 0
   let mut previous_list : MarkdownVisibleList? = None
@@ -877,6 +898,9 @@ fn structured_blocks(
     }
     for block in rendered {
       if block != "" {
+        if override is None && bold_candidates.contains(index) {
+          bold_paragraphs.push((entries.length(), index))
+        }
         entries.push((node.quote, block))
       }
     }
@@ -891,6 +915,13 @@ fn structured_blocks(
         first.normalized == last.normalized => edges.first
       (_, Some(last)) => Some(markdown_list_edge(last, text_index, options))
       _ => None
+    }
+  }
+  // Text alone changes, after the old block and LIST decisions are settled.
+  for (position, index) in bold_paragraphs {
+    let text = render_node(text_index, index, options, embedded_bold~)
+    if text.get(0) is Some(value) {
+      entries[position] = (0, escaped_list_marker(value).unwrap_or(value))
     }
   }
   collect_quoted_blocks(entries)
@@ -1089,6 +1120,7 @@ fn content_blocks(
   table_rendered~ : Ref[Bool]? = None,
   prose_preserved~ : Ref[Bool]? = None,
   structured_selected~ : Ref[Bool]? = None,
+  embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
   let content = text_index.content
   let mut has_structure = false
@@ -1106,7 +1138,7 @@ fn content_blocks(
     }
   }
   if has_structure || paragraphs > 1 {
-    let blocks = structured_blocks(text_index, options, list_edges~, table_rendered~)
+    let blocks = structured_blocks(text_index, options, list_edges~, table_rendered~, embedded_bold~)
     if blocks.length() > 0 {
       if structured_selected is Some(selected) {
         selected.val = true
@@ -1192,6 +1224,7 @@ fn view_blocks(
   warnings : Array[String],
   emitted : Map[String, String],
   related : RelatedTables?,
+  embedded_bold : MarkdownEmbeddedBold,
 ) -> (Array[String], Int32) raise {
   let blocks : Array[String] = []
   let mut image_count = 0
@@ -1320,6 +1353,7 @@ fn view_blocks(
         options,
         related~,
         figure_order~,
+        embedded_bold=Some(embedded_bold),
         list_edges=if track_list_edges { Some(list_edges) } else { None },
       )
       previous_layer_list = append_markdown_block_group(
@@ -1355,13 +1389,14 @@ pub fn write_document(
     None
   }
   let emitted : Map[String, String] = Map([])
+  let embedded_bold = MarkdownEmbeddedBold::new(document)
   for view in views {
     if views.length() > 1 {
       let title = if view.title == "" { view.id } else { view.title }
       blocks.push("# " + markdown_escape(title))
     }
     let (view_blocks, count) = view_blocks(
-      document, view, options, files, warnings, emitted, related,
+      document, view, options, files, warnings, emitted, related, embedded_bold,
     )
     image_count += count
     for block in view_blocks {

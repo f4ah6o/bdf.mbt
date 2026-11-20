@@ -6,12 +6,19 @@ pub fn decode(Bytes) -> Bytes raise
 
 pub fn encode(Bytes) -> Bytes raise
 
+pub fn plan_os2_prefix(Bytes, max_member~ : Int32, max_output~ : Int32) -> Os2PrefixPlan?
+
 // Errors
 pub suberror Woff2Error {
   Woff2Failure(String)
 }
 
 // Types and methods
+pub struct Os2PrefixPlan {
+  // private fields
+}
+pub fn Os2PrefixPlan::output_length(Self) -> Int32
+pub fn Os2PrefixPlan::read(Self, max_window_bits~ : Int32) -> Bytes?
 
 // Type aliases
 

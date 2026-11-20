@@ -140,6 +140,7 @@ fn ordered_figure_blocks(
   related~ : RelatedTables? = None,
   figure_order~ : RelatedFigureOrder? = None,
   list_edges~ : MarkdownLayerListEdges? = None,
+  embedded_bold~ : MarkdownEmbeddedBold? = None,
 ) -> Array[String] {
   let grouped : Map[Int32, Array[String]] = Map([])
   let moved : Map[Int32, Bool] = Map([])
@@ -192,9 +193,9 @@ fn ordered_figure_blocks(
     related_figure_blocks(csv, text_index, order, grouped, options, can_order)
   }
   let blocks = if moved.is_empty() && figure_order is None {
-    content_blocks(text_index, options, list_edges~)
+    content_blocks(text_index, options, list_edges~, embedded_bold~)
   } else {
-    structured_blocks(text_index, options, overrides=grouped, list_edges~)
+    structured_blocks(text_index, options, overrides=grouped, list_edges~, embedded_bold~)
   }
   for index, entry in markdown {
     if !moved.contains(index) && entry != "" {
