@@ -3532,14 +3532,16 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
               Some(sizes) => sizes.get(cell.column).unwrap_or(drawn_size)
               None => drawn_size
             }
-            measured_rich = supplied_face is Some(_)
+            // The measured fit is for an unrotated line.
+            let rich_fit_face = if rotation == 0 { supplied_face } else { None }
+            measured_rich = rich_fit_face is Some(_)
             xlsx_rich_shrink_scale(
               run.segments,
               base_size,
               font.vertical,
               available,
               font.bold,
-              supplied_face,
+              rich_fit_face,
             )
           } else {
             xlsx_plain_shrink_scale(text, available, drawn_size, supplied_face)
@@ -5145,13 +5147,19 @@ fn xlsx_plain_fitted_rows(
                 Some(sizes) => sizes.get(cell.column).unwrap_or(drawn_size)
                 None => drawn_size
               }
+              let rich_fit_face = if styles.cell_formats[format_index].alignment.rotation ==
+                0 {
+                font
+              } else {
+                None
+              }
               xlsx_rich_shrink_scale(
                 run.segments,
                 base_size,
                 styles.fonts[font_index].vertical,
                 width,
                 styles.fonts[font_index].bold,
-                font,
+                rich_fit_face,
               )
             } else {
               xlsx_plain_shrink_scale(formatted.text(), width, drawn_size, font)

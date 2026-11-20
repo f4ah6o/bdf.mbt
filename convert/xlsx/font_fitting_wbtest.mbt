@@ -125,3 +125,36 @@ test "XLSX rich shrink uses the supplied advance for size, spacing, and row heig
   let expected_height = ((line_height / 0.75 - 0.05).ceil() + 2.0) * 0.75
   assert_eq(sheet_row_size(sheet_first_view_rows(result.bdf), 0), expected_height)
 }
+
+///|
+// A tall rotated cell whose text fits at its declared size.
+let fit_rotated_rich_metrics_workbook = "UEsDBBQAAAAIAAAAIVxVm1sOiQAAANYAAAAPAAAAeGwvd29ya2Jvb2sueG1sjY9BDoJADEWvQnoACy5cTICVN/AEIxRnAp1O2iF6fFFk7+r/5v+85rdP0fkuMlcvXpJ1EErJDtGGQOztJJnSlkyi7Mt26gMtK/nRAlHhBc91fUH2McFOcPoPQ6YpDnSVYWVKZYcoLb5ESRZiNujb7wf7aZU8Uwe3j2+gUhfHDrQB7Fs8inhs6d9QSwMEFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFQWXVOakFisphFQWpNoqVegXw/iJRempJbZKEL5eRW6Okj42/YYIreX5RdnFGampJQjdcKFifTBlCDNIH9VhAFBLAwQUAAAACAAAACFcsMQHUqEAAAAGAQAADQAAAHhsL3N0eWxlcy54bWx9T7sOwjAM/BUrPxDKhpREYqnEwAIMrFFxaEQeVeOilK+nbShiYrHvfPbpLBKNDs8tIilhYqAETRwCSVaxMlAiaI/w1E6yI1JvmwS1zTT0yLgS6VWkqpoZLxdLS0o06NzVfC23k2U2EAZfezrcJNswmDcL5P9E0F3nxr2z9+BxjadXCqntbXhcYm0XCQgznSJpsjFItlvMeTZT+USa0M/nb1BLAwQUAAAACAAAACFcI+SxsegAAACUAQAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbHWRwWrEIBCGX0V8gE6SdrdQjFBSlh4LPfQ8ydpENmoYp5t9/KpLQy4VUX/n/2ZGVGugS5yMYXFzs4+tnJiXF4A4TMZhfAiL8SnyHcghJ0kjxIUMngvkZmiq6ggOrZdaDWGOZRXO+lbWUji8lX21Z55a+SzF8BM5uK+7riVoBXesJHxDRq0orIIKN3GCDn/Uu7Fjvqlzrex4TZZYjOnW+tl688mUojYlpDQ/qPQTSNDYt/J06roqjVK2BFkjogLO+h8kA123R/q+3xDIpWDIIqxb683WYT5ddd08Ph2OCq57L+yeDNtH6F9QSwECFAMUAAAACAAAACFcVZtbDokAAADWAAAADwAAAAAAAAAAAAAAgAEAAAAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAAAAAAAAAAAAIABtgAAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgAAAAhXLDEB1KhAAAABgEAAA0AAAAAAAAAAAAAAIABRQEAAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACAAAACFcI+SxsegAAACUAQAAGAAAAAAAAAAAAAAAgAERAgAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sUEsFBgAAAAAEAAQABgEAAC8DAAAAAA=="
+
+///|
+test "XLSX measured rich shrink preserves the legacy fit for rotated runs" {
+  let result = convert_plain_with_font(
+    fixture_workbook(fit_rotated_rich_metrics_workbook),
+    fixture_workbook(metrics_fixture_font),
+  )
+  let doc = @core.open_single(result.bdf)
+  let mut found = 0
+  for part in doc.manifest.parts {
+    if part.kind != "obj" {
+      continue
+    }
+    let resources = @core.decode_object_resources(doc.part(part.hash))
+    let mut size = 0.0
+    for command in @render.compile_object(resources.object) {
+      match command {
+        Font(_, font_size) => size = font_size
+        FillText(text, _, _, advance) if text == "aaa" || text == "bbb" => {
+          found += 1
+          assert_eq(size, 11.0)
+          assert_true((advance - 19.8).abs() < 0.001)
+        }
+        _ => ()
+      }
+    }
+  }
+  assert_eq(found, 2)
+}

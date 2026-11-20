@@ -10,8 +10,8 @@
 
 ### Fixed
 
-- XLSX shrink-to-fit cells with rich text use the supplied font to measure
-  each run, keeping text that previously overflowed visible within the cell.
+- Unrotated XLSX shrink-to-fit cells with rich text use the supplied font to
+  measure each run, keeping text that previously overflowed visible within the cell.
   [XLSX font metrics](issues/open/20261112-xlsx-font-metrics.md)
 
 - Related DATA CSV attachments preserve all bytes of unannotated binary values

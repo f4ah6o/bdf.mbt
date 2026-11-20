@@ -538,7 +538,14 @@ pub fn draw_sized_grid_no_fonts(
         Some(columns) => columns.get(column).unwrap_or([])
         None => []
       }
-      let rich_fit_face = if shrink is Some(_) && !wrap && !rich_runs.is_empty() {
+      let rotation = match rotations.get(i) {
+        Some(columns) => columns.get(column).unwrap_or(0)
+        None => 0
+      }
+      let rich_fit_face = if rotation == 0 &&
+        shrink is Some(_) &&
+        !wrap &&
+        !rich_runs.is_empty() {
         font
       } else {
         None
@@ -812,10 +819,6 @@ pub fn draw_sized_grid_no_fonts(
       let vertical = match verticals.get(i) {
         Some(columns) => columns.get(column).unwrap_or("bottom")
         None => "bottom"
-      }
-      let rotation = match rotations.get(i) {
-        Some(columns) => columns.get(column).unwrap_or(0)
-        None => 0
       }
       let cell_width = col_positions[last + 1] - col_positions[column]
       let layout = if rotation == 255 {
