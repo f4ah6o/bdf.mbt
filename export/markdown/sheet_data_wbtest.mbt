@@ -28,6 +28,7 @@ fn sheet_data_fixture(
   lists~ : Bool = false,
   draw~ : String = "text",
   prose~ : Bool = true,
+  sibling~ : Bool = false,
 ) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let table : @parquet.Table = {
@@ -80,6 +81,11 @@ fn sheet_data_fixture(
     object.mark(@core.MARK_END, "")
   }
   if nested {
+    object.mark(@core.MARK_END, "")
+  }
+  if sibling {
+    object.mark(@core.MARK_FIGURE, "Non-DATA figure")
+    object.fill_text("Sibling figure label", 10.0F, 75.0F, 40.0F)
     object.mark(@core.MARK_END, "")
   }
   if lists {
@@ -285,17 +291,40 @@ test "sheet DATA rejects duplicate IDs in a caller-assembled document" {
 
 ///|
 test "sheet DATA keeps guessed figure text when the grid alone was structured" {
-  for payload in ["valid", "missing", "invalid"] {
-    let bytes = sheet_data_fixture(rows=101, prose=false, payload~)
-    let result = write_bytes(bytes, MarkdownOptions::new())
-    let disabled = write_bytes(bytes, {
-      ..MarkdownOptions::new(),
-      tables: "none",
-    })
-    assert_true(disabled.markdown.contains("Drawn figure label"))
-    assert_eq(result.markdown, disabled.markdown)
-    assert_eq(result.tables, 0)
-    assert_true(result.files.is_empty())
-    assert_true(result.warnings.is_empty())
+  for sibling in [false, true] {
+    for payload in ["valid", "missing", "invalid"] {
+      let bytes = sheet_data_fixture(rows=101, prose=false, sibling~, payload~)
+      let result = write_bytes(bytes, MarkdownOptions::new())
+      let disabled = write_bytes(bytes, {
+        ..MarkdownOptions::new(),
+        tables: "none",
+      })
+      assert_true(disabled.markdown.contains("Drawn figure label"))
+      assert_eq(disabled.markdown.contains("Sibling figure label"), sibling)
+      assert_eq(result.markdown, disabled.markdown)
+      assert_eq(result.tables, 0)
+      assert_true(result.files.is_empty())
+      assert_true(result.warnings.is_empty())
+      let document = @core.open_single(bytes)
+      let state = RelatedTables::new(document, [], [], false)
+      state.remaining = 17
+      state.preview_remaining = 31
+      let sheet = markdown_sheet_blocks(
+        document,
+        document.manifest.views[0],
+        MarkdownOptions::new(),
+        object_resolver(document),
+        Some(state),
+      )
+      assert_true(sheet is Some(_))
+      assert_eq(state.remaining, 17)
+      assert_eq(state.preview_remaining, 31)
+      assert_eq(state.count, 0)
+      assert_true(state.files.is_empty())
+      assert_true(state.warnings.is_empty())
+      assert_true(state.previews.is_empty())
+      assert_true(state.links.is_empty())
+      assert_true(state.names.is_empty())
+    }
   }
 }
