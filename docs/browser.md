@@ -361,3 +361,9 @@ is absent; it loads fonts only for hits being located. The synchronous
 Embedded fonts remain loaded until the host is unmounted, remounted, or removed
 from the document. The viewer exposes `setView(id)` to switch views; the host
 owns the view tabs.
+
+PowerPoint preview requests execute serially inside the native Worker. A request for a later
+slide or an early `finish` converts the remaining prefix synchronously. A queued `close`
+takes effect at the next request boundary. When another file is selected, the site aborts
+the obsolete preview immediately and the Viewer discards its in-flight reply. Only the
+current document publishes completion and enables its finished BDF download.

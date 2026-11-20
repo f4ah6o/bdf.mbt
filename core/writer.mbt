@@ -144,6 +144,77 @@ fn DocumentWriter::manifest(
 }
 
 ///|
+/// Write a provisional view containing the supplied layer objects and their
+/// transitive resources, without changing the accumulated document.
+pub fn DocumentWriter::write_preview(
+  self : DocumentWriter,
+  view : Json,
+  objects : Array[String],
+  table_refs~ : (ObjectPart) -> Array[String] raise = _ => [],
+) -> Bytes raise {
+  let preview = DocumentWriter::new(meta=self.meta)
+  preview.add_view(view)
+  let single_page_view = match view {
+    { "id": String(id), "pages": Array(pages), .. } if pages.length() == 1 => Some(id)
+    _ => None
+  }
+  let pending = objects.copy()
+  let parts : Map[String, WriterPart] = {}
+  for part in self.parts { parts[part.hash] = part }
+  let seen : Map[String, Bool] = {}
+  let tables : Map[String, Json] = {}
+  for table in self.tables { tables[table_string(table, "id")] = table }
+  let used_tables : Map[String, Bool] = {}
+  while pending.pop() is Some(hash) {
+    if seen.contains(hash) {
+      continue
+    }
+    guard parts.get(hash) is Some(part) else {
+      raise BadFormat("missing preview part " + hash)
+    }
+    seen[hash] = true
+    preview.parts.push(part)
+    if part.kind == "obj" {
+      let resource = decode_object_resources(part.data)
+      if !tables.is_empty() {
+        for id in table_refs(resource.object) {
+          if tables.get(id) is Some(table) && !used_tables.contains(id) {
+            // Keep the canonical manifest intact when projecting one slide.
+            if single_page_view is Some(id) && table is Object(fields) &&
+              table_string(table, "view") == id && table_integer(table, "page") > 0L {
+              let local = fields.copy()
+              local["page"] = Json::number(1)
+              preview.add_table(Json::object(local))
+            } else {
+              preview.add_table(table)
+            }
+            pending.push(table_string(table, "part"))
+            used_tables[id] = true
+          }
+        }
+      }
+      for font in resource.fonts {
+        if font.hash is Some(value) {
+          pending.push(value)
+        }
+      }
+      for path in resource.paths {
+        if path is External(value, _) {
+          pending.push(value)
+        }
+      }
+      for image in resource.object.images {
+        pending.push(image)
+      }
+      for child in resource.object.objects {
+        pending.push(child)
+      }
+    }
+  }
+  preview.write_single()
+}
+
+///|
 /// Encode the accumulated document using identity or raw DEFLATE parts.
 pub fn DocumentWriter::write_single(self : DocumentWriter) -> Bytes raise {
   let entries : Array[Json] = []

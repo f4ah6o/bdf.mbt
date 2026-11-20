@@ -48,7 +48,7 @@ fn native_named_office_format(lower : String) -> String {
 
 ///|
 extern "js" fn native_converter_formats(request : ConverterRequest) -> Unit =
-  #|(request) => self.postMessage({id:0,ok:true,progressivePdf:true,formats:[{name:'csv',description:'CSV or TSV (comma-, tab-, semicolon- or bar-separated values)',extensions:['.csv','.tsv','.tab']},{name:'xlsx',description:'Excel workbook (styled worksheets, drawings, charts and chart sheets)',extensions:['.xlsx','.xlsm','.xltx','.xltm']},{name:'docx',description:'Word document (flow and scroll views, tables, columns)',extensions:['.docx','.docm','.dotx','.dotm']},{name:'pptx',description:'PowerPoint presentation (slides, master/layout layers, charts, Office Math)',extensions:['.pptx','.pptm','.ppsx','.ppsm','.potx','.potm']},{name:'font',description:'Font file (TrueType, OpenType, WOFF)',extensions:['.ttf','.otf','.ttc','.otc','.woff','.woff2']},{name:'pdf',description:'PDF document (checked subset)',extensions:['.pdf']},{name:'image',description:'Image stored as it is: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG',extensions:['.png','.apng','.jpg','.jpeg','.jpe','.jfif','.gif','.webp','.avif','.bmp','.ico','.svg']},{name:'ai',description:'Adobe Illustrator artwork',extensions:['.ai']},{name:'tiff',description:'TIFF image, one page or more',extensions:['.tif','.tiff']},{name:'psd',description:'Photoshop document',extensions:['.psd','.psb']},{name:'emf',description:'Windows metafile',extensions:['.emf','.wmf']},{name:'xdw',description:'DocuWorks document (vector and scanned pages with annotations; binder .xbd)',extensions:['.xdw','.xbd']},{name:'idml',description:'InDesign document (IDML)',extensions:['.idml']},{name:'visio',description:'Visio drawing',extensions:['.vsdx','.vsdm','.vstx','.vstm']},{name:'markdown',description:'Markdown document (CommonMark/GFM scroll and pages views)',extensions:['.md','.markdown','.mdown','.mkd','.mdx']},{name:'html',description:'HTML document (reader mode)',extensions:['.html','.htm','.xhtml']},{name:'audio',description:'Audio file (MP3, AAC, M4A, FLAC, Ogg Vorbis/Opus, WAV, AIFF)',extensions:['.mp3','.m4a','.m4b','.m4p','.aac','.flac','.ogg','.oga','.opus','.spx','.wav','.wave','.aif','.aiff','.aifc']},{name:'hpgl',description:'HP-GL/2 plot file (PCL/HP RTL raster not supported)',extensions:['.plt','.hpgl','.hgl','.hpg','.hp2','.rtl']},{name:'jww',description:'Jw_cad drawing',extensions:['.jww']},{name:'dxf',description:'AutoCAD DXF drawing (text and binary; model space)',extensions:['.dxf']},{name:'sxf',description:'SXF drawing (SFC; P21/P2Z not yet supported)',extensions:['.sfc','.p21','.p2z']},{name:'cgm',description:'Computer Graphics Metafile (binary)',extensions:['.cgm','.cgz']},{name:'drawio',description:'draw.io diagram (practical shape subset)',extensions:['.drawio','.dio','.drawio.svg','.drawio.png']},{name:'parquet',description:'Apache Parquet table',extensions:['.parquet','.parq','.pqt']}]})
+  #|(request) => self.postMessage({id:0,ok:true,progressivePdf:true,progressivePptx:true,formats:[{name:'csv',description:'CSV or TSV (comma-, tab-, semicolon- or bar-separated values)',extensions:['.csv','.tsv','.tab']},{name:'xlsx',description:'Excel workbook (styled worksheets, drawings, charts and chart sheets)',extensions:['.xlsx','.xlsm','.xltx','.xltm']},{name:'docx',description:'Word document (flow and scroll views, tables, columns)',extensions:['.docx','.docm','.dotx','.dotm']},{name:'pptx',description:'PowerPoint presentation (slides, master/layout layers, charts, Office Math)',extensions:['.pptx','.pptm','.ppsx','.ppsm','.potx','.potm']},{name:'font',description:'Font file (TrueType, OpenType, WOFF)',extensions:['.ttf','.otf','.ttc','.otc','.woff','.woff2']},{name:'pdf',description:'PDF document (checked subset)',extensions:['.pdf']},{name:'image',description:'Image stored as it is: PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG',extensions:['.png','.apng','.jpg','.jpeg','.jpe','.jfif','.gif','.webp','.avif','.bmp','.ico','.svg']},{name:'ai',description:'Adobe Illustrator artwork',extensions:['.ai']},{name:'tiff',description:'TIFF image, one page or more',extensions:['.tif','.tiff']},{name:'psd',description:'Photoshop document',extensions:['.psd','.psb']},{name:'emf',description:'Windows metafile',extensions:['.emf','.wmf']},{name:'xdw',description:'DocuWorks document (vector and scanned pages with annotations; binder .xbd)',extensions:['.xdw','.xbd']},{name:'idml',description:'InDesign document (IDML)',extensions:['.idml']},{name:'visio',description:'Visio drawing',extensions:['.vsdx','.vsdm','.vstx','.vstm']},{name:'markdown',description:'Markdown document (CommonMark/GFM scroll and pages views)',extensions:['.md','.markdown','.mdown','.mkd','.mdx']},{name:'html',description:'HTML document (reader mode)',extensions:['.html','.htm','.xhtml']},{name:'audio',description:'Audio file (MP3, AAC, M4A, FLAC, Ogg Vorbis/Opus, WAV, AIFF)',extensions:['.mp3','.m4a','.m4b','.m4p','.aac','.flac','.ogg','.oga','.opus','.spx','.wav','.wave','.aif','.aiff','.aifc']},{name:'hpgl',description:'HP-GL/2 plot file (PCL/HP RTL raster not supported)',extensions:['.plt','.hpgl','.hgl','.hpg','.hp2','.rtl']},{name:'jww',description:'Jw_cad drawing',extensions:['.jww']},{name:'dxf',description:'AutoCAD DXF drawing (text and binary; model space)',extensions:['.dxf']},{name:'sxf',description:'SXF drawing (SFC; P21/P2Z not yet supported)',extensions:['.sfc','.p21','.p2z']},{name:'cgm',description:'Computer Graphics Metafile (binary)',extensions:['.cgm','.cgz']},{name:'drawio',description:'draw.io diagram (practical shape subset)',extensions:['.drawio','.dio','.drawio.svg','.drawio.png']},{name:'parquet',description:'Apache Parquet table',extensions:['.parquet','.parq','.pqt']}]})
 
 ///|
 /// A plain JavaScript array of strings. A MoonBit `Array[String]` reaches
@@ -132,8 +132,9 @@ extern "js" fn native_converter_stream_open_list(
   warnings : NativeWarnings,
   pages : Int32,
   stream_id : Int32,
+  provisional : Bool,
 ) -> Unit =
-  #|(request,bdf,format,summary,warnings,pages,stream_id) => {const result={bdf,format,summary,warnings,protected:false,pages,stream:Number(stream_id)};self.postMessage({id:Number(request.id),ok:true,result})}
+  #|(request,bdf,format,summary,warnings,pages,stream_id,provisional) => {const result={bdf,format,summary,warnings,protected:false,pages,stream:Number(stream_id)};if(provisional)result.provisional=true;self.postMessage({id:Number(request.id),ok:true,result})}
 
 ///|
 fn native_converter_stream_open(
@@ -144,6 +145,7 @@ fn native_converter_stream_open(
   warnings : Array[String],
   pages : Int32,
   stream_id : Int32,
+  provisional~ : Bool = false,
 ) -> Unit {
   native_converter_stream_open_list(
     request,
@@ -153,6 +155,7 @@ fn native_converter_stream_open(
     native_warnings(warnings),
     pages,
     stream_id,
+    provisional,
   )
 }
 
@@ -181,6 +184,7 @@ priv struct NativePdfStream {
 ///|
 priv struct NativeConverterState {
   pdf_streams : Map[Int, NativePdfStream]
+  pptx_streams : Map[Int, @pptx.PptxSession]
   mut ready : Bool
   streams : Map[Int32, NativeStream]
   mut next_stream : Int32
@@ -204,6 +208,7 @@ async fn NativeConverterState::dispatch(
   if kind == "close" {
     let id = converter_request_stream(request)
     self.pdf_streams.remove(id)
+    self.pptx_streams.remove(id)
     self.streams.remove(id)
     converter_reply_value(request, converter_null_value())
     return
@@ -217,6 +222,19 @@ async fn NativeConverterState::dispatch(
       }
       let (bdf, _) = native_select_pages_spec(pdf.selection, whole.bdf, whole.pages)
       native_converter_result(request, bdf, "pdf", whole.summary, whole.warnings, false)
+      return
+    }
+    if self.pptx_streams.get(id) is Some(session) {
+      self.pptx_streams.remove(id)
+      let result = session.finish() catch {
+        error => {
+          native_pptx_error(request, error)
+          return
+        }
+      }
+      native_converter_result(
+        request, result.bdf, "pptx", result.summary, result.warnings, false,
+      )
       return
     }
     match self.streams.get(id) {
@@ -248,6 +266,22 @@ async fn NativeConverterState::dispatch(
         @pdf.PdfFailure(message) => {
           self.pdf_streams.remove(id)
           native_converter_error(request, "pdf: " + message, "")
+          return
+        }
+      }
+      native_converter_page_result(request, bdf)
+      return
+    }
+    if self.pptx_streams.get(id) is Some(session) {
+      let index = native_converter_request_page(request)
+      guard index >= 0 && index < session.pages() else {
+        converter_reply_error(request, "invalid PowerPoint slide index")
+        return
+      }
+      let bdf = session.page(index) catch {
+        error => {
+          self.pptx_streams.remove(id)
+          native_pptx_error(request, error)
           return
         }
       }
@@ -1396,7 +1430,7 @@ fn native_convert_pdf(
     "" => native_converter_option(request, "password")
     value => value
   }
-  if opened && native_progressive_pdf(request) {
+  if opened && native_progressive_preview(request) {
     try {
       let session = @pdf.open_session(
         data, box=native_converter_param(request, "box"), kind=native_converter_param(request, "kind"),
@@ -1423,7 +1457,7 @@ fn native_convert_pdf(
       let id = state.next_stream
       state.next_stream += 1
       state.pdf_streams[id] = { session, indices, selection: native_converter_option(request, "pages") }
-      native_converter_stream_open(request, outline, "pdf", "", [], kept, id)
+      native_converter_stream_open(request, outline, "pdf", "", [], kept, id, provisional=true)
     } catch {
       @pdf.PdfFailure(message) => native_converter_error(request, "pdf: " + message, "")
       error => native_converter_error(request, error.to_string(), "")
@@ -1536,6 +1570,15 @@ fn native_convert_docx(
 }
 
 ///|
+fn native_pptx_error(request : ConverterRequest, error : Error) -> Unit {
+  let message = match error {
+    @pptx.PptxInvalid(message) => message
+    _ => "conversion failed"
+  }
+  native_converter_error(request, "pptx: " + message, "")
+}
+
+///|
 fn native_convert_pptx(
   state : NativeConverterState,
   request : ConverterRequest,
@@ -1544,20 +1587,44 @@ fn native_convert_pptx(
   database : @fontdb.Database?,
 ) -> Unit {
   let pages_option = native_converter_option(request, "pages")
-  let result = @pptx.convert(
+  let session = @pptx.open_session(
     data,
     title=native_converter_param(request, "title"),
     pages=pages_option,
     db=database,
   ) catch {
-    @pptx.PptxInvalid(message) => {
-      native_converter_error(request, "pptx: " + message, "")
+    error => {
+      native_pptx_error(request, error)
       return
     }
-    _ => {
-      native_converter_error(request, "pptx: conversion failed", "")
+  }
+  let progressive = opened && native_progressive_preview(request)
+  if progressive && session.pages() > 0 {
+    let outline = session.outline() catch {
+      error => {
+        native_pptx_error(request, error)
+        return
+      }
+    }
+    let id = state.next_stream
+    state.next_stream += 1
+    state.pptx_streams[id] = session
+    native_converter_stream_open(
+      request, outline, "pptx", "", [], session.pages(), id, provisional=true,
+    )
+    return
+  }
+  let result = session.finish() catch {
+    error => {
+      native_pptx_error(request, error)
       return
     }
+  }
+  if progressive {
+    native_converter_result(
+      request, result.bdf, "pptx", result.summary, result.warnings, true,
+    )
+    return
   }
   let (bdf, pages) = if pages_option == "" {
     native_select_pages(request, result.bdf, result.pages)
@@ -1740,6 +1807,7 @@ pub fn bdf_install_native_converter_worker() -> Unit {
   let state : NativeConverterState = {
     ready: false,
     pdf_streams: {},
+    pptx_streams: {},
     streams: Map([]),
     next_stream: 0,
   }
@@ -1757,5 +1825,5 @@ pub fn bdf_create_native_converter(worker_url : String) -> BrowserConverter {
 
 
 ///|
-extern "js" fn native_progressive_pdf(request : ConverterRequest) -> Bool =
+extern "js" fn native_progressive_preview(request : ConverterRequest) -> Bool =
   #|(request) => request.options?.progressivePreview === true

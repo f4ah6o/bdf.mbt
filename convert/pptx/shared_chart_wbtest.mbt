@@ -17,7 +17,34 @@ test "PPTX standard chart URI bar line pie match fixed Go body and tables" {
     ),
   ]
   for (fixture, body_hash, table_hash) in cases {
-    let result = convert(@base64.decode(fixture[:]))
+    let input = @base64.decode(fixture[:])
+    let preview = @core.open_single(open_session(input).page(0))
+    assert_eq(preview.manifest.tables[0].id, "chart-1")
+    assert_eq(preview.manifest.tables[0].part, table_hash)
+    assert_eq(preview.part(table_hash)[:4], b"PAR1"[:])
+    if body_hash == "5201120b52a03ba4bad8450ce3b581fe" {
+      // The same chart is owned by the master instead of the slide body.
+      let pkg = @ooxml.open_ooxml(input)
+      let master = @utf8.decode(pkg.read("ppt/slides/slide1.xml")).replace(
+        old="p:sld ", new="p:sldMaster ",
+      ).replace(old="</p:sld>", new="</p:sldMaster>")
+      let with_master = pptx_test_zip([
+        ("_rels/.rels", @utf8.decode(pkg.read("_rels/.rels"))),
+        ("ppt/presentation.xml", @utf8.decode(pkg.read("ppt/presentation.xml"))),
+        ("ppt/_rels/presentation.xml.rels", @utf8.decode(pkg.read("ppt/_rels/presentation.xml.rels"))),
+        ("ppt/slides/slide1.xml", pptx_test_slide_prefix + pptx_test_slide_suffix),
+        ("ppt/slides/_rels/slide1.xml.rels", "<Relationships><Relationship Id='l' Type='x/slideLayout' Target='../slideLayouts/layout.xml'/></Relationships>"),
+        ("ppt/slideLayouts/layout.xml", "<p:sldLayout xmlns:p='http://schemas.openxmlformats.org/presentationml/2006/main'/>"),
+        ("ppt/slideLayouts/_rels/layout.xml.rels", "<Relationships><Relationship Id='m' Type='x/slideMaster' Target='../slideMasters/master.xml'/></Relationships>"),
+        ("ppt/slideMasters/master.xml", master),
+        ("ppt/slideMasters/_rels/master.xml.rels", @utf8.decode(pkg.read("ppt/slides/_rels/slide1.xml.rels"))),
+        ("ppt/charts/chart1.xml", @utf8.decode(pkg.read("ppt/charts/chart1.xml"))),
+      ])
+      let master_page = @core.open_single(open_session(with_master).page(0))
+      assert_eq(master_page.manifest.tables[0].id, "chart-1")
+      assert_eq(master_page.part(master_page.manifest.tables[0].part)[:4], b"PAR1"[:])
+    }
+    let result = convert(input)
     let doc = @core.open_single(result.bdf)
     assert_eq(pptx_body_layer(doc.manifest).object, body_hash)
     assert_eq(doc.manifest.tables.length(), 1)

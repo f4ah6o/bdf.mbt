@@ -84,6 +84,9 @@ fn pptx_hidden(pptx_package : @ooxml.OoxmlPackage, part : String) -> Bool {
           hidden = ["0", "false", "off"].contains(
             pptx_trim(pptx_attribute(element, "show", "")),
           )
+          if !hidden {
+            return false
+          }
         }
       Eof => return hidden
       _ => ()
@@ -93,8 +96,9 @@ fn pptx_hidden(pptx_package : @ooxml.OoxmlPackage, part : String) -> Bool {
 }
 
 ///|
-fn pptx_presentation(data : Bytes) -> PptxPresentation raise {
-  let pptx_package = @ooxml.open_ooxml(data)
+fn pptx_presentation(
+  pptx_package : @ooxml.OoxmlPackage,
+) -> PptxPresentation raise {
   let part = match pptx_package.relationship_of_type("", "/officeDocument") {
     Some(rel) => rel.target
     None => "ppt/presentation.xml"

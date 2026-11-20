@@ -10,6 +10,8 @@ pub fn convert(Bytes, title? : String, pages? : String, db? : @db.Database?) -> 
 
 pub fn detect(Bytes) -> Bool
 
+pub fn open_session(Bytes, title? : String, pages? : String, db? : @db.Database?) -> PptxSession raise
+
 // Errors
 pub suberror PptxConvertError {
   PptxInvalid(String)
@@ -22,6 +24,14 @@ pub(all) struct PptxResult {
   summary : String
   warnings : Array[String]
 }
+
+pub struct PptxSession {
+  // private fields
+}
+pub fn PptxSession::finish(Self) -> PptxResult raise
+pub fn PptxSession::outline(Self) -> Bytes raise
+pub fn PptxSession::page(Self, Int32) -> Bytes raise
+pub fn PptxSession::pages(Self) -> Int32
 
 // Type aliases
 
