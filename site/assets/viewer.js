@@ -169,6 +169,8 @@ function askFirstFontChoice() {
 let currentPage = 0;
 let downloadUrl = null;
 let busy = false;
+let openFinished = Promise.resolve();
+let resolveOpen;
 let selection = 0;
 let scrollFrame = 0;
 let lastOpen = null;
@@ -181,6 +183,8 @@ function say(message, error = false) {
 
 function setBusy(value) {
   busy = value;
+  if (value) openFinished = new Promise(resolve => { resolveOpen = resolve; });
+  else resolveOpen?.();
   file.disabled = value;
   $("#open-file").disabled = value;
   if (pdfPassword) pdfPassword.disabled = value;
@@ -360,10 +364,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
 
 async function openSample(path, name, password = "") {
   const token = ++selection;
-  // 開いている途中のクリックは捨てずに、終わるまで待ってから開く
-  for (let waited = 0; busy && waited < 600; waited += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+  await openFinished;
+  if (token !== selection) return;
   try {
     const response = await fetch(new URL("./samples/" + path, import.meta.url), { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
@@ -392,8 +394,10 @@ $("#samples").replaceChildren(
 
 $("#open-file").addEventListener("click", () => file.click());
 async function openLocal(selected) {
-  if (!selected || busy) return;
+  if (!selected) return;
   const token = ++selection;
+  await openFinished;
+  if (token !== selection) return;
   try {
     const bytes = new Uint8Array(await selected.arrayBuffer());
     if (token !== selection) return;
