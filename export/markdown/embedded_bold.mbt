@@ -129,13 +129,15 @@ fn markdown_bold_boundaries(
   content : @render.TextContent,
   runs : Array[@render.TextRun],
   options : MarkdownOptions,
+  period~ : Int = -1,
 ) -> Bool {
   for index, run in runs {
     let core = markdown_trim_prose(run.text)
     guard !core.is_empty() && core.length() == run.text.trim(chars=" ").length() else {
       return false
     }
-    if index > 0 && run.separator == 0 && !run.text.has_prefix(" ") {
+    if index > 0 && index != period &&
+      run.separator == 0 && !run.text.has_prefix(" ") {
       let previous = runs[index - 1]
       if !previous.text.has_suffix(" ") {
         guard run.alt_text == previous.alt_text &&
@@ -150,6 +152,63 @@ fn markdown_bold_boundaries(
     }
   }
   true
+}
+
+///|
+// A leading word span can close strong emphasis immediately before a
+// separate full stop. Keep every other boundary on the existing rules.
+fn MarkdownEmbeddedBold::cached_bold_before_period(
+  self : MarkdownEmbeddedBold,
+  content : @render.TextContent,
+  runs : Array[@render.TextRun],
+  options : MarkdownOptions,
+) -> FixedArray[Bool]? {
+  guard content.links.is_empty() && runs.length() >= 3 &&
+    runs[0].font is Some({ hash: Some(hash), .. }) else {
+    return None
+  }
+  let mut period = 0
+  for index, run in runs {
+    if run.text == "." {
+      period = index
+      break
+    }
+    guard !run.alt_text && !run.text.is_empty() &&
+      run.text.iter().all(ch => ch.is_ascii_alphabetic()) &&
+      (index == 0 || run.separator == 1) &&
+      run.font is Some({ hash: Some(face), weight, style: 0, .. }) &&
+      face == hash && weight < 600 &&
+      markdown_font_style(run) == (false, false, false) else {
+      return None
+    }
+  }
+  guard period > 0 && runs[period].separator == 0 &&
+    runs[period].font is Some({ hash: face, .. }) && face != Some(hash) &&
+    markdown_font_style(runs[period]) == (false, false, false) &&
+    runs.get(period + 1) is Some(next) && next.separator == 1 &&
+    next.text.iter().next() is Some(first) && first.is_ascii_alphabetic() else {
+    return None
+  }
+  // Avoid new delimiter interactions with literal markup, URLs and code.
+  for index in period..<runs.length() {
+    let run = runs[index]
+    let (_, _, mono) = markdown_font_style(run)
+    guard !mono && !run.alt_text && !run.text.to_lower().contains("www") &&
+      !run.text.iter().any(ch =>
+        ch.is_ascii_control() || "\\*_[]<>~`@/:!&".contains(ch.to_string()),
+      ) else {
+      return None
+    }
+  }
+  guard markdown_bold_boundaries(content, runs, options, period~) &&
+    self.cache.get(hash) == Some(true) else {
+    return None
+  }
+  let flags = FixedArray::make(runs.length(), false)
+  for index in 0..<period {
+    flags[index] = true
+  }
+  Some(flags)
 }
 
 ///|
