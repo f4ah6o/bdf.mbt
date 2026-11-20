@@ -39,9 +39,9 @@ test "root figures interleave by exact origin with all image modes and dedup" {
       "images/" + hash[:16].to_owned() + ".png"
     }
     let expected = if mode == "none" {
-      "Before\n\nAfter\n"
+      "Before\n\n*empty*\n\nAfter\n"
     } else {
-      "Before\n\n![one](" +
+      "Before\n\n*empty*\n\n![one](" +
       path +
       ")\n\n![one](" +
       path +
