@@ -301,3 +301,61 @@ test "the provisional figure pass has no font budget side effects on guessed bod
   assert_eq(state.part_remaining, 4194304)
   assert_eq(state.stream_remaining, 8388608)
 }
+
+///|
+test "embedded bold preserves the existing links across split and merge boundaries" {
+  for
+    (second_face, second_weight, dest, expected) in [
+      (
+        false, 400, "https://example.com/a", "[Read more](https://example.com/a)",
+      ),
+      (
+        false, 700, "https://example.com/a", "[Read](https://example.com/a) [**more**](https://example.com/a)",
+      ),
+      (
+        true, 400, "https://example.com/a", "[**Read more**](https://example.com/a)",
+      ),
+      (
+        false, 400, "https://example.com/b", "[**Read**](https://example.com/a) [more](https://example.com/b)",
+      ),
+    ] {
+    let writer = @core.DocumentWriter::new()
+    let hash = writer.add_part("font", markdown_test_bold_sfnt(700))
+    let body = markdown_code_object()
+    let face = body.add_font({
+      hash: Some(hash),
+      family: "sans-serif",
+      weight: 400,
+      style: 0,
+    })
+    let right = body.add_font({
+      hash: if second_face {
+        Some(hash)
+      } else {
+        None
+      },
+      family: "sans-serif",
+      weight: second_weight,
+      style: 0,
+    })
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.font(face, 10)
+    body.fill_text("Read ", 10, 20, 25)
+    body.font(right, 10)
+    body.fill_text("more", 35, 20, 30)
+    if dest == "https://example.com/a" {
+      body.link(9, 12, 59, 13, dest)
+    } else {
+      body.link(9, 12, 24, 13, "https://example.com/a")
+      body.link(34, 12, 34, 13, dest)
+    }
+    body.mark(@core.MARK_END, "")
+    body.mark(@core.MARK_PARAGRAPH, "")
+    body.fill_text("After", 10, 65, 30)
+    let bytes = figure_alt_document(writer, [
+      writer.add_part("obj", body.encode()),
+    ])
+    let actual = write_bytes(bytes, MarkdownOptions::new())
+    assert_true(actual.markdown.has_prefix(expected + "\n\n"))
+  }
+}

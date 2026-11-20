@@ -136,3 +136,47 @@ fn markdown_bold_boundaries(
   }
   true
 }
+
+///|
+// Inline spans own their links. Adding bold must neither split an existing
+// anchor nor merge two anchors with the same destination.
+fn MarkdownEmbeddedBold::paragraph_bold(
+  self : MarkdownEmbeddedBold,
+  content : @render.TextContent,
+  runs : Array[@render.TextRun],
+  options : MarkdownOptions,
+) -> FixedArray[Bool]? {
+  let flags = FixedArray::make(runs.length(), false)
+  let mut changed = false
+  let mut previous_url = ""
+  let mut previous_style = (false, false, false)
+  let mut previous_bold = false
+  for index, run in runs {
+    let (bold, italic, mono) = markdown_font_style(run)
+    let recovered = !bold &&
+      !mono &&
+      !run.alt_text &&
+      run.font is Some({ hash: Some(hash), .. }) &&
+      self.is_bold(hash)
+    let styled_bold = bold || recovered
+    let style = (bold, italic, mono)
+    let url = markdown_run_link(content, run, options)
+    if url != "" && previous_url == url {
+      let (_, previous_italic, previous_mono) = previous_style
+      let was_joined = previous_style == style
+      let would_join = (previous_bold, previous_italic, previous_mono) ==
+        (styled_bold, italic, mono)
+      guard was_joined == would_join else { return None }
+    }
+    flags[index] = recovered
+    changed = changed || recovered
+    previous_url = url
+    previous_style = style
+    previous_bold = styled_bold
+  }
+  if changed {
+    Some(flags)
+  } else {
+    None
+  }
+}

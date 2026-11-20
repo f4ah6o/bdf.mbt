@@ -448,9 +448,9 @@ fn render_node(
       let quoted_prose = !in_cell && node.parent == -1 &&
         node.quote == 1 && !node.code
       let runs = text_index.runs_for(index, include_empty=true)
-      let embedded_bold = if ordinary_prose && embedded_bold is Some(_) &&
+      let embedded_bold = if ordinary_prose && embedded_bold is Some(fonts) &&
         markdown_bold_boundaries(content, runs, options) {
-        embedded_bold
+        fonts.paragraph_bold(content, runs, options)
       } else {
         None
       }

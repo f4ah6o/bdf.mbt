@@ -59,20 +59,7 @@ pub fn plan_os2_prefix(
     return None
   }
   let end = pos + compressed.to_int()
-  for
-    (start, length) in [
-      (get32(source, 28), get32(source, 32)),
-      (get32(source, 40), get32(source, 44)),
-    ] {
-    if start != 0U || length != 0U {
-      let start = start.to_uint64()
-      guard start >= end.to_uint64() &&
-        start <= source.length().to_uint64() &&
-        length.to_uint64() <= source.length().to_uint64() - start else {
-        return None
-      }
-    }
-  }
+  guard os2_tail_is_valid(source, end) else { return None }
   Some({ compressed_member: source[pos:end], size, offset, })
 }
 
@@ -128,4 +115,68 @@ pub fn Os2PrefixPlan::read(
     guard input > 0 || count > 0 else { return None }
   }
   None
+}
+
+///|
+// Only exact zero padding up to the next four-byte boundary is allowed
+// between declared regions or after a last non-private region.
+fn os2_aligned_padding(source : BytesView, end : Int32, next : Int32) -> Bool {
+  guard next >= end &&
+    next <= source.length() &&
+    next - end == (4 - end % 4) % 4 else {
+    return false
+  }
+  for i in end..<next {
+    if source[i] != 0 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn os2_optional_block_end(
+  source : BytesView,
+  end : Int32,
+  start : UInt32,
+  length : UInt32,
+) -> Int32? {
+  guard start <= source.length().reinterpret_as_uint() &&
+    length > 0U &&
+    length <= source.length().reinterpret_as_uint() - start else {
+    return None
+  }
+  let start = start.reinterpret_as_int()
+  guard os2_aligned_padding(source, end, start) else { return None }
+  Some(start + length.reinterpret_as_int())
+}
+
+///|
+fn os2_tail_is_valid(source : BytesView, compressed_end : Int32) -> Bool {
+  let metadata = get32(source, 28)
+  let metadata_length = get32(source, 32)
+  let metadata_original = get32(source, 36)
+  let mut end = compressed_end
+  if metadata == 0U {
+    guard metadata_length == 0U && metadata_original == 0U else { return false }
+  } else {
+    guard metadata_original > 0U &&
+      os2_optional_block_end(source, end, metadata, metadata_length)
+      is Some(next) else {
+      return false
+    }
+    end = next
+  }
+  let private_start = get32(source, 40)
+  let private_length = get32(source, 44)
+  if private_start == 0U {
+    private_length == 0U &&
+    (
+      end == source.length() ||
+      os2_aligned_padding(source, end, source.length())
+    )
+  } else {
+    os2_optional_block_end(source, end, private_start, private_length) ==
+    Some(source.length())
+  }
 }
