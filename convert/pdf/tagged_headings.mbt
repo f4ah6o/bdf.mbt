@@ -14,6 +14,37 @@ priv struct PdfHeadingTree {
 ///|
 priv struct PdfHeadingBudget {
   mut remaining : Int32
+  mut interrupted : Bool
+}
+
+///|
+fn PdfHeadingBudget::spend(self : PdfHeadingBudget, count : Int) -> Bool {
+  if count > self.remaining {
+    self.interrupted = true
+    return false
+  }
+  self.remaining -= count
+  true
+}
+
+///|
+priv enum PdfHeadingChild {
+  HeadingMcid(Int64)
+  HeadingElement(Int64)
+} derive(Eq, Hash)
+
+///|
+priv struct PdfHeadingEdge {
+  parent : Int64
+  child : PdfHeadingChild
+  arity : Int
+}
+
+///|
+priv struct PdfHeadingCoverage {
+  heading : Int64
+  arity : Int
+  children : Map[PdfHeadingChild, Bool]
 }
 
 ///|
@@ -83,45 +114,43 @@ fn PdfFile::heading_in_parent_row(
   leaf : PdfObject,
   mcid : Int64,
   budget : PdfHeadingBudget,
-) -> PdfHeading? {
+) -> (PdfHeading, Array[PdfHeadingEdge])? {
   let seen : Map[Int64, Bool] = {}
   let mut ref = leaf
   let mut child = PdfInt(mcid)
   let mut heading : PdfHeading? = None
   let mut owns_page = false
+  let edges : Array[PdfHeadingEdge] = []
   for _ in 0..<64 {
-    if budget.remaining <= 0 {
-      return None
-    }
-    budget.remaining -= 1
+    guard budget.spend(1) else { return None }
     guard ref is PdfRef(id, _) && !seen.contains(id) &&
       self.heading_deref(ref) is Some(element) &&
       pdf_dict_get(element, b"K") is Some(kids) &&
       self.heading_deref(kids) is Some(children) else { return None }
     // Keep the reference for a single indirect child, and inspect only the
     // contents of an indirect array. Object identity is significant here.
-    let owns_child = match children {
+    let (owns_child, arity) = match children {
       PdfArray(list) => {
-        if list.length() > budget.remaining {
-          budget.remaining = 0
-          return None
-        }
-        budget.remaining -= list.length()
+        guard budget.spend(list.length()) else { return None }
         let mut matches = 0
         for value in list {
           if value == child {
             matches += 1
           }
         }
-        matches == 1
+        (matches == 1, list.length())
       }
-      _ => kids == child
+      _ => (kids == child, 1)
     }
     if !owns_child {
       return None
     }
     if ref == tree.root {
-      return if owns_page { heading } else { None }
+      return if owns_page && heading is Some(value) {
+        Some((value, edges))
+      } else {
+        None
+      }
     }
     seen[id] = true
     if pdf_dict_get(element, b"Pg") is Some(owner) {
@@ -133,6 +162,16 @@ fn PdfFile::heading_in_parent_row(
     guard pdf_dict_get(element, b"Type") == Some(PdfName(b"StructElem")) &&
       pdf_dict_get(element, b"S") is Some(PdfName(role)) &&
       pdf_dict_get(element, b"P") is Some(parent) else { return None }
+    // Keep only edges under the heading, including the heading's own K.
+    // Once a path is validated to the root, every saved edge is proven.
+    if heading is None {
+      let key = match child {
+        PdfInt(value) => HeadingMcid(value)
+        PdfRef(value, _) => HeadingElement(value)
+        _ => return None
+      }
+      edges.push({ parent: id, child: key, arity })
+    }
     if pdf_heading_level(role) is Some(level) {
       if heading is Some(_) || pdf_dict_get(tree.role_map, role) is Some(_) {
         return None
@@ -156,10 +195,8 @@ fn PdfFile::page_heading_rows(
 ) -> Map[Int64, Map[Int64, PdfHeading]] {
   let result : Map[Int64, Map[Int64, PdfHeading]] = {}
   guard self.heading_tree(catalog) is Some(tree) else { return result }
-  let budget : PdfHeadingBudget = { remaining: 262144 }
+  let budget : PdfHeadingBudget = { remaining: 262144, interrupted: false }
   let owners : Map[Int64, Int32] = {}
-  let heading_pages : Map[Int64, Int64] = {}
-  let shared_headings : Map[Int64, Bool] = {}
   for page in pages {
     if pdf_dict_get(page.dict, b"StructParents") is Some(PdfInt(key)) {
       owners[key] = owners.get(key).unwrap_or(0) + 1
@@ -174,33 +211,40 @@ fn PdfFile::page_heading_rows(
       self.heading_deref(row) is Some(PdfArray(entries)) &&
       entries.length() <= 65536 else { continue }
     let headings : Map[Int64, PdfHeading] = {}
+    let coverage : Map[Int64, PdfHeadingCoverage] = {}
     for index, entry in entries {
       let mcid = index.to_int64()
-      if budget.remaining <= 0 {
+      let found = self.heading_in_parent_row(tree, ref, entry, mcid, budget)
+      if budget.interrupted {
         return {}
       }
-      if self.heading_in_parent_row(tree, ref, entry, mcid, budget) is Some(heading) {
+      if found is Some((heading, edges)) {
         headings[mcid] = heading
-        if heading_pages.get(heading.id) is Some(previous) {
-          if previous != number {
-            shared_headings[heading.id] = true
+        for edge in edges {
+          let node = match coverage.get(edge.parent) {
+            Some(value) => value
+            None => {
+              let value = { heading: heading.id, arity: edge.arity, children: {} }
+              coverage[edge.parent] = value
+              value
+            }
           }
-        } else {
-          heading_pages[heading.id] = number
+          node.children[edge.child] = true
         }
       }
     }
+    // Every declared child must lead to a verified MCID on this page.
+    // Cross-page, unsupported, missing and cyclic branches lack coverage.
+    let incomplete : Map[Int64, Bool] = {}
+    for _, node in coverage {
+      if node.children.length() != node.arity {
+        incomplete[node.heading] = true
+      }
+    }
+    headings.retain(fn(_, heading) { !incomplete.contains(heading.id) })
     if !headings.is_empty() {
       result[number] = headings
     }
-  }
-  // Page objects cannot share a single heading node. Omit each heading
-  // assigned to different pages before emitting any of its fragments.
-  if !shared_headings.is_empty() {
-    result.retain(fn(_, headings) {
-      headings.retain(fn(_, heading) { !shared_headings.contains(heading.id) })
-      !headings.is_empty()
-    })
   }
   result
 }
@@ -242,6 +286,11 @@ fn pdf_heading_preflight(
       End => {
         if depth != 0 {
           return {}
+        }
+        for id, heading in candidates {
+          if !seen.contains(id) {
+            rejected[heading.id] = true
+          }
         }
         let result : Map[Int64, PdfHeading] = {}
         for id, heading in admitted {
@@ -329,7 +378,7 @@ fn PdfGraphics::emit_heading(self : PdfGraphics, heading : PdfHeading?) -> Unit 
   match heading {
     Some(value) => {
       if self.started_headings.contains(value.id) {
-        self.split_headings[value.id] = true
+        self.rejected_headings[value.id] = true
       }
       self.started_headings[value.id] = true
       self.object.mark(@core.MARK_HEADING, value.level)

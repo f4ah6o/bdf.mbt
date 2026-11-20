@@ -217,11 +217,16 @@ test "PDF rejects non-contiguous output of the same heading across MCIDs" {
 
 
 ///|
-fn pdf_heading_across_pages(shared~ : Bool, tagged~ : Bool = true) -> Bytes {
+fn pdf_heading_across_pages(
+  shared~ : Bool,
+  tagged~ : Bool = true,
+  mcr~ : Bool = false,
+) -> Bytes {
   let structure = if tagged { "/StructTreeRoot 7 0 R" } else { "" }
   let root_kids = if shared { "8 0 R" } else { "[8 0 R 11 0 R]" }
   let heading_kids = if shared { "[9 0 R 10 0 R]" } else { "9 0 R" }
   let second_parent = if shared { "8 0 R" } else { "11 0 R" }
+  let second_kid = if mcr { "<</Type /MCR /Pg 5 0 R /MCID 0>>" } else { "0" }
   pdf_test_pdf([
     @utf8.encode("<</Type /Catalog /Pages 2 0 R \{structure}>>"),
     b"<</Type /Pages /Count 2 /Kids [3 0 R 5 0 R] /MediaBox [0 0 200 200]>>",
@@ -239,7 +244,7 @@ fn pdf_heading_across_pages(shared~ : Bool, tagged~ : Bool = true) -> Bytes {
     @utf8.encode("<</Type /StructElem /S /H2 /P 7 0 R /K \{heading_kids}>>"),
     b"<</Type /StructElem /S /Span /P 8 0 R /Pg 3 0 R /K 0>>",
     @utf8.encode(
-      "<</Type /StructElem /S /Span /P \{second_parent} /Pg 5 0 R /K 0>>",
+      "<</Type /StructElem /S /Span /P \{second_parent} /Pg 5 0 R /K \{second_kid}>>",
     ),
     b"<</Type /StructElem /S /H2 /P 7 0 R /K 10 0 R>>",
   ])
@@ -255,4 +260,35 @@ test "PDF heading ownership excludes the same heading ID on different pages" {
   }
   assert_eq(tagged_heading_marks(separate), [(6, "2"), (0, "")])
   assert_eq(tagged_heading_marks(separate, page=1), [(6, "2")])
+}
+
+
+///|
+test "PDF incomplete heading branches fall back as one element" {
+  let first = "/Span <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (First) Tj ET EMC "
+  let second_leaf = "<</Type /StructElem /S /Span /P 7 0 R /Pg 3 0 R /K 1>>"
+  let kids = ["[6 0 R 10 0 R]", "[6 0 R 99 0 R]", "[6 0 R 7 0 R]", "[6 0 R 6 0 R]"]
+  for child_list in kids {
+    let heading = "<</Type /StructElem /S /H2 /P 5 0 R /K " + child_list + ">>"
+    let input = tagged_heading_pdf(first, heading~, second_leaf~)
+    let control = tagged_heading_pdf(first, tagged=false)
+    assert_eq(convert(input).bdf, convert(control).bdf)
+  }
+  let heading = "<</Type /StructElem /S /H2 /P 5 0 R /K [6 0 R 10 0 R]>>"
+  let nums = "0 [6 0 R 10 0 R]"
+  let mixed = "BT /F1 12 Tf 20 155 Td /Span <</MCID 1>> BDC (Second) Tj EMC (Body) Tj ET"
+  let form = "/Span <</MCID 1>> BDC /Nested Do EMC"
+  for content in [first, first + mixed, first + form] {
+    let input = tagged_heading_pdf(content, heading~, second_leaf~, nums~)
+    let control = tagged_heading_pdf(content, tagged=false)
+    assert_eq(convert(input).bdf, convert(control).bdf)
+  }
+  let shared = pdf_heading_across_pages(shared=true, mcr=true)
+  let control = pdf_heading_across_pages(shared=true, tagged=false, mcr=true)
+  let independent = pdf_heading_across_pages(shared=false, mcr=true)
+  for kind in ["fixed", "flow"] {
+    assert_eq(convert(shared, kind~).bdf, convert(control, kind~).bdf)
+  }
+  assert_eq(tagged_heading_marks(independent), [(6, "2"), (0, "")])
+  assert_eq(tagged_heading_marks(independent, page=1), [])
 }

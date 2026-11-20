@@ -326,6 +326,11 @@ fn PdfGraphics::text_operator(
         fallback
       }
     }
+    let heading = if self.form_depth == 0 {
+      self.heading_scopes.last().bind(fn(scope) { scope.0 })
+    } else {
+      None
+    }
     if font.type3 {
       if n > 0 {
         let bytes = match args[n - 1] {
@@ -336,6 +341,9 @@ fn PdfGraphics::text_operator(
         if self.emitted_heading is Some(_) || text.run_heading is Some(_) && text.has_run {
           self.flush_text()
           self.emit_heading(None)
+        }
+        if !bytes.is_empty() && heading is Some(value) {
+          self.rejected_headings[value.id] = true
         }
         self.show_type3(font, bytes)
       }
@@ -352,6 +360,9 @@ fn PdfGraphics::text_operator(
           Hex(value) => pdf_text_hex(value)
           _ => b""
         }
+        if !bytes.is_empty() && heading is Some(value) {
+          self.rejected_headings[value.id] = true
+        }
         self.show_vertical(font, bytes)
       }
       return true
@@ -361,11 +372,6 @@ fn PdfGraphics::text_operator(
         Literal(value) => value
         Hex(value) => pdf_text_hex(value)
         _ => b""
-      }
-      let heading = if self.form_depth == 0 {
-        self.heading_scopes.last().bind(fn(scope) { scope.0 })
-      } else {
-        None
       }
       for glyph in font.decode(bytes) {
         let word_space = glyph.size == 1 &&
@@ -383,8 +389,13 @@ fn PdfGraphics::text_operator(
           text.run_start = text.state.x / scale
           text.run_heading = heading
         } else if text.run_heading != heading {
-          // Retain the original glyph batch when it crosses a tag boundary.
-          // Such a batch has no unambiguous heading.
+          // Retain the glyph batch and omit every heading it intersects.
+          if text.run_heading is Some(value) {
+            self.rejected_headings[value.id] = true
+          }
+          if heading is Some(value) {
+            self.rejected_headings[value.id] = true
+          }
           text.run_heading = None
         }
         let code = glyph.code.to_int()

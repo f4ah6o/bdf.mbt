@@ -666,6 +666,10 @@ fn PdfGraphics::draw_form_xobject(
   if self.form_depth >= 16 {
     raise InvalidStream("PDF form XObject nesting limit")
   }
+  // Text drawn in a form cannot be assigned to the page's heading.
+  if self.form_depth == 0 && self.heading_scopes.last() is Some((Some(value), _)) {
+    self.rejected_headings[value.id] = true
+  }
   let group = match file.page_deref(pdf_dict_get(dict, b"Group")) {
     PdfNull => None
     PdfDict(_) => Some(file.page_deref(pdf_dict_get(dict, b"Group")))
@@ -1281,17 +1285,17 @@ fn PdfFile::graphics_page_parts(
 
   let admitted = pdf_heading_preflight(content, headings)
   let mut graphics = run_page(admitted)
-  if !graphics.split_headings.is_empty() {
-    // A heading can reopen even with unique MCIDs when other text interrupts
-    // its runs. Discard the tentative object before writing any of its MARKs.
+  if !graphics.rejected_headings.is_empty() {
+    // A heading can reopen or lose part of a mixed text run even with
+    // unique MCIDs. Discard the tentative object before writing its MARKs.
     let remaining : Map[Int64, PdfHeading] = {}
     for mcid, heading in admitted {
-      if !graphics.split_headings.contains(heading.id) {
+      if !graphics.rejected_headings.contains(heading.id) {
         remaining[mcid] = heading
       }
     }
     graphics = run_page(remaining)
-    if !graphics.split_headings.is_empty() {
+    if !graphics.rejected_headings.is_empty() {
       // If removing tags changes run boundaries, keep a bounded fallback.
       graphics = run_page({})
     }
