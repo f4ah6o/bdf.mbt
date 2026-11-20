@@ -67,6 +67,62 @@ fn pdf_graphics_document_full(
   password~ : String = "",
   index_budget~ : @render.TextExtractionBudget = @render.TextExtractionBudget::new(),
 ) -> (Bytes, Array[String], Int32, Int64) raise PdfStreamError {
+  let session = pdf_session(
+    data,
+    box~,
+    kind~,
+    title~,
+    no_text_index~,
+    no_share_prefix~,
+    source~,
+    password~,
+  )
+  session.assemble(
+    Array::makei(session.pages.length(), i => i),
+    false,
+    index_budget,
+  )
+}
+
+///|
+priv type PdfPageParts = (
+  PdfPageGeometry,
+  Bytes,
+  Array[Bytes],
+  Array[String],
+  Array[Bytes],
+  Array[Bytes],
+  Array[String],
+  Array[PdfListMark],
+)
+
+///|
+pub struct PdfSession {
+  priv file : PdfFile
+  priv pages : Array[PdfPageLeaf]
+  priv box : String
+  priv kind : String
+  priv document_title : String
+  priv meta : Json
+  priv no_text_index : Bool
+  priv no_share_prefix : Bool
+  priv link_targets : PdfLinkTargets?
+  priv heading_rows : Map[Int64, Map[Int64, PdfHeading]]
+  priv list_rows : Map[Int64, Map[Int64, PdfListTarget]]
+  priv parts : Map[Int32, PdfPageParts]
+}
+
+///|
+fn pdf_session(
+  data : Bytes,
+  box~ : String = "crop",
+  kind~ : String = "fixed",
+  title~ : String = "",
+  no_text_index~ : Bool = false,
+  no_share_prefix~ : Bool = false,
+  source~ : String = "pdf",
+  password~ : String = "",
+) -> PdfSession raise PdfStreamError {
   if !["", "crop", "media", "bleed", "trim", "art"].contains(box) {
     raise InvalidStream("unknown PDF page box")
   }
@@ -117,25 +173,87 @@ fn pdf_graphics_document_full(
     meta["dc"] = Json::object(fields)
   }
   meta["source"] = Json::string(if source == "" { "pdf" } else { source })
-  let writer = @core.DocumentWriter::new(meta=Json::object(meta))
+  {
+    file,
+    pages,
+    box,
+    kind,
+    document_title,
+    meta: Json::object(meta),
+    no_text_index,
+    no_share_prefix,
+    link_targets,
+    heading_rows,
+    list_rows,
+    parts: {},
+  }
+}
+
+///|
+fn PdfSession::page_parts(
+  self : PdfSession,
+  i : Int32,
+) -> PdfPageParts raise PdfStreamError {
+  if self.parts.get(i) is Some(parts) {
+    return parts
+  }
+  let page = self.pages[i]
+  let headings = match page.reference {
+    Some(PdfRef(number, _)) => self.heading_rows.get(number).unwrap_or({})
+    _ => {}
+  }
+  let lists = match page.reference {
+    Some(PdfRef(number, _)) => self.list_rows.get(number).unwrap_or({})
+    _ => {}
+  }
+  let parts = self.file.graphics_page_parts(
+    page,
+    self.box,
+    link_targets=self.link_targets,
+    headings~,
+    lists~,
+  )
+  self.parts[i] = parts
+  parts
+}
+
+///|
+fn PdfSession::assemble(
+  self : PdfSession,
+  indices : Array[Int32],
+  preview : Bool,
+  index_budget : @render.TextExtractionBudget,
+) -> (Bytes, Array[String], Int32, Int64) raise PdfStreamError {
+  let no_share_prefix = preview || self.no_share_prefix
+  let no_text_index = preview || self.no_text_index
+  let writer = @core.DocumentWriter::new(meta=self.meta)
   let warnings : Array[String] = []
   let pending : Array[PdfPendingObject] = []
   let bodies : Array[Int32] = []
   let geometry : Array[PdfPageGeometry] = []
   let heading_pages : Array[Bool] = []
-  let pending_lists : Map[Int, Array[PdfListMark]] = {}
-  for page in pages {
-    let (headings, lists) = match page.reference {
-      Some(PdfRef(number, _)) =>
-        (
-          heading_rows.get(number).unwrap_or({}),
-          list_rows.get(number).unwrap_or({}),
-        )
-      _ => ({}, {})
+  let pending_lists : Map[Int32, Array[PdfListMark]] = {}
+  for i in indices {
+    let page = self.pages[i]
+    heading_pages.push(
+      match page.reference {
+        Some(PdfRef(number, _)) => self.heading_rows.contains(number)
+        _ => false
+      },
+    )
+    let (
+      page_geometry,
+      object,
+      children,
+      font_ids,
+      images,
+      fonts,
+      page_warnings,
+      marks,
+    ) = self.page_parts(i)
+    if !preview {
+      self.parts.remove(i)
     }
-    heading_pages.push(!headings.is_empty())
-    let (page_geometry, object, children, font_ids, images, fonts, page_warnings, marks
-    ) = file.graphics_page_parts(page, box, link_targets~, headings~, lists~)
     for warning in page_warnings {
       if !warnings.contains(warning) {
         warnings.push(warning)
@@ -156,7 +274,9 @@ fn pdf_graphics_document_full(
       )
     }
     let body_id = pending.length()
-    if !marks.is_empty() { pending_lists[body_id] = marks }
+    if !preview && !marks.is_empty() {
+      pending_lists[body_id] = marks
+    }
     let child_ids : Array[Int32] = []
     let child_bounds : Array[(Float, Float, Float, Float)] = []
     for i, child in children {
@@ -217,7 +337,7 @@ fn pdf_graphics_document_full(
     ignore(pdf_finalize_pending(pending, i, object_writer, objects))
   }
   let index : Array[@core.IndexRun] = []
-  let list_objects : Map[Int, @core.ObjectResources] = {}
+  let list_objects : Map[Int32, @core.ObjectResources] = {}
   let mut index_error : String? = None
   for i, body in selected_bodies {
     let item = pending[body]
@@ -227,7 +347,12 @@ fn pdf_graphics_document_full(
       }
       let first = index.length()
       index_error = pdf_collect_index(
-        index, objects, object, index_budget, i, heading_pages[i],
+        index,
+        objects,
+        object,
+        index_budget,
+        i,
+        heading_pages[i],
       )
       // Prefix sharing can rewrite a body. Its original offsets are unsafe.
       if index_error is None && pending_lists.get(body) is Some(marks) {
@@ -240,14 +365,14 @@ fn pdf_graphics_document_full(
             pdf_list_tag_object(item.resources, visible)
           }
           if pdf_list_index_matches(
-            item.resources,
-            candidate,
-            visible,
-            objects,
-            index[first:],
-            i,
-            heading_pages[i],
-          ) {
+              item.resources,
+              candidate,
+              visible,
+              objects,
+              index[first:],
+              i,
+              heading_pages[i],
+            ) {
             list_objects[body] = candidate
           }
         }
@@ -259,10 +384,12 @@ fn pdf_graphics_document_full(
     if index_error is None {
       for body, candidate in list_objects {
         let original = pending[body]
-        pending[body] = { ..original, resources: candidate }
+        pending[body] = { ..original, resources: candidate, }
       }
     }
-    for item in pending { item.phase = 0 }
+    for item in pending {
+      item.phase = 0
+    }
     for i in 0..<pending.length() {
       if i < original_count && replaced.contains(i) {
         continue
@@ -272,45 +399,18 @@ fn pdf_graphics_document_full(
   }
   let output_pages : Array[Json] = []
   for i, body in selected_bodies {
-    let item = pending[body]
-    let width = Float::from_double(geometry[i].width)
-    let height = Float::from_double(geometry[i].height)
     let layer = Json::object({
       "role": Json::string("body"),
-      "obj": Json::string(item.hash),
+      "obj": Json::string(pending[body].hash),
     })
-    let page : Map[String, Json] = {
-      "w": Json::number(width.to_double(), repr=width.to_string()),
-      "h": Json::number(height.to_double(), repr=height.to_string()),
-      "layers": Json::array([layer]),
-    }
-    if kind == "flow" {
-      page["body"] = Json::object({
-        "x": Json::number(0.0, repr="0"),
-        "y": Json::number(0.0, repr="0"),
-        "w": Json::number(width.to_double(), repr=width.to_string()),
-        "h": Json::number(height.to_double(), repr=height.to_string()),
-      })
-    }
-    output_pages.push(Json::object(page))
+    output_pages.push(pdf_page_json(geometry[i], self.kind, [layer]))
   }
-  let view : Map[String, Json] = {
-    "id": Json::string("pages"),
-    "kind": Json::string(if kind == "" { "fixed" } else { kind }),
-  }
-  if kind == "flow" {
-    view["continuous"] = Json::object({ "gap": Json::number(16.0) })
-  }
+  let view = self.view()
   for
     warning in pdf_write_index(writer, view, index, index_error, no_text_index) {
     warnings.push(warning)
   }
-  if document_title != "" {
-    view["title"] = Json::string(document_title)
-  }
-  if !output_pages.is_empty() {
-    view["pages"] = Json::array(output_pages)
-  }
+  self.set_view_pages(view, output_pages)
   writer.add_view(Json::object(view))
   let document = writer.write_single() catch {
     _ => raise InvalidStream("PDF BDF document output failed")
@@ -354,16 +454,21 @@ fn pdf_collect_index(
 ///|
 fn pdf_index_separator(
   runs : Array[@render.TextRun],
-  i : Int,
+  i : Int32,
   preserve_pdf_separators : Bool,
-) -> Int {
-  if i == 0 { return 2 }
+) -> Int32 {
+  if i == 0 {
+    return 2
+  }
   let run = runs[i]
-  if !preserve_pdf_separators || run.separator != 2 { return run.separator }
+  if !preserve_pdf_separators || run.separator != 2 {
+    return run.separator
+  }
   // Preserve the existing PDF heading index's geometric boundaries.
   let previous = runs[i - 1]
   let size = if previous.size > 0.0 { previous.size } else { 10.0 }
-  if (run.y - previous.y).abs() > size * 0.5 || previous.advance == 0.0 ||
+  if (run.y - previous.y).abs() > size * 0.5 ||
+    previous.advance == 0.0 ||
     run.x - (previous.x + previous.advance) > 0.20000000298023224 * size {
     1
   } else {
@@ -394,5 +499,56 @@ fn pdf_write_index(
       view["textIndex"] = Json::string(hash)
       []
     }
+  }
+}
+
+///|
+fn pdf_page_json(
+  geometry : PdfPageGeometry,
+  kind : String,
+  layers : Array[Json],
+) -> Json {
+  let width = Float::from_double(geometry.width)
+  let height = Float::from_double(geometry.height)
+  let page : Map[String, Json] = {
+    "w": Json::number(width.to_double(), repr=width.to_string()),
+    "h": Json::number(height.to_double(), repr=height.to_string()),
+    "layers": Json::array(layers),
+  }
+  if kind == "flow" {
+    page["body"] = Json::object({
+      "x": Json::number(0.0, repr="0"),
+      "y": Json::number(0.0, repr="0"),
+      "w": Json::number(width.to_double(), repr=width.to_string()),
+      "h": Json::number(height.to_double(), repr=height.to_string()),
+    })
+  }
+  Json::object(page)
+}
+
+///|
+fn PdfSession::view(self : PdfSession) -> Map[String, Json] {
+  let kind = self.kind
+  let view : Map[String, Json] = {
+    "id": Json::string("pages"),
+    "kind": Json::string(if kind == "" { "fixed" } else { kind }),
+  }
+  if kind == "flow" {
+    view["continuous"] = Json::object({ "gap": Json::number(16.0) })
+  }
+  view
+}
+
+///|
+fn PdfSession::set_view_pages(
+  self : PdfSession,
+  view : Map[String, Json],
+  pages : Array[Json],
+) -> Unit {
+  if self.document_title != "" {
+    view["title"] = Json::string(self.document_title)
+  }
+  if !pages.is_empty() {
+    view["pages"] = Json::array(pages)
   }
 }

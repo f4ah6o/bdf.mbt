@@ -212,7 +212,7 @@ function setDownload(bytes, name) {
   download.hidden = false;
 }
 
-function showViews(manifest) {
+function showViews(manifest, resetPage = true) {
   view.replaceChildren(
     ...manifest.views.map((item) => {
       const option = document.createElement("option");
@@ -222,7 +222,7 @@ function showViews(manifest) {
     }),
   );
   view.value = viewer.view?.id ?? manifest.views[0]?.id ?? "";
-  currentPage = 0;
+  if (resetPage) currentPage = 0;
   updatePage();
 }
 
@@ -254,6 +254,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
   let usedFonts = null;
   try {
     let bytes = input;
+    let manifest;
+    let previewOpened = false;
     let summary = "";
     let warnings = [];
     if (!name.toLowerCase().endsWith(".bdf")) {
@@ -270,19 +272,52 @@ async function openBytes(name, input, retry = false, useFonts = true) {
         options.fontFiles = fontFiles;
         usedFonts = fontFiles;
       }
-      const result = await activeConverter.convert(input, options);
+      let result;
+      if (isPdf && activeConverter.progressivePdf) {
+        openDocument = null;
+        download.hidden = true;
+        download.removeAttribute("href");
+        if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+        downloadUrl = null;
+        document.dispatchEvent(new CustomEvent("bdf:document"));
+        const search = $("#search");
+        search.disabled = true;
+        try {
+          const completed = new Promise((resolve, reject) => {
+            options.progressivePreview = true;
+            options.onPreviewComplete = resolve;
+            options.onPreviewFailure = reject;
+          });
+          const opened = viewer.openFile(activeConverter, input, options).then(outline => {
+            viewer.stage.scrollTop = 0;
+            viewer.stage.scrollLeft = 0;
+            $("#document-name").textContent = name;
+            showViews(outline);
+            previewOpened = true;
+            say(name + " のページを変換しています…");
+          });
+          [, result] = await Promise.all([opened, completed]);
+          manifest = viewer.document;
+        } finally {
+          search.disabled = false;
+        }
+      } else {
+        result = await activeConverter.convert(input, options);
+      }
       bytes = result.bdf;
       summary = result.summary ?? "";
       warnings = result.warnings ?? [];
     }
-    const manifest = await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
-    viewer.stage.scrollTop = 0;
-    viewer.stage.scrollLeft = 0;
+    if (!manifest) {
+      manifest = await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
+      viewer.stage.scrollTop = 0;
+      viewer.stage.scrollLeft = 0;
+    }
     $("#document-name").textContent = name;
     $("#document-meta").textContent = summary;
     $("#search").value = "";
     $("#search-status").textContent = "";
-    showViews(manifest);
+    showViews(manifest, !previewOpened);
     setDownload(bytes, name);
     openDocument = { name, bytes: bytes.slice() };
     document.dispatchEvent(new CustomEvent("bdf:document", { detail: { name } }));
@@ -404,7 +439,7 @@ view.addEventListener("change", () => {
   viewer.setView(view.value);
   viewer.stage.scrollTop = 0;
   viewer.stage.scrollLeft = 0;
-  currentPage = 0;
+  if (resetPage) currentPage = 0;
   updatePage();
 });
 $("#layout").addEventListener("change", (event) => {
@@ -428,6 +463,7 @@ $("#next").addEventListener("click", () => {
 });
 $("#search-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if ($("#search").disabled) return;
   try {
     const result = await viewer.find($("#search").value);
     $("#search-status").textContent = result.total

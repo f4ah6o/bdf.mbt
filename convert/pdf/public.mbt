@@ -62,6 +62,17 @@ pub fn convert(
   } else {
     pages.manifest.views[0].pages.length()
   }
+  pdf_result(bdf, count, warnings, shared_prefixes, shared_bytes)
+}
+
+///|
+fn pdf_result(
+  bdf : Bytes,
+  count : Int32,
+  warnings : Array[String],
+  shared_prefixes : Int32,
+  shared_bytes : Int64,
+) -> PdfResult {
   {
     bdf,
     format: "pdf",
@@ -71,4 +82,76 @@ pub fn convert(
     shared_prefixes,
     shared_bytes,
   }
+}
+
+///|
+/// Prepare the page tree and structure without interpreting page content.
+pub fn open_session(
+  data : Bytes,
+  box~ : String = "crop",
+  kind~ : String = "fixed",
+  title~ : String = "",
+  no_text_index~ : Bool = false,
+  no_share_prefix~ : Bool = false,
+  password~ : String = "",
+) -> PdfSession raise PdfError {
+  pdf_session(
+    data,
+    box~,
+    kind~,
+    title~,
+    no_text_index~,
+    no_share_prefix~,
+    password~,
+  ) catch {
+    InvalidStream(message) => raise PdfFailure(message)
+  }
+}
+
+///|
+pub fn PdfSession::pages(self : PdfSession) -> Int32 {
+  self.pages.length()
+}
+
+///|
+/// Size every page without painting any layers.
+pub fn PdfSession::outline(self : PdfSession) -> Bytes raise PdfError {
+  let writer = @core.DocumentWriter::new(meta=self.meta)
+  let pages = self.pages.map(page => {
+    pdf_page_json(self.file.page_geometry(page, self.box), self.kind, [])
+  })
+  let view = self.view()
+  self.set_view_pages(view, pages)
+  writer.add_view(Json::object(view))
+  writer.write_single() catch {
+    _ => raise PdfFailure("PDF outline output failed")
+  }
+}
+
+///|
+/// Render one original page. New LIST semantics are committed by finish.
+pub fn PdfSession::page(self : PdfSession, i : Int32) -> Bytes raise PdfError {
+  guard i >= 0 && i < self.pages.length() else {
+    raise PdfFailure("invalid PDF page index")
+  }
+  let (bytes, _, _, _) = self.assemble(
+    [i],
+    true,
+    @render.TextExtractionBudget::new(),
+  ) catch {
+    InvalidStream(message) => raise PdfFailure(message)
+  }
+  bytes
+}
+
+///|
+pub fn PdfSession::finish(self : PdfSession) -> PdfResult raise PdfError {
+  let (bdf, warnings, shared_prefixes, shared_bytes) = self.assemble(
+    Array::makei(self.pages.length(), i => i),
+    false,
+    @render.TextExtractionBudget::new(),
+  ) catch {
+    InvalidStream(message) => raise PdfFailure(message)
+  }
+  pdf_result(bdf, self.pages.length(), warnings, shared_prefixes, shared_bytes)
 }

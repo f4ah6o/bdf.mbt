@@ -70,6 +70,11 @@ async fn ViewerController::open(
 ) -> RenderValue {
   self.document_serial += 1
   self.cancel_stream()
+  self.open_source(source, password, self.document_serial)
+}
+
+///|
+async fn ViewerController::open_source(self : ViewerController, source : RenderSourceInput, password : CryptoCredential, serial : Int) -> RenderValue {
   self.generation += 1
   let generation = self.generation
   viewer_dom_clear(self.dom)
@@ -77,11 +82,12 @@ async fn ViewerController::open(
   viewer_bar_reset(self.dom)
   self.partial = render_source_kind(source) == "segments"
   viewer_remember(self.dom, viewer_renderer_close(self.renderer)).wait()
+  if serial != self.document_serial { return render_null() }
   let value = viewer_remember(
     self.dom,
     viewer_renderer_open(self.renderer, source, password),
   ).wait()
-  if generation != self.generation {
+  if generation != self.generation || serial != self.document_serial {
     return value
   }
   self.manifest = Some(@core.parse_manifest(viewer_raw_string(value)))
