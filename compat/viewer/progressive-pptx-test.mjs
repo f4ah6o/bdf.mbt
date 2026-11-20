@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -67,9 +68,11 @@ const native = await readFile(resolve(root, 'native_converter_worker.js'), 'utf8
 const entry = /^ +const [^=\n]+ = \w+pptx__read__xml\(self\.package, slide\.part\);$/gm;
 assert.equal([...native.matchAll(entry)].length, 1, 'locatable slide body conversion entry');
 const traced = native.replace(entry, 'selfGlobal.postMessage({slideEntry:page_index,at:performance.timeOrigin+performance.now()});\n$&');
-const reference = process.env.BDF_PPTX_REFERENCE_WORKER
-  ? await readFile(process.env.BDF_PPTX_REFERENCE_WORKER)
-  : native;
+assert.ok(process.env.BDF_PPTX_REFERENCE_WORKER, 'BDF_PPTX_REFERENCE_WORKER must point to the fixed main worker');
+const reference = await readFile(process.env.BDF_PPTX_REFERENCE_WORKER);
+// Release JS worker from main a3ca4620169b9dca89982373653d1063312b0f30.
+assert.equal(createHash('sha256').update(reference).digest('hex'),
+  '3bc2c6802fde0fe3e1d22cb6d3ccb7f4a68bce74cd66d2618cc05abff1bb402c');
 const contentTypes = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css',
   '.wasm': 'application/wasm' };
 const server = createServer(async (req, res) => {
@@ -97,13 +100,40 @@ try {
   page.on('pageerror', error => errors.push(String(error)));
   await page.addInitScript(() => {
     window.pptxTrace = [];
+    window.doneCount = 0;
+    const dispatch = EventTarget.prototype.dispatchEvent;
+    EventTarget.prototype.dispatchEvent = function (event) {
+      if (event.type === 'conversiondone') window.doneCount++;
+      return dispatch.call(this, event);
+    };
     const WorkerClass = window.Worker;
     window.Worker = class extends WorkerClass {
       constructor(...args) {
         super(...args);
         this.addEventListener('message', ({ data }) => {
-          if (Number.isInteger(data?.slideEntry)) pptxTrace.push(data);
+          if (data?.id === 1000000) window.prefixResult = { ok: data.ok, entries: window.prefixEntries.slice() };
+          if (Number.isInteger(data?.slideEntry)) {
+            if (window.prefixResult === null) window.prefixEntries.push(data.slideEntry);
+            pptxTrace.push(data);
+            if (window.dropReplacement) {
+              const transfer = new DataTransfer();
+              transfer.items.add(window.dropReplacement);
+              window.dropReplacement = null;
+              document.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true }));
+            }
+          }
         });
+      }
+      postMessage(request, ...args) {
+        if (request?.type === 'page' && window.injectPrefix) {
+          // Exercise a caller requesting the last slide or finishing right after open.
+          // Queue it ahead of the site's first page. Drop the new file on its first slide entry.
+          const type = window.injectPrefix;
+          window.injectPrefix = null;
+          super.postMessage({ type, stream: request.stream, index: 4, id: 1000000 });
+          window.dropReplacement = window.nextFile;
+        }
+        return super.postMessage(request, ...args);
       }
     };
     const draw = CanvasRenderingContext2D.prototype.drawImage;
@@ -160,6 +190,56 @@ try {
   assert.equal(search.search('First slide')[0].segments[0].a, 0);
   assert.equal(search.search('Second slide')[0].segments[0].a, 1);
   assert.equal(search.search('Hidden slide').length, 0);
+
+  for (const [sample, name] of [
+    ['basic.docx', 'word.pptx'], ['basic.pptx', 'power.pdf'], ['upstream-demo.pdf', 'pdf.pptx'],
+  ]) {
+    const before = await page.evaluate(() => doneCount);
+    const input = await readFile(resolve(root, 'samples', sample));
+    await page.locator('#file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: input });
+    await page.waitForFunction(expected => {
+      const download = document.querySelector('#download');
+      return download.download === expected && !download.hidden && !document.querySelector('#file').disabled;
+    }, name.replace(/\.[^.]+$/, '.bdf'));
+    const bytes = await page.evaluate(async () => [...new Uint8Array(await
+      (await fetch(document.querySelector('#download').href)).arrayBuffer())]);
+    const completed = await BdfDocument.open(new BufferSource(Uint8Array.from(bytes)));
+    assert.ok(completed.manifest.views.length);
+    const expected = await page.evaluate(async ({ name, data }) => {
+      const { bdf_create_native_converter } = await import('/browser.js');
+      const reference = bdf_create_native_converter('/batch-reference.js');
+      try { return [...(await reference.convert(Uint8Array.from(data), { name })).bdf]; }
+      finally { reference.terminate(); }
+    }, { name, data: [...input] });
+    assert.ok(Buffer.from(bytes).equals(Buffer.from(expected)), 'wrong completed download for ' + name);
+    assert.equal(await page.evaluate(() => doneCount), before + 1);
+  }
+
+  for (const type of ['page', 'finish']) {
+    const name = 'replacement-' + type + '.pptx';
+    const before = await page.evaluate(({ name, type, data }) => {
+      window.nextFile = new File([Uint8Array.from(data)], name);
+      window.prefixResult = null;
+      window.prefixEntries = [];
+      window.injectPrefix = type;
+      window.published = [];
+      document.addEventListener('bdf:document', event => {
+        if (event.detail?.name) window.published.push(event.detail.name);
+      }, { signal: (window.cancelProbe = new AbortController()).signal });
+      return window.doneCount;
+    }, { type, name, data: [...shared] });
+    await page.locator('#file').setInputFiles({ name: 'obsolete.pptx', mimeType: 'application/zip',
+      buffer: await readFile(resolve(root, 'samples/features.pptx')) });
+    await page.waitForFunction(expected => document.querySelector('#download').download === expected &&
+      !document.querySelector('#download').hidden, name.replace('.pptx', '.bdf'));
+    assert.deepEqual(await page.evaluate(() => prefixResult), { ok: true, entries: [0, 1, 2, 3, 4] });
+    assert.deepEqual(await page.evaluate(() => {
+      cancelProbe.abort();
+      return published.filter(name => name === 'obsolete.pptx' || name.startsWith('replacement-')).slice(-1);
+    }), [name]);
+    assert.equal(await page.evaluate(() => published.includes('obsolete.pptx')), false);
+    assert.equal(await page.evaluate(() => doneCount), before + 1);
+  }
 
   const distinct = fixture({ distinctMasters: true });
   const broken = fixture({ broken: true });
@@ -306,7 +386,7 @@ try {
   const firstWithFont = await BdfDocument.open(new BufferSource(Uint8Array.from(result)));
   assert.ok(firstWithFont.manifest.parts.some(part => part.t === 'font'), 'the provisional slide carries its embedded font');
   assert.deepEqual(errors, []);
-  if (process.env.BDF_PPTX_REFERENCE_WORKER) console.log('Compared against the supplied pre-change worker');
+  console.log('PASS: fixed main worker comparison, renamed DOCX/PDF/PPTX downloads, replacement during reverse page and early finish');
   console.log('PASS: eager compatibility, complete BDF and warnings, partial/reversed requests, selection, failure, close and document switch');
 } finally {
   await browser?.close();

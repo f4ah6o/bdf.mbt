@@ -233,6 +233,15 @@ pub fn PptxSession::page(self : PptxSession, index : Int32) -> Bytes raise {
   self.writer.write_preview(
     Json::object(self.view([slide.page])),
     slide.objects,
+    table_refs=object => {
+      let ids = []
+      for command in @render.compile_object(object) {
+        if command is @render.Mark(kind, id) && kind == @core.MARK_DATA.to_int() {
+          ids.push(id)
+        }
+      }
+      ids
+    },
   )
 }
 

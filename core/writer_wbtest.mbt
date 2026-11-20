@@ -132,3 +132,13 @@ test "empty table collection is omitted" {
   assert_false(json.contains("\"tables\""))
   assert_true(json.contains("\"parts\":[]"))
 }
+
+///|
+test "writer deduplicates against the current parts after clearing" {
+  let writer = DocumentWriter::new()
+  let hash = writer.add_part("img", b"content")
+  writer.parts.clear()
+  assert_eq(writer.add_part("img", b"content"), hash)
+  assert_eq(open_single(writer.write_single()).part(hash), b"content")
+  assert_eq(writer.parts.length(), 1)
+}

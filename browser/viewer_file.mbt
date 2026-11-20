@@ -26,7 +26,7 @@ extern "js" fn viewer_convert(
   streaming : Bool,
 ) -> @js_async.Promise[ViewerConversion] =
   #|(converter,data,options,streaming) => {
-  #| const {onPreviewComplete,onPreviewFailure,...wire}=options??{};
+  #| const {onPreviewComplete,onPreviewFailure,signal,...wire}=options??{};
   #| return streaming?converter.open(data,wire):converter.convert(data,wire);
   #|}
 
@@ -43,6 +43,10 @@ extern "js" fn viewer_conversion_pages(result : ViewerConversion) -> Int32 =
 ///|
 extern "js" fn viewer_conversion_has_stream(result : ViewerConversion) -> Bool =
   #|(result) => result.stream!==undefined
+
+///|
+extern "js" fn viewer_conversion_provisional(result : ViewerConversion, converter : ViewerConverter) -> Bool =
+  #|(result,converter) => result.provisional===true || (result.format==='pdf' && converter.progressivePdf && !converter.progressivePptx && result.stream!==undefined)
 
 ///|
 extern "js" fn viewer_conversion_stream(result : ViewerConversion) -> Int32 =
@@ -178,6 +182,7 @@ extern "js" fn viewer_cancel_preview(dom : ViewerDom) -> Unit =
   #|dom => {
   #| dom.finalLayoutChanged?.();
   #| dom.cancelPaint?.();
+  #| dom.removePreviewAbort?.();
   #| const pending=dom.previewOptions;dom.previewOptions=null;
   #| pending?.onPreviewFailure?.(new DOMException("Preview superseded","AbortError"));
   #|}
@@ -186,12 +191,21 @@ extern "js" fn viewer_cancel_preview(dom : ViewerDom) -> Unit =
 extern "js" fn viewer_register_preview(
   dom : ViewerDom,
   options : ViewerFileOptions,
+  abort : () -> Unit,
 ) -> Unit =
-  #|(dom,options) => {dom.previewOptions=options}
+  #|(dom,options,abort) => {
+  #|   dom.previewOptions=options;
+  #|   const signal=options?.signal;
+  #|   if(signal){
+  #|     signal.addEventListener('abort',abort,{once:true});
+  #|     dom.removePreviewAbort=()=>{signal.removeEventListener('abort',abort);dom.removePreviewAbort=null};
+  #|     if(signal.aborted)abort();
+  #|   }
+  #| }
 
 ///|
 extern "js" fn viewer_clear_preview(dom : ViewerDom) -> Unit =
-  #|dom => {dom.previewOptions=null}
+  #|dom => {dom.removePreviewAbort?.();dom.previewOptions=null}
 
 ///|
 extern "js" fn viewer_drop_preview_selection(dom : ViewerDom) -> Unit =
@@ -293,7 +307,12 @@ async fn ViewerController::open_file(
   let progressive = viewer_progressive(converter, options)
   viewer_preview_lock(self.dom, progressive)
   if progressive {
-    viewer_register_preview(self.dom, options)
+    viewer_register_preview(self.dom, options, () => {
+      if serial == self.document_serial {
+        self.document_serial += 1
+        self.cancel_stream()
+      }
+    })
   }
   errdefer (if serial == self.document_serial {
     viewer_preview_lock(self.dom, self.provisional_document)
@@ -313,7 +332,8 @@ async fn ViewerController::open_file(
   errdefer (if viewer_conversion_has_stream(result) {
     viewer_conversion_close(converter, viewer_conversion_stream(result))
   })
-  self.provisional_document = progressive && viewer_conversion_has_stream(result)
+  let provisional = progressive && viewer_conversion_provisional(result, converter)
+  self.provisional_document = provisional
   let manifest = self.open_source(
     viewer_conversion_source(result),
     viewer_password_none(),
@@ -326,7 +346,7 @@ async fn ViewerController::open_file(
     return render_null()
   }
   let pages = viewer_conversion_pages(result)
-  if streaming && pages > 0 && viewer_conversion_has_stream(result) {
+  if streaming && pages > 0 && viewer_conversion_has_stream(result) && (!progressive || provisional) {
     let stream = viewer_conversion_stream(result)
     self.active_stream = Some({ converter, id: stream, })
     viewer_callback_ignore(
@@ -343,9 +363,13 @@ async fn ViewerController::open_file(
       }),
     )
   } else if progressive {
+    if viewer_conversion_has_stream(result) {
+      viewer_conversion_close(converter, viewer_conversion_stream(result))
+    }
     viewer_preview_lock(self.dom, false)
     viewer_clear_preview(self.dom)
     viewer_preview_complete(options, result)
+    viewer_dom_event(self.dom, "conversiondone", manifest)
   }
   manifest
 }

@@ -132,8 +132,9 @@ extern "js" fn native_converter_stream_open_list(
   warnings : NativeWarnings,
   pages : Int32,
   stream_id : Int32,
+  provisional : Bool,
 ) -> Unit =
-  #|(request,bdf,format,summary,warnings,pages,stream_id) => {const result={bdf,format,summary,warnings,protected:false,pages,stream:Number(stream_id)};self.postMessage({id:Number(request.id),ok:true,result})}
+  #|(request,bdf,format,summary,warnings,pages,stream_id,provisional) => {const result={bdf,format,summary,warnings,protected:false,pages,stream:Number(stream_id)};if(provisional)result.provisional=true;self.postMessage({id:Number(request.id),ok:true,result})}
 
 ///|
 fn native_converter_stream_open(
@@ -144,6 +145,7 @@ fn native_converter_stream_open(
   warnings : Array[String],
   pages : Int32,
   stream_id : Int32,
+  provisional~ : Bool = false,
 ) -> Unit {
   native_converter_stream_open_list(
     request,
@@ -153,6 +155,7 @@ fn native_converter_stream_open(
     native_warnings(warnings),
     pages,
     stream_id,
+    provisional,
   )
 }
 
@@ -1454,7 +1457,7 @@ fn native_convert_pdf(
       let id = state.next_stream
       state.next_stream += 1
       state.pdf_streams[id] = { session, indices, selection: native_converter_option(request, "pages") }
-      native_converter_stream_open(request, outline, "pdf", "", [], kept, id)
+      native_converter_stream_open(request, outline, "pdf", "", [], kept, id, provisional=true)
     } catch {
       @pdf.PdfFailure(message) => native_converter_error(request, "pdf: " + message, "")
       error => native_converter_error(request, error.to_string(), "")
@@ -1607,7 +1610,7 @@ fn native_convert_pptx(
     state.next_stream += 1
     state.pptx_streams[id] = session
     native_converter_stream_open(
-      request, outline, "pptx", "", [], session.pages(), id,
+      request, outline, "pptx", "", [], session.pages(), id, provisional=true,
     )
     return
   }

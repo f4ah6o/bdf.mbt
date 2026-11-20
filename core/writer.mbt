@@ -10,7 +10,6 @@ struct WriterPart {
 /// manifest's JSON representation so every view kind can be written.
 pub struct DocumentWriter {
   parts : Array[WriterPart]
-  priv parts_by_hash : Map[String, WriterPart]
   views : Array[Json]
   tables : Array[Json]
   meta : Json
@@ -20,13 +19,7 @@ pub struct DocumentWriter {
 pub fn DocumentWriter::new(
   meta~ : Json = Json::empty_object(),
 ) -> DocumentWriter {
-  {
-    parts: [],
-    parts_by_hash: {},
-    views: [],
-    tables: [],
-    meta,
-  }
+  { parts: [], views: [], tables: [], meta, }
 }
 
 ///|
@@ -41,11 +34,12 @@ pub fn DocumentWriter::add_part(
     raise BadFormat("part too large")
   }
   let hash = sha256(data).unsafe_substring(start=0, end=32)
-  if !self.parts_by_hash.contains(hash) {
-    let part = { hash, kind, data, }
-    self.parts_by_hash[hash] = part
-    self.parts.push(part)
+  for part in self.parts {
+    if part.hash == hash {
+      return hash
+    }
   }
+  self.parts.push({ hash, kind, data, })
   hash
 }
 
@@ -156,21 +150,37 @@ pub fn DocumentWriter::write_preview(
   self : DocumentWriter,
   view : Json,
   objects : Array[String],
+  table_refs~ : (ObjectPart) -> Array[String] raise = _ => [],
 ) -> Bytes raise {
   let preview = DocumentWriter::new(meta=self.meta)
   preview.add_view(view)
   let pending = objects.copy()
+  let parts : Map[String, WriterPart] = {}
+  for part in self.parts { parts[part.hash] = part }
+  let seen : Map[String, Bool] = {}
+  let tables : Map[String, Json] = {}
+  for table in self.tables { tables[table_string(table, "id")] = table }
+  let used_tables : Map[String, Bool] = {}
   while pending.pop() is Some(hash) {
-    if preview.parts_by_hash.contains(hash) {
+    if seen.contains(hash) {
       continue
     }
-    guard self.parts_by_hash.get(hash) is Some(part) else {
+    guard parts.get(hash) is Some(part) else {
       raise BadFormat("missing preview part " + hash)
     }
-    preview.parts_by_hash[hash] = part
+    seen[hash] = true
     preview.parts.push(part)
     if part.kind == "obj" {
       let resource = decode_object_resources(part.data)
+      if !tables.is_empty() {
+        for id in table_refs(resource.object) {
+          if tables.get(id) is Some(table) && !used_tables.contains(id) {
+            preview.add_table(table)
+            pending.push(table_string(table, "part"))
+            used_tables[id] = true
+          }
+        }
+      }
       for font in resource.fonts {
         if font.hash is Some(value) {
           pending.push(value)

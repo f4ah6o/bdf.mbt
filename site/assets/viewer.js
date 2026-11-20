@@ -172,6 +172,7 @@ let busy = false;
 let openFinished = Promise.resolve();
 let resolveOpen;
 let selection = 0;
+let activePreview;
 let scrollFrame = 0;
 let lastOpen = null;
 let openDocument = null;
@@ -240,6 +241,7 @@ function sendsSelectedFonts(name) {
 
 async function openBytes(name, input, retry = false, useFonts = true) {
   if (busy) return;
+  const token = selection;
   if (!retry) {
     lastOpen = null;
     if (pdfRetry) pdfRetry.disabled = true;
@@ -266,6 +268,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       const plugin = isPluginFormat(name);
       const activeConverter = plugin ? pluginConverterClient() : converter;
       await activeConverter.ready;
+      if (token !== selection) return;
       const options = { name };
       const password = isPdf && pdfPassword ? pdfPassword.value : "";
       if (password) options.params = { password };
@@ -280,6 +283,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       const progressive = (isPdf && activeConverter.progressivePdf) ||
         (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx);
       if (progressive) {
+        activePreview = new AbortController();
+        options.signal = activePreview.signal;
         let previousDocument = openDocument;
         openDocument = null;
         download.hidden = true;
@@ -294,6 +299,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
             options.onPreviewFailure = reject;
           });
           const opened = viewer.openFile(activeConverter, input, options).then(outline => {
+            if (token !== selection) return;
             previousDocument = null;
             if (downloadUrl) URL.revokeObjectURL(downloadUrl);
             downloadUrl = null;
@@ -307,6 +313,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
           [, result] = await Promise.all([opened, completed]);
           manifest = viewer.document;
         } finally {
+          activePreview = null;
           search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
           if (!previewOpened && previousDocument && !search.disabled) {
             openDocument = previousDocument;
@@ -322,11 +329,13 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       summary = result.summary ?? "";
       warnings = result.warnings ?? [];
     }
+    if (token !== selection) return;
     if (!manifest) {
       manifest = await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
       viewer.stage.scrollTop = 0;
       viewer.stage.scrollLeft = 0;
     }
+    if (token !== selection) return;
     $("#document-name").textContent = name;
     $("#document-meta").textContent = summary;
     $("#search").disabled = false;
@@ -352,6 +361,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       }
     }
   } catch (error) {
+    if (token !== selection) return;
     const message = String(error.message ?? error);
     if (isPdf && /password|encrypted/i.test(message)) {
       lastOpen = { name, input, useFonts };
@@ -375,6 +385,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
 
 async function openSample(path, name, password = "") {
   const token = ++selection;
+  activePreview?.abort();
   await openFinished;
   if (token !== selection) return;
   try {
@@ -407,6 +418,7 @@ $("#open-file").addEventListener("click", () => file.click());
 async function openLocal(selected) {
   if (!selected) return;
   const token = ++selection;
+  activePreview?.abort();
   await openFinished;
   if (token !== selection) return;
   try {
