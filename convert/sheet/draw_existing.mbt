@@ -144,6 +144,20 @@ pub fn sized_fallback_advance(
 }
 
 ///|
+fn sized_rich_fit_advance(
+  face : @sfnt.Font?,
+  character : Char,
+  bold : Bool,
+  size : Double,
+) -> Double {
+  if face is Some(font) && font.glyph(character.to_int()) is Some(glyph) {
+    font.advance(glyph) * size
+  } else {
+    sized_fallback_advance(character, bold, size)
+  }
+}
+
+///|
 /// Draw unstyled cells in an already-sized sheet with fallback font metrics.
 /// Supplying pictures also requires a document writer for their image and
 /// drawing parts. `hidden_pictures`, when supplied, has one flag per picture.
@@ -443,10 +457,8 @@ pub fn draw_sized_grid_no_fonts(
         Some(columns) => columns.get(column).unwrap_or(11.0)
         None => 11.0
       }
-      let scale = match shrink_scales.get(i) {
-        Some(columns) => columns.get(column).unwrap_or(1.0)
-        None => 1.0
-      }
+      let shrink = shrink_scales.get(i).bind(columns => columns.get(column))
+      let scale = shrink.unwrap_or(1.0)
       let indent = match indents.get(i) {
         Some(columns) => columns.get(column).unwrap_or(0.0)
         None => 0.0
@@ -526,6 +538,18 @@ pub fn draw_sized_grid_no_fonts(
         Some(columns) => columns.get(column).unwrap_or([])
         None => []
       }
+      let rotation = match rotations.get(i) {
+        Some(columns) => columns.get(column).unwrap_or(0)
+        None => 0
+      }
+      let rich_fit_face = if rotation == 0 &&
+        shrink is Some(_) &&
+        !wrap &&
+        !rich_runs.is_empty() {
+        font
+      } else {
+        None
+      }
       let mut varying = false
       for run in rich_runs {
         if run.size.is_nan() || run.size.is_inf() || run.size < 0.0 {
@@ -564,10 +588,8 @@ pub fn draw_sized_grid_no_fonts(
               }
               shown += 1
               if !wrap {
-                rich_width += sized_fallback_advance(
-                    visible,
-                    run.bold,
-                    run_size,
+                rich_width += sized_rich_fit_advance(
+                    rich_fit_face, visible, run.bold, run_size,
                   ) *
                   scale
                 if !break_space(visible) {
@@ -798,10 +820,6 @@ pub fn draw_sized_grid_no_fonts(
         Some(columns) => columns.get(column).unwrap_or("bottom")
         None => "bottom"
       }
-      let rotation = match rotations.get(i) {
-        Some(columns) => columns.get(column).unwrap_or(0)
-        None => 0
-      }
       let cell_width = col_positions[last + 1] - col_positions[column]
       let layout = if rotation == 255 {
         sized_grid_stacked_layout(
@@ -960,6 +978,7 @@ pub fn draw_sized_grid_no_fonts(
           rich_lines~,
           format_runs~,
           rich_scale=scale,
+          rich_fit_face?,
           rich_base_size=original_size,
         )
       }

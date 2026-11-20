@@ -3524,6 +3524,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
             }
           }
           let available = Double::max(cell_width - 3.75 - indent, 0.0)
+          let mut measured_rich = false
           let scale = if rich_cells.get(row.index) is Some(columns) &&
             columns.get(cell.column) is Some(run) &&
             !run.segments.is_empty() {
@@ -3531,16 +3532,22 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
               Some(sizes) => sizes.get(cell.column).unwrap_or(drawn_size)
               None => drawn_size
             }
+            // The measured fit is for an unrotated line.
+            let rich_fit_face = if rotation == 0 { supplied_face } else { None }
+            measured_rich = rich_fit_face is Some(_)
             xlsx_rich_shrink_scale(
               run.segments,
               base_size,
               font.vertical,
               available,
+              font.bold,
+              rich_fit_face,
             )
           } else {
             xlsx_plain_shrink_scale(text, available, drawn_size, supplied_face)
           }
-          if scale != 1.0 {
+          // A unit scale still identifies a measured shrink-to-fit rich cell.
+          if scale != 1.0 || measured_rich {
             let columns = match shrink_scales.get(row.index) {
               Some(columns) => columns
               None => {
@@ -5140,11 +5147,19 @@ fn xlsx_plain_fitted_rows(
                 Some(sizes) => sizes.get(cell.column).unwrap_or(drawn_size)
                 None => drawn_size
               }
+              let rich_fit_face = if styles.cell_formats[format_index].alignment.rotation ==
+                0 {
+                font
+              } else {
+                None
+              }
               xlsx_rich_shrink_scale(
                 run.segments,
                 base_size,
                 styles.fonts[font_index].vertical,
                 width,
+                styles.fonts[font_index].bold,
+                rich_fit_face,
               )
             } else {
               xlsx_plain_shrink_scale(formatted.text(), width, drawn_size, font)
@@ -5190,6 +5205,8 @@ fn xlsx_rich_shrink_scale(
   base_size : Double,
   base_vertical : String,
   available : Double,
+  base_bold : Bool,
+  face : @sfnt.Font?,
 ) -> Double {
   let mut width = 0.0
   for segment in xlsx_shown_segments(segments, false) {
@@ -5202,9 +5219,17 @@ fn xlsx_rich_shrink_scale(
       None => base_vertical
     }
     let measure_size = if vertical != "" { size * (2.0 / 3.0) } else { size }
+    let bold = match segment.font {
+      Some(font) => font.bold
+      None => base_bold
+    }
     for ch in segment.text {
       let character = if ch == '\t' { ' ' } else { ch }
-      width += @sheet.sized_fallback_advance(character, false, measure_size)
+      width += if face is Some(_) {
+        xlsx_fitted_advance(character, bold, measure_size, face)
+      } else {
+        @sheet.sized_fallback_advance(character, false, measure_size)
+      }
     }
   }
   if width > available + 0.01 && width > 0.0 {
