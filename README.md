@@ -140,6 +140,14 @@ artifact and never publishes the site. Branch protection may still require the
 old check names, so a pull request can stay blocked until the protection rules
 are updated.
 
+### Progressive PDF preview
+
+Both viewers start converting the same 240-page PDF (6.7 MB) at the same time. The progressive viewer on the right renders the first page in 0.41 seconds and reaches page 8 while the batch conversion on the left finishes. In this recording, the batch viewer renders its first page at 12.91 seconds. The PDF was made by repeating the site's 20-page sample.
+
+![Side-by-side recording of batch PDF conversion and progressive preview. The progressive viewer keeps scrolling until the batch viewer displays its first page.](docs/media/pdf-progressive-vs-batch.gif)
+
+[Try the progressive PDF preview](https://f4ah6o.github.io/bdf.mbt/pdf-preview/).
+
 ## Compatibility checks
 
 The visual test compares the same BDF fixture with the upstream `@bdfkit/render`
