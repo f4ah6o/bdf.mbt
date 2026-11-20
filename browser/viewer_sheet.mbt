@@ -203,7 +203,8 @@ async fn ViewerController::draw_music(
 extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bool) -> @js_async.Promise[Unit] =
   #|(dom,text,active)=>new Promise((resolve,reject)=>{
   #| const stage=dom.stage, doc=stage.ownerDocument, win=doc.defaultView;
-  #| let timer;
+  #| let timer, probe, settled=false;
+  #| if(typeof win.IntersectionObserver!=='function')return reject(new Error('bdf: sheet preview requires canvas intersection measurement'));
   #| const visible=canvas=>{
   #|   if(canvas.checkVisibility)return canvas.checkVisibility({checkVisibilityCSS:true,checkOpacity:true,contentVisibilityAuto:true});
   #|   if(win.getComputedStyle(canvas).visibility!=='visible')return false;
@@ -213,20 +214,40 @@ extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bo
   #|   }
   #|   return true;
   #| };
-  #| const cleanup=()=>{win.clearTimeout(timer);observer.disconnect();resize.disconnect();intersection.disconnect();doc.removeEventListener('visibilitychange',check);dom.api.removeEventListener('error',fail);if(dom.cancelPaint===done)dom.cancelPaint=null};
+  #| const cleanup=()=>{settled=true;win.clearTimeout(timer);probe?.disconnect();observer.disconnect();resize.disconnect();doc.removeEventListener('visibilitychange',check);dom.api.removeEventListener('error',fail);if(dom.cancelPaint===done)dom.cancelPaint=null};
   #| const done=()=>{cleanup();resolve()};
   #| const fail=e=>{cleanup();reject(e.detail)};
-  #| const check=()=>{if(!active()||dom.view?.kind!=='sheet')return done();
+  #| const check=()=>{
+  #|   if(settled)return;
+  #|   probe?.disconnect();probe=null;win.clearTimeout(timer);
+  #|   if(!active()||dom.view?.kind!=='sheet')return done();
   #|   const spacer=stage.firstElementChild,canvas=spacer?.querySelector('canvas');
-  #|   if(!stage.isConnected||doc.hidden||canvas?.dataset.loaded!=='ready')return;
-  #|   if(!visible(canvas)){
-  #|     // Stylesheet, media-query and animation changes can restore visibility without a DOM mutation.
-  #|     if(timer===undefined)timer=win.setTimeout(()=>{timer=undefined;check()},150);
-  #|     return;
-  #|   }
-  #|   const box=canvas.getBoundingClientRect();
-  #|   if(box.width&&box.height&&box.right>0&&box.bottom>0&&box.left<doc.documentElement.clientWidth&&box.top<doc.documentElement.clientHeight&&(!text||spacer.dataset.bdfSheetText==='ready'))done()};
-  #| const observer=new MutationObserver(check),resize=new ResizeObserver(check),intersection=new IntersectionObserver(check);
+  #|   if(!stage.isConnected||doc.hidden||canvas?.dataset.loaded!=='ready'||(text&&spacer.dataset.bdfSheetText!=='ready'))return;
+  #|   const root=canvas.getRootNode();
+  #|   if(typeof root.elementsFromPoint!=='function')return fail({detail:new Error('bdf: sheet preview requires canvas hit testing')});
+  #|   // Request a fresh, post-layout sample for this ready canvas. Never carry a
+  #|   // positive intersection over to a later paint, view or observer.
+  #|   const sample=new win.IntersectionObserver(entries=>{
+  #|     if(settled||probe!==sample)return;
+  #|     sample.disconnect();probe=null;
+  #|     if(!active()||dom.view?.kind!=='sheet')return done();
+  #|     if(doc.hidden||!stage.isConnected)return;
+  #|     const entry=entries.find(e=>e.target===canvas), rect=entry?.intersectionRect;
+  #|     if(stage.firstElementChild===spacer&&spacer.querySelector('canvas')===canvas&&canvas.dataset.loaded==='ready'&&
+  #|        (!text||spacer.dataset.bdfSheetText==='ready')&&rect?.width>0&&rect.height>0&&visible(canvas)){
+  #|       // A clip-path can have holes or exclude its bounding rectangle's centre.
+  #|       // Hit-test inside the intersection against the current layout.
+  #|       for(const x of [.5,.1,.9])for(const y of [.5,.1,.9]){
+  #|         if(root.elementsFromPoint(rect.left+x*rect.width,rect.top+y*rect.height).includes(canvas))return done();
+  #|       }
+  #|     }
+  #|     // Ancestor scrolling, stylesheet edits and animations may change the clip
+  #|     // without changing the stage or canvas. A retry only measures visibility.
+  #|     timer=win.setTimeout(check,150);
+  #|   });
+  #|   probe=sample;sample.observe(canvas);
+  #| };
+  #| const observer=new MutationObserver(check),resize=new ResizeObserver(check);
   #| observer.observe(stage,{subtree:true,childList:true,attributes:true,attributeFilter:['data-loaded','data-bdf-sheet-text']});
-  #| resize.observe(stage);intersection.observe(stage);doc.addEventListener('visibilitychange',check);dom.api.addEventListener('error',fail);dom.cancelPaint=done;check();
+  #| resize.observe(stage);doc.addEventListener('visibilitychange',check);dom.api.addEventListener('error',fail);dom.cancelPaint=done;check();
   #| })

@@ -55,6 +55,7 @@ const server=createServer(async(req,res)=>{
       const original=await readFile(file,'utf8');
       assert.ok(original.includes('options.onPreviewComplete = resolve;'));
       body=original.replace('options.onPreviewComplete = resolve;','options.onPreviewComplete = v=>{window.callbacks++;resolve(v)};');
+      if(mode==='new-new')body=body.replace('const viewer = bdf_create_viewer','const viewer = window.testViewer = bdf_create_viewer');
     }else body=await readFile(file);
     res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end(body);
   }catch{res.writeHead(404).end();}
@@ -73,7 +74,7 @@ try{
         const canvas=document.querySelector('#preview canvas[data-loaded="ready"]');
         if(!canvas?.checkVisibility({visibilityProperty:true,opacityProperty:true}))return null;
         const box=canvas.getBoundingClientRect();
-        if(!document.elementFromPoint(box.left+.5,box.top+.5)?.closest('#preview'))return null;
+        if(!document.elementsFromPoint(box.left+.5,box.top+.5).includes(canvas))return null;
         const pixel=[...canvas.getContext('2d').getImageData(0,0,1,1).data];
         return pixel.join(',')==='206,49,9,255'?Atomics.add(counter,0,1):null;
       };
@@ -154,6 +155,7 @@ try{
       console.log('PASS canvas',red.at,'before second sheet read/cells/draw',later.map(e=>e.at));
     }else assert.ok(!report.requests.some(([type])=>['page','finish','close'].includes(type)),JSON.stringify(report.requests));
     console.log('PASS',mode,name,sha(bytes),'completion',report.done,report.callbacks);
+    let openHidden;
     if(mode==='new-new'){
       const result=await page.evaluate(async ({base,mode,inputs,font})=>{
         const {bdf_create_native_converter}=await import(base+'/'+mode+'/browser.js');
@@ -227,28 +229,35 @@ try{
         return mod.bdf_selection_cells_async(host);
       },base+'/'+mode+'/browser.js');
       assert.ok(JSON.stringify(copied).includes('Alpha'),JSON.stringify(copied));
-      async function openHidden(rule){
+      openHidden=async rule=>{
         await page.locator('#preview').scrollIntoViewIfNeeded();
         await page.evaluate(rule=>{events.length=0;window.hideRule=rule;window.hiddenClosed=false},rule);
         await page.locator('#file').setInputFiles({name:'hidden.xlsx',mimeType:'application/octet-stream',buffer:inputs.link});
         await page.waitForFunction(()=>{
           const c=document.querySelector('#preview canvas[data-loaded="ready"]');
-          return !window.hideRule && c && !c.checkVisibility({visibilityProperty:true,opacityProperty:true})
+          return !window.hideRule && c && window.sampleVisibleSheet()===null
             && c.getContext('2d').getImageData(0,0,1,1).data[0]===206;
         });
         // Give an incorrectly advancing worker a chance to report its actual XML/cell/draw entries.
         await page.waitForTimeout(350);
         assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.part==='xl/worksheets/sheet3.xml')),[]);
       }
-      for(const rule of ['#preview {visibility:hidden}',':has(> #preview) {opacity:0}']){
+      const scrollClip='.demo:has(> #preview){position:fixed;top:40px;left:100px;width:640px;height:12px;overflow:auto}';
+      for(const rule of ['#preview {visibility:hidden}',':has(> #preview) {opacity:0}',':has(> #preview) {clip-path:inset(50%)}',scrollClip]){
         await openHidden(rule);
-        const visible=await page.evaluate(()=>window.revealSheet());
+        const visible=await page.evaluate(scroll=>{
+          if(!scroll)return window.revealSheet();
+          const canvas=document.querySelector('#preview canvas'),clip=document.querySelector('#preview').parentElement;
+          clip.scrollTop+=canvas.getBoundingClientRect().top-clip.getBoundingClientRect().top-2;
+          return window.sampleVisibleSheet();
+        },rule===scrollClip);
         assert.notEqual(visible,null);
         await page.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('#download').download==='hidden.bdf');
         const later=await page.evaluate(()=>events.filter(e=>e.part==='xl/worksheets/sheet3.xml'));
         for(const kind of ['read','cells','draw'])assert.ok(later.some(e=>e.kind===kind));
         assert.ok(later.every(e=>e.at>visible));
         console.log('PASS',rule,'second entries while hidden: 0; visible pixel',visible,'then',later.map(e=>e.at));
+        if(rule===scrollClip)await page.evaluate(()=>window.revealSheet());
       }
       const beforeCancel=await page.evaluate(()=>done);
       await openHidden('#preview {visibility:hidden}');
@@ -277,6 +286,17 @@ try{
       if(mode==='new-new')globalThis.referenceMarkdown=archive;
       else assert.deepEqual(archive,globalThis.referenceMarkdown);
       console.log('PASS',mode,'image Markdown archive',sha(archive));
+    }
+    if(mode==='new-new'){
+      const before=await page.evaluate(()=>done);
+      await openHidden(':has(> #preview) {clip-path:inset(50%)}');
+      await page.evaluate(()=>window.testViewer.destroy());
+      await page.waitForFunction(()=>window.hiddenClosed);
+      await page.evaluate(()=>window.revealSheet());
+      await page.waitForTimeout(350);
+      assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.part==='xl/worksheets/sheet3.xml')),[]);
+      assert.equal(await page.evaluate(()=>done),before);
+      console.log('PASS destroyed clipped generation closed without later sheet reads or completion');
     }
     assert.deepEqual(external,[],'external hyperlink requests');
     await page.close();
