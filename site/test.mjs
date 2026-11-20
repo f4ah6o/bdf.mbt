@@ -540,6 +540,9 @@ try {
       const view = await page.locator("#view").inputValue();
       if (kind === "sheet") {
         assert.match(view, /^sheet/, label + " opens a sheet");
+        // The Excel sample waits for its first visible sheet before reading the next one.
+        await page.locator("#preview").scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => !document.querySelector("#file").disabled);
       } else {
         assert.doesNotMatch(view, /^sheet/, label + " opens pages");
         await page.waitForFunction(() => /^\d+ \/ \d+$/.test(document.querySelector("#page-number")?.textContent ?? ""), null, { timeout: 60000 });
