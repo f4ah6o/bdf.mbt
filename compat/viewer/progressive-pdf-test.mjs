@@ -688,6 +688,195 @@ try {
     );
   }
   console.log('Superseded open and finish', races);
+  const viewportResults = await page.evaluate(
+    async (bytes) => {
+      const { bdf_create_viewer, bdf_create_native_converter } = await import('/browser.js');
+      const input = Uint8Array.from(bytes);
+      const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const results = [];
+      for (const mode of ['reattach', 'display:none', 'document hidden', 'destroy', 'replace']) {
+        const host = document.createElement('div');
+        host.style.cssText = 'position:fixed;top:0;width:260px;height:260px';
+        document.body.append(host);
+        const viewer = bdf_create_viewer(host, { workerUrl: '/render_worker.js' });
+        const converter = bdf_create_native_converter('/normal.js');
+        const ready = Promise.withResolvers(),
+          finished = Promise.withResolvers(),
+          releaseNext = Promise.withResolvers();
+        const waitListeners = new Set();
+        const viewportObservers = new Set();
+        const OriginalResizeObserver = window.ResizeObserver;
+        window.ResizeObserver = class extends OriginalResizeObserver {
+          observe(element, ...rest) {
+            if (element === viewer.stage) viewportObservers.add(this);
+            return super.observe(element, ...rest);
+          }
+          disconnect() {
+            viewportObservers.delete(this);
+            return super.disconnect();
+          }
+        };
+        const add = document.addEventListener,
+          remove = document.removeEventListener;
+        document.addEventListener = function (name, fn, ...opts) {
+          if (name === 'visibilitychange') {
+            waitListeners.add(fn);
+            ready.resolve();
+          }
+          return add.call(this, name, fn, ...opts);
+        };
+        document.removeEventListener = function (name, fn, ...opts) {
+          if (name === 'visibilitychange') waitListeners.delete(fn);
+          return remove.call(this, name, fn, ...opts);
+        };
+        const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+        let final = false,
+          suspended = false,
+          requests = 0,
+          completed = 0,
+          done = 0,
+          aborted = 0,
+          destroyed = false;
+        const errors = [];
+        viewer.addEventListener('conversiondone', () => done++);
+        viewer.addEventListener('error', (e) => {
+          e.preventDefault();
+          errors.push(e.detail.message);
+        });
+        const page = viewer.renderer.page.bind(viewer.renderer);
+        const replace = viewer.renderer.replace.bind(viewer.renderer);
+        viewer.renderer.replace = async (...args) => {
+          const result = await replace(...args);
+          final = true;
+          return result;
+        };
+        viewer.renderer.page = async (...args) => {
+          if (final) requests++;
+          const bitmap = await page(...args);
+          if (final && !suspended && args[1] === 0) {
+            suspended = true;
+            if (mode === 'display:none') host.style.display = 'none';
+            else if (mode === 'document hidden') {
+              Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+              document.dispatchEvent(new Event('visibilitychange'));
+            } else host.remove();
+          }
+          return bitmap;
+        };
+        const restore = () => {
+          if (mode === 'document hidden') {
+            if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden);
+            else delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+          }
+          host.style.display = '';
+          if (!host.isConnected) document.body.append(host);
+        };
+        try {
+          await converter.ready;
+          await viewer.openFile(converter, input, {
+            name: 'viewport.pdf',
+            progressivePreview: true,
+            onPreviewComplete: () => {
+              completed++;
+              finished.resolve();
+            },
+            onPreviewFailure: (e) => {
+              if (e.name === 'AbortError') aborted++;
+              else finished.reject(e);
+            },
+          });
+          await Promise.race([
+            ready.promise,
+            delay(5000).then(() => {
+              throw Error('viewport wait missing: ' + mode);
+            }),
+          ]);
+          const observersWhileWaiting = viewportObservers.size;
+          const before = requests;
+          await delay(250);
+          const growth = requests - before,
+            early = completed + done;
+          let cleanedOnCancel, requestsAfterDestroy;
+          if (mode === 'destroy') {
+            viewer.destroy();
+            destroyed = true;
+            cleanedOnCancel = waitListeners.size === 0 && viewportObservers.size === 0;
+            restore();
+            await delay(50);
+            requestsAfterDestroy = requests - before;
+          } else if (mode === 'replace') {
+            // Keep the next open pending: the previous viewport wait must already be released.
+            const open = converter.open.bind(converter);
+            converter.open = async (...args) => {
+              await releaseNext.promise;
+              return open(...args);
+            };
+            const next = viewer.openFile(converter, input, {
+              name: 'next.pdf',
+              progressivePreview: true,
+              onPreviewComplete: () => finished.resolve(),
+            });
+            cleanedOnCancel = waitListeners.size === 0 && viewportObservers.size === 0;
+            restore();
+            releaseNext.resolve();
+            await next;
+          } else restore();
+          if (!destroyed)
+            await Promise.race([
+              finished.promise,
+              delay(5000).then(() => {
+                throw Error('viewport did not resume: ' + mode);
+              }),
+            ]);
+          const frame = host.querySelector('[data-bdf-page="0"]');
+          results.push({
+            mode,
+            growth,
+            early,
+            completed,
+            done,
+            aborted,
+            cleanedOnCancel,
+            waiters: waitListeners.size,
+            observersWhileWaiting,
+            remainingObservers: viewportObservers.size,
+            requestsAfterDestroy,
+            errors,
+            ready:
+              frame?.dataset.bdfContentReady === 'true' && !!frame.querySelector('.bdfTextLayer'),
+          });
+        } finally {
+          releaseNext.resolve();
+          if (!destroyed) viewer.destroy();
+          restore();
+          host.remove();
+          converter.terminate();
+          window.ResizeObserver = OriginalResizeObserver;
+          document.addEventListener = add;
+          document.removeEventListener = remove;
+        }
+      }
+      return results;
+    },
+    [...fixture(false)],
+  );
+  for (const r of viewportResults) {
+    assert.equal(r.growth, 0, JSON.stringify(r));
+    assert.equal(r.early, 0);
+    assert.equal(r.waiters, 0);
+    assert.equal(r.observersWhileWaiting, 1);
+    assert.equal(r.remainingObservers, 0);
+    if (r.mode === 'destroy') assert.equal(r.requestsAfterDestroy, 0);
+    assert.deepEqual(r.errors, []);
+    const cancelled = r.mode === 'destroy' || r.mode === 'replace';
+    assert.equal(r.aborted, cancelled ? 1 : 0);
+    assert.equal(r.completed, cancelled ? 0 : 1);
+    assert.equal(r.done, r.mode === 'destroy' ? 0 : 1);
+    if (cancelled) assert.ok(r.cleanedOnCancel);
+    if (r.mode !== 'destroy') assert.ok(r.ready);
+  }
+  console.log('Final viewport suspension', viewportResults);
   const encrypted = await readFile(resolve(root, 'samples/pdf-encrypted.pdf'));
   const recovery = await page.evaluate(
     async ({ plain, encrypted }) => {

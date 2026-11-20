@@ -176,6 +176,7 @@ extern "js" fn viewer_wait_first_paint(
 ///|
 extern "js" fn viewer_cancel_preview(dom : ViewerDom) -> Unit =
   #|dom => {
+  #| dom.finalLayoutChanged?.();
   #| dom.cancelPaint?.();
   #| const pending=dom.previewOptions;dom.previewOptions=null;
   #| pending?.onPreviewFailure?.(new DOMException("Preview superseded","AbortError"));
@@ -202,8 +203,26 @@ extern "js" fn viewer_refresh_final_layers(
   render : (Int32, ViewerCanvas) -> @js_async.Promise[Unit],
 ) -> @js_async.Promise[Unit] =
   #|async (dom,render) => {
-  #| let changed;
-  #| const layoutChanged=new Promise(resolve=>{changed=resolve});
+  #| const stage=dom.stage, doc=stage.ownerDocument;
+  #| let wake, endLayout;
+  #| const layoutChanged=new Promise(resolve=>{endLayout=resolve});
+  #| const changed=()=>{dom.finalLayoutChanged=null;wake?.();endLayout()};
+  #| const drawable=()=>stage.isConnected && !doc.hidden && stage.clientWidth>0 && stage.clientHeight>0;
+  #| const waitForViewport=()=>new Promise(resolve=>{
+  #|   const check=()=>{if(drawable())wake?.()};
+  #|   const resize=new ResizeObserver(check);
+  #|   wake=()=>{
+  #|     resize.disconnect();
+  #|     doc.removeEventListener('visibilitychange',check);
+  #|     wake=null;
+  #|     resolve();
+  #|   };
+  #|   resize.observe(stage);
+  #|   doc.addEventListener('visibilitychange',check);
+  #|   check();
+  #| });
+  #| const intersects=(box,area)=>box.width>0 && box.height>0 &&
+  #|   box.bottom>area.top && box.top<area.bottom && box.right>area.left && box.left<area.right;
   #| dom.finalLayoutChanged=changed;
   #| const ready=(frame,canvas)=>canvas.dataset.loaded==='ready' && frame.dataset.bdfContentReady==='true';
   #| const invalidate=(frame,canvas)=>{
@@ -220,16 +239,20 @@ extern "js" fn viewer_refresh_final_layers(
   #|   }
   #|   // A resize or scroll can expose another page while bitmaps are in flight.
   #|   while(dom.finalLayoutChanged===changed) {
-  #|     const area=dom.stage.getBoundingClientRect(), pending=[];
+  #|     if(!drawable()){
+  #|       await waitForViewport();
+  #|       continue;
+  #|     }
+  #|     const area=stage.getBoundingClientRect(), pending=[];
   #|     for(const [index,frame] of dom.pageFrames) {
   #|       const box=frame.getBoundingClientRect(), canvas=frame.querySelector('canvas');
-  #|       if(box.bottom<area.top || box.top>area.bottom || !canvas || ready(frame,canvas))continue;
+  #|       if(!intersects(box,area) || !canvas || ready(frame,canvas))continue;
   #|       // Take ownership if the intersection observer already started this canvas.
   #|       if(canvas.dataset.loaded)invalidate(frame,canvas);
   #|       pending.push(render(index,canvas).then(()=>{
   #|         const current=frame.getBoundingClientRect(), viewport=dom.stage.getBoundingClientRect();
-  #|         if(dom.finalLayoutChanged===changed && canvas.isConnected && current.bottom>=viewport.top &&
-  #|             current.top<=viewport.bottom && !ready(frame,canvas))throw new Error('Final PDF page '+(index+1)+' is unavailable');
+  #|         if(dom.finalLayoutChanged===changed && drawable() && canvas.isConnected &&
+  #|             intersects(current,viewport) && !ready(frame,canvas))throw new Error('Final PDF page '+(index+1)+' is unavailable');
   #|       }));
   #|     }
   #|     if(!pending.length)return;
