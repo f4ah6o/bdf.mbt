@@ -630,15 +630,28 @@ fn quote_marker(depth : Int32) -> String {
 }
 
 ///|
-fn collect_quoted_blocks(entries : Array[(Int32, String)]) -> Array[String] {
+fn collect_quoted_blocks(
+  entries : Array[(Int32, String)],
+  index : MarkdownTextIndex,
+  options : MarkdownOptions,
+  embedded_bold : MarkdownEmbeddedBold?,
+  bold_paragraphs : Array[(Int, Int32)],
+) -> Array[String] {
   let blocks : Array[String] = []
   let quote = StringBuilder()
   let mut separator_depth = 0
-  for (depth, text) in entries {
+  let mut paragraph = 0
+  for position, (depth, text) in entries {
     if depth == 0 {
       if !quote.is_empty() {
         blocks.push(quote.to_string())
         quote.reset()
+      }
+      if bold_paragraphs.get(paragraph) is Some((entry, node)) && entry == position {
+        paragraph += 1
+        if text != "" && embedded_bold is Some(fonts) {
+          fonts.queue_spaced_paragraph(blocks.length(), text, index, node, options)
+        }
       }
       if text != "" {
         blocks.push(text)
@@ -1110,7 +1123,7 @@ fn structured_blocks(
       entries[position] = (0, escaped_list_marker(value).unwrap_or(value))
     }
   }
-  collect_quoted_blocks(entries)
+  collect_quoted_blocks(entries, text_index, options, embedded_bold, bold_paragraphs)
 }
 
 ///|
@@ -1414,6 +1427,7 @@ fn view_blocks(
   emitted : Map[String, String],
   related : RelatedTables?,
   embedded_bold : MarkdownEmbeddedBold,
+  view_base : Int,
 ) -> (Array[String], Int32) raise {
   let blocks : Array[String] = []
   let mut image_count = 0
@@ -1532,6 +1546,7 @@ fn view_blocks(
         }
       }
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
+      embedded_bold.late_layer_base = Some(view_base + blocks.length())
       let layer_blocks = ordered_figure_blocks(
         content,
         origins,
@@ -1549,6 +1564,7 @@ fn view_blocks(
         embedded_bold=Some(embedded_bold),
         list_edges=if track_list_edges { Some(list_edges) } else { None },
       )
+      embedded_bold.late_layer_base = None
       previous_layer_list = append_markdown_block_group(
         blocks, layer_blocks, list_edges, previous_layer_list,
       )
@@ -1590,6 +1606,7 @@ pub fn write_document(
     }
     let (view_blocks, count) = view_blocks(
       document, view, options, files, warnings, emitted, related, embedded_bold,
+      blocks.length(),
     )
     image_count += count
     for block in view_blocks {
@@ -1599,6 +1616,7 @@ pub fn write_document(
       csv.sheet_links(view, blocks)
     }
   }
+  embedded_bold.finish_spaced_paragraphs(blocks, options)
   let meta = match @core.manifest_json(document.data).value("meta") {
     Some(value) => value
     None => Json::empty_object()

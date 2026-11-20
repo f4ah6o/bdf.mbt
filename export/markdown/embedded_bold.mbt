@@ -5,12 +5,23 @@ const MARKDOWN_FONT_PART_LIMIT : Int32 = 2097152
 const MARKDOWN_FONT_ATTEMPT_LIMIT : Int32 = 16
 
 ///|
+priv struct MarkdownLateBoldParagraph {
+  slot : Int
+  original : String
+  runs : Array[@render.TextRun]
+}
+
+///|
 priv struct MarkdownEmbeddedBold {
   document : @core.Document
   cache : Map[String, Bool]
   mut stored_remaining : Int32
   mut part_remaining : Int32
   mut stream_remaining : Int32
+  late : Array[MarkdownLateBoldParagraph]
+  mut late_layer_base : Int?
+  mut late_bytes : Int
+  mut late_runs : Int
 }
 
 ///|
@@ -21,6 +32,10 @@ fn MarkdownEmbeddedBold::new(document : @core.Document) -> MarkdownEmbeddedBold 
     stored_remaining: 4194304,
     part_remaining: 4194304,
     stream_remaining: 8388608,
+    late: [],
+    late_layer_base: None,
+    late_bytes: 0,
+    late_runs: 0,
   }
 }
 
@@ -178,5 +193,108 @@ fn MarkdownEmbeddedBold::paragraph_bold(
     Some(flags)
   } else {
     None
+  }
+}
+
+///|
+// Only ordinary ASCII words alternating with unstyled, independent spaces
+// have unambiguous Markdown emphasis boundaries in this optional path.
+fn spaced_bold_runs(
+  source : Array[@render.TextRun],
+  bytes_limit : Int,
+  runs_limit : Int,
+) -> (Array[@render.TextRun], Int)? {
+  guard source.length() >= 3 && source.length() <= 32 &&
+    source.length() % 2 == 1 &&
+    (source.length() + 1) / 2 <= runs_limit else {
+    return None
+  }
+  let runs : Array[@render.TextRun] = []
+  let mut bytes = 0
+  for index, run in source {
+    let (bold, italic, mono) = markdown_font_style(run)
+    guard !run.alt_text && !mono && (index == 0 || run.separator == 0) else {
+      return None
+    }
+    if index % 2 == 1 {
+      guard run.text == " " && !bold && !italic else { return None }
+      continue
+    }
+    guard !run.text.is_empty() && run.text.length() <= bytes_limit - bytes &&
+      run.text.iter().all(ch => ch.is_ascii_alphabetic() || ch.is_ascii_digit()) else {
+      return None
+    }
+    let hash = run.font.bind(font => font.hash)
+    if hash is Some(value) {
+      guard value.length() == 32 && value.iter().all(ch => ch.is_ascii_hexdigit()) else {
+        return None
+      }
+      bytes += value.length()
+    }
+    let text = if index + 1 < source.length() { run.text + " " } else { run.text }
+    bytes += text.length()
+    guard bytes <= bytes_limit else { return None }
+    // Retain only bounded text and the font flags used by the inline writer.
+    runs.push({
+      text, x: 0.0, y: 0.0, advance: 0.0, size: 0.0, align: 0,
+      matrix: (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+      font: Some({ hash, family: "sans-serif", weight: if bold { 700 } else { 400 },
+        style: if italic { 1 } else { 0 } }),
+      separator: 0, ordinal: 0, alt_text: false, lang: "", node: -1,
+    })
+  }
+  Some((runs, bytes))
+}
+
+///|
+fn MarkdownEmbeddedBold::queue_spaced_paragraph(
+  self : MarkdownEmbeddedBold,
+  offset : Int,
+  original : String,
+  index : MarkdownTextIndex,
+  node : Int32,
+  options : MarkdownOptions,
+) -> Unit {
+  guard self.late_layer_base is Some(base) && self.late.length() < 64 &&
+    index.content.links.is_empty() && index.ranges() is Some(ranges) &&
+    ranges.first_runs[node] >= 0 &&
+    ranges.run_ends[node] - ranges.first_runs[node] <= 32 else {
+    return
+  }
+  let retained = Int::min(1024, 65536 - self.late_bytes) - original.length()
+  guard retained > 0 &&
+    spaced_bold_runs(index.runs_for(node, include_empty=true), retained, 1024 - self.late_runs)
+    is Some((runs, bytes)) else {
+    return
+  }
+  let content : @render.TextContent = { runs: [], nodes: [], links: [] }
+  guard markdown_inline(
+    content, runs, options, protect_links=true, preserve_nonbreaking_space=true,
+  ) == original else {
+    return
+  }
+  self.late.push({ slot: base + offset, original, runs, })
+  self.late_bytes += original.length() + bytes
+  self.late_runs += runs.length()
+}
+
+///|
+// Run after all legacy paragraphs in all selected views have spent their
+// budget. A stale output slot is rejected before any font lookup.
+fn MarkdownEmbeddedBold::finish_spaced_paragraphs(
+  self : MarkdownEmbeddedBold,
+  blocks : Array[String],
+  options : MarkdownOptions,
+) -> Unit {
+  let content : @render.TextContent = { runs: [], nodes: [], links: [] }
+  for candidate in self.late {
+    guard blocks.get(candidate.slot) == Some(candidate.original) &&
+      self.paragraph_bold(content, candidate.runs, options) is Some(flags) else {
+      continue
+    }
+    blocks[candidate.slot] = markdown_inline(
+      content, candidate.runs, options, protect_links=true,
+      preserve_nonbreaking_space=true, embedded_bold=Some(flags),
+    )
   }
 }
