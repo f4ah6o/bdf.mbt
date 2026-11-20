@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown preserves embedded-font bold across supported standalone
+  spaces in ordinary paragraphs without duplicating the source spaces.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown retains explicit alternative text for supported figures
   without images, including reference numbers and URLs in forms.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
