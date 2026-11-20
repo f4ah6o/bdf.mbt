@@ -6,6 +6,8 @@ pub fn convert(Bytes, box? : String, kind? : String, title? : String, no_text_in
 
 pub fn detect(Bytes) -> Bool
 
+pub fn open_session(Bytes, box? : String, kind? : String, title? : String, no_text_index? : Bool, no_share_prefix? : Bool, password? : String) -> PdfSession raise PdfError
+
 // Errors
 pub suberror PdfError {
   PdfFailure(String)
@@ -21,6 +23,14 @@ pub(all) struct PdfResult {
   shared_prefixes : Int32
   shared_bytes : Int64
 }
+
+pub struct PdfSession {
+  // private fields
+}
+pub fn PdfSession::finish(Self) -> PdfResult raise PdfError
+pub fn PdfSession::outline(Self) -> Bytes raise PdfError
+pub fn PdfSession::page(Self, Int32) -> Bytes raise PdfError
+pub fn PdfSession::pages(Self) -> Int32
 
 // Type aliases
 

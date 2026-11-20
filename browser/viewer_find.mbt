@@ -174,7 +174,7 @@ async fn ViewerController::run_find(
   step : Int32,
   reveal : Bool,
 ) -> ViewerFindState {
-  guard self.current is Some(view) else {
+  guard !viewer_preview_locked(self.dom) && self.current is Some(view) else {
     return viewer_find_state(query, -1, 0, false)
   }
   if self.music_mode == "piano-roll" &&
@@ -281,6 +281,7 @@ async fn ViewerController::mark_find(
 
 ///|
 fn ViewerController::open_find(self : ViewerController) -> Unit {
+  if viewer_preview_locked(self.dom) { return }
   guard self.current is Some(view) else { return }
   if self.music_mode == "piano-roll" &&
     view.play is Some(play) &&

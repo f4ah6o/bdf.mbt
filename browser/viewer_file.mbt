@@ -25,7 +25,10 @@ extern "js" fn viewer_convert(
   options : ViewerFileOptions,
   streaming : Bool,
 ) -> @js_async.Promise[ViewerConversion] =
-  #|(converter,data,options,streaming) => streaming?converter.open(data,options??{}):converter.convert(data,options??{})
+  #|(converter,data,options,streaming) => {
+  #| const {onPreviewComplete,onPreviewFailure,...wire}=options??{};
+  #| return streaming?converter.open(data,wire):converter.convert(data,wire);
+  #|}
 
 ///|
 extern "js" fn viewer_conversion_source(
@@ -120,9 +123,145 @@ extern "js" fn viewer_reload_page(
   dom : ViewerDom,
   view : String,
   index : Int32,
+  force : Bool,
   render : (ViewerCanvas) -> Unit,
 ) -> Unit =
-  #|(dom,view,index,render) => {if(dom.view?.id!==view)return;const frame=dom.stage.querySelector(`div[data-bdf-page="${index}"]`),canvas=frame?.querySelector('canvas');if(canvas){canvas.dataset.contentRevision=String(Number(canvas.dataset.contentRevision??'0')+1);canvas.dataset.renderRequest=String(Number(canvas.dataset.renderRequest??'0')+1);canvas.dataset.loaded='';delete canvas.dataset.contentUpdating;delete frame.dataset.bdfContentReady;const selection=frame.ownerDocument.getSelection();if(selection?.rangeCount&&!selection.isCollapsed&&selection.getRangeAt(0).intersectsNode(frame))selection.removeAllRanges();frame.querySelector('.bdfTextLayer')?.remove();const area=dom.stage.getBoundingClientRect(),rect=frame.getBoundingClientRect();if(rect.bottom>=area.top-600&&rect.top<=area.bottom+600)render(canvas);dom.selectionRecheck?.()}}
+  #|(dom,view,index,force,render) => {if(dom.view?.id!==view)return;const frame=dom.stage.querySelector(`div[data-bdf-page="${index}"]`),canvas=frame?.querySelector('canvas');if(canvas){canvas.dataset.contentRevision=String(Number(canvas.dataset.contentRevision??'0')+1);canvas.dataset.renderRequest=String(Number(canvas.dataset.renderRequest??'0')+1);canvas.dataset.loaded='';delete canvas.dataset.contentUpdating;delete frame.dataset.bdfContentReady;const selection=frame.ownerDocument.getSelection();if(selection?.rangeCount&&!selection.isCollapsed&&selection.getRangeAt(0).intersectsNode(frame))selection.removeAllRanges();frame.querySelector('.bdfTextLayer')?.remove();const area=dom.stage.getBoundingClientRect(),rect=frame.getBoundingClientRect();if(force||(rect.bottom>=area.top-600&&rect.top<=area.bottom+600))render(canvas);dom.selectionRecheck?.()}}
+
+///|
+extern "js" fn viewer_progressive(
+  converter : ViewerConverter,
+  options : ViewerFileOptions,
+) -> Bool =
+  #|(converter,options) => converter.progressivePdf===true && options?.progressivePreview===true
+
+///|
+extern "js" fn viewer_preview_lock(dom : ViewerDom, locked : Bool) -> Unit =
+  #|(dom,locked) => {dom.host.toggleAttribute('data-bdf-preview-pending',locked)}
+
+///|
+extern "js" fn viewer_preview_locked(dom : ViewerDom) -> Bool =
+  #|dom => dom.host.hasAttribute('data-bdf-preview-pending')
+
+///|
+extern "js" fn viewer_preview_complete(
+  options : ViewerFileOptions,
+  result : ViewerConversion,
+) -> Unit =
+  #|(options,result) => options?.onPreviewComplete?.(result)
+
+///|
+extern "js" fn viewer_preview_failure(
+  dom : ViewerDom,
+  options : ViewerFileOptions,
+  message : String,
+) -> Unit =
+  #|(dom,options,message) => options?.onPreviewFailure?.(dom.errors.get(message)??new Error(message))
+
+///|
+extern "js" fn viewer_wait_first_paint(
+  dom : ViewerDom,
+  active : () -> Bool,
+) -> @js_async.Promise[Unit] =
+  #|(dom,active) => new Promise((resolve,reject)=>{
+  #|   const cleanup=()=>{observer.disconnect();dom.api.removeEventListener('error',fail);if(dom.cancelPaint===done)dom.cancelPaint=null};
+  #|   const done=()=>{cleanup();resolve()};
+  #|   const fail=e=>{cleanup();reject(e.detail)};
+  #|   const check=()=>{if(!active() || dom.pageFrames.get(0)?.querySelector('canvas')?.dataset.loaded==='ready')done()};
+  #|   const observer=new MutationObserver(check);
+  #|   observer.observe(dom.stage,{subtree:true,childList:true,attributes:true,attributeFilter:['data-loaded']});
+  #|   dom.api.addEventListener('error',fail);dom.cancelPaint=done;check();
+  #| })
+
+///|
+extern "js" fn viewer_cancel_preview(dom : ViewerDom) -> Unit =
+  #|dom => {
+  #| dom.finalLayoutChanged?.();
+  #| dom.cancelPaint?.();
+  #| const pending=dom.previewOptions;dom.previewOptions=null;
+  #| pending?.onPreviewFailure?.(new DOMException("Preview superseded","AbortError"));
+  #|}
+
+///|
+extern "js" fn viewer_register_preview(
+  dom : ViewerDom,
+  options : ViewerFileOptions,
+) -> Unit =
+  #|(dom,options) => {dom.previewOptions=options}
+
+///|
+extern "js" fn viewer_clear_preview(dom : ViewerDom) -> Unit =
+  #|dom => {dom.previewOptions=null}
+
+///|
+extern "js" fn viewer_drop_preview_selection(dom : ViewerDom) -> Unit =
+  #|dom => {const selection=dom.host.ownerDocument.getSelection();if(selection?.rangeCount&&selection.getRangeAt(0).intersectsNode(dom.stage))selection.removeAllRanges()}
+
+///|
+extern "js" fn viewer_refresh_final_layers(
+  dom : ViewerDom,
+  render : (Int32, ViewerCanvas) -> @js_async.Promise[Unit],
+) -> @js_async.Promise[Unit] =
+  #|async (dom,render) => {
+  #| const stage=dom.stage, doc=stage.ownerDocument;
+  #| let wake, endLayout;
+  #| const layoutChanged=new Promise(resolve=>{endLayout=resolve});
+  #| const changed=()=>{dom.finalLayoutChanged=null;wake?.();endLayout()};
+  #| const drawable=()=>stage.isConnected && !doc.hidden && stage.clientWidth>0 && stage.clientHeight>0;
+  #| const waitForViewport=()=>new Promise(resolve=>{
+  #|   const check=()=>{if(drawable())wake?.()};
+  #|   const resize=new ResizeObserver(check);
+  #|   wake=()=>{
+  #|     resize.disconnect();
+  #|     doc.removeEventListener('visibilitychange',check);
+  #|     wake=null;
+  #|     resolve();
+  #|   };
+  #|   resize.observe(stage);
+  #|   doc.addEventListener('visibilitychange',check);
+  #|   check();
+  #| });
+  #| const intersects=(box,area)=>box.width>0 && box.height>0 &&
+  #|   box.bottom>area.top && box.top<area.bottom && box.right>area.left && box.left<area.right;
+  #| dom.finalLayoutChanged=changed;
+  #| const ready=(frame,canvas)=>canvas.dataset.loaded==='ready' && frame.dataset.bdfContentReady==='true';
+  #| const invalidate=(frame,canvas)=>{
+  #|   canvas.dataset.contentRevision=String(Number(canvas.dataset.contentRevision??0)+1);
+  #|   canvas.dataset.renderRequest=String(Number(canvas.dataset.renderRequest??0)+1);
+  #|   canvas.dataset.loaded='';
+  #|   delete frame.dataset.bdfContentReady;
+  #|   frame.querySelector('.bdfTextLayer')?.remove();
+  #| };
+  #| try {
+  #|   for(const frame of dom.pageFrames.values()) {
+  #|     const canvas=frame.querySelector('canvas');
+  #|     if(canvas)invalidate(frame,canvas);
+  #|   }
+  #|   // A resize or scroll can expose another page while bitmaps are in flight.
+  #|   while(dom.finalLayoutChanged===changed) {
+  #|     if(!drawable()){
+  #|       await waitForViewport();
+  #|       continue;
+  #|     }
+  #|     const area=stage.getBoundingClientRect(), pending=[];
+  #|     for(const [index,frame] of dom.pageFrames) {
+  #|       const box=frame.getBoundingClientRect(), canvas=frame.querySelector('canvas');
+  #|       if(!intersects(box,area) || !canvas || ready(frame,canvas))continue;
+  #|       // Take ownership if the intersection observer already started this canvas.
+  #|       if(canvas.dataset.loaded)invalidate(frame,canvas);
+  #|       pending.push(render(index,canvas).then(()=>{
+  #|         const current=frame.getBoundingClientRect(), viewport=dom.stage.getBoundingClientRect();
+  #|         if(dom.finalLayoutChanged===changed && drawable() && canvas.isConnected &&
+  #|             intersects(current,viewport) && !ready(frame,canvas))throw new Error('Final PDF page '+(index+1)+' is unavailable');
+  #|       }));
+  #|     }
+  #|     if(!pending.length)return;
+  #|     await Promise.race([Promise.all(pending),layoutChanged]);
+  #|   }
+  #| } finally {
+  #|   if(dom.finalLayoutChanged===changed)dom.finalLayoutChanged=null;
+  #| }
+  #|}
 
 ///|
 priv struct ViewerStream {
@@ -132,6 +271,8 @@ priv struct ViewerStream {
 
 ///|
 fn ViewerController::cancel_stream(self : ViewerController) -> Unit {
+  viewer_cancel_preview(self.dom)
+  viewer_preview_lock(self.dom, false)
   viewer_reset_page_updates(self.dom)
   if self.active_stream is Some(stream) {
     self.active_stream = None
@@ -146,19 +287,47 @@ async fn ViewerController::open_file(
   data : ViewerFileData,
   options : ViewerFileOptions,
 ) -> RenderValue {
+  self.document_serial += 1
+  let serial = self.document_serial
+  self.cancel_stream()
+  let progressive = viewer_progressive(converter, options)
+  viewer_preview_lock(self.dom, progressive)
+  if progressive {
+    viewer_register_preview(self.dom, options)
+  }
+  errdefer (if serial == self.document_serial {
+    viewer_preview_lock(self.dom, self.provisional_document)
+    viewer_clear_preview(self.dom)
+  })
   let streaming = viewer_converter_streams(converter)
   let result = viewer_remember(
     self.dom,
     viewer_convert(converter, data, options, streaming),
   ).wait()
-  let manifest = self.open(
+  if serial != self.document_serial {
+    if viewer_conversion_has_stream(result) {
+      viewer_conversion_close(converter, viewer_conversion_stream(result))
+    }
+    return render_null()
+  }
+  errdefer (if viewer_conversion_has_stream(result) {
+    viewer_conversion_close(converter, viewer_conversion_stream(result))
+  })
+  self.provisional_document = progressive && viewer_conversion_has_stream(result)
+  let manifest = self.open_source(
     viewer_conversion_source(result),
     viewer_password_none(),
+    serial,
   )
+  if serial != self.document_serial {
+    if viewer_conversion_has_stream(result) {
+      viewer_conversion_close(converter, viewer_conversion_stream(result))
+    }
+    return render_null()
+  }
   let pages = viewer_conversion_pages(result)
   if streaming && pages > 0 && viewer_conversion_has_stream(result) {
     let stream = viewer_conversion_stream(result)
-    let serial = self.document_serial
     self.active_stream = Some({ converter, id: stream, })
     viewer_callback_ignore(
       @js_async.Promise::from_async(() => {
@@ -168,9 +337,15 @@ async fn ViewerController::open_file(
           pages,
           viewer_raw_first_view(manifest),
           serial,
+          progressive,
+          options,
         )
       }),
     )
+  } else if progressive {
+    viewer_preview_lock(self.dom, false)
+    viewer_clear_preview(self.dom)
+    viewer_preview_complete(options, result)
   }
   manifest
 }
@@ -183,13 +358,17 @@ async fn ViewerController::fill_pages(
   pages : Int32,
   view_id : String,
   serial : Int32,
+  progressive : Bool,
+  options : ViewerFileOptions,
 ) -> Unit {
   if view_id == "" {
     self.cancel_stream()
     return
   }
   defer {
-    if self.active_stream is Some(active) && active.id == stream {
+    if serial == self.document_serial &&
+      self.active_stream is Some(active) &&
+      active.id == stream {
       self.active_stream = None
     }
     viewer_conversion_close(converter, stream)
@@ -220,7 +399,16 @@ async fn ViewerController::fill_pages(
         return
       }
       self.find_stale = true
-      self.reload_stream_page(view_id, page)
+      self.reload_stream_page(view_id, page, force=progressive && page == 0)
+      if progressive && page == 0 {
+        viewer_remember(
+          self.dom,
+          viewer_wait_first_paint(self.dom, () => self.document_serial == serial),
+        ).wait()
+        if serial != self.document_serial {
+          return
+        }
+      }
       viewer_progress(self.dom, page, pages)
     }
     if serial != self.document_serial {
@@ -253,6 +441,33 @@ async fn ViewerController::fill_pages(
         self.current = updated
         viewer_dom_set_view(self.dom, current.id)
       }
+      if progressive {
+        viewer_drop_preview_selection(self.dom)
+        while serial == self.document_serial {
+          guard self.current is Some(view) else { break }
+          let generation = self.generation
+          viewer_refresh_final_layers(self.dom, (index, canvas) => {
+            @js_async.Promise::from_async(() => {
+              self.render_page(view, index, canvas, generation, require_content=true)
+            })
+          }).wait() catch {
+            error => {
+              if serial == self.document_serial && generation == self.generation {
+                raise error
+              }
+              viewer_forget_error(self.dom, error.to_string())
+            }
+          }
+          if generation == self.generation { break }
+        }
+        if serial != self.document_serial {
+          return
+        }
+        self.provisional_document = false
+        viewer_preview_lock(self.dom, false)
+        viewer_clear_preview(self.dom)
+        viewer_preview_complete(options, whole)
+      }
       viewer_dom_event(self.dom, "conversiondone", raw)
       if self.find_hits is Some(_) && self.find_query != "" && self.find_stale {
         let query = self.find_query
@@ -264,6 +479,10 @@ async fn ViewerController::fill_pages(
   } catch {
     error =>
       if serial == self.document_serial {
+        if progressive {
+          viewer_clear_preview(self.dom)
+          viewer_preview_failure(self.dom, options, error.to_string())
+        }
         viewer_dom_failure(self.dom, error.to_string())
       } else {
         viewer_forget_error(self.dom, error.to_string())
@@ -276,10 +495,11 @@ fn ViewerController::reload_stream_page(
   self : ViewerController,
   view_id : String,
   page : Int32,
+  force~ : Bool = false,
 ) -> Unit {
   viewer_finish_page_update(self.dom, view_id, page)
   if self.current is Some(view) && view.id == view_id {
-    viewer_reload_page(self.dom, view_id, page, canvas => {
+    viewer_reload_page(self.dom, view_id, page, force, canvas => {
       viewer_callback_ignore(
         @js_async.Promise::from_async(() => {
           self.render_page(view, page, canvas, self.generation)

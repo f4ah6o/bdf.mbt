@@ -156,7 +156,7 @@ fn pages_test_index_text(bdf : Bytes) -> String raise {
 
 ///|
 fn pages_test_state() -> NativeConverterState {
-  { ready: true, streams: Map([]), next_stream: 0 }
+  { ready: true, pdf_streams: {}, streams: Map([]), next_stream: 0 }
 }
 
 ///|

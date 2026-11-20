@@ -169,6 +169,8 @@ function askFirstFontChoice() {
 let currentPage = 0;
 let downloadUrl = null;
 let busy = false;
+let openFinished = Promise.resolve();
+let resolveOpen;
 let selection = 0;
 let scrollFrame = 0;
 let lastOpen = null;
@@ -181,6 +183,8 @@ function say(message, error = false) {
 
 function setBusy(value) {
   busy = value;
+  if (value) openFinished = new Promise(resolve => { resolveOpen = resolve; });
+  else resolveOpen?.();
   file.disabled = value;
   $("#open-file").disabled = value;
   if (pdfPassword) pdfPassword.disabled = value;
@@ -212,7 +216,7 @@ function setDownload(bytes, name) {
   download.hidden = false;
 }
 
-function showViews(manifest) {
+function showViews(manifest, resetPage = true) {
   view.replaceChildren(
     ...manifest.views.map((item) => {
       const option = document.createElement("option");
@@ -222,7 +226,7 @@ function showViews(manifest) {
     }),
   );
   view.value = viewer.view?.id ?? manifest.views[0]?.id ?? "";
-  currentPage = 0;
+  if (resetPage) currentPage = 0;
   updatePage();
 }
 
@@ -254,6 +258,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
   let usedFonts = null;
   try {
     let bytes = input;
+    let manifest;
+    let previewOpened = false;
     let summary = "";
     let warnings = [];
     if (!name.toLowerCase().endsWith(".bdf")) {
@@ -270,19 +276,61 @@ async function openBytes(name, input, retry = false, useFonts = true) {
         options.fontFiles = fontFiles;
         usedFonts = fontFiles;
       }
-      const result = await activeConverter.convert(input, options);
+      let result;
+      if (isPdf && activeConverter.progressivePdf) {
+        let previousDocument = openDocument;
+        openDocument = null;
+        download.hidden = true;
+        download.removeAttribute("href");
+        document.dispatchEvent(new CustomEvent("bdf:document"));
+        const search = $("#search");
+        search.disabled = true;
+        try {
+          const completed = new Promise((resolve, reject) => {
+            options.progressivePreview = true;
+            options.onPreviewComplete = resolve;
+            options.onPreviewFailure = reject;
+          });
+          const opened = viewer.openFile(activeConverter, input, options).then(outline => {
+            previousDocument = null;
+            if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+            downloadUrl = null;
+            viewer.stage.scrollTop = 0;
+            viewer.stage.scrollLeft = 0;
+            $("#document-name").textContent = name;
+            showViews(outline);
+            previewOpened = true;
+            say(name + " のページを変換しています…");
+          });
+          [, result] = await Promise.all([opened, completed]);
+          manifest = viewer.document;
+        } finally {
+          search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
+          if (!previewOpened && previousDocument && !search.disabled) {
+            openDocument = previousDocument;
+            download.href = downloadUrl;
+            download.hidden = false;
+            document.dispatchEvent(new CustomEvent("bdf:document", { detail: { name: previousDocument.name } }));
+          }
+        }
+      } else {
+        result = await activeConverter.convert(input, options);
+      }
       bytes = result.bdf;
       summary = result.summary ?? "";
       warnings = result.warnings ?? [];
     }
-    const manifest = await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
-    viewer.stage.scrollTop = 0;
-    viewer.stage.scrollLeft = 0;
+    if (!manifest) {
+      manifest = await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
+      viewer.stage.scrollTop = 0;
+      viewer.stage.scrollLeft = 0;
+    }
     $("#document-name").textContent = name;
     $("#document-meta").textContent = summary;
+    $("#search").disabled = false;
     $("#search").value = "";
     $("#search-status").textContent = "";
-    showViews(manifest);
+    showViews(manifest, !previewOpened);
     setDownload(bytes, name);
     openDocument = { name, bytes: bytes.slice() };
     document.dispatchEvent(new CustomEvent("bdf:document", { detail: { name } }));
@@ -325,10 +373,8 @@ async function openBytes(name, input, retry = false, useFonts = true) {
 
 async function openSample(path, name, password = "") {
   const token = ++selection;
-  // 開いている途中のクリックは捨てずに、終わるまで待ってから開く
-  for (let waited = 0; busy && waited < 600; waited += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+  await openFinished;
+  if (token !== selection) return;
   try {
     const response = await fetch(new URL("./samples/" + path, import.meta.url), { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
@@ -357,8 +403,10 @@ $("#samples").replaceChildren(
 
 $("#open-file").addEventListener("click", () => file.click());
 async function openLocal(selected) {
-  if (!selected || busy) return;
+  if (!selected) return;
   const token = ++selection;
+  await openFinished;
+  if (token !== selection) return;
   try {
     const bytes = new Uint8Array(await selected.arrayBuffer());
     if (token !== selection) return;
@@ -414,7 +462,7 @@ $("#layout").addEventListener("change", (event) => {
 });
 $("#zoom").addEventListener("change", (event) => {
   viewer.setZoom(Number(event.target.value));
-  viewer.scrollToPage(currentPage);
+  if (!viewer.host.hasAttribute("data-bdf-preview-pending")) viewer.scrollToPage(currentPage);
 });
 $("#previous").addEventListener("click", () => {
   currentPage -= 1;
@@ -428,6 +476,7 @@ $("#next").addEventListener("click", () => {
 });
 $("#search-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if ($("#search").disabled) return;
   try {
     const result = await viewer.find($("#search").value);
     $("#search-status").textContent = result.total
