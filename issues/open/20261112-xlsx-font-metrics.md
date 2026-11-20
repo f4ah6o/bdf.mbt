@@ -3,12 +3,12 @@
 Status: open
 Model: unknown
 Created: 2026-11-12
-Updated: 2026-11-15
+Updated: 2026-11-20
 Branch: feat/20261112-xlsx-font-metrics
 
 ## 概要
 
-明示フォントの実測値を XLSX レイアウトへ接続する。MDW・列幅・インデント、通常の行高と文字の縮小、および数値の幅判定は実装済み。rich text の縮小と upstream 比較などが残るため、本 Issue を open に維持する。
+明示フォントの実測値を XLSX レイアウトへ接続する。MDW・列幅・インデント、通常の行高と文字の縮小、および数値の幅判定は実装済み。指定フォント付き rich text の縮小を修正し、同一フォントで固定 Go と比較した。固定 render oracle の既存差が残るため、本 Issue を open に維持する。
 
 ## 背景
 
@@ -114,3 +114,7 @@ port はフォントを渡す経路（`convert_plain_with_font`,
 - 可変サイズ rich text の折返しは renderer と同じ推定値を維持する。縮小表示と General 書式の当てはめ、rich text 全般の実測化、upstream との同一フォントでの比較は引き続き未完了。この issue は open のままとする。
 - 2026-11-15: supplied face の glyph advance を通常テキストの縮小表示と、General を含む数値・書式 gap・fill・`#` の幅判定に接続した。欠字とフォント未指定は従来の推定値に戻る。合成フォント（文字 0.6em、数字 0.5em）と合成 XLSX で実際の描画サイズと数値表示を検証。rich text の縮小表示、upstream の同一フォントとの比較は未完了のため open を維持する。
 - 同日の検証: `moon test convert/xlsx` は js / wasm-gc / native 各 50/50。固定 upstream oracle の layout 1,314 件、workbook 807 件、フォントなし render 144,298 件を照合した。`#` の glyph 幅が 0 の場合は推定値へ戻して過大な出力を防ぐ。
+
+- 2026-11-20: 指定フォント付きのリッチテキスト縮小で、描画と自動行高の縮小率、配置幅、run の送り幅に同じグリフ計測を使用する。固定 Go の公開 `basic.xlsx` 原本の B15 は基点・修正後・Go で一致。B15 のみを赤青の各 8 文字に差し替えた再現では DejaVu Sans の各 run が 38.625 pt となり、Go と一致した。混在サイズと上下付きも確認した。
+- 同じフォントで、width=10 列の 67.5 pt、既定列幅 60 pt、明示 `defaultColWidth=8.5` の 57 pt が固定 Go と一致した。指定文は 5 行で自動行高 66 pt となり、各行の送りはフォントメトリクスから求めた 12.8047 pt と一致した。
+- 固定 layout oracle は 1,314 件を通過した。固定 render oracle は製品基点と修正後の両方で、`simple-picture.json` の同一 4 ケースのタイルハッシュ不一致で停止する。全件合格の条件を残す。可変サイズ rich text の折り返しは今回も従来の推定幅を使用する。

@@ -60,3 +60,68 @@ test "XLSX shrink and General fitting use supplied font advances" {
   assert_true(found)
   assert_true((size - expected).abs() < 0.001)
 }
+
+///|
+// Two shrink-to-fit runs with different sizes and a raised second baseline.
+let fit_rich_metrics_workbook = "UEsDBBQAAAAIAAAAIVxVm1sOiQAAANYAAAAPAAAAeGwvd29ya2Jvb2sueG1sjY9BDoJADEWvQnoACy5cTICVN/AEIxRnAp1O2iF6fFFk7+r/5v+85rdP0fkuMlcvXpJ1EErJDtGGQOztJJnSlkyi7Mt26gMtK/nRAlHhBc91fUH2McFOcPoPQ6YpDnSVYWVKZYcoLb5ESRZiNujb7wf7aZU8Uwe3j2+gUhfHDrQB7Fs8inhs6d9QSwMEFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFQWXVOakFisphFQWpNoqVegXw/iJRempJbZKEL5eRW6Okj42/YYIreX5RdnFGampJQjdcKFifTBlCDNIH9VhAFBLAwQUAAAACAAAACFceiJjtpUAAAD0AAAADQAAAHhsL3N0eWxlcy54bWx9TzEOwjAM/IqVD5QwJ5FYIjEwwcAaBYdGJGnVOKjl9bQNRUws9p3PPp1FpinguUUkJVyXKIPtSiLJOKsDJZKJCE8TJDshDd5m0H6kMiBrlMivKnG+sKZerC0rYTGEq/ta7mfL0UEqUUc63iTbMVg2K2z+iWD6PkyH4O8p4hbPbBRyO/j0uHTar9KSZHRz+QSY0c+fb1BLAwQUAAAACAAAACFc0ag3ZwQBAADLAQAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbG2RzWrDMAyAX8X4AaY03coYSaCk9DzYYWcn9RrT2A6ykpQ9/aR0hMAmjK3fT5ZdzBFvqbOW1N33IZW6IxreAFLbWW/SUxxs4MhXRG+ITbxCGtCay1Lke8iz7ADeuKCroo19WnblXSj1Titv7ss5uwt1rO21asdE0X/+OjRUBTzqFuLJkKkKjLNCiTJNlCMj0gKiUrvQu2A/CDnquA55vfOWvtVkes56FSgzIyq8NqU+n+s6YxH3KP2WdKqMSAEknn8w+R+MQOpa3JNFOvbuGh65aRwsphbdQBJNhO5mWWk23RqRtRvIzaEVI87rwPk6sGhTtcv3zy+HAqZtLmweCtb/q34AUEsBAhQDFAAAAAgAAAAhXFWbWw6JAAAA1gAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAIAAAAIVyRvjpRVwAAAKgAAAAaAAAAAAAAAAAAAACAAbYAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAIAAAAIVx6ImO2lQAAAPQAAAANAAAAAAAAAAAAAACAAUUBAAB4bC9zdHlsZXMueG1sUEsBAhQDFAAAAAgAAAAhXNGoN2cEAQAAywEAABgAAAAAAAAAAAAAAIABBQIAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLBQYAAAAABAAEAAYBAAA/AwAAAAA="
+
+///|
+test "XLSX rich shrink uses the supplied advance for size, spacing, and row height" {
+  let workbook = fixture_workbook(fit_rich_metrics_workbook)
+  let font = fixture_workbook(metrics_fixture_font)
+  let result = convert_plain_with_font(workbook, font)
+  for views in ["print", "both"] {
+    let printed = @core.open_single(
+      convert_plain_with_font(workbook, font, views~).bdf,
+    )
+    let view = printed.manifest.views.filter(view => view.id == "print1")[0]
+    let index = @core.decode_text_index(printed.part(view.text_index.unwrap()))
+    assert_eq(@core.TextSearch::new(index).search("aaaaabbbbb").length(), 1)
+  }
+  let width = sheet_first_view_columns(result.bdf)[0].size
+  let scale = (width - 3.75) / (5.0 * 0.6 * (18.0 + 8.0))
+  assert_true(scale < 1.0)
+  let doc = @core.open_single(result.bdf)
+  let runs : Array[(Double, Double, Double, Double)] = []
+  let decorations : Array[(Double, Double, Double)] = []
+  for part in doc.manifest.parts {
+    if part.kind != "obj" {
+      continue
+    }
+    let resources = @core.decode_object_resources(doc.part(part.hash))
+    let mut size = 0.0
+    for command in @render.compile_object(resources.object) {
+      match command {
+        Font(_, font_size) => size = font_size
+        FillText(text, x, y, advance) if text == "aaaaa" || text == "bbbbb" =>
+          runs.push((x, y, advance, size))
+        FillRect(x, y, width, _) => decorations.push((x, y, width))
+        _ => ()
+      }
+    }
+  }
+  assert_eq(runs.length(), 2)
+  let (x1, y1, advance1, size1) = runs[0]
+  let (x2, y2, advance2, size2) = runs[1]
+  assert_true((size1 - 18.0 * scale).abs() < 0.001)
+  assert_true((size2 - 8.0 * scale).abs() < 0.001)
+  assert_true((advance1 - 5.0 * 0.6 * size1).abs() < 0.001)
+  assert_true((advance2 - 5.0 * 0.6 * size2).abs() < 0.001)
+  assert_true((x2 - x1 - advance1).abs() < 0.001)
+  assert_true((y1 - y2 - 12.0 * scale * 0.33).abs() < 0.001)
+  for (run_x, decoration_y, advance) in [
+    (x1, y1 + size1 * 0.1, advance1),
+    (x2, y2 - size2 * 0.3, advance2),
+  ] {
+    assert_true(decorations.any(rect => {
+      let (x, y, width) = rect
+      (x - run_x).abs() < 0.001 &&
+      (y - decoration_y).abs() < 0.001 &&
+      (width - advance).abs() < 0.001
+    }))
+  }
+  let face = Some(fixture_face(metrics_fixture_font))
+  let line_height = xlsx_fitted_line_height(18.0 * scale, face)
+  let expected_height = ((line_height / 0.75 - 0.05).ceil() + 2.0) * 0.75
+  assert_eq(sheet_row_size(sheet_first_view_rows(result.bdf), 0), expected_height)
+}

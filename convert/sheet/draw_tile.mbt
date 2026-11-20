@@ -278,6 +278,7 @@ fn DrawTile::emit_cell(
   rich_lines~ : Array[Array[GridRichColorRun]] = [],
   format_runs~ : Array[GridFormatRun] = [],
   rich_scale~ : Double = 1.0,
+  rich_fit_face? : @sfnt.Font,
   rich_base_size~ : Double = 0.0,
 ) -> Unit raise {
   self.object.mark(2, cell_ref)
@@ -415,8 +416,9 @@ fn DrawTile::emit_cell(
             } else {
               raw_size
             }
-            sized_fallback_advance(character, run.bold, measure_size) *
-            rich_scale
+            sized_rich_fit_advance(
+              rich_fit_face, character, run.bold, measure_size,
+            ) * rich_scale
           } else {
             advance(character, run.bold)
           }
