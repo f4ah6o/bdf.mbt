@@ -450,9 +450,14 @@ fn render_node(
       let quoted_prose = !in_cell && node.parent == -1 &&
         node.quote == 1 && !node.code
       let runs = text_index.runs_for(index, include_empty=true)
-      let embedded_bold = if ordinary_prose && embedded_bold is Some(fonts) &&
-        markdown_bold_boundaries(content, runs, options) {
-        fonts.paragraph_bold(content, runs, options)
+      let embedded_bold = if ordinary_prose && embedded_bold is Some(fonts) {
+        if markdown_bold_boundaries(content, runs, options) {
+          fonts.paragraph_bold(content, runs, options)
+        } else if is_root_prose_paragraph(node) {
+          fonts.cached_bold_before_period(content, runs, options)
+        } else {
+          None
+        }
       } else {
         None
       }
