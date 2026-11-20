@@ -293,6 +293,7 @@ fn markdown_inline(
   escape_table_destination~ : Bool = false,
   protect_links~ : Bool = false,
   preserve_nonbreaking_space~ : Bool = false,
+  embedded_bold~ : FixedArray[Bool]? = None,
 ) -> String {
   let output : MarkdownInlineWriter = {
     output: StringBuilder(),
@@ -317,6 +318,7 @@ fn markdown_inline(
     } else {
       destination
     }
+    let bold = bold || (embedded_bold is Some(flags) && flags[index])
     let style = (url, bold, italic, mono)
     let separator = if index == 0 || run.separator == 0 {
       ""

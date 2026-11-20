@@ -12,6 +12,8 @@ pub fn face_count(Bytes) -> Int32
 
 pub fn from_cff(Bytes, Int32, Int32, Array[Int32], Map[Int32, Int32], String, Int32, Bool) -> Bytes raise
 
+pub fn os2_prefix(Bytes) -> Bytes?
+
 pub fn parse(Bytes, index? : Int32) -> Font raise
 
 // Errors

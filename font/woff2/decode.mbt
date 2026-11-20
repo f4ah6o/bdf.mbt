@@ -109,6 +109,43 @@ priv struct WoffEntry {
 }
 
 ///|
+fn read_woff_entry(view : BytesView, start : Int) -> (WoffEntry, Int) raise {
+  let mut pos = start
+  if pos >= view.length() {
+    fail()
+  }
+  let flags = view[pos].to_int()
+  pos += 1
+  let index = flags & 63
+  let tag = if index == 63 {
+    if pos > view.length() - 4 {
+      fail()
+    }
+    let text = @utf8.decode_lossy(view[pos:pos + 4])
+    pos += 4
+    text
+  } else {
+    known_tags[index]
+  }
+  let (original, next) = base128(view, pos)
+  pos = next
+  let version = flags >> 6
+  let transformed = if tag == "glyf" || tag == "loca" {
+    version == 0
+  } else {
+    version != 0
+  }
+  let length = if transformed {
+    let (length, next) = base128(view, pos)
+    pos = next
+    length
+  } else {
+    original
+  }
+  ({ tag, transformed, length, }, pos)
+}
+
+///|
 fn bounded_brotli(data : BytesView, size : Int32) -> Bytes raise {
   let decoder = @brotli.Decoder()
   let result : Array[Byte] = []
@@ -154,42 +191,13 @@ pub fn decode(data : Bytes) -> Bytes raise {
   let mut pos = 48
   let mut size : Int64 = 0L
   for _ in 0..<count {
-    if pos >= data.length() {
-      fail()
-    }
-    let flags = data[pos].to_int()
-    pos += 1
-    let index = flags & 63
-    let tag = if index == 63 {
-      if pos > data.length() - 4 {
-        fail()
-      }
-      let text = @utf8.decode_lossy(data[pos:pos + 4])
-      pos += 4
-      text
-    } else {
-      known_tags[index]
-    }
-    let (original, next) = base128(view, pos)
+    let (entry, next) = read_woff_entry(view, pos)
     pos = next
-    let version = flags >> 6
-    let transformed = if tag == "glyf" || tag == "loca" {
-      version == 0
-    } else {
-      version != 0
-    }
-    let length = if transformed {
-      let (length, next) = base128(view, pos)
-      pos = next
-      length
-    } else {
-      original
-    }
-    size += length.to_int64()
+    size += entry.length.to_int64()
     if size > 268435456L {
       raise Woff2Failure("woff2: the tables of the font are too large")
     }
-    entries.push({ tag, transformed, length, })
+    entries.push(entry)
   }
   if compressed > (data.length() - pos).to_uint64() {
     fail()
