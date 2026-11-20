@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
+import {PNG} from 'pngjs';
 import {BufferSource,BdfDocument} from '@bdfkit/core';
 
 const root=resolve('_build/pages'), old=process.env.BDF_XLSX_REFERENCE_SITE;
@@ -110,7 +111,7 @@ try{
         if(this.canvas.closest('#preview')&&this.canvas.width&&this.canvas.height){
           const pixel=this.getImageData(0,0,1,1).data;
           const box=this.canvas.getBoundingClientRect(),visible=document.elementFromPoint(box.x+0.5,box.y+0.5)?.closest('#preview');
-          if(visible && pixel[0]===206&&pixel[1]===49&&pixel[2]===9)events.push({kind:'red',at:Atomics.add(counter,0,1)});
+          if(visible && pixel[0]===206&&pixel[1]===49&&pixel[2]===9)events.push({kind:'red',at:Atomics.add(counter,0,1),pointer:getComputedStyle(this.canvas).pointerEvents});
         }
         return ret;
       };
@@ -288,6 +289,27 @@ try{
       console.log('PASS',mode,'image Markdown archive',sha(archive));
     }
     if(mode==='new-new'){
+      await page.addStyleTag({content:'#preview canvas {pointer-events:none}'});
+      await page.locator('#preview').scrollIntoViewIfNeeded();
+      const initial=await page.evaluate(()=>{events.length=0;return {done,callbacks}});
+      await upload('pointer.pdf',inputs.link);
+      const report=await page.evaluate(()=>({events,done,callbacks,pointer:getComputedStyle(document.querySelector('#preview canvas')).pointerEvents}));
+      const first=report.events.find(e=>e.kind==='red'&&e.pointer==='none');
+      const second=report.events.filter(e=>e.part==='xl/worksheets/sheet3.xml');
+      for(const kind of ['cells','read','draw'])assert.ok(second.some(e=>e.kind===kind));
+      assert.ok(first&&second.every(e=>e.at>first.at),JSON.stringify(report));
+      assert.equal(report.pointer,'none');
+      assert.equal(report.done,initial.done+1);assert.equal(report.callbacks,initial.callbacks+1);
+      const image=PNG.sync.read(await page.locator('#preview canvas[data-loaded="ready"]').screenshot());
+      let ink=0;
+      for(let i=0;i<image.data.length;i+=4){
+        if(image.data[i]===206&&image.data[i+1]===49&&image.data[i+2]===9)ink++;
+      }
+      assert.ok(ink>0,'expected visible first-sheet ink in Chromium screenshot');
+      const [pointerName,pointerBdf]=await download('#download');
+      assert.equal(pointerName,'pointer.bdf');assert.deepEqual(pointerBdf,Buffer.from(expected));
+      console.log('PASS pointer-events:none; red pixel',first.at,'then',second.map(e=>e.at),
+        'completion 1/1; screenshot pixels',ink,'BDF',sha(pointerBdf));
       const before=await page.evaluate(()=>done);
       await openHidden(':has(> #preview) {clip-path:inset(50%)}');
       await page.evaluate(()=>window.testViewer.destroy());

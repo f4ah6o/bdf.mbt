@@ -223,8 +223,6 @@ extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bo
   #|   if(!active()||dom.view?.kind!=='sheet')return done();
   #|   const spacer=stage.firstElementChild,canvas=spacer?.querySelector('canvas');
   #|   if(!stage.isConnected||doc.hidden||canvas?.dataset.loaded!=='ready'||(text&&spacer.dataset.bdfSheetText!=='ready'))return;
-  #|   const root=canvas.getRootNode();
-  #|   if(typeof root.elementsFromPoint!=='function')return fail({detail:new Error('bdf: sheet preview requires canvas hit testing')});
   #|   // Request a fresh, post-layout sample for this ready canvas. Never carry a
   #|   // positive intersection over to a later paint, view or observer.
   #|   const sample=new win.IntersectionObserver(entries=>{
@@ -234,13 +232,7 @@ extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bo
   #|     if(doc.hidden||!stage.isConnected)return;
   #|     const entry=entries.find(e=>e.target===canvas), rect=entry?.intersectionRect;
   #|     if(stage.firstElementChild===spacer&&spacer.querySelector('canvas')===canvas&&canvas.dataset.loaded==='ready'&&
-  #|        (!text||spacer.dataset.bdfSheetText==='ready')&&rect?.width>0&&rect.height>0&&visible(canvas)){
-  #|       // A clip-path can have holes or exclude its bounding rectangle's centre.
-  #|       // Hit-test inside the intersection against the current layout.
-  #|       for(const x of [.5,.1,.9])for(const y of [.5,.1,.9]){
-  #|         if(root.elementsFromPoint(rect.left+x*rect.width,rect.top+y*rect.height).includes(canvas))return done();
-  #|       }
-  #|     }
+  #|        (!text||spacer.dataset.bdfSheetText==='ready')&&rect?.width>0&&rect.height>0&&visible(canvas))return done();
   #|     // Ancestor scrolling, stylesheet edits and animations may change the clip
   #|     // without changing the stage or canvas. A retry only measures visibility.
   #|     timer=win.setTimeout(check,150);

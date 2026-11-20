@@ -406,10 +406,10 @@ document, summary and ordered warnings. Close releases the stream after an
 in-flight synchronous request returns. The Viewer waits for the first visible
 worksheet canvas before requesting the next sheet, and enables search, clipboard
 and download on completion. The current canvas must have a positive-area
-intersection after ancestor clipping and a point inside that intersection must
-hit the canvas. If clipping prevents confirmation, the Viewer waits for exposure,
+intersection after ancestor clipping. Pointer event handling is independent of
+this measurement. If clipping prevents confirmation, the Viewer waits for exposure,
 document replacement or destruction. Browsers without intersection measurement
-or hit testing report a preview error before requesting the next sheet.
+report a preview error before requesting the next sheet.
 
 This initial implementation supports the default sheet view of canonical XLSX
 packages with multiple selected sheets, starting with a worksheet. Hidden sheets
