@@ -90,8 +90,8 @@ extern "js" fn viewer_sheet_text_setup(
   #| const info={sheet:true,anchor:spacer,layer:spacer,cells:[],size:0,rows:(dom.view.rows??[]).reduce((n,r)=>n+r[0],0),cols:(dom.view.cols??[]).reduce((n,r)=>n+r[0],0),headerRows:0,headerCols:0,sync(){},ready(){const k=key(range());return !!k&&cached?.key===k},clipboard(r0,c0,r1,c1){return cached?.key===key({row0:r0,col0:c0,row1:r1,col1:c1})?cached.value:{error:true}},prepare(){const r=range(),k=key(r);if(!r||cached?.key===k)return Promise.resolve();if(pending?.key===k)return pending.promise;const promise=clipboardSerial.then(()=>current()&&key(range())===k?renderer.sheetClipboard(view,r):null).then(value=>{if(value&&current()&&key(range())===k){cached={key:k,value};dom.host.dispatchEvent(new Event('clipboardready'));doc.dispatchEvent(new Event('selectionchange'))}}).finally(()=>{if(pending?.key===k)pending=null});clipboardSerial=promise.catch(()=>{});pending={key:k,promise};return promise}};
   #| spacer[sheetKey]=info;spacer[tableKey]=info;
   #| const evict=()=>{for(const [k,v] of tiles){if(tiles.size<=256)break;const sel=doc.getSelection();if(v.layer&&sel?.rangeCount&&!sel.isCollapsed&&sel.getRangeAt(0).intersectsNode(v.layer))continue;if(v.layer){info.cells=info.cells.filter(c=>c.owner!==v.layer);v.layer.remove()}tiles.delete(k)}};
-  #| const pump=()=>{while(current()&&running<4&&queue.length){const item=queue.shift();running++;renderer.sheetContent(view,{x:item.x*tileSize,y:item.y*tileSize,w:1,h:1}).then(content=>{if(!current()||tiles.get(item.key)!==item)return;const before=info.cells.length;mount(spacer,content,item.x,item.y);const layer=spacer.lastElementChild;if(!layer?.classList.contains('bdfTextLayer'))return;layer.dataset.bdfSheetTile=item.key;item.layer=layer;for(const c of info.cells.slice(before))c.owner=layer;for(const other of spacer.querySelectorAll(':scope > [data-bdf-sheet-tile]')){if(other===layer)continue;const [x,y]=other.dataset.bdfSheetTile.split(',').map(Number);if(y>item.y||y===item.y&&x>item.x){spacer.insertBefore(layer,other);break}}evict()}).catch(error=>{tiles.delete(item.key);failure(error)}).finally(()=>{running--;pump()})}};
-  #| const schedule=()=>{if(!current())return;const x0=Math.floor(stage.scrollLeft/zoom/tileSize),y0=Math.floor(stage.scrollTop/zoom/tileSize),x1=Math.floor((stage.scrollLeft+stage.clientWidth)/zoom/tileSize),y1=Math.floor((stage.scrollTop+stage.clientHeight)/zoom/tileSize),raw=dom.view.tiles,known=raw&&Object.keys(raw).length?raw:null;let added=0;for(let y=y0;y<=y1&&added<128;y++)for(let x=x0;x<=x1&&added<128;x++){const k=`${x},${y}`;if(tiles.has(k)||known&&!Object.hasOwn(known,k))continue;const item={key:k,x,y};tiles.set(k,item);queue.push(item);added++}pump()};
+  #| const pump=()=>{while(current()&&running<4&&queue.length){const item=queue.shift();running++;renderer.sheetContent(view,{x:item.x*tileSize,y:item.y*tileSize,w:1,h:1}).then(content=>{if(!current()||tiles.get(item.key)!==item)return;const before=info.cells.length;mount(spacer,content,item.x,item.y);const layer=spacer.lastElementChild;if(!layer?.classList.contains('bdfTextLayer'))return;layer.dataset.bdfSheetTile=item.key;item.layer=layer;for(const c of info.cells.slice(before))c.owner=layer;for(const other of spacer.querySelectorAll(':scope > [data-bdf-sheet-tile]')){if(other===layer)continue;const [x,y]=other.dataset.bdfSheetTile.split(',').map(Number);if(y>item.y||y===item.y&&x>item.x){spacer.insertBefore(layer,other);break}}evict()}).catch(error=>{tiles.delete(item.key);failure(error)}).finally(()=>{running--;pump();if(current()&&!running&&!queue.length)spacer.dataset.bdfSheetText="ready"})}};
+  #| const schedule=()=>{if(!current())return;const x0=Math.floor(stage.scrollLeft/zoom/tileSize),y0=Math.floor(stage.scrollTop/zoom/tileSize),x1=Math.floor((stage.scrollLeft+stage.clientWidth)/zoom/tileSize),y1=Math.floor((stage.scrollTop+stage.clientHeight)/zoom/tileSize),raw=dom.view.tiles,known=raw&&Object.keys(raw).length?raw:null;let added=0;for(let y=y0;y<=y1&&added<128;y++)for(let x=x0;x<=x1&&added<128;x++){const k=`${x},${y}`;if(tiles.has(k)||known&&!Object.hasOwn(known,k))continue;const item={key:k,x,y};tiles.set(k,item);queue.push(item);delete spacer.dataset.bdfSheetText;added++}pump();if(!running&&!queue.length)spacer.dataset.bdfSheetText="ready"};
   #| const draw=dom.sheetDraw;dom.sheetDraw=()=>{draw?.();schedule()};dom.sheetTextDispose=()=>{live=false;queue.length=0;tiles.clear()};schedule();
   #|}
 
@@ -197,3 +197,20 @@ async fn ViewerController::draw_music(
     error => viewer_dom_failure(self.dom, error.to_string())
   }
 }
+
+///|
+/// Observe the current viewport across zoom, resize, tab changes and reattachment.
+extern "js" fn viewer_wait_sheet(dom : ViewerDom, text : Bool, active : () -> Bool) -> @js_async.Promise[Unit] =
+  #|(dom,text,active)=>new Promise((resolve,reject)=>{
+  #| const stage=dom.stage, doc=stage.ownerDocument;
+  #| const cleanup=()=>{observer.disconnect();resize.disconnect();intersection.disconnect();doc.removeEventListener('visibilitychange',check);dom.api.removeEventListener('error',fail);if(dom.cancelPaint===done)dom.cancelPaint=null};
+  #| const done=()=>{cleanup();resolve()};
+  #| const fail=e=>{cleanup();reject(e.detail)};
+  #| const check=()=>{if(!active()||dom.view?.kind!=='sheet')return done();
+  #|   const spacer=stage.firstElementChild,canvas=spacer?.querySelector('canvas');
+  #|   const box=canvas?.getBoundingClientRect();
+  #|   if(stage.isConnected&&!doc.hidden&&box?.width&&box.height&&box.right>0&&box.bottom>0&&box.left<doc.documentElement.clientWidth&&box.top<doc.documentElement.clientHeight&&canvas.dataset.loaded==='ready'&&(!text||spacer.dataset.bdfSheetText==='ready'))done()};
+  #| const observer=new MutationObserver(check),resize=new ResizeObserver(check),intersection=new IntersectionObserver(check);
+  #| observer.observe(stage,{subtree:true,childList:true,attributes:true,attributeFilter:['data-loaded','data-bdf-sheet-text']});
+  #| resize.observe(stage);intersection.observe(stage);doc.addEventListener('visibilitychange',check);dom.api.addEventListener('error',fail);dom.cancelPaint=done;check();
+  #| })

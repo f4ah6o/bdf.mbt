@@ -165,6 +165,15 @@ pub fn DocumentWriter::write_preview(
   let tables : Map[String, Json] = {}
   for table in self.tables { tables[table_string(table, "id")] = table }
   let used_tables : Map[String, Bool] = {}
+  if view is { "kind": String("sheet"), "id": String(id), .. } {
+    for table in self.tables {
+      if table_string(table, "view") == id {
+        preview.add_table(table)
+        used_tables[table_string(table, "id")] = true
+        pending.push(table_string(table, "part"))
+      }
+    }
+  }
   while pending.pop() is Some(hash) {
     if seen.contains(hash) {
       continue

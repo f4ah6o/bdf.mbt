@@ -101,6 +101,7 @@ async fn ViewerController::open_source(self : ViewerController, source : RenderS
 
 ///|
 fn ViewerController::set_view(self : ViewerController, id : String) -> Unit {
+  if !viewer_sheet_selectable(self.dom,id) { return }
   let mut selected : @core.View? = None
   if self.manifest is Some(manifest) {
     for view in manifest.views {

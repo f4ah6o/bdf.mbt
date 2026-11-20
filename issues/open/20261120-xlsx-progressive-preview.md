@@ -3,7 +3,7 @@
 Status: open
 Model: GPT-6
 Created: 2026-11-20
-Updated: 2026-11-20
+Updated: 2026-11-21
 Branch: feat/20261120-xlsx-progressive-preview
 
 ## 概要
@@ -43,6 +43,12 @@ native_convert_xlsx は workbook 全体を変換し、指定フォント、views
 ## テスト計画
 
 本文変換入口と実 canvas への描画完了を記録し、固定時間の待機や progress イベントによる順序推定を避ける。計測で変換開始を人為的に止めず、図柄付き合成文書で先頭ページの実内容も確認する。複数シート・同一シートの複数印刷ページ、非表示シート、チャートシート、指定フォント、用紙・範囲、シート表示と印刷ビューを対照にする。 変更前の同一入力・オプションを対照とし、実行結果を passed / failed / not run で記録する。
+
+## 通常シート表示の第1段階
+
+実装候補では外部 HTTP(S) hyperlink のみ、または個別関係のない通常の複数シートをシート単位で表示する。Viewer は先頭シートの viewport に実画素が描かれてから後続シートを要求する。単独の sheet BDF と finish の完成 BDF は別々に検証する。[ブラウザー API 契約](../../docs/browser.md#excel-worksheet-preview)・[Chromium 試験](../../compat/viewer/xlsx/progressive-test.mjs)
+
+同一シートの複数印刷ページ、print／both、図表・注釈・VML などを伴うブックは一括経路を使う。これらの逐次化と印刷ページ単位の受入は未完のため Issue は open のままとする。
 
 ## リスク
 

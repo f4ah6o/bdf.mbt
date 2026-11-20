@@ -65,7 +65,7 @@ fn docx_test_package() -> Bytes raise {
 
 ///|
 fn docx_test_state() -> NativeConverterState {
-  { ready: true, pdf_streams: {}, pptx_streams: {}, xdw_streams: {}, streams: Map([]), next_stream: 0 }
+  { ready: true, pdf_streams: {}, pptx_streams: {}, xdw_streams: {}, sheet_streams: {}, streams: Map([]), next_stream: 0 }
 }
 
 ///|

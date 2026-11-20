@@ -24,9 +24,12 @@ extern "js" fn viewer_convert(
   data : ViewerFileData,
   options : ViewerFileOptions,
   streaming : Bool,
+  renderer : BrowserRenderClient,
 ) -> @js_async.Promise[ViewerConversion] =
-  #|(converter,data,options,streaming) => {
+  #|(converter,data,options,streaming,renderer) => {
   #| const {onPreviewComplete,onPreviewFailure,signal,...wire}=options??{};
+  #| delete wire.acceptedPreviewKinds;
+  #| if(streaming && wire.progressivePreview===true && converter.progressiveXlsx===true && typeof renderer.addView==='function')wire.acceptedPreviewKinds=['sheetViews'];
   #| return streaming?converter.open(data,wire):converter.convert(data,wire);
   #|}
 
@@ -47,6 +50,22 @@ extern "js" fn viewer_conversion_has_stream(result : ViewerConversion) -> Bool =
 ///|
 extern "js" fn viewer_conversion_provisional(result : ViewerConversion, converter : ViewerConverter) -> Bool =
   #|(result,converter) => result.provisional===true || (result.format==='pdf' && converter.progressivePdf && !converter.progressivePptx && result.stream!==undefined)
+
+///|
+extern "js" fn viewer_sheet_preview_kind(result : ViewerConversion) -> String =
+  #|result => result.previewKind??''
+
+///|
+extern "js" fn viewer_accepts_sheet_preview(converter : ViewerConverter, options : ViewerFileOptions, result : ViewerConversion, renderer : BrowserRenderClient) -> Bool =
+  #|(c,o,r,renderer) => typeof renderer.addView==='function' && c.progressiveXlsx===true && o?.progressivePreview===true && r.format==='xlsx' && r.provisional===true && r.stream!==undefined && r.pages>0
+
+///|
+extern "js" fn viewer_add_sheet(dom : ViewerDom, renderer : BrowserRenderClient, part : ViewerConversion, index : Int) -> @js_async.Promise[RenderValue] =
+  #|async (dom,renderer,part,index) => {
+  #| const raw=dom.manifest, view=raw.views[index], b=part.bdf;
+  #| const single=await renderer.addView(view.id,b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+  #| return {...raw,views:raw.views.map((v,i)=>i===index?single.views[0]:v)};
+  #|}
 
 ///|
 extern "js" fn viewer_conversion_stream(result : ViewerConversion) -> Int32 =
@@ -137,7 +156,7 @@ extern "js" fn viewer_progressive(
   converter : ViewerConverter,
   options : ViewerFileOptions,
 ) -> Bool =
-  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true) && options?.progressivePreview===true
+  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true || converter.progressiveXlsx===true) && options?.progressivePreview===true
 
 ///|
 extern "js" fn viewer_preview_lock(dom : ViewerDom, locked : Bool) -> Unit =
@@ -180,7 +199,7 @@ extern "js" fn viewer_wait_first_paint(
 ///|
 extern "js" fn viewer_cancel_preview(dom : ViewerDom) -> Unit =
   #|dom => {
-  #| dom.finalLayoutChanged?.();
+  #| dom.host.removeAttribute("data-bdf-sheet-preview");dom.readySheets=null;dom.finalLayoutChanged?.();
   #| dom.cancelPaint?.();
   #| dom.removePreviewAbort?.();
   #| const pending=dom.previewOptions;dom.previewOptions=null;
@@ -321,7 +340,7 @@ async fn ViewerController::open_file(
   let streaming = viewer_converter_streams(converter)
   let result = viewer_remember(
     self.dom,
-    viewer_convert(converter, data, options, streaming),
+    viewer_convert(converter, data, options, streaming, self.renderer),
   ).wait()
   if serial != self.document_serial {
     if viewer_conversion_has_stream(result) {
@@ -332,8 +351,14 @@ async fn ViewerController::open_file(
   errdefer (if viewer_conversion_has_stream(result) {
     viewer_conversion_close(converter, viewer_conversion_stream(result))
   })
+  let preview_kind = viewer_sheet_preview_kind(result)
+  let sheets = preview_kind == "sheetViews" && viewer_accepts_sheet_preview(converter, options, result, self.renderer)
+  if preview_kind != "" && !sheets {
+    raise BadFormat("bdf: unsupported preview response")
+  }
   let provisional = progressive && viewer_conversion_provisional(result, converter)
   self.provisional_document = provisional
+  viewer_sheet_availability(self.dom,sheets)
   let manifest = self.open_source(
     viewer_conversion_source(result),
     viewer_password_none(),
@@ -358,6 +383,7 @@ async fn ViewerController::open_file(
           viewer_raw_first_view(manifest),
           serial,
           progressive,
+          sheets,
           options,
         )
       }),
@@ -383,6 +409,7 @@ async fn ViewerController::fill_pages(
   view_id : String,
   serial : Int32,
   progressive : Bool,
+  sheets : Bool,
   options : ViewerFileOptions,
 ) -> Unit {
   if view_id == "" {
@@ -408,6 +435,19 @@ async fn ViewerController::fill_pages(
       ).wait()
       if serial != self.document_serial {
         return
+      }
+      if sheets {
+        let raw = viewer_remember(self.dom, viewer_add_sheet(self.dom, self.renderer, part, page)).wait()
+        if serial != self.document_serial { return }
+        self.manifest = Some(@core.parse_manifest(viewer_raw_string(raw)))
+        viewer_dom_manifest(self.dom,raw)
+        viewer_sheet_available(self.dom, raw, page)
+        viewer_progress(self.dom,page,pages)
+        if page == 0 {
+          self.set_view(view_id)
+          viewer_remember(self.dom, viewer_wait_sheet(self.dom, false, () => serial == self.document_serial)).wait()
+        }
+        continue
       }
       viewer_invalidate_page(self.dom, view_id, page)
       {
@@ -450,6 +490,7 @@ async fn ViewerController::fill_pages(
       viewer_renderer_replace(self.renderer, whole),
     ).wait()
     if serial == self.document_serial {
+      viewer_sheet_availability(self.dom,false)
       self.manifest = Some(@core.parse_manifest(viewer_raw_string(raw)))
       viewer_dom_manifest(self.dom, raw)
       if self.current is Some(current) {
@@ -470,6 +511,13 @@ async fn ViewerController::fill_pages(
         while serial == self.document_serial {
           guard self.current is Some(view) else { break }
           let generation = self.generation
+          if sheets && view.kind == "sheet" {
+            viewer_preserve_scroll(self.dom, () => self.draw())
+            viewer_remember(self.dom,viewer_wait_sheet(self.dom,true,() => serial == self.document_serial)).wait()
+            if serial != self.document_serial { return }
+            if self.current is Some(current) && current.kind == "sheet" { break }
+            continue
+          }
           viewer_refresh_final_layers(self.dom, (index, canvas) => {
             @js_async.Promise::from_async(() => {
               self.render_page(view, index, canvas, generation, require_content=true)
@@ -532,3 +580,15 @@ fn ViewerController::reload_stream_page(
     })
   }
 }
+
+///|
+extern "js" fn viewer_sheet_availability(dom : ViewerDom, pending : Bool) -> Unit =
+  #|(dom,pending) => {dom.readySheets=pending?new Set():null;if(pending)dom.host.setAttribute('data-bdf-sheet-preview','0');else dom.host.removeAttribute('data-bdf-sheet-preview')}
+
+///|
+extern "js" fn viewer_sheet_available(dom : ViewerDom, raw : RenderValue, index : Int) -> Unit =
+  #|(dom,raw,index) => {dom.readySheets?.add(raw.views[index].id);dom.host.setAttribute('data-bdf-sheet-preview',String(index+1))}
+
+///|
+extern "js" fn viewer_sheet_selectable(dom : ViewerDom, id : String) -> Bool =
+  #|(dom,id) => !dom.readySheets || dom.readySheets.has(id) || dom.manifest?.views[0]?.id===id
