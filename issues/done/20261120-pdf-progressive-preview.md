@@ -1,6 +1,6 @@
 # PDF の変換済みページをブラウザで順次表示する
 
-Status: open
+Status: done
 Model: GPT-6
 Created: 2026-11-20
 Updated: 2026-11-20
@@ -70,6 +70,10 @@ Chromium の通常のファイル選択 UI から実 Worker を使用する。�
 
 ## 注記
 
-設計の独立確認を経て、文書同期の再確認と開始判断を待つ。関連する [PDF 構造の親課題](20261109-parity-pdf-structure.md) は別途継続する。
+関連する [PDF 構造の親課題](../open/20261109-parity-pdf-structure.md) は別途継続する。
 
 実装順は PDF → PowerPoint → XDW → XLSX → Word。各形式は直前の形式の統合・検証後に着手する。
+
+- 2026-11-20: 通常のファイル選択による PDF 逐次プレビューを [PR #244](https://github.com/f4ah6o/bdf.mbt/pull/244) で main に統合した。
+
+実 Chromium で第1ページの実画素を観測してから第2ページ本文の変換が始まることを確認した。IDX 成功例と後続ページでの失敗例は、それぞれ #241 の比較用 Worker と完成 BDF がバイト一致した。統合コミットは `2026c5bd6acd9286bde87816bfef2b5d93254307`。統合 tree で PDF・browser の JS テスト803件とサイト全体のテストが通った。
