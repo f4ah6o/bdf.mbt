@@ -80,6 +80,12 @@ fn pdf_graphics_document_full(
     raise InvalidStream("PDF page tree has omitted repetitions")
   }
   let link_targets = Some(PdfLinkTargets::new(file, catalog, pages))
+  // Keep the existing search fallback for documents without an index.
+  let heading_rows = if no_text_index {
+    {}
+  } else {
+    file.page_heading_rows(catalog, pages)
+  }
   let metadata = file.metadata()
   let document_title = if title == "" { metadata.title } else { title }
   let fields : Map[String, Json] = Map([])
@@ -110,9 +116,15 @@ fn pdf_graphics_document_full(
   let pending : Array[PdfPendingObject] = []
   let bodies : Array[Int32] = []
   let geometry : Array[PdfPageGeometry] = []
+  let heading_pages : Array[Bool] = []
   for page in pages {
+    let headings = match page.reference {
+      Some(PdfRef(number, _)) => heading_rows.get(number).unwrap_or({})
+      _ => {}
+    }
+    heading_pages.push(!headings.is_empty())
     let (page_geometry, object, children, font_ids, images, fonts, page_warnings
-    ) = file.graphics_page_parts(page, box, link_targets~)
+    ) = file.graphics_page_parts(page, box, link_targets~, headings~)
     for warning in page_warnings {
       if !warnings.contains(warning) {
         warnings.push(warning)
@@ -198,7 +210,9 @@ fn pdf_graphics_document_full(
       let object = @core.encode_object_resources(item.resources) catch {
         _ => raise InvalidStream("PDF object encoding failed")
       }
-      index_error = pdf_collect_index(index, objects, object, budget, i)
+      index_error = pdf_collect_index(
+        index, objects, object, budget, i, heading_pages[i],
+      )
     }
     let width = Float::from_double(geometry[i].width)
     let height = Float::from_double(geometry[i].height)
@@ -253,6 +267,7 @@ fn pdf_collect_index(
   object : Bytes,
   budget : @render.TextExtractionBudget,
   page : Int32,
+  preserve_pdf_separators : Bool,
 ) -> String? {
   let content = try {
     let resources = @core.decode_object_resources(object)
@@ -272,6 +287,18 @@ fn pdf_collect_index(
       ordinal: run.ordinal,
       separator: if i == 0 {
         2
+      } else if preserve_pdf_separators && run.separator == 2 {
+        // PDF heading/paragraph MARKs add breaks for structural extraction.
+        // For search, retain the geometric separator used before those MARKs.
+        let previous = content.runs[i - 1]
+        let size = if previous.size > 0.0 { previous.size } else { 10.0 }
+        if (run.y - previous.y).abs() > size * 0.5 ||
+          previous.advance == 0.0 ||
+          run.x - (previous.x + previous.advance) > 0.20000000298023224 * size {
+          1
+        } else {
+          0
+        }
       } else {
         run.separator
       },

@@ -17,6 +17,7 @@ priv struct PdfLimitedText {
   mut actual : StringBuilder
   mut advance : Double
   mut run_start : Double
+  mut run_heading : PdfHeading?
   mut open : Bool
   mut open_base : (Double, Double, Double, Double, Double, Double)
   mut open_scale : Double
@@ -40,6 +41,7 @@ fn PdfLimitedText::new() -> PdfLimitedText {
     actual: StringBuilder(),
     advance: 0.0,
     run_start: 0.0,
+    run_heading: None,
     open: false,
     open_base: (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
     open_scale: 1.0,
@@ -203,6 +205,10 @@ fn PdfGraphics::open_text_block(self : PdfGraphics) -> Unit {
 ///|
 fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
   let text = self.text
+  if self.emitted_heading is Some(_) &&
+    (!text.vertical_glyphs.is_empty() || text.vertical_text.to_string() != "") {
+    self.emit_heading(None)
+  }
   self.flush_vertical()
   if !text.has_run {
     return
@@ -242,6 +248,7 @@ fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
     self.object.text_style(0, 0, 0, Float::from_double(text.state.char_spacing))
     self.emitted.letter_spacing = text.state.char_spacing
   }
+  self.emit_heading(text.run_heading)
   if text.alt {
     self.object.mark(4, text.actual.to_string())
   }
@@ -319,12 +326,24 @@ fn PdfGraphics::text_operator(
         fallback
       }
     }
+    let heading = if self.form_depth == 0 {
+      self.heading_scopes.last().bind(fn(scope) { scope.0 })
+    } else {
+      None
+    }
     if font.type3 {
       if n > 0 {
         let bytes = match args[n - 1] {
           Literal(value) => value
           Hex(value) => pdf_text_hex(value)
           _ => b""
+        }
+        if self.emitted_heading is Some(_) || text.run_heading is Some(_) && text.has_run {
+          self.flush_text()
+          self.emit_heading(None)
+        }
+        if !bytes.is_empty() && heading is Some(value) {
+          self.rejected_headings[value.id] = true
         }
         self.show_type3(font, bytes)
       }
@@ -341,6 +360,9 @@ fn PdfGraphics::text_operator(
           Hex(value) => pdf_text_hex(value)
           _ => b""
         }
+        if !bytes.is_empty() && heading is Some(value) {
+          self.rejected_headings[value.id] = true
+        }
         self.show_vertical(font, bytes)
       }
       return true
@@ -351,7 +373,11 @@ fn PdfGraphics::text_operator(
         Hex(value) => pdf_text_hex(value)
         _ => b""
       }
-      for glyph in font.decode(bytes) {
+      let glyphs = font.decode(bytes)
+      if !glyphs.is_empty() && heading is Some(value) {
+        self.record_heading_order(value)
+      }
+      for glyph in glyphs {
         let word_space = glyph.size == 1 &&
           glyph.code == 32L &&
           text.state.word_spacing != 0.0
@@ -365,6 +391,16 @@ fn PdfGraphics::text_operator(
             text.state.horizontal_scale
           }
           text.run_start = text.state.x / scale
+          text.run_heading = heading
+        } else if text.run_heading != heading {
+          // Retain the glyph batch and omit every heading it intersects.
+          if text.run_heading is Some(value) {
+            self.rejected_headings[value.id] = true
+          }
+          if heading is Some(value) {
+            self.rejected_headings[value.id] = true
+          }
+          text.run_heading = None
         }
         let code = glyph.code.to_int()
         let actual = font.glyph_unicode(glyph)

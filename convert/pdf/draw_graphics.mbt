@@ -666,6 +666,10 @@ fn PdfGraphics::draw_form_xobject(
   if self.form_depth >= 16 {
     raise InvalidStream("PDF form XObject nesting limit")
   }
+  // Text drawn in a form cannot be assigned to the page's heading.
+  if self.form_depth == 0 && self.heading_scopes.last() is Some((Some(value), _)) {
+    self.rejected_headings[value.id] = true
+  }
   let group = match file.page_deref(pdf_dict_get(dict, b"Group")) {
     PdfNull => None
     PdfDict(_) => Some(file.page_deref(pdf_dict_get(dict, b"Group")))
@@ -871,17 +875,27 @@ fn PdfGraphics::execute(
     }
     b"BDC" => {
       let count = args.length()
-      if count >= 2 { self.begin_marked_content(Some(args[count - 1])) }
+      if count >= 2 {
+        let property = Some(args[count - 1])
+        self.begin_marked_content(property)
+        self.begin_heading_scope(args[count - 2], property)
+      }
       return
     }
     b"BMC" => {
-      if args.length() >= 1 { self.begin_marked_content(None) }
+      if args.length() >= 1 {
+        self.begin_marked_content(None)
+        self.begin_heading_scope(args[args.length() - 1], None)
+      }
       return
     }
     b"EMC" => {
       if self.marked_content.pop() is Some(frame) {
         if frame.hidden { self.hidden -= 1 }
         self.actual_text = frame.outer
+        if self.form_depth == 0 && !self.headings.is_empty() {
+          ignore(self.heading_scopes.pop())
+        }
       }
       return
     }
@@ -1236,6 +1250,7 @@ fn PdfFile::graphics_page_parts(
   page : PdfPageLeaf,
   which : String,
   link_targets~ : PdfLinkTargets? = None,
+  headings~ : Map[Int64, PdfHeading] = {},
 ) -> (
   PdfPageGeometry,
   Bytes,
@@ -1251,15 +1266,40 @@ fn PdfFile::graphics_page_parts(
   }
   let geometry = self.page_geometry(page, which)
   let content = self.page_content(page.dict)
-  let graphics = PdfGraphics::new(
-    geometry.width,
-    geometry.height,
-    geometry.matrix,
-    file=Some(self),
-    resources=page.attrs.resources,
-    optional_content=pdf_optional_content(self),
-  )
-  graphics.run(content)
+  let optional_content = pdf_optional_content(self)
+  fn run_page(
+    admitted : Map[Int64, PdfHeading],
+  ) -> PdfGraphics raise PdfStreamError {
+    let graphics = PdfGraphics::new(
+      geometry.width,
+      geometry.height,
+      geometry.matrix,
+      file=Some(self),
+      resources=page.attrs.resources,
+      optional_content~,
+    )
+    graphics.headings = admitted
+    graphics.run(content)
+    graphics
+  }
+
+  let admitted = pdf_heading_preflight(content, headings)
+  let mut graphics = run_page(admitted)
+  if !graphics.rejected_headings.is_empty() {
+    // Use the same plain-output fallback for interrupted, mixed or
+    // out-of-order headings, before any of their MARKs are written.
+    let remaining : Map[Int64, PdfHeading] = {}
+    for mcid, heading in admitted {
+      if !graphics.rejected_headings.contains(heading.id) {
+        remaining[mcid] = heading
+      }
+    }
+    graphics = run_page(remaining)
+    if !graphics.rejected_headings.is_empty() {
+      // If removing tags changes run boundaries, keep a bounded fallback.
+      graphics = run_page({})
+    }
+  }
   graphics.draw_annotations(page.dict, geometry.matrix, link_targets~)
   let encoded = graphics.object.encode() catch {
     _ => raise InvalidStream("PDF graphics output failed")
