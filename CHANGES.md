@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown retains explicit figure descriptions in pages where other
+  direct images are drawn outside those figures.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown retains the original figure description above supported
   inline related-data tables in sheets.
   [Markdown export](issues/open/20261109-text-markdownbdf.md)
