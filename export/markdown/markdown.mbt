@@ -710,6 +710,65 @@ fn markdown_list_edge(
 }
 
 ///|
+// An ASCII letter at the start rules out another Markdown block marker.
+// Leave ambiguous punctuation and indentation on the existing path.
+fn starts_ordinary_list_text(text : StringView) -> Bool {
+  guard !text.is_empty() else { return false }
+  let initial = text[0].to_int()
+  (initial >= 65 && initial <= 90) || (initial >= 97 && initial <= 122)
+}
+
+///|
+fn separates_compact_list(
+  index : MarkdownTextIndex,
+  root : Int32,
+  blocks : Array[String],
+) -> Bool {
+  let node = index.content.nodes[root]
+  guard node.quote == 0 && !node.code && blocks.length() == 1 else {
+    return false
+  }
+  let block = blocks[0]
+  if node.kind == "paragraph" {
+    starts_ordinary_list_text(block[:]) &&
+      !block.contains("\n") && !block.contains("\r") &&
+      simple_list_runs(index.runs_for(root))
+  } else {
+    node.kind == "table" && block.has_prefix("| ") &&
+      block.contains("\n|---") && block.split("\n").all(line => line.has_prefix("|"))
+  }
+}
+
+///|
+fn compact_list_lines(
+  index : MarkdownTextIndex,
+  root : Int32,
+  blocks : Array[String],
+) -> Bool {
+  let list = index.content.nodes[root]
+  guard list.quote == 0 && !list.code &&
+    (list.list is None || list.list == Some("bullet")) &&
+    blocks.length() >= 2 else {
+    return false
+  }
+  let items = index.children(root)
+  items.length() == blocks.length() &&
+    items.all(item => {
+      let paragraphs = index.children(item)
+      index.content.nodes[item].kind == "item" &&
+        paragraphs.length() == 1 &&
+        index.content.nodes[paragraphs[0]].kind == "paragraph" &&
+        plain_list_paragraph(index.content.nodes[paragraphs[0]]) &&
+        index.children(paragraphs[0]).is_empty() &&
+        simple_list_runs(index.runs_for(paragraphs[0]))
+    }) &&
+    blocks.all(block =>
+      block.has_prefix("- ") && starts_ordinary_list_text(block[2:]) &&
+        !block.contains("\n") && !block.contains("\r"),
+    )
+}
+
+///|
 fn structured_blocks(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
@@ -724,10 +783,16 @@ fn structured_blocks(
   let mut previous_list : MarkdownVisibleList? = None
   let mut first_list : MarkdownVisibleList? = None
   let mut has_visible = false
+  let mut previous_separates = false
+  let mut pending_list : (Int32, Array[String])? = None
   for index, node in content.nodes {
     if node.parent != -1 {
       continue
     }
+    let pending = pending_list
+    let before_separates = previous_separates
+    pending_list = None
+    previous_separates = false
     let code_line = if is_explicit_root_code(node) {
       explicit_code_line(content, index)
     } else {
@@ -760,6 +825,20 @@ fn structured_blocks(
     if override is None && is_root_prose_paragraph(node) &&
       rendered.length() == 1 && escaped_list_marker(rendered[0]) is Some(literal) {
       rendered[0] = literal
+    }
+    // Check both actual neighboring root blocks before changing the item
+    // separators. Empty or overridden blocks cannot prove a list boundary.
+    previous_separates = override is None &&
+      separates_compact_list(text_index, index, rendered)
+    if previous_separates && pending is Some((start, lines)) {
+      while entries.length() > start {
+        ignore(entries.pop())
+      }
+      entries.push((0, lines.join("\n")))
+    }
+    if before_separates && root_list && override is None && marked is None &&
+      compact_list_lines(text_index, index, rendered) {
+      pending_list = Some((entries.length(), rendered))
     }
     if rendered.any(block => block != "") {
       // Bullet glyphs are preserved by the list renderer. Only ordered lists

@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown keeps an isolated bullet list tight when each item has just
+  one paragraph.
+  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+
 - Related DATA CSV attachments preserve all bytes of unannotated binary values
   that previously used abbreviated hexadecimal. The inline preview keeps its
   bounded display. [Markdown export](issues/open/20261109-text-markdownbdf.md)
