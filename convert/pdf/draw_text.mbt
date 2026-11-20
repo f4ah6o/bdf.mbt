@@ -248,7 +248,24 @@ fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
     self.object.text_style(0, 0, 0, Float::from_double(text.state.char_spacing))
     self.emitted.letter_spacing = text.state.char_spacing
   }
+  let list_end_offset = if self.list_scan is Some(_) {
+    self.object.ops.length()
+  } else {
+    0
+  }
   self.emit_heading(text.run_heading)
+  if self.list_scan is Some(scan) {
+    let mode = text.state.rendering_mode
+    let target = scan.run
+    let painted = match mode {
+      0 | 4 => self.state.fill_alpha > 0.0
+      1 | 5 => self.state.stroke_alpha > 0.0
+      2 | 6 => self.state.fill_alpha > 0.0 || self.state.stroke_alpha > 0.0
+      _ => false
+    }
+    if self.state.font_size <= 0.0 || !painted { scan.reject(target) }
+    scan.output.observe(target, list_end_offset, self.object.ops.length())
+  }
   if text.alt {
     self.object.mark(4, text.actual.to_string())
   }
@@ -345,6 +362,11 @@ fn PdfGraphics::text_operator(
         if !bytes.is_empty() && heading is Some(value) {
           self.rejected_headings[value.id] = true
         }
+        if !bytes.is_empty() && self.list_scan is Some(scan) {
+          scan.reject(scan.current())
+          scan.reject(scan.run)
+          scan.reject(scan.output.active)
+        }
         self.show_type3(font, bytes)
       }
       return true
@@ -363,6 +385,11 @@ fn PdfGraphics::text_operator(
         if !bytes.is_empty() && heading is Some(value) {
           self.rejected_headings[value.id] = true
         }
+        if !bytes.is_empty() && self.list_scan is Some(scan) {
+          scan.reject(scan.current())
+          scan.reject(scan.run)
+          scan.reject(scan.output.active)
+        }
         self.show_vertical(font, bytes)
       }
       return true
@@ -377,12 +404,20 @@ fn PdfGraphics::text_operator(
       if !glyphs.is_empty() && heading is Some(value) {
         self.record_heading_order(value)
       }
+      let list_target = if self.form_depth == 0 && self.list_scan is Some(scan) {
+        scan.current()
+      } else {
+        None
+      }
       for glyph in glyphs {
         let word_space = glyph.size == 1 &&
           glyph.code == 32L &&
           text.state.word_spacing != 0.0
         if word_space {
           self.flush_text()
+        }
+        if self.list_scan is Some(scan) {
+          scan.glyph(list_target, text.has_run)
         }
         if !text.has_run {
           let scale = if text.state.horizontal_scale == 0.0 {
