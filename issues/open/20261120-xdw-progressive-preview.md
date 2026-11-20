@@ -30,7 +30,7 @@ native_convert_xdw は xdw_convert 後に完成 BDF を返す。単一文書と�
 
 XDW/XBD のディレクトリから文書順とページ表を取得する。対象ページのラスター展開、ベクター変換、注釈の合成を page(i) に移し、共有資源の所有期間を明示する。
 
-先行する [PDF の逐次プレビュー](20261120-pdf-progressive-preview.md) で検証した Worker セッションと Viewer の描画待ちを共用する。実装前に現行の形式別オプションと変換単位を再確認する。
+先行する [PDF の逐次プレビュー](../done/20261120-pdf-progressive-preview.md) で検証した Worker セッションと Viewer の描画待ちを共用する。実装前に現行の形式別オプションと変換単位を再確認する。
 
 既定の convert/open は現在の完成 BDF、警告、summary と open 応答（pages=0、stream なし）を維持する。能力通知に対応した converter に progressivePreview: true を渡した open で、有効なページ表を返せる対象ビューに限り、新規 stream と outline を返す。未対応ビュー・空の対象は従来応答を使う。既定と明示モードを同一入力で比較し、逐次 finish の完成内容を検証する。
 

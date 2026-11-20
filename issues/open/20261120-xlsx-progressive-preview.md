@@ -30,7 +30,7 @@ native_convert_xlsx は workbook 全体を変換し、指定フォント、views
 
 ブック共通のスタイル・共有文字列・フォントと各シートの本文処理を分ける。印刷ビューの改ページ決定に必要な計測を特定し、寸法決定とページ描画オブジェクト生成の境界を定義する。
 
-先行する [PDF の逐次プレビュー](20261120-pdf-progressive-preview.md) で検証した Worker セッションと Viewer の描画待ちを共用する。実装前に現行の形式別オプションと変換単位を再確認する。
+先行する [PDF の逐次プレビュー](../done/20261120-pdf-progressive-preview.md) で検証した Worker セッションと Viewer の描画待ちを共用する。実装前に現行の形式別オプションと変換単位を再確認する。
 
 既定の convert/open は現在の完成 BDF、警告、summary と open 応答（pages=0、stream なし）を維持する。能力通知に対応した converter に progressivePreview: true を渡した open で、有効なページ表を返せる対象ビューに限り、新規 stream と outline を返す。未対応ビュー・空の対象は従来応答を使う。既定と明示モードを同一入力で比較し、逐次 finish の完成内容を検証する。
 
