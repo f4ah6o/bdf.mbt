@@ -268,3 +268,47 @@ test "PDF flat list visibility keeps another list on the same page" {
     2L, 2L, 2L,
   ])
 }
+
+///|
+test "PDF flat list requires nonblank drawing for each ActualText item" {
+  let first = "/Span <</MCID 0>> BDC BT /F1 12 Tf 20 180 Td (First item) Tj ET EMC "
+  let open_item = "/Span <</MCID 1 /ActualText (Second item)>> BDC "
+  let blank = "BT /F1 12 Tf 20 155 Td (   ) Tj ET "
+  for
+    content in [
+      first + open_item + blank + "EMC",
+      first + open_item + "q 0 0 1 1 re W n " + blank + "Q EMC",
+      first + open_item + "BT /F1 12 Tf 240 155 Td (   ) Tj ET EMC",
+      "/Span <</MCID 0 /ActualText (First item)>> BDC " +
+      blank +
+      "EMC " +
+      open_item +
+      "BT /F1 12 Tf 20 140 Td (Painted) Tj ET EMC",
+    ] {
+    for kind in ["fixed", "flow"] {
+      let candidate = convert(pdf_flat_list_test_input(content~), kind~)
+      let baseline = convert(
+        pdf_flat_list_test_input(content~, tagged=false),
+        kind~,
+      )
+      assert_eq(candidate.bdf, baseline.bdf)
+    }
+  }
+  let content = first +
+    open_item +
+    "BT /F1 12 Tf 20 155 Td (   ) Tj (Painted) Tj ET EMC"
+  let candidate = pdf_flat_list_test_input(content~)
+  let baseline = pdf_flat_list_test_input(content~, tagged=false)
+  let marks = tagged_heading_marks(candidate)
+  assert_eq(marks.filter(mark => mark.0 != 4), [
+    (7, ""),
+    (8, ""),
+    (8, ""),
+    (11, ""),
+  ])
+  assert_eq(marks.filter(mark => mark.0 == 4), tagged_heading_marks(baseline))
+  assert_eq(
+    @core.open_single(convert(candidate).bdf).manifest.views[0].text_index,
+    @core.open_single(convert(baseline).bdf).manifest.views[0].text_index,
+  )
+}

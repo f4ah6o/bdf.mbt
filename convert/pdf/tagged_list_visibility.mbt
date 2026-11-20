@@ -93,6 +93,7 @@ fn pdf_list_visible_marks(
   let rejected : Map[Int64, Bool] = {}
   let mut next = 0
   let mut active : Int64? = None
+  let mut item_has_visible_text : Bool? = None
   let mut group_depth = 0
   for command in commands {
     match command {
@@ -165,17 +166,37 @@ fn pdf_list_visible_marks(
       TextStyle(align, baseline, _, _) =>
         state = { ..state, alphabetic_left: align == 0 && baseline == 0, }
       Mark(7, _) => {
+        if active is Some(_) {
+          return []
+        }
         active = ids.get(next)
         if active is None {
           return []
         }
         next += 1
       }
-      Mark(11, _) => active = None
+      Mark(8, _) =>
+        if active is Some(id) {
+          if item_has_visible_text == Some(false) {
+            rejected[id] = true
+          }
+          item_has_visible_text = Some(false)
+        }
+      Mark(11, _) =>
+        if active is Some(id) {
+          if item_has_visible_text != Some(true) {
+            rejected[id] = true
+          }
+          item_has_visible_text = None
+          active = None
+        }
       FillText(text, x, y, advance) if text.trim() != "" =>
-        if active is Some(id) &&
-          (group_depth != 0 || !state.contains_run(x, y, advance)) {
-          rejected[id] = true
+        if active is Some(id) {
+          if group_depth != 0 || !state.contains_run(x, y, advance) {
+            rejected[id] = true
+          } else if item_has_visible_text is Some(_) {
+            item_has_visible_text = Some(true)
+          }
         }
       StrokeText(_, _, _, _) | Use(_) | UseAt(_, _, _) =>
         if active is Some(id) {
@@ -184,7 +205,7 @@ fn pdf_list_visible_marks(
       _ => ()
     }
   }
-  if next != ids.length() {
+  if next != ids.length() || active is Some(_) {
     return []
   }
   marks.filter(mark => !rejected.contains(mark.list))
