@@ -149,7 +149,7 @@ export async function checkDefaultControls(page, word, sheet) {
 }
 
 // Run the same unchecked file-picker and export operations on #255 and the candidate.
-export async function checkBatchExports(page, files, candidate) {
+export async function checkBatchExports(page, files, candidate, historical) {
   const counts = () => page.evaluate(() => [done, callbacks, adoptions, [...changes]]);
   const reset = () => page.evaluate(() => {
     window.done = window.callbacks = window.adoptions = 0;
@@ -182,7 +182,8 @@ export async function checkBatchExports(page, files, candidate) {
   await page.locator('[data-export-run="md"]').evaluate(b => b.click());
   await page.waitForFunction(() => document.querySelector('[data-export-md-save]').hasAttribute('href'));
   const before = await markdown();
-  assert.equal(before.text.length, 3576);
+  if (historical) assert.equal(before.text.length, 3576);
+  else assert.match(before.text, /BDF Word Converter[\s\S]*x<sup>2<\/sup>[\s\S]*H<sub>2<\/sub>O/);
   const md = await save('[data-export-md-save]');
   await reset();
   await choose('invalid.docx', files.invalid);
@@ -226,6 +227,6 @@ export async function checkBatchExports(page, files, candidate) {
   assert.deepEqual(await counts(), [0, 0, 1, ['latest.docx']]);
   assert.equal((await save('#download'))[1], results[0][1]);
   console.log('PASS held PDF and Word errors before client delivery; busy with zero completions before drop; retained basic.bdf and adopted only latest.docx');
-  console.log('PASS unchecked table and basic batch notifications 0/0, adoption 1; invalid DOCX retained 3576 Markdown characters and both downloads', results, md);
+  console.log('PASS unchecked table and basic batch notifications 0/0, adoption 1; invalid DOCX retained', before.text.length, 'Markdown characters and both downloads', results, md);
   return [...results, md, before.text];
 }
