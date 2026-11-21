@@ -44,12 +44,17 @@ fn markdown_running_trim(text : String) -> String {
 }
 
 ///|
+// Go's regexp \s excludes Unicode spaces and vertical tab.
+const MARKDOWN_PAGE_NUMBER_SPACE = " \t\n\r\u{000C}"
+
+///|
 fn markdown_running_digits(text : String) -> (Int32, String) {
   let mut n = 0
   while n < text.length() && text[n] >= 48 && text[n] <= 57 {
     n += 1
   }
-  (n, text[n:].to_owned().trim_start().to_string())
+  let rest = text[n:].trim_start(chars=MARKDOWN_PAGE_NUMBER_SPACE).to_owned()
+  (n, rest)
 }
 
 ///|
@@ -65,7 +70,9 @@ fn markdown_running_page_suffix(text : String) -> String {
 
 ///|
 fn markdown_is_page_number(input : String) -> Bool {
-  let mut text = markdown_running_trim(input.trim().to_string()).to_lower()
+  let mut text = markdown_running_trim(
+    markdown_trim_prose(input).to_owned(),
+  ).to_lower()
   if text == "" {
     return false
   }
@@ -82,14 +89,12 @@ fn markdown_is_page_number(input : String) -> Bool {
   }
   for prefix in ["page", "pg.", "pg", "p.", "第"] {
     if text.has_prefix(prefix) {
-      text = text[prefix.length():].to_owned().trim_start().to_string()
+      text = text[prefix.length():].to_owned()
       break
     }
   }
-  // Go's decimal branch permits ASCII whitespace even without a prefix.
-  let decimal_space = " \t\n\r\u{000C}"
   let (digits, remainder) = markdown_running_digits(
-    text.trim_start(chars=decimal_space).to_owned(),
+    text.trim_start(chars=MARKDOWN_PAGE_NUMBER_SPACE).to_owned(),
   )
   if digits == 0 || digits > 4 {
     return false
@@ -100,11 +105,13 @@ fn markdown_is_page_number(input : String) -> Bool {
   }
   // A suffix at the end cannot be followed by whitespace. Only the optional
   // total allows whitespace after the first number's suffix.
-  text = text.trim_start(chars=decimal_space).to_owned()
+  text = text.trim_start(chars=MARKDOWN_PAGE_NUMBER_SPACE).to_owned()
   let mut found = false
   for prefix in ["of", "/", "／"] {
     if text.has_prefix(prefix) {
-      text = text[prefix.length():].to_owned().trim_start().to_string()
+      text = text[prefix.length():]
+        .trim_start(chars=MARKDOWN_PAGE_NUMBER_SPACE)
+        .to_owned()
       found = true
       break
     }
@@ -187,7 +194,7 @@ fn markdown_running_nodes(
         if band == 0 {
           continue
         }
-        let text = @render.join_text(runs).trim().to_string()
+        let text = markdown_trim_prose(@render.join_text(runs)).to_owned()
         if text == "" || text.char_length() > 120 {
           continue
         }
