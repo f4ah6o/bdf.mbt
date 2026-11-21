@@ -307,16 +307,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       if (wordPages || wordBoth || existingPreview) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;
-        let previousDocument = wordBoth ? null : openDocument;
         const search = $("#search");
-        const beginPreview = () => {
-          openDocument = null;
-          download.hidden = true;
-          download.removeAttribute("href");
-          document.dispatchEvent(new CustomEvent("bdf:document"));
-          search.disabled = true;
-        };
-        if (!wordBoth) beginPreview();
         let batch = false;
         try {
           const completed = new Promise((resolve, reject) => {
@@ -338,8 +329,12 @@ async function openBytes(name, input, retry = false, useFonts = true) {
               viewer.stage.scrollLeft = 0;
               return;
             }
-            previousDocument = null;
-            if (wordBoth) beginPreview();
+            // Only an adopted outline supersedes the last exportable document.
+            openDocument = null;
+            download.hidden = true;
+            download.removeAttribute("href");
+            document.dispatchEvent(new CustomEvent("bdf:document"));
+            search.disabled = true;
             if (downloadUrl) URL.revokeObjectURL(downloadUrl);
             downloadUrl = null;
             viewer.stage.scrollTop = 0;
@@ -353,13 +348,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
           manifest = viewer.document;
         } finally {
           activePreview = null;
-          search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
-          if (!wordBoth && token === selection && !previewOpened && previousDocument && !search.disabled) {
-            openDocument = previousDocument;
-            download.href = downloadUrl;
-            download.hidden = false;
-            document.dispatchEvent(new CustomEvent("bdf:document", { detail: { name: previousDocument.name } }));
-          }
+          if (token === selection) search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
         }
       } else {
         result = await activeConverter.convert(input, options);

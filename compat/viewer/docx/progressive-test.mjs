@@ -101,6 +101,15 @@ try{
     constructor(...args){
      super(...args);this.observed=String(args[0]).includes('native_converter_worker.js');
      if(this.observed)window.lastNativeWorker=this;
+     if(this.observed && mode.startsWith('batch-'))this.addEventListener('message',e=>{
+      if(!window.holdNextError || e.data.ok!==false)return;
+      window.holdNextError=false;
+      e.stopImmediatePropagation();
+      window.releaseHeldError=()=>{
+       delete window.releaseHeldError;
+       this.dispatchEvent(new MessageEvent('message',{data:e.data}));
+      };
+     },true);
      if(this.observed&&mode!=='new-old'&&mode!=='previous-worker'&&mode!=='batch-reference')super.postMessage({counter});
      if(this.observed)this.addEventListener('message',e=>{
       if(e.data.trace)events.push(e.data.trace);
@@ -148,6 +157,7 @@ try{
     table:await readFile(new URL('batch-table.docx',import.meta.url)),
     invalid:await readFile(new URL('malformed.docx',import.meta.url)),
     basic:await readFile(resolve(site,'samples/basic.docx')),
+    encrypted:await readFile(resolve(site,'samples/pdf-encrypted.pdf')),
    },mode==='batch-candidate');
    if(mode==='batch-reference')referenceExports=exports;
    else assert.deepEqual(exports,referenceExports);
