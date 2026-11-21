@@ -307,22 +307,36 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       if (wordPages || wordBoth || existingPreview) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;
-        let previousDocument = openDocument;
-        openDocument = null;
-        download.hidden = true;
-        download.removeAttribute("href");
-        document.dispatchEvent(new CustomEvent("bdf:document"));
+        let previousDocument = wordBoth ? null : openDocument;
         const search = $("#search");
-        search.disabled = true;
+        const beginPreview = () => {
+          openDocument = null;
+          download.hidden = true;
+          download.removeAttribute("href");
+          document.dispatchEvent(new CustomEvent("bdf:document"));
+          search.disabled = true;
+        };
+        if (!wordBoth) beginPreview();
+        let batch = false;
         try {
           const completed = new Promise((resolve, reject) => {
             options.progressivePreview = true;
             options.onPreviewComplete = resolve;
             options.onPreviewFailure = reject;
+            if (wordBoth) options.onBatchResult = value => {
+              batch = true;
+              resolve(value);
+            };
           });
           const opened = viewer.openFile(activeConverter, input, options).then(outline => {
             if (token !== selection) return;
+            if (batch) {
+              viewer.stage.scrollTop = 0;
+              viewer.stage.scrollLeft = 0;
+              return;
+            }
             previousDocument = null;
+            if (wordBoth) beginPreview();
             if (downloadUrl) URL.revokeObjectURL(downloadUrl);
             downloadUrl = null;
             viewer.stage.scrollTop = 0;
@@ -337,7 +351,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
         } finally {
           activePreview = null;
           search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
-          if (!previewOpened && previousDocument && !search.disabled) {
+          if (!wordBoth && token === selection && !previewOpened && previousDocument && !search.disabled) {
             openDocument = previousDocument;
             download.href = downloadUrl;
             download.hidden = false;

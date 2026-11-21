@@ -28,7 +28,7 @@ extern "js" fn viewer_convert(
   active : () -> Bool,
 ) -> @js_async.Promise[ViewerConversion] =
   #|async (converter,data,options,streaming,renderer,active) => {
-  #| const {onPreviewComplete,onPreviewFailure,signal,...wire}=options??{};
+  #| const {onPreviewComplete,onPreviewFailure,onBatchResult,signal,...wire}=options??{};
   #| delete wire.acceptedPreviewKinds;
   #| if(streaming && wire.progressivePreview===true && !wire.docxPreview?.only && converter.progressiveXlsx===true && typeof renderer.addView==='function')wire.acceptedPreviewKinds=['sheetViews'];
   #| if(wire.docxPreview?.view==='both' && streaming && wire.progressivePreview===true && converter.detectDocx && typeof renderer.addPage==='function' && typeof renderer.replace==='function' && await renderer.supportsDocxBoth?.()){
@@ -198,6 +198,14 @@ extern "js" fn viewer_preview_complete(
   result : ViewerConversion,
 ) -> Unit =
   #|(options,result) => options?.onPreviewComplete?.(result)
+
+///|
+extern "js" fn viewer_deliver_batch(options : ViewerFileOptions, result : ViewerConversion) -> Bool =
+  #|(o,r) => {
+  #| if(o?.docxPreview?.view!=='both' || r.format!=='docx' || r.provisional || typeof o.onBatchResult!=='function') return false;
+  #| o.onBatchResult(r);
+  #| return true;
+  #|}
 
 ///|
 extern "js" fn viewer_preview_failure(
@@ -436,8 +444,10 @@ async fn ViewerController::open_file(
     }
     viewer_preview_lock(self.dom, false)
     viewer_clear_preview(self.dom)
-    viewer_preview_complete(options, result)
-    viewer_dom_event(self.dom, "conversiondone", manifest)
+    if !viewer_deliver_batch(options, result) {
+      viewer_preview_complete(options, result)
+      viewer_dom_event(self.dom, "conversiondone", manifest)
+    }
   }
   manifest
 }

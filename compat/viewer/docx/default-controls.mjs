@@ -67,6 +67,8 @@ export async function checkDefaultControls(page, word, sheet) {
     await download(),
     'ad9ebd75e0bf1267584cfe579f48e7a3c49bde5d8a5b550fd0932239a2ad83e0',
   );
+  await page.locator('[data-export-run="md"]').evaluate(b => b.click());
+  await page.waitForFunction(() => document.querySelector('[data-export-md-save]').hasAttribute('href'));
   await page.evaluate(() => {
     document.querySelector('#preview').style.visibility = '';
     const renderer = testViewer.renderer,
@@ -93,6 +95,10 @@ export async function checkDefaultControls(page, word, sheet) {
     ]),
     [0, 0, 0, true, ['pages']],
   );
+  assert.deepEqual(await page.evaluate(() => [
+    document.querySelector('[data-export-markdown]').value,
+    document.querySelector('[data-export-md-save]').hasAttribute('href'),
+  ]), ['', false]);
   await choose('word.pdf', word);
   await complete('word.bdf');
   assert.deepEqual(
@@ -140,4 +146,71 @@ export async function checkDefaultControls(page, word, sheet) {
   console.log(
     'PASS cancelled hidden default DOCX, legacy renamed XLSX, final replacement failure and renamed DOCX recovery',
   );
+}
+
+// Run the same unchecked file-picker and export operations on #255 and the candidate.
+export async function checkBatchExports(page, files, race) {
+  const counts = () => page.evaluate(() => [done, callbacks, adoptions, [...changes]]);
+  const reset = () => page.evaluate(() => {
+    window.done = window.callbacks = window.adoptions = 0;
+    window.changes = [];
+  });
+  const choose = (name, buffer) => page.locator('#file').setInputFiles({
+    name, buffer, mimeType: 'application/octet-stream',
+  });
+  const complete = name => page.waitForFunction(name =>
+    !document.querySelector('#file').disabled && document.querySelector('#download').download === name, name);
+  async function save(selector) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).evaluate(a => a.click())]);
+    return [file.suggestedFilename(), createHash('sha256').update(await readFile(await file.path())).digest('hex')];
+  }
+  const markdown = () => page.evaluate(() => ({
+    text: document.querySelector('[data-export-markdown]').value,
+    href: document.querySelector('[data-export-md-save]').href,
+    bdf: document.querySelector('#download').href,
+  }));
+  await page.evaluate(() => document.addEventListener('bdf:document', e => changes.push(e.detail?.name ?? null)));
+  const results = [];
+  for (const [i, name] of ['table', 'basic'].entries()) {
+    await reset();
+    await choose(name + '.docx', files[name]);
+    if (i === 0) await page.getByRole('button', {name: 'フォントなしで続ける'}).click();
+    await complete(name + '.bdf');
+    assert.deepEqual(await counts(), [0, 0, 1, [name + '.docx']]);
+    results.push(await save('#download'));
+  }
+  await page.locator('[data-export-run="md"]').evaluate(b => b.click());
+  await page.waitForFunction(() => document.querySelector('[data-export-md-save]').hasAttribute('href'));
+  const before = await markdown();
+  assert.equal(before.text.length, 3576);
+  const md = await save('[data-export-md-save]');
+  await reset();
+  await choose('invalid.docx', files.invalid);
+  await page.waitForFunction(() => !document.querySelector('#file').disabled && document.querySelector('#status').classList.contains('error'));
+  assert.deepEqual(await counts(), [0, 0, 0, []]);
+  assert.deepEqual(await markdown(), before);
+  assert.deepEqual(await save('[data-export-md-save]'), md);
+  assert.deepEqual(await save('#download'), results[1]);
+  if (race) {
+    // Hold only the real parse error at the Worker boundary while a new selection arrives.
+    await page.evaluate(() => {
+      const worker = lastNativeWorker;
+      function hold(e) {
+        if (e.data.ok !== false) return;
+        worker.removeEventListener('message', hold, true);
+        e.stopImmediatePropagation();
+        window.deliverError = () => worker.dispatchEvent(new MessageEvent('message', { data: e.data }));
+      }
+      worker.addEventListener('message', hold, true);
+    });
+    await choose('delayed.docx', files.invalid);
+    await page.waitForFunction(() => typeof window.deliverError === 'function');
+    await choose('latest.docx', files.table);
+    await page.evaluate(() => deliverError());
+    await complete('latest.bdf');
+    assert.deepEqual(await counts(), [0, 0, 1, ['latest.docx']]);
+    assert.equal((await save('#download'))[1], results[0][1]);
+  }
+  console.log('PASS unchecked table and basic batch notifications 0/0, adoption 1; invalid DOCX retained 3576 Markdown characters and both downloads', results, md);
+  return [...results, md, before.text];
 }

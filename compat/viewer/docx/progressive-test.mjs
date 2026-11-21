@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
-import {checkDefaultControls} from './default-controls.mjs';
+import {checkDefaultControls,checkBatchExports} from './default-controls.mjs';
 import {checkNatural} from './natural-test.mjs';
 import {BdfDocument,BufferSource,decodeTextIndex} from '@bdfkit/core';
 
@@ -68,7 +68,7 @@ const server=createServer(async(req,res)=>{
  try{
   const [mode,...path]=new URL(req.url,'http://localhost').pathname.slice(1).split('/');
   const name=path.join('/')+(path.at(-1)?'':'index.html');
-  const base=resolve(mode==='old-new'?reference:site),file=resolve(base,name);
+  const base=resolve(mode==='batch-reference'?bothSite:mode==='old-new'?reference:site),file=resolve(base,name);
   assert.ok(file.startsWith(base+sep));
   let bytes;
   if(name==='plain-candidate.js')bytes=await readFile(resolve(site,'native_converter_worker.js'));
@@ -76,7 +76,7 @@ const server=createServer(async(req,res)=>{
   else if((mode==='previous-viewer'&&name==='browser.js')||(mode==='previous-renderer'&&name==='render_worker.js'))bytes=await readFile(resolve(bothSite,name));
   else if(name==='oracle.js')bytes=old;
   else if(name==='natural-oracle.js')bytes=fixedNatural;
-  else if(name==='native_converter_worker.js')bytes=mode==='new-old'?old:traced;
+  else if(name==='native_converter_worker.js')bytes=mode==='batch-reference'?previousWorker:mode==='new-old'?old:traced;
   else if(mode==='old-library' && name==='browser.js')bytes=await readFile(resolve(reference,name));
   else if(name==='viewer.js'){
    const code=await readFile(file,'utf8');
@@ -91,7 +91,8 @@ const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
  browser=await chromium.launch({args:['--js-flags=--expose-gc']});
- for(const mode of ['new-new','new-old','old-library','old-new','previous-viewer','previous-worker','previous-renderer']){
+ let referenceExports;
+ for(const mode of ['batch-reference','batch-candidate','new-new','new-old','old-library','old-new','previous-viewer','previous-worker','previous-renderer']){
   const page=await browser.newPage({viewport:{width:1280,height:1000}});
   await page.addInitScript(mode=>{
    window.events=[];window.calls=[];window.callbacks=0;window.done=0;window.adoptions=0;
@@ -100,7 +101,7 @@ try{
     constructor(...args){
      super(...args);this.observed=String(args[0]).includes('native_converter_worker.js');
      if(this.observed)window.lastNativeWorker=this;
-     if(this.observed&&mode!=='new-old'&&mode!=='previous-worker')super.postMessage({counter});
+     if(this.observed&&mode!=='new-old'&&mode!=='previous-worker'&&mode!=='batch-reference')super.postMessage({counter});
      if(this.observed)this.addEventListener('message',e=>{
       if(e.data.trace)events.push(e.data.trace);
       if((window.standard || window.naturalInput) && e.data.id===this.firstId && e.data.ok)window.firstReturned=true;
@@ -142,6 +143,16 @@ try{
   page.on('pageerror',e=>console.error('pageerror',e.message));
   await page.goto(origin+'/'+mode+'/viewer/?file=upstream-demo.bdf');
   await page.waitForFunction(()=>document.querySelector('#download')?.download==='upstream-demo.bdf');
+  if(mode.startsWith('batch-')){
+   const exports=await checkBatchExports(page,{
+    table:await readFile(new URL('batch-table.docx',import.meta.url)),
+    invalid:await readFile(new URL('malformed.docx',import.meta.url)),
+    basic:await readFile(resolve(site,'samples/basic.docx')),
+   },mode==='batch-candidate');
+   if(mode==='batch-reference')referenceExports=exports;
+   else assert.deepEqual(exports,referenceExports);
+   await page.close();continue;
+  }
   if(mode.startsWith('previous-')){
    const f=await readFile(new URL('pair.docx',import.meta.url));
    await page.locator('#file').setInputFiles({name:'ordinary.docx',mimeType:'application/octet-stream',buffer:f});
