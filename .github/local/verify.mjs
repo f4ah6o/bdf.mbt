@@ -205,8 +205,7 @@ const GATES = [
       'moon update',
       'npm ci',
       'install Playwright Chromium',
-      'upload Pages artifact',
-      'Check whether Pages is configured for Actions',
+      'Deploy to Cloudflare Pages',
     ],
   },
 ];
@@ -214,21 +213,12 @@ const GATES = [
 const HOSTED_ONLY = [
   {
     id: 'pages/deploy',
-    title: 'GitHub Pages deployment',
+    title: 'Cloudflare Pages deployment',
     workflow: DEPLOY_WORKFLOW,
     job: 'deploy',
     status: 'unsupported',
     reason:
-      'The separate manual workflow pages-deploy.yml requires the GitHub-hosted Pages service, actions/deploy-pages, the github-pages environment and network access. It is workflow_dispatch only and the local flow never runs or dispatches it.',
-  },
-  {
-    id: 'pages/artifact',
-    title: 'Pages artifact upload',
-    workflow: DEPLOY_WORKFLOW,
-    job: 'deploy',
-    status: 'unsupported',
-    reason:
-      'actions/upload-pages-artifact packages _build/pages inside the manual deployment workflow. The local flow never uploads a Pages artifact.',
+      'The separate manual workflow pages-deploy.yml uploads _build/pages to Cloudflare Pages using Wrangler. It is workflow_dispatch only and the local flow never runs or dispatches it.',
   },
   {
     id: 'hosted/setup',
@@ -245,8 +235,7 @@ const FORBIDDEN_LOCAL_STEPS = new Set([
   'npm ci',
   'moon update',
   'install Playwright Chromium',
-  'upload Pages artifact',
-  'Deploy to GitHub Pages',
+  'Deploy to Cloudflare Pages',
 ]);
 
 const USAGE = `Usage: node .github/local/verify.mjs [options]
@@ -1095,19 +1084,15 @@ function extractRunId(logText) {
   return matches.length > 0 ? matches[matches.length - 1][1] : null;
 }
 
-function skipActionsForGate(gate) {
+function skipHostedActions() {
   // actrun asks before fetching third-party actions even when the step's
   // `if` would skip it. Skip the hosted-only actions explicitly so a local
   // run never fetches or executes them.
-  const actions = [
+  return [
     'actions/checkout@v6',
     'actions/setup-node@v6',
     'hustcer/setup-moonbit@v1',
   ];
-  if (gate.id === 'site') {
-    actions.push('actions/upload-pages-artifact@v5', 'actions/deploy-pages@v5');
-  }
-  return actions;
 }
 
 function gateCommand(gate, context) {
@@ -1130,7 +1115,7 @@ function gateCommand(gate, context) {
     '--artifact-root',
     context.artifactRoot,
   ];
-  for (const action of skipActionsForGate(gate)) {
+  for (const action of skipHostedActions()) {
     args.push('--skip-action', action);
   }
   return { command: ACTRUN, args };
@@ -1513,7 +1498,7 @@ function makeManifest({ options, git, environment, prerequisites, evidenceDir, s
     limitations: [
       'Local runs use the installed Node, MoonBit, Playwright and Python versions, not the GitHub-hosted runner image or the versions installed by actions/setup-node and hustcer/setup-moonbit.',
       'npm ci, moon update and npx playwright install --with-deps chromium are skipped locally. The run uses the existing node_modules, .mooncakes and Playwright Chromium; missing prerequisites block the affected gates instead of being skipped silently.',
-      'The GitHub-hosted runner image, action setup steps, Pages artifact upload and Pages deployment are not exercised. Deployment is the separate manual workflow pages-deploy.yml, which the local flow never runs or dispatches.',
+      'The GitHub-hosted runner image, action setup steps, Cloudflare Pages upload and deployment are not exercised. Deployment is the separate manual workflow pages-deploy.yml, which the local flow never runs or dispatches.',
       'Local runs execute in the current worktree, including uncommitted changes. The manifest records the commit and dirty diff hashes; it is not a clean-checkout run.',
       'GitHub never runs the verification workflows: the only trigger is push with branches-ignore [**], which matches no branch, and there is no manual trigger. actrun 0.32.0 only accepts a push trigger and ignores branch filters, so the local flow still runs them.',
       'The workflow-lint gate uses actrun lint. Warnings are recorded but do not fail the gate.',

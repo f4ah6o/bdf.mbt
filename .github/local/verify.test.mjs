@@ -564,8 +564,7 @@ test("gateCommand runs the local workflow definitions through actrun", () => {
   assert.ok(args.includes("actions/setup-node@v6"));
   const site = GATES.find((item) => item.id === "site");
   const siteArgs = gateCommand(site, { runRoot: "/tmp/runs", artifactRoot: "/tmp/artifacts" }).args;
-  assert.ok(siteArgs.includes("actions/upload-pages-artifact@v5"));
-  assert.ok(siteArgs.includes("actions/deploy-pages@v5"));
+  assert.ok(!siteArgs.some((arg) => /wrangler-action|deploy-pages|upload-pages-artifact/.test(arg)));
 });
 
 test("every actrun gate points at a workflow file that exists", () => {
@@ -601,7 +600,7 @@ test("verification workflows are inert on GitHub", () => {
   }
 });
 
-test("the deployment workflow only builds, uploads and deploys", () => {
+test("the manual deployment workflow publishes only the main site build to Cloudflare Pages", () => {
   const file = path.join(REPO_ROOT, DEPLOY_WORKFLOW);
   const text = fs.readFileSync(file, "utf8");
   const onBlock = onBlockOf(file);
@@ -611,15 +610,19 @@ test("the deployment workflow only builds, uploads and deploys", () => {
     text,
     /npm run test|moon test|vlmkit|bench:site|test:site|test:previews|probe-overflow/,
   );
-  assert.match(text, /pages: write/);
-  assert.match(text, /id-token: write/);
+  assert.match(text, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(text, /pages: write|id-token: write|actions\/(upload-pages-artifact|deploy-pages)/);
   assert.match(text, /cancel-in-progress: false/);
   assert.match(text, /group: pages-deploy/);
   assert.match(text, /actions\/checkout@v6/);
   assert.match(text, /actions\/setup-node@v6/);
-  assert.match(text, /actions\/upload-pages-artifact@v5/);
-  assert.match(text, /path: _build\/pages/);
-  assert.match(text, /actions\/deploy-pages@v5/);
+  assert.match(text, /cloudflare\/wrangler-action@v4/);
+  assert.match(text, /pages deploy _build\/pages/);
+  assert.match(text, /--branch=main/);
+  assert.match(text, /vars\.CLOUDFLARE_PAGES_PROJECT/);
+  assert.match(text, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(text, /secrets\.CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(text, /steps\.deployment\.outputs\.deployment-url/);
 });
 
 test("no local gate targets the deployment workflow", () => {

@@ -2,7 +2,7 @@
 //
 //   node site/check-links.mjs
 //
-// サイトは /bdf.mbt/ の下で配るので、"/" で始まるリンクがサイトの外を指していないかも見る。
+// プレビューをサブパスでも開けるように、"/" で始まるリンクも検出する。
 import { readdir, readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -32,7 +32,7 @@ for (const file of files) {
     let path = href.split("#")[0].split("?")[0];
     if (path === "") continue;
     if (path.startsWith("/")) {
-      // サイトの外（GitHub Pages のルート）を指している
+      // サブパスで開くとサイトの外を指す。
       problems.push(page + ": サイトの外を指すリンク " + href);
       continue;
     }

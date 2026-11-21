@@ -1,4 +1,4 @@
-name: Deploy site pages
+name: Deploy site to Cloudflare Pages
 # Manual site deployment; npm-release.yaml separately handles npm releases. It has a
 # workflow_dispatch trigger and nothing else, so it starts only when a
 # maintainer dispatches it, and only after the deployment is separately
@@ -15,22 +15,15 @@ permissions:
   contents: read
 
 concurrency:
-  # Never cancel a deployment that is already publishing: interrupting a Pages
-  # sync leaves the site stuck until the next successful run.
+  # Let an in-flight production deployment finish before starting the next one.
   group: pages-deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
     steps:
       - name: checkout
         uses: actions/checkout@v6
@@ -47,10 +40,18 @@ jobs:
         run: npm ci
       - name: Build the site (bdf.mbt in JavaScript and wasm-gc)
         run: npm run build:site
-      - name: upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: _build/pages
-      - name: Deploy to GitHub Pages
+      - name: Deploy to Cloudflare Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy _build/pages
+            --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+            --branch=main
+            --commit-message=bdf.mbt-site
+      - name: Show deployment URL
+        env:
+          DEPLOYMENT_URL: ${{ steps.deployment.outputs.deployment-url }}
+        run: printf 'Cloudflare Pages deployment\n\n%s\n' "$DEPLOYMENT_URL" >> "$GITHUB_STEP_SUMMARY"
