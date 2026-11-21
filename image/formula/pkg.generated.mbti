@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/image/formula"
+
+import {
+  "f4ah6o/bdf/core",
+}
+
+// Values
+pub fn layout_object(String, Double, (Char) -> Glyph?) -> FormulaObject raise
+
+// Errors
+pub suberror FormulaError {
+  FormulaError(String)
+}
+
+// Types and methods
+pub(all) struct FormulaObject {
+  width : Double
+  height : Double
+  depth : Double
+  bytes : Bytes
+}
+
+pub(all) struct Glyph {
+  advance : Double
+  outline : @core.Path
+}
+
+// Type aliases
+
+// Traits
