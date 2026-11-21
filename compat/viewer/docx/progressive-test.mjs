@@ -6,6 +6,7 @@ import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
 import {checkDefaultControls,checkBatchExports} from './default-controls.mjs';
 import {checkNatural} from './natural-test.mjs';
+import {checkBasicInlineRasterDelta} from './inline-raster-batch-guard.mjs';
 import {BdfDocument,BufferSource,decodeTextIndex} from '@bdfkit/core';
 
 const site=resolve('_build/pages'), reference=process.env.BDF_DOCX_REFERENCE_SITE;
@@ -94,7 +95,7 @@ const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
  browser=await chromium.launch({args:['--js-flags=--expose-gc']});
- let referenceExports;
+ let referenceExports, referenceBatch;
  for(const mode of ['batch-reference','batch-current-reference','batch-candidate','new-new','new-old','old-library','old-new','previous-viewer','previous-worker','previous-renderer']){
   const page=await browser.newPage({viewport:{width:1280,height:1000}});
   await page.addInitScript(mode=>{
@@ -156,14 +157,39 @@ try{
   await page.goto(origin+'/'+mode+'/viewer/?file=upstream-demo.bdf');
   await page.waitForFunction(()=>document.querySelector('#download')?.download==='upstream-demo.bdf');
   if(mode.startsWith('batch-')){
+   const basic=await readFile(resolve(site,'samples/basic.docx'));
    const exports=await checkBatchExports(page,{
     table:await readFile(new URL('batch-table.docx',import.meta.url)),
     invalid:await readFile(new URL('malformed.docx',import.meta.url)),
-    basic:await readFile(resolve(site,'samples/basic.docx')),
+    basic,
     encrypted:await readFile(resolve(site,'samples/pdf-encrypted.pdf')),
    },mode==='batch-candidate',mode==='batch-reference');
-   if(mode==='batch-current-reference')referenceExports=exports;
-   else if(mode==='batch-candidate')assert.deepEqual(exports,referenceExports);
+   if(mode==='batch-reference'){
+    assert.equal(digest(exports.basic),'1b02f161e5b3174415b401520eb826496f21198936e9cb850b92f34e859fd7c0');
+   }else{
+    const input=[...basic], candidate=mode==='batch-candidate';
+    const batch=await page.evaluate(async ({input,mode,candidate})=>{
+     const {bdf_create_native_converter}=await import('/'+mode+'/browser.js');
+     const worker=bdf_create_native_converter('/'+mode+'/'+(candidate?'plain-candidate.js':'native_converter_worker.js'));
+     try {
+      await worker.ready;
+      const {bdf,warnings}=await worker.convert(Uint8Array.from(input),{name:'basic.docx'});
+      return {bytes:[...new Uint8Array(bdf)],warnings};
+     } finally {worker.terminate();}
+    },{input,mode,candidate});
+    assert.deepEqual(exports.basic,Buffer.from(batch.bytes),'saved basic.bdf must be the same-worker batch bytes');
+    if(candidate){
+     assert.equal(exports.values[1][0],referenceExports.values[1][0]);
+     const exceptBasic=({values})=>values.filter((_,i)=>i!==1);
+     assert.deepEqual(exceptBasic(exports),exceptBasic(referenceExports));
+     assert.deepEqual(batch.warnings,referenceBatch.warnings);
+     await checkBasicInlineRasterDelta(referenceExports.basic,exports.basic);
+     console.log('PASS current Word download equals same-head batch; only the basic.docx inline image and adjacent text y coordinates changed');
+    }else{
+     referenceExports=exports;
+     referenceBatch=batch;
+    }
+   }
    await page.close();continue;
   }
   if(mode.startsWith('previous-')){

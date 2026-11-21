@@ -53,6 +53,7 @@ priv struct DocxTextItem {
   mut link : String
   mut small_caps : Bool
   field_format : String
+  picture_decorated : Bool
   mut shade : UInt32?
   mut border_width : Double
   mut border_color : UInt32?
@@ -424,6 +425,7 @@ fn docx_text_push(
     link: "",
     small_caps: false,
     field_format: "",
+    picture_decorated: false,
     shade: None,
     border_width: 0.0,
     border_color: None,
@@ -747,6 +749,7 @@ fn docx_text_drawing(
       link: "",
       small_caps: false,
       field_format: "",
+      picture_decorated: false,
       shade: None,
       border_width: 0.0,
       border_color: None,
@@ -759,9 +762,29 @@ fn docx_text_drawing(
   let mut crop_top = 0.0
   let mut crop_right = 0.0
   let mut crop_bottom = 0.0
+  let mut picture_decorated = false
   let pending : Array[DocxXmlNode] = [container]
   while !pending.is_empty() {
     let value = pending.pop().unwrap()
+    if value.name() == "blip" && !value.children.is_empty() {
+      picture_decorated = true
+    }
+    if value.name() == "spPr" {
+      for child in value.children {
+        match child.name() {
+          "xfrm" | "noFill" => ()
+          "prstGeom" =>
+            if docx_attribute(child.element, "prst", "") != "rect" {
+              picture_decorated = true
+            }
+          "ln" =>
+            if child.children.length() != 1 || child.child("noFill") is None {
+              picture_decorated = true
+            }
+          _ => picture_decorated = true
+        }
+      }
+    }
     if value.name() == "srcRect" {
       crop_left = docx_crop(value, "l")
       crop_top = docx_crop(value, "t")
@@ -825,6 +848,7 @@ fn docx_text_drawing(
     link: "",
     small_caps: false,
     field_format: "",
+    picture_decorated,
     shade: None,
     border_width: picture_border_width,
     border_color: picture_border_color,
@@ -1264,6 +1288,7 @@ fn docx_text_field(
     link: "",
     small_caps: false,
     field_format: format,
+    picture_decorated: false,
     shade: None,
     border_width: 0.0,
     border_color: None,

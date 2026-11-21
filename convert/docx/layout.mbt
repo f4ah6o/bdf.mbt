@@ -1302,6 +1302,7 @@ fn docx_emit_para_line(
   doc_language : String,
   language : Ref[String],
   text_parity~ : Bool = true,
+  inline_baseline~ : Double? = None,
 ) -> Unit raise {
   match line.shade {
     Some(color) => {
@@ -1433,6 +1434,7 @@ fn docx_emit_para_line(
       baseline = item.size
     }
   }
+  if inline_baseline is Some(shared) { baseline = shared }
   for item in runs {
     if item.kind == "bookmark" {
       continue
@@ -1617,6 +1619,10 @@ fn docx_emit_para_line(
     }
   }
   for image in line.images {
+    let image = match inline_baseline {
+      Some(shared) => { ..image, y: shared - image.draw_height }
+      None => image
+    }
     docx_emit_placed_image(
       object,
       writer,
@@ -2486,6 +2492,7 @@ priv struct DocxFlow {
   page_notes : Array[DocxPageNote]
   floats : Array[DocxExcl]
   front : Array[DocxFloat]
+  inline_rasters : Map[String, Bool]
 }
 
 ///|
@@ -3867,6 +3874,13 @@ fn docx_flow_emit_paragraph(
     mark_size,
     true,
   )
+  let inline_baseline = match docx_inline_raster_baseline(flow, layout, props) {
+    Some((height, baseline)) => {
+      layout.lines[0] = { ..layout.lines[0], height, }
+      Some(baseline)
+    }
+    None => None
+  }
   if props.page_break_before && !docx_flow_at_top(flow) {
     docx_flow_new_page(flow)
   }
@@ -3896,7 +3910,10 @@ fn docx_flow_emit_paragraph(
         if next_layout.lines.is_empty() {
           0.0
         } else {
-          next_layout.lines[0].height
+          match docx_inline_raster_baseline(flow, next_layout, value.props) {
+            Some((height, _)) => height
+            None => next_layout.lines[0].height
+          }
         }
       }
       Some(DocxTableBlock(_)) => 14.0
@@ -3992,6 +4009,7 @@ fn docx_flow_emit_paragraph(
       ctx.doc_language,
       ctx.language,
       text_parity=allow_tracking && ctx.text_parity && (available - flow.width).abs() < 0.01 && (x - flow.x0).abs() < 0.01,
+      inline_baseline~,
     )
   }
   // The floating objects of the paragraph stand beside its first line. A
@@ -4491,6 +4509,7 @@ fn docx_layout_document(
     has_header: false,
     floats: [],
     front: [],
+    inline_rasters: Map([]),
     page_open: false,
     page_index: 0,
     page_physical: 0,
