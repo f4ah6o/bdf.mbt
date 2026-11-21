@@ -38,15 +38,13 @@ pub fn encrypt_bdf_segment_ecdh(
   have_json : String,
 ) -> @js_async.Promise[Bytes] {
   @js_async.Promise::from_async(() => {
-    if public_key.length() != 65 || public_key[0] != 4 {
-      raise BadFormat("bdf: invalid P-256 public key")
-    }
     let have = browser_segment_have(have_json)
-    let doc = @core.open_single(data)
-    let range = @segment.plan(doc.manifest, page, view~, pages~, have~)
-    let plain = @segment.write_unsealed(data, range, have~)
-    let plan = @core.prepare_sealing(plain)
-    let key = new_ecdh_sealing_key(public_key).wait()
-    seal_document(plan, key)
+    @segment.seal_ecdh(data, public_key, page, public_key => {
+      let key = new_ecdh_sealing_key(public_key).wait()
+      {
+        key_slot: @json.parse(sealing_key_slot(key)),
+        seal: (data, hash) => seal_bytes(key, data, hash).wait(),
+      }
+    }, view~, pages~, have~)
   })
 }
