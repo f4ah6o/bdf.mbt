@@ -290,14 +290,21 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       }
       let result;
       const wordPages = !plugin && $("#word-pages")?.checked === true;
-      if (wordPages) options.docxPreview = { view: "pages" };
+      // Confirm ZIP content with the native detector before changing a file's
+      // normal route. Older clients keep their existing conversion behavior.
+      const wordBoth = !plugin && !wordPages && !fontFiles?.length &&
+        input[0] === 0x50 && input[1] === 0x4b &&
+        typeof activeConverter.detectDocx === "function" &&
+        await viewer.supportsDocxBoth?.() && await activeConverter.detectDocx(input);
+      if (token !== selection) return;
+      if (wordPages || wordBoth) options.docxPreview = { view: wordPages ? "pages" : "both" };
       const existingPreview = (isPdf && activeConverter.progressivePdf) ||
         (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx) ||
         (/\.(?:xdw|xbd)$/i.test(name) && activeConverter.progressiveXdw) ||
         (/\.(?:xlsx|xlsm|xltx|xltm)$/i.test(name) && activeConverter.progressiveXlsx);
       // A Word-only choice must not opt another detected format into streaming.
-      if (wordPages && !existingPreview) options.docxPreview.only = true;
-      if (wordPages || existingPreview) {
+      if ((wordPages || wordBoth) && !existingPreview) options.docxPreview.only = true;
+      if (wordPages || wordBoth || existingPreview) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;
         let previousDocument = openDocument;

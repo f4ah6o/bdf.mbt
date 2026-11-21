@@ -35,12 +35,17 @@ extern "js" fn render_worker_transport(
   #|}
 
 ///|
+extern "js" fn render_preview_capabilities() -> RenderValue =
+  #|() => ({docxBoth:true})
+
+///|
 async fn RenderWorkerState::dispatch(
   self : RenderWorkerState,
   request : RenderRequest,
 ) -> RenderOutcome {
   let kind = render_request_type(request)
   match kind {
+    "previewCapabilities" => return render_success(render_preview_capabilities())
     "open" => return self.open_source(request, false)
     "replace" => return self.open_source(request, true)
     "unlock" => return self.unlock(request)

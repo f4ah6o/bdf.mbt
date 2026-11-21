@@ -18,6 +18,7 @@ pub struct DocxPreview {
   // private fields
 }
 pub fn DocxPreview::finish(Self) -> DocxResult raise
+pub fn DocxPreview::finish_both(Self) -> DocxResult raise
 pub fn DocxPreview::outline(Self) -> Bytes raise
 pub fn DocxPreview::page(Self, Int32) -> Bytes raise
 pub fn DocxPreview::pages(Self) -> Int32

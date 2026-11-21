@@ -16,6 +16,7 @@ extern "js" fn viewer_facade(
 ) -> BrowserViewer =
   #|(dom,open,openFile,setView,setLayout,setZoom,setMusic,find,clearFind,openFind,destroy) => {
   #| const api=new EventTarget();dom.api=api;api.host=dom.host;api.stage=dom.stage;api.surface=dom.surface;api.renderer=dom.renderer;
+  #| api.supportsDocxBoth=()=>typeof api.renderer.addPage==='function' && typeof api.renderer.replace==='function' && api.renderer.supportsDocxBoth?.();
   #| Object.defineProperties(api,{document:{get:()=>dom.manifest,configurable:true},view:{get:()=>dom.view,configurable:true},pageLayout:{get:()=>dom.layout,configurable:true}});
   #| const restore=promise=>promise.catch(value=>{if(dom.errors.has(value)){const error=dom.errors.get(value);dom.errors.delete(value);throw error}throw value instanceof Error?value:new Error(String(value))});
   #| api.open=(source,password)=>restore(open(source,password));api.openFile=(converter,data,options)=>restore(openFile(converter,data,options));api.setView=id=>setView(id??'');api.setLayout=layout=>setLayout(layout);
