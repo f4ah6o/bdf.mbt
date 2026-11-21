@@ -7,7 +7,12 @@
 - Word previews honor page ranges during progressive conversion. The selected
   pages appear in document order, and the completed Scroll view covers the
   whole document when requested.
-  [Word progressive preview](issues/done/20261120-docx-progressive-preview.md)
+  [Word progressive preview](issues/open/20261120-docx-progressive-preview.md)
+
+- Generate four PNG thumbnails directly from BDF with the browser render
+  worker. MoonBit hosts can use the same thumbnail layout with their own
+  rasterizer and seal page segments through their platform crypto provider.
+  [Thumbnails and segments](issues/done/20261109-thumbnail-segment.md)
 
 - PowerPoint previews show the first slide while the remaining slides are
   converting. The completed document supports search, copy, and BDF download.
@@ -18,6 +23,10 @@
   rows and includes a CSV attachment when more rows are available.
 
 ### Fixed
+
+- BDF-to-Markdown preserves deeper nested lists, superscripts and subscripts,
+  and escapes link destinations inside nested quotations.
+  [Text structure and links](issues/done/20261121-markdown-export-text-structure.md)
 
 - BDF-to-Markdown keeps Dublin Core dates, numeric-looking identifiers, and
   YAML keywords as strings in exported front matter.

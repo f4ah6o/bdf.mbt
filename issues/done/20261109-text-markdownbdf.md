@@ -220,6 +220,6 @@ Dublin Core の日付、基数付き識別子、YAML の特殊値に見える文
 
 固定上流との比較は [出力監査](../../compat/markdown/export-audit.md#2026-11-21-closure-audit) に記録した。残差は次の課題で追跡する。
 
-- [ビュー選択と running text](../open/20261121-markdown-export-view-running.md)
-- [本文構造・書式・リンク](../open/20261121-markdown-export-text-structure.md)
+- [ビュー選択と running text](20261121-markdown-export-view-running.md)
+- [本文構造・書式・リンク](20261121-markdown-export-text-structure.md)
 - [表・画像・添付ファイル](../open/20261121-markdown-export-tables-images.md)

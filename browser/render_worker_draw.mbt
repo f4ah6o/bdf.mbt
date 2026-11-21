@@ -44,6 +44,21 @@ extern "js" fn render_canvas_context(
   #|(canvas,scale) => {const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D context unavailable');ctx.setTransform(scale,0,0,scale,0,0);return ctx}
 
 ///|
+extern "js" fn thumbnail_canvas_context(
+  canvas : RenderCanvas,
+  width : Double,
+  height : Double,
+) -> CanvasContext =
+  #|(canvas, width, height) => {
+  #|  const ctx = canvas.getContext("2d");
+  #|  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  #|  ctx.fillStyle = "#fff";
+  #|  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  #|  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  #|  return ctx;
+  #|}
+
+///|
 extern "js" fn render_canvas_clear(canvas : RenderCanvas) -> Unit =
   #|(canvas) => {const ctx=canvas.getContext('2d');ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore()}
 
@@ -65,6 +80,39 @@ extern "js" fn render_audio_value(
   cues : BrowserAudioCues,
 ) -> RenderValue =
   #|(data,type,cues) => ({blob:new Blob([data],{type}),cues})
+
+///|
+fn render_drawing_target(
+  width : Double,
+  height : Double,
+  scale : Double,
+  thumbnail : @thumbnail.Region?,
+) -> (RenderCanvas, CanvasContext) {
+  match thumbnail {
+    Some(region) => {
+      let canvas = render_canvas(
+        region.pixel_width.to_double(),
+        region.pixel_height.to_double(),
+      )
+      (canvas, thumbnail_canvas_context(canvas, region.width, region.height))
+    }
+    None => {
+      let canvas = render_canvas(width * scale, height * scale)
+      (canvas, render_canvas_context(canvas, scale))
+    }
+  }
+}
+
+///|
+async fn render_drawing_result(
+  canvas : RenderCanvas,
+  thumbnail : @thumbnail.Region?,
+) -> RenderValue {
+  match thumbnail {
+    Some(region) => thumbnail_canvas_result(canvas, region.mode).wait()
+    None => render_canvas_bitmap(canvas)
+  }
+}
 
 ///|
 async fn RenderDocument::prepare_object_parts(
@@ -166,6 +214,7 @@ async fn render_page_worker(
   doc : RenderDocument,
   view : @core.View,
   request : RenderRequest,
+  thumbnail~ : @thumbnail.Region? = None,
 ) -> RenderValue {
   let index = render_request_page(request)
   let page = match view.pages.get(index) {
@@ -177,11 +226,15 @@ async fn render_page_worker(
   defer dispose_resources(resources)
   render_prepare_layers(doc, resources, page.layers)
   let scale = render_request_scale(request)
-  let canvas = render_canvas(page.width * scale, page.height * scale)
-  let context = render_canvas_context(canvas, scale)
+  let (canvas, context) = render_drawing_target(
+    page.width,
+    page.height,
+    scale,
+    thumbnail,
+  )
   let browser = doc.browser_document()
   for pass in 0..<2 {
-    if pass == 0 {
+    if pass == 0 && thumbnail is None {
       render_canvas_clear(canvas)
     }
     let result = invoke_render(() => {
@@ -200,7 +253,7 @@ async fn render_page_worker(
       break
     }
   }
-  render_canvas_bitmap(canvas)
+  render_drawing_result(canvas, thumbnail)
 }
 
 ///|
@@ -208,12 +261,18 @@ async fn render_continuous_worker(
   doc : RenderDocument,
   view : @core.View,
   request : RenderRequest,
+  thumbnail~ : @thumbnail.Region? = None,
 ) -> RenderValue {
-  let viewport : @render.TextRect = {
-    x: render_request_rect(request, "x"),
-    y: render_request_rect(request, "y"),
-    width: render_request_rect(request, "w"),
-    height: render_request_rect(request, "h"),
+  let viewport : @render.TextRect = match thumbnail {
+    Some(region) =>
+      { x: 0.0, y: 0.0, width: region.width, height: region.height, }
+    None =>
+      {
+        x: render_request_rect(request, "x"),
+        y: render_request_rect(request, "y"),
+        width: render_request_rect(request, "w"),
+        height: render_request_rect(request, "h"),
+      }
   }
   let bands = @render.continuous_bands(view, viewport)
   let resources = doc.resources()
@@ -223,11 +282,15 @@ async fn render_continuous_worker(
     render_prepare_layers(doc, resources, view.pages[band.index].layers)
   }
   let scale = render_request_scale(request)
-  let canvas = render_canvas(viewport.width * scale, viewport.height * scale)
-  let context = render_canvas_context(canvas, scale)
+  let (canvas, context) = render_drawing_target(
+    viewport.width,
+    viewport.height,
+    scale,
+    thumbnail,
+  )
   let browser = doc.browser_document()
   for pass in 0..<2 {
-    if pass == 0 {
+    if pass == 0 && thumbnail is None {
       render_canvas_clear(canvas)
     }
     let result = invoke_render(() => {
@@ -248,7 +311,7 @@ async fn render_continuous_worker(
       break
     }
   }
-  render_canvas_bitmap(canvas)
+  render_drawing_result(canvas, thumbnail)
 }
 
 ///|
@@ -256,17 +319,23 @@ async fn render_sheet_worker(
   doc : RenderDocument,
   view : @core.View,
   request : RenderRequest,
+  thumbnail~ : @thumbnail.Region? = None,
 ) -> RenderValue {
   if view.tiles.is_empty() && view.tiles_ref is Some(hash) {
     doc.ensure(hash)
   }
   let browser = doc.browser_document()
   let table = sheet_tile_table(browser, view)
-  let viewport : @render.SheetViewport = {
-    x: render_request_rect(request, "x"),
-    y: render_request_rect(request, "y"),
-    width: render_request_rect(request, "w"),
-    height: render_request_rect(request, "h"),
+  let viewport : @render.SheetViewport = match thumbnail {
+    Some(region) =>
+      { x: 0.0, y: 0.0, width: region.width, height: region.height, }
+    None =>
+      {
+        x: render_request_rect(request, "x"),
+        y: render_request_rect(request, "y"),
+        width: render_request_rect(request, "w"),
+        height: render_request_rect(request, "h"),
+      }
   }
   let tiles = visible_sheet_tiles(view, table, viewport)
   let resources = doc.resources()
@@ -277,11 +346,18 @@ async fn render_sheet_worker(
       { role: "body", object: tile.object, },
     ])
   }
-  let scale = render_request_scale(request)
-  let canvas = render_canvas(viewport.width * scale, viewport.height * scale)
-  let context = render_canvas_context(canvas, scale)
+  let scale = match thumbnail {
+    Some(region) => region.pixel_width.to_double() / region.width
+    None => render_request_scale(request)
+  }
+  let (canvas, context) = render_drawing_target(
+    viewport.width,
+    viewport.height,
+    scale,
+    thumbnail,
+  )
   for pass in 0..<2 {
-    if pass == 0 {
+    if pass == 0 && thumbnail is None {
       render_canvas_clear(canvas)
     }
     let result = invoke_render(() => {
@@ -302,7 +378,7 @@ async fn render_sheet_worker(
       break
     }
   }
-  render_canvas_bitmap(canvas)
+  render_drawing_result(canvas, thumbnail)
 }
 
 ///|

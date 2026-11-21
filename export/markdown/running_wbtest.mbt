@@ -3,7 +3,7 @@ test "markdown recognizes page numbers without swallowing ordinary text" {
   for
     text in [
       "1", "- 3 -", "Page 3", "3 / 12", "3 of 12", "p. 3", "3 ページ", "第3頁",
-      "IV", "pg. 3／12頁",
+      "IV", "pg. 3／12頁", "\u{00A0}Page 3\u{2003}", "\u{000B}iv\u{000C}",
     ] {
     assert_true(markdown_is_page_number(text), msg=text)
   }
@@ -18,7 +18,10 @@ test "markdown recognizes page numbers without swallowing ordinary text" {
 }
 
 ///|
-fn markdown_running_fixture(kind : String) -> Bytes raise {
+fn markdown_running_fixture(
+  kind : String,
+  tagged~ : Bool = true,
+) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let pages : Array[Json] = []
   for
@@ -33,15 +36,19 @@ fn markdown_running_fixture(kind : String) -> Bytes raise {
       style: 0,
     })
     obj.font(font, 10.0F)
-    obj.mark(@core.MARK_PARAGRAPH, "")
-    obj.fill_text(title, 20.0F, 50.0F, 100.0F)
-    obj.mark(@core.MARK_END, "")
-    obj.mark(@core.MARK_PARAGRAPH, "")
-    obj.fill_text("Body " + (index + 1).to_string(), 20.0F, 200.0F, 100.0F)
-    obj.mark(@core.MARK_END, "")
-    obj.mark(@core.MARK_PARAGRAPH, "")
-    obj.fill_text("Page " + (index + 1).to_string(), 20.0F, 780.0F, 100.0F)
-    obj.mark(@core.MARK_END, "")
+    for (text, y) in [
+      (title, 50.0F),
+      ("Body " + (index + 1).to_string(), 200.0F),
+      ("Page " + (index + 1).to_string(), 780.0F),
+    ] {
+      if tagged {
+        obj.mark(@core.MARK_PARAGRAPH, "")
+      }
+      obj.fill_text(text, 20.0F, y, 100.0F)
+      if tagged {
+        obj.mark(@core.MARK_END, "")
+      }
+    }
     let hash = writer.add_part("obj", obj.encode())
     pages.push(
       Json::object({
@@ -182,7 +189,7 @@ test "page number wrappers allow Go ASCII whitespace before Arabic numerals" {
 }
 
 ///|
-test "wrapped tab page numbers stay outside ordinary body and scroll filtering" {
+test "ASCII whitespace in page numbers is recognized only in fixed view margins" {
   for
     (label, is_number) in [
       ("[\t3]", true),
@@ -190,6 +197,14 @@ test "wrapped tab page numbers stay outside ordinary body and scroll filtering" 
       ("[\t3頁\t/9]", true),
       ("[\t3頁\t]", false),
       ("[\t3 of 9ページ\t]", false),
+      ("Page\u{000C}3", true),
+      ("3\u{000C}頁", true),
+      ("3 /\u{000C}12", true),
+      ("3 of 12\u{000C}ページ", true),
+      ("Page\u{00A0}3", false),
+      ("3\u{00A0}頁", false),
+      ("3 /\u{2003}12", false),
+      ("3 of 12\u{00A0}ページ", false),
     ] {
     for (kind, margin) in [("fixed", true), ("fixed", false), ("scroll", true)] {
       let writer = @core.DocumentWriter::new()
@@ -231,5 +246,22 @@ test "wrapped tab page numbers stay outside ordinary body and scroll filtering" 
         kept,
       )
     }
+  }
+}
+
+///|
+test "markdown preserves untagged margin text and numbers" {
+  let input = markdown_running_fixture("fixed", tagged=false)
+  let options = MarkdownOptions::new()
+  let output = write_bytes(input, options).markdown
+  assert_eq(
+    output,
+    write_bytes(input, { ..options, keep_running: true, }).markdown,
+  )
+  for
+    text in [
+      "Chapter 2", "Chapter 3", "Alternate heading", "Page 1", "Page 4", "Body 4",
+    ] {
+    assert_true(output.contains(text), msg=text)
   }
 }

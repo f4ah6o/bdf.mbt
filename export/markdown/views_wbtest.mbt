@@ -1,5 +1,5 @@
 ///|
-fn markdown_views_fixture() -> Bytes raise {
+fn markdown_views_fixture(scroll_views~ : Bool = true) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let header = @core.ObjectBuilder::new()
   header.fill_text("Secret header", 1.0F, 10.0F, 30.0F)
@@ -10,6 +10,9 @@ fn markdown_views_fixture() -> Bytes raise {
       ("fixed", "fixed", "Fixed", "Middle"),
       ("two", "scroll", "Second", "Two"),
     ] {
+    if kind == "scroll" && !scroll_views {
+      continue
+    }
     let body = @core.ObjectBuilder::new()
     body.fill_text(text, 1.0F, 30.0F, 30.0F)
     let body_hash = writer.add_part("obj", body.encode())
@@ -37,6 +40,13 @@ fn markdown_views_fixture() -> Bytes raise {
       }),
     )
   }
+  writer.add_view(
+    Json::object({
+      "id": Json::string("sheet"),
+      "kind": Json::string("sheet"),
+      "title": Json::string("Sheet"),
+    }),
+  )
   writer.write_single()
 }
 
@@ -48,12 +58,12 @@ test "markdown exports all scroll views and respects requested view order" {
   assert_eq(default.markdown, "# First \\[x\\]\n\nOne\n\n# Second\n\nTwo\n")
   let ordered = write_bytes(bytes, {
     ..MarkdownOptions::new(),
-    views: ["fixed", "one", "fixed"],
+    views: ["fixed", "one", "sheet", "fixed"],
   })
-  assert_eq(ordered.views, 3)
+  assert_eq(ordered.views, 4)
   assert_eq(
     ordered.markdown,
-    "# Fixed\n\nMiddle\n\n# First \\[x\\]\n\nOne\n\n# Fixed\n\nMiddle\n",
+    "# Fixed\n\nMiddle\n\n# First \\[x\\]\n\nOne\n\n# Sheet\n\n# Fixed\n\nMiddle\n",
   )
   let error = try {
     ignore(
@@ -93,6 +103,16 @@ test "markdown running-text option does not override skipped layer roles" {
     skip_roles: [],
   })
   assert_eq(all.markdown, "Secret header\n\nOne\n")
+}
+
+///|
+test "markdown uses manifest order for fixed and sheet views when no scroll view exists" {
+  let output = write_bytes(
+    markdown_views_fixture(scroll_views=false),
+    MarkdownOptions::new(),
+  )
+  assert_eq(output.views, 2)
+  assert_eq(output.markdown, "# Fixed\n\nMiddle\n\n# Sheet\n")
 }
 
 ///|

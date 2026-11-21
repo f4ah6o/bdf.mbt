@@ -68,15 +68,18 @@ const server=createServer(async(req,res)=>{
  try{
   const [mode,...path]=new URL(req.url,'http://localhost').pathname.slice(1).split('/');
   const name=path.join('/')+(path.at(-1)?'':'index.html');
-  const base=resolve(mode==='batch-reference'?bothSite:mode==='old-new'?reference:site),file=resolve(base,name);
+  const previousBatch=mode==='batch-reference'||mode==='batch-current-reference';
+  const base=resolve(previousBatch?bothSite:mode==='old-new'?reference:site),file=resolve(base,name);
   assert.ok(file.startsWith(base+sep));
   let bytes;
-  if(name==='plain-candidate.js')bytes=await readFile(resolve(site,'native_converter_worker.js'));
+  // Keep the historical app and archive check, then compare viewers with the same current export code.
+  if(mode==='batch-current-reference'&&name==='export.js')bytes=await readFile(resolve(site,name));
+  else if(name==='plain-candidate.js')bytes=await readFile(resolve(site,'native_converter_worker.js'));
   else if(name==='both-oracle.js'||(mode==='previous-worker'&&name==='native_converter_worker.js'))bytes=previousWorker;
   else if((mode==='previous-viewer'&&name==='browser.js')||(mode==='previous-renderer'&&name==='render_worker.js'))bytes=await readFile(resolve(bothSite,name));
   else if(name==='oracle.js')bytes=old;
   else if(name==='natural-oracle.js')bytes=fixedNatural;
-  else if(name==='native_converter_worker.js')bytes=mode==='batch-reference'?previousWorker:mode==='new-old'?old:traced;
+  else if(name==='native_converter_worker.js')bytes=previousBatch?previousWorker:mode==='new-old'?old:traced;
   else if(mode==='old-library' && name==='browser.js')bytes=await readFile(resolve(reference,name));
   else if(name==='viewer.js'){
    const code=await readFile(file,'utf8');
@@ -92,7 +95,7 @@ let browser;
 try{
  browser=await chromium.launch({args:['--js-flags=--expose-gc']});
  let referenceExports;
- for(const mode of ['batch-reference','batch-candidate','new-new','new-old','old-library','old-new','previous-viewer','previous-worker','previous-renderer']){
+ for(const mode of ['batch-reference','batch-current-reference','batch-candidate','new-new','new-old','old-library','old-new','previous-viewer','previous-worker','previous-renderer']){
   const page=await browser.newPage({viewport:{width:1280,height:1000}});
   await page.addInitScript(mode=>{
    window.events=[];window.calls=[];window.callbacks=0;window.done=0;window.adoptions=0;
@@ -110,7 +113,7 @@ try{
        this.dispatchEvent(new MessageEvent('message',{data:e.data}));
       };
      },true);
-     if(this.observed&&mode!=='new-old'&&mode!=='previous-worker'&&mode!=='batch-reference')super.postMessage({counter});
+     if(this.observed&&mode!=='new-old'&&mode!=='previous-worker'&&mode!=='batch-reference'&&mode!=='batch-current-reference')super.postMessage({counter});
      if(this.observed)this.addEventListener('message',e=>{
       if(e.data.trace)events.push(e.data.trace);
       if((window.standard || window.naturalInput) && e.data.id===this.firstId && e.data.ok)window.firstReturned=true;
@@ -158,9 +161,9 @@ try{
     invalid:await readFile(new URL('malformed.docx',import.meta.url)),
     basic:await readFile(resolve(site,'samples/basic.docx')),
     encrypted:await readFile(resolve(site,'samples/pdf-encrypted.pdf')),
-   },mode==='batch-candidate');
-   if(mode==='batch-reference')referenceExports=exports;
-   else assert.deepEqual(exports,referenceExports);
+   },mode==='batch-candidate',mode==='batch-reference');
+   if(mode==='batch-current-reference')referenceExports=exports;
+   else if(mode==='batch-candidate')assert.deepEqual(exports,referenceExports);
    await page.close();continue;
   }
   if(mode.startsWith('previous-')){

@@ -6,18 +6,16 @@ not provide conversion, writing, signing, printing, split/join or extraction.
 
 ## Measured toolchain and isolated build
 
-The measured environment is Linux, `moon 0.1.20261104 (940aa18 2026-11-04)`,
-matching `moonrun 0.1.20261104`, and core `0.10.20+65efd5b93`.
+The measured environment is Linux, `moon 0.1.20261119 (738607b 2026-11-19)`,
+matching `moonrun 0.1.20261119`, and core `0.10.22+124d61d05`.
 The CLI uses experimental `moonbitlang/core/async/fs` on **linear wasm**.
 Its package is not enabled on js, wasm-gc or native; those existing library
 backends retain their own checks/tests/builds. Only the module, core and crypto
 package target declarations are expanded. No core runtime source is patched.
 
-On the measured standard installation, `moon check cmd/bdf --target wasm`
-fails because the core linear-wasm bundle is incomplete (first missing
-`bigint/bigint.mi`; an earlier probe also lacked `async/aqueue/aqueue.mi`).
-Do not replace global toolchain files or treat a failed build as supported.
-Use an isolated copy of the matching core source and bundle it explicitly:
+With a complete installed core bundle, run `moon build cmd/bdf --target wasm`.
+To build with the isolated verification helper, copy the matching installed
+core source and bundle it explicitly:
 
 ```sh
 # CORE_SOURCE must point to the installed matching core source, not a download.
@@ -28,7 +26,7 @@ python3 - "$CORE_SOURCE" "$CORE_COPY" <<'PY'
 from pathlib import Path
 import shutil, sys
 source, dest = map(Path, sys.argv[1:])
-assert 'version = "0.10.20+65efd5b93"' in (source / 'moon.mod').read_text()
+assert 'version = "0.10.22+124d61d05"' in (source / 'moon.mod').read_text()
 shutil.copytree(source, dest, dirs_exist_ok=True,
                 ignore=shutil.ignore_patterns('_build', '.git'))
 PY
