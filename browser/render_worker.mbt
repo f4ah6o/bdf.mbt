@@ -156,6 +156,7 @@ async fn RenderWorkerState::dispatch(
       view.pages[index] = added.manifest.views[0].pages[0]
       render_success(render_null())
     }
+    "thumbnail" => render_success(render_thumbnail_worker(document, view, request))
     "page" => {
       let page = render_page_worker(document, view, request) catch {
         SegmentHttp(status) =>

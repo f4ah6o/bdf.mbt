@@ -1,6 +1,6 @@
 // サムネイルのページ。bdf.mbt で BDF に変換し、1 ページ目を canvas に描いて、
 // 切り出し・縮小した PNG を 4 つの大きさで作る。
-import { bdf_create_native_converter, bdf_create_viewer } from "./browser.js";
+import { bdf_create_native_converter, bdf_make_thumbnails } from "./browser.js";
 
 const $ = (selector) => document.querySelector(selector);
 const SAMPLES = [
@@ -14,14 +14,6 @@ const SAMPLES = [
   ["stix.ttf", "フォント"],
 ];
 const SIZES = [96, 160, 256, 480];
-
-/** 上流 BDF の thumbnail パッケージと同じ規則: これらの形式は左上から正方形に切り出す。 */
-const CROP = new Set([
-  "docx", "html", "htm", "xhtml", "md", "markdown", "xlsx", "xlsm", "csv", "tsv", "tab", "parquet",
-  "mml", "mid", "midi", "kar", "musicxml", "ttf", "otf", "woff", "woff2", "mp3", "m4a", "flac",
-  "ogg", "opus", "wav", "aiff",
-]);
-const SHEET = new Set(["xlsx", "xlsm", "csv", "tsv", "tab", "parquet"]);
 
 const status = $("#status");
 const thumbs = $("#thumbs");
@@ -40,77 +32,6 @@ function extension(name) {
   return name.toLowerCase().replace(/^.*\./, "");
 }
 
-function modeFor(name) {
-  const chosen = $("#mode").value;
-  if (chosen !== "auto") return chosen;
-  return CROP.has(extension(name)) ? "crop" : "fit";
-}
-
-/** BDF の 1 ページ目を描いた canvas を返す。 */
-async function firstPageCanvas(bytes) {
-  const host = document.createElement("div");
-  // 画面の外に置く（visibility:hidden にすると canvas の中身が写らないことがある）
-  host.style.cssText = "position:fixed;left:-10000px;top:0;width:1200px;height:1200px;pointer-events:none";
-  document.body.append(host);
-  const viewer = bdf_create_viewer(host, {
-    workerUrl: new URL("./render_worker.js", import.meta.url).href,
-    layout: "single",
-    zoom: 1,
-  });
-  // 片付けるときに、間に合わなかった描画の失敗が届くことがある。表示には影響しない。
-  viewer.addEventListener("error", (event) => {
-    const message = String(event.detail?.message ?? event.detail ?? "");
-    if (/terminated|cancel/i.test(message)) event.preventDefault();
-  });
-  try {
-    await viewer.open({ kind: "buffer", buffer: bytes.slice().buffer });
-    // 白紙や非常に小さな内容も、描画完了状態で正しく受け取る。
-    const deadline = performance.now() + 20000;
-    for (;;) {
-      const canvas = host.querySelector("canvas[data-loaded=ready]");
-      if (canvas && canvas.width > 0 && canvas.height > 0) {
-        const snapshot = document.createElement("canvas");
-        snapshot.width = canvas.width;
-        snapshot.height = canvas.height;
-        snapshot.getContext("2d").drawImage(canvas, 0, 0);
-        return { canvas: snapshot, width: snapshot.width, height: snapshot.height };
-      }
-      if (performance.now() > deadline) throw new Error("ページを描けませんでした");
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-  } finally {
-    viewer.destroy();
-    host.remove();
-  }
-}
-
-/** canvas の一部を target の大きさに写して PNG の Blob にする。 */
-async function toPng(canvas, size, mode) {
-  const target = document.createElement("canvas");
-  if (mode === "crop") {
-    // 上流の thumbnail と同じく、ページの幅を出力の幅に合わせてから左上の正方形を取る
-    const scale = size / canvas.width;
-    const sourceHeight = Math.min(canvas.height, size / scale);
-    target.width = size;
-    target.height = size;
-    const context = target.getContext("2d");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, size, size);
-    context.drawImage(canvas, 0, 0, canvas.width, sourceHeight, 0, 0, size, sourceHeight * scale);
-  } else {
-    const scale = size / Math.max(canvas.width, canvas.height);
-    target.width = Math.max(1, Math.round(canvas.width * scale));
-    target.height = Math.max(1, Math.round(canvas.height * scale));
-    const context = target.getContext("2d");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, target.width, target.height);
-    context.drawImage(canvas, 0, 0, target.width, target.height);
-  }
-  return new Promise((resolve, reject) => {
-    target.toBlob((blob) => (blob ? resolve({ blob, width: target.width, height: target.height }) : reject(new Error("PNG にできませんでした"))), "image/png");
-  });
-}
-
 async function run(name, bytes) {
   if (busy) return;
   busy = true;
@@ -124,18 +45,20 @@ async function run(name, bytes) {
   try {
     let bdf = bytes;
     let summary = "";
-    if (extension(name) !== "bdf") {
+    const format = extension(name);
+    if (format !== "bdf") {
       await converter.ready;
       const result = await converter.convert(bytes, { name });
       bdf = result.bdf;
       summary = result.summary ? " · " + result.summary : "";
     }
-    const page = await firstPageCanvas(bdf);
-    const mode = modeFor(name);
-    const chosen = Math.max(16, Math.min(1024, Number($("#size").value) || 256));
+    const chosen = Math.round(Math.max(16, Math.min(1024, Number($("#size").value) || 256)));
     const sizes = [...new Set([...SIZES, chosen])].sort((a, b) => a - b);
-    for (const size of sizes) {
-      const { blob, width, height } = await toPng(page.canvas, size, mode);
+    const workerUrl = new URL("./render_worker.js", import.meta.url).href;
+    const results = await bdf_make_thumbnails(bdf, workerUrl, {
+      sizes, mode: $("#mode").value, source: format === "bdf" ? "" : format,
+    });
+    for (const { size, blob, width, height, mode } of results) {
       const url = URL.createObjectURL(blob);
       const figure = document.createElement("figure");
       const image = document.createElement("img");
@@ -157,6 +80,7 @@ async function run(name, bytes) {
       thumbs.append(figure);
       window.addEventListener("pagehide", () => URL.revokeObjectURL(url));
     }
+    const { mode } = results[0];
     say(name + " のサムネイルを作りました" + summary + "（" + (mode === "crop" ? "切り出し" : "収める") + "）");
   } catch (error) {
     say(name + " のサムネイルを作れませんでした: " + (error.message ?? error), true);

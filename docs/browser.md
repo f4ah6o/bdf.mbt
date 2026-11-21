@@ -456,3 +456,27 @@ Set `BDF_DOCX_REFERENCE_SITE` to a release site built from #253
 
 For natural paragraph pagination also set `BDF_DOCX_NATURAL_REFERENCE_SITE` to a release site built from #254 (
 `537d38cd7028d3821aebf62a6c24840a31d5c6f6`).
+
+
+## PNG thumbnails
+
+Render a single-file BDF in a dedicated worker. The default sizes are 96, 160,
+256 and 480 pixels, in that order. Each entry contains `size`, `width`,
+`height`, the resolved `mode` and a PNG `Blob`.
+
+```js
+const thumbnails = await bdf_make_thumbnails(bdfBytes, renderWorkerUrl, {
+  sizes: [96, 160, 256, 480],
+  mode: "auto",
+});
+```
+
+Import `bdf_make_thumbnails` from the browser bundle and pass the URL of the
+matching `render_worker.js`. Use `view` to select a view by ID. `crop` draws
+a top-left square, and `fit` fits the first page to the requested longer side.
+Continuous views start at the top and sheets start at A1. For sheets,
+`sheetDpi` sets the sampled area and defaults to 72. Automatic mode uses the
+source in the BDF metadata, with the optional `source` string as fallback.
+The input bytes remain available after the call. Browser canvas output can
+vary with the available fonts. On non-browser targets, `thumbnail.plan`
+and `thumbnail.make_png` provide the layout and PNG encoding for a host rasterizer.

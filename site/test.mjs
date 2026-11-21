@@ -752,6 +752,49 @@ try {
     assert.equal(sheetHasInk, true, "the sheet is rendered before capture");
   });
 
+  await step("thumbnail page API renders a bounded crop and preserves fit content", async () => {
+    await fresh();
+    await page.goto(base + "thumbnail/", { waitUntil: "domcontentloaded" });
+    const documentBytes = await encodeDiagramDocument({
+      source: "pptx", title: "Wide slide",
+      pages: [{
+        width: 240, height: 120,
+        primitives: [
+          { kind: "rect", x: 0, y: 0, w: 120, h: 120, fill: { r: 255, g: 0, b: 0, a: 255 } },
+          { kind: "rect", x: 120, y: 0, w: 120, h: 120, fill: { r: 0, g: 0, b: 255, a: 255 } },
+        ],
+      }],
+    });
+    const result = await page.evaluate(async (bytes) => {
+      const { bdf_make_thumbnails } = await import("../browser.js");
+      const worker = new URL("../render_worker.js", location.href).href;
+      const input = Uint8Array.from(bytes);
+      const fit = await bdf_make_thumbnails(input, worker, {});
+      const [crop] = await bdf_make_thumbnails(input, worker, { mode: "crop", sizes: [96] });
+      const pixel = async ({ blob, width, height }) => {
+        const image = await createImageBitmap(blob);
+        try {
+          const canvas = new OffscreenCanvas(width, height);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          return Array.from(ctx.getImageData(width - 4, 3, 1, 1).data);
+        } finally {
+          image.close();
+        }
+      };
+      return {
+        sizes: fit.map(({ size, width, height, mode }) => [size, width, height, mode]),
+        fitRight: await pixel(fit[0]),
+        cropRight: await pixel(crop),
+        inputUnchanged: input.length === bytes.length && input.every((value, index) => value === bytes[index]),
+      };
+    }, Array.from(documentBytes));
+    assert.deepEqual(result.sizes, [96, 160, 256, 480].map(size => [size, size, size / 2, "fit"]));
+    assert.deepEqual(result.fitRight, [0, 0, 255, 255]);
+    assert.deepEqual(result.cropRight, [255, 0, 0, 255]);
+    assert.equal(result.inputUnchanged, true);
+  });
+
   await step("search text page returns a record a page", async () => {
     await fresh();
     await page.goto(base + "text/", { waitUntil: "domcontentloaded" });

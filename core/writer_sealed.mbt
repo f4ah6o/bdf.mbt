@@ -134,3 +134,29 @@ pub fn SealingPlan::finish(
   ignore(parse_encrypted_manifest(@utf8.decode_lossy(bytes)))
   { manifest: bytes, parts: stored, }
 }
+
+///|
+/// Seal all parts and the manifest, then write a single-file BDF. The host
+/// supplies fresh nonces and returns nonce || ciphertext || tag. The second
+/// argument to seal is the part hash, or "manifest" for the inner manifest.
+pub async fn SealingPlan::seal_single(
+  self : SealingPlan,
+  keys : Array[Json],
+  seal : async (Bytes, String) -> Bytes,
+) -> Bytes {
+  let encrypted : Array[Bytes] = []
+  for part in self.parts {
+    encrypted.push(seal(part.data, part.hash))
+  }
+  let inner = self.inner_manifest(encrypted)
+  let sealed_manifest = seal(inner.data, "manifest")
+  let split = self.finish(encrypted, inner, sealed_manifest, keys)
+  let parts : Map[String, Bytes] = {}
+  for part in split.parts {
+    parts[part.hash] = part.data
+  }
+  split_to_single(split.manifest, (hash, _) => {
+    guard parts.get(hash) is Some(data) else { raise BadFormat("sealed part missing") }
+    data
+  })
+}

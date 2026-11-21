@@ -53,8 +53,8 @@ Upstream is `shibukawa/bdf` at commit
 | `conformance` | 657 | — | missing |
 | `image/formula` | 503 | — | missing |
 | `fixture` | 416 | — | missing |
-| `thumbnail` | 357 | — | missing |
-| `segment` | 180 | — | missing |
+| `thumbnail` | 357 | `thumbnail`, `browser` | thumbnail layout, PNG, and Canvas rendering |
+| `segment` | 180 | `segment` | page range selection and host-backed ECDH sealing |
 
 Everything already ported stays in scope for parity.
 
@@ -303,7 +303,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 B | `20261109-image-barcode-rowenc` | 2,286 | open |
 | M2 B | `20261109-image-svg-formula` | 1,440 | open |
 | M2 B | `20261109-text-markdownbdf` | 1,542 | open |
-| M2 C | `20261109-thumbnail-segment` | 537 | open |
+| M2 C | `20261109-thumbnail-segment` | 537 | done |
 | M2 C | `20261109-sign` | 736 | open |
 | M2 C | `20261109-encoding-htmlro` | 5,278 | done |
 | M2 C | `20261109-conformance-fixture` | 1,073 | done: suite artifacts/demo/3-target tests; 13 core differences tracked separately |

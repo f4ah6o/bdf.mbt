@@ -36,6 +36,8 @@ pub fn bdf_install_native_converter_worker() -> Unit
 
 pub fn bdf_install_render_worker() -> Unit
 
+pub fn bdf_make_thumbnails(Bytes, String, BrowserThumbnailOptions) -> @js_async.Promise[BrowserThumbnailResults]
+
 pub fn bdf_music_player(BrowserMidiInput, BrowserAudioCues, BrowserMusicOptions) -> BrowserMusicPlayer
 
 pub fn bdf_music_player_for_view_async(BrowserHost, BrowserMusicOptions) -> @js_async.Promise[BrowserMusicPlayer]
@@ -153,6 +155,12 @@ pub type BrowserRenderClient
 
 #external
 pub type BrowserRenderWorker
+
+#external
+pub type BrowserThumbnailOptions
+
+#external
+pub type BrowserThumbnailResults
 
 #external
 pub type BrowserViewer
