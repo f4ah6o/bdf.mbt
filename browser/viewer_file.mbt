@@ -203,8 +203,7 @@ extern "js" fn viewer_preview_complete(
 extern "js" fn viewer_deliver_batch(options : ViewerFileOptions, result : ViewerConversion) -> Bool =
   #|(o,r) => {
   #| if(o?.docxPreview?.view!=='both' || r.format!=='docx' || r.provisional || typeof o.onBatchResult!=='function') return false;
-  #| o.onBatchResult(r);
-  #| return true;
+  #| return o.onBatchResult(r)===true;
   #|}
 
 ///|

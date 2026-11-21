@@ -450,7 +450,9 @@ Only the final BDF contains the Scroll strips and their search index. The Viewer
 to paint and intersect the viewport before requesting the next page.
 With the default Word selection, the site keeps the previous BDF and Markdown
 downloads until it adopts a provisional outline or a complete replacement.
-A complete fallback is adopted once and emits no preview completion event.
+A complete fallback is adopted once. Ordinary Word filenames keep their batch
+notification behavior. Names already handled by preview (such as PDF aliases)
+retain their existing completion event.
 
 The page preview supports explicit paragraph breaks in simple packages and
 natural wrapping in single-section, single-column horizontal text. Ordinary

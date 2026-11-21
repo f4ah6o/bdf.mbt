@@ -325,7 +325,10 @@ async function openBytes(name, input, retry = false, useFonts = true) {
             options.onPreviewFailure = reject;
             if (wordBoth) options.onBatchResult = value => {
               batch = true;
+              // Filenames already routed through openFile retain its completion event.
+              if (existingPreview) return false;
               resolve(value);
+              return true;
             };
           });
           const opened = viewer.openFile(activeConverter, input, options).then(outline => {
