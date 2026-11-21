@@ -87,7 +87,6 @@ fn collect_images(
   depth : Int32,
   out : Array[ImagePlacement],
   inherited~ : Array[(Int32, String, Array[Int32]?)] = [],
-  masked~ : Int32 = 0,
   path~ : Array[Int32] = [],
   orderable~ : Bool = true,
   nested_figures~ : Bool = false,
@@ -128,7 +127,7 @@ fn collect_images(
   let can_order = orderable && !has_actual_text
   let start = out.length()
   let structure = inherited.copy()
-  let mut masking = masked
+  let mut masking = 0
   let mut current = matrix
   let mut outside_count = 0
   let mut outside_valid = depth == 0 && outside_figures is Some(_)
@@ -147,10 +146,26 @@ fn collect_images(
         _ => ()
       }
     }
+    // Mask instructions describe alpha coverage. Ignore their images,
+    // object references and graphics state just as text extraction does.
     match command {
-      @render.MaskBegin(_, _, _) => masking += 1
-      @render.MaskEnd => if masking > masked { masking -= 1 }
-      @render.Mark(kind, payload) if masking == 0 => {
+      @render.MaskBegin(_, _, _) => {
+        masking += 1
+        continue
+      }
+      @render.MaskEnd => {
+        if masking > 0 {
+          masking -= 1
+        }
+        continue
+      }
+      _ => ()
+    }
+    if masking > 0 {
+      continue
+    }
+    match command {
+      @render.Mark(kind, payload) => {
         // The text extractor keeps the last DATA value on a figure. The
         // caption needs the unique original mark from the same figure.
         if kind == 14 && sheet_proof is Some(proof) &&
@@ -197,7 +212,7 @@ fn collect_images(
             w,
             h,
             image_figure_alt(structure),
-            origin=if masking == 0 && can_order {
+            origin=if can_order {
               image_figure_origin(structure)
             } else {
               None
@@ -214,7 +229,7 @@ fn collect_images(
             w,
             h,
             image_figure_alt(structure),
-            origin=if masking == 0 && can_order {
+            origin=if can_order {
               image_figure_origin(structure)
             } else {
               None
@@ -236,7 +251,6 @@ fn collect_images(
             depth + 1,
             out,
             inherited=structure,
-            masked=masking,
             orderable=can_order,
             nested_figures~,
             order_state~,
@@ -266,7 +280,6 @@ fn collect_images(
             depth + 1,
             out,
             inherited=structure,
-            masked=masking,
             orderable=can_order,
             nested_figures~,
             order_state~,

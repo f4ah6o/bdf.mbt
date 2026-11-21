@@ -1633,9 +1633,13 @@ fn native_convert_docx(
   let view = if detected { native_word_preview_view(request) } else { "" }
   let page_view = view == "pages"
   let both = view == "both"
-  if opened && pages_option == "" && (page_view || both) &&
+  if opened && (page_view || both) &&
     native_accepts_docx_preview(request, if both { "docxBoth" } else { "docxPages" }) {
-    let preview = @docx.open_docx_preview(data, title=native_converter_param(request, "title")) catch { _ => None }
+    let preview = @docx.open_docx_preview(
+      data,
+      title=native_converter_param(request, "title"),
+      pages=pages_option,
+    ) catch { _ => None }
     if preview is Some(session) {
       let outline = session.outline() catch { e => { native_converter_error(request, e.to_string(), ""); return } }
       let id = state.next_stream

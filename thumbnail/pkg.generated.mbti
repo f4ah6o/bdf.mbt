@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/thumbnail"
+
+import {
+  "f4ah6o/bdf/core",
+}
+
+// Values
+pub fn make_png(Region, (Region) -> Bytes raise) -> Bytes raise
+
+pub fn plan(@core.View, String, size? : Int32, mode? : String, sheet_dpi? : Double) -> Region raise
+
+// Errors
+pub suberror ThumbnailError {
+  InvalidThumbnail(String)
+}
+
+// Types and methods
+pub(all) struct Region {
+  mode : String
+  width : Double
+  height : Double
+  pixel_width : Int32
+  pixel_height : Int32
+}
+
+// Type aliases
+
+// Traits

@@ -99,7 +99,7 @@ show-jump actions are implemented (see
 | Area | Status vs upstream | Evidence / class |
 |---|---|---|
 | PDF converter (structure tags, marked content, JPX/mask corner cases, form-field URI actions, Type1/CFF, JBIG2, security handlers) | partial; 7/52 parity cases pass; tagged structure + MARK ops are the main diffs | [D] `docs/parity.md`; port-status “Converter gaps — PDF”. Public-API work excluded (branch above) |
-| XDW (DocuWorks) | partial; annotation index, hidden text, corpus parity tracked; active fidelity gate elsewhere | [I] `issues/open/20261109-xdw-*.md`, `20261109-thumbnail-segment.md`; active branch excluded |
+| XDW (DocuWorks) | partial; annotation index, hidden text, corpus parity tracked; active fidelity gate elsewhere | [I] `issues/open/20261109-xdw-*.md`; active branch excluded |
 | Markdown | partial (reader-rule gaps: line boxes, headings, tables; page height, font count) | [D] `docs/parity.md` Markdown row; [I] `issues/open/20261109-parity-markdown-reader.md` |
 | HTML reader mode | partial (resources `html/math.html`, readability, CSS, vertical writing) | [D] port-status Phase 3 |
 | IDML/Visio/draw.io | partial, documented per-feature gaps; draw.io route/shape suites are the next fixture-backed targets | [D] port-status Phase 2, “Next steps” 2 |
@@ -110,7 +110,8 @@ show-jump actions are implemented (see
 | Print (IPP client/server, PWG/URF/PCLm) | implemented in-memory; real CUPS/UDP transports remain | [D] port-status “Form and print” |
 | Viewer/browser/renderer | implemented; selection clipboard active elsewhere; PDF radial-gradient group compositing diff | [D] `docs/parity.md` PDF-viewer row |
 | BDF→Markdown (`text/markdownbdf`) | partial: `export/markdown` writes BDF as Markdown; upstream compatibility remains incomplete | [I] `issues/done/20261109-text-markdownbdf.md` |
-| BDF segment reading, thumbnails, `vector/{pdfbdf,psbdf}`, `raster/{imagebdf,ebitenginebdf}` (BDF rasterization), `docflow/`, `conformance/`, `cmd/` CLI | missing or intentionally out of scope in the MoonBit port (per-branch issues exist) | [I] `issues/open/20261109-{thumbnail-segment,vector-pdfbdf,vector-psbdf,parity-markdown-reader…}.md`, `20261109-native-convert-export.md`; `docflow/` has no port issue yet (`knowledge-inputs/` is upstream-side survey material only) |
+| Thumbnails and segment writing | browser Canvas PNG thumbnails, portable thumbnail layout and encoding, and ECDH segment construction with host crypto | [I] `issues/done/20261109-thumbnail-segment.md` |
+| BDF segment reading, `vector/{pdfbdf,psbdf}`, `raster/{imagebdf,ebitenginebdf}` (BDF rasterization), `docflow/`, `conformance/`, `cmd/` CLI | missing or intentionally out of scope in the MoonBit port (per-branch issues exist) | [I] `issues/open/20261109-{vector-pdfbdf,vector-psbdf,parity-markdown-reader…}.md`, `20261109-native-convert-export.md`; `docflow/` has no port issue yet (`knowledge-inputs/` is upstream-side survey material only) |
 | KiCad/Gerber/Excellon, MIDI/MML/MusicXML scores, EPUB | deliberately excluded | [D] `docs/verification-scope.md` |
 
 ## Top three implementation slices (recommended order)

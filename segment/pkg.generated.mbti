@@ -3,12 +3,15 @@ package "f4ah6o/bdf/segment"
 
 import {
   "f4ah6o/bdf/core",
+  "moonbitlang/core/json",
 }
 
 // Values
 pub const DEFAULT_PAGES : Int32 = 10
 
 pub fn plan(@core.Manifest, Int32, view? : String, have? : Array[@core.Segment], pages? : Int32) -> @core.Segment raise SegmentRequestError
+
+pub async fn seal_ecdh(Bytes, Bytes, Int32, async (Bytes) -> EcdhSealer, view? : String, pages? : Int32, have? : Array[@core.Segment]) -> Bytes
 
 pub fn write_unsealed(Bytes, @core.Segment, have? : Array[@core.Segment]) -> Bytes raise
 
@@ -22,6 +25,10 @@ pub suberror SegmentWriteError {
 }
 
 // Types and methods
+pub(all) struct EcdhSealer {
+  key_slot : @json.Json
+  seal : async (Bytes, String) -> Bytes
+}
 
 // Type aliases
 

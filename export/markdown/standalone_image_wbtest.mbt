@@ -121,11 +121,11 @@ test "ambiguous standalone image placement retains legacy ordering and files" {
     }
     let layer = writer.add_part("obj", standalone_test_object(hash, mode~, second_hash~).encode())
     let result = write_bytes(figure_alt_document(writer, [layer]), MarkdownOptions::new())
-    if mode == "missing" {
+    if mode == "missing" || mode == "masked" {
       assert_eq(result.markdown, "Caption\n\nCaption\n\nClosing\n")
       assert_eq(result.images, 0)
       assert_true(result.files.is_empty())
-      assert_eq(result.warnings, ["image part could not be read"])
+      assert_eq(result.warnings, if mode == "missing" { ["image part could not be read"] } else { [] })
     } else if mode == "figure" {
       assert_true(result.markdown.has_prefix("Caption\n\n![Drawing]("))
       assert_eq(result.images, 1)
