@@ -5072,13 +5072,13 @@ fn xlsx_plain_fitted_rows(
     xlsx_fitted_row_height(xlsx_default_font_line_height(default_size, font))
   }
   for row in rows {
-    if row.hidden || row.height >= 0.0 {
+    let fixed_height = row.height >= 0.0
+    if row.hidden || (fixed_height && (row.height == 0.0 || font is None)) {
       continue
     }
     let mut best = 0.0
     let mut measured_best = 0.0
-    let mut measured : Map[Int32, @sheet.MeasuredRichWrap]? = None
-    let placements : Array[(@sheet.MeasuredRichWrap, Double, String)] = []
+    let placements : Array[(Int32, @sheet.MeasuredRichWrap, Double, String)] = []
     for cell in row.cells {
       if cell.kind == 0 ||
         (cell.kind == 1 && cell.number == 0.0 && !geometry.show_zero) ||
@@ -5099,6 +5099,9 @@ fn xlsx_plain_fitted_rows(
       }
       let size = styles.fonts[font_index].size
       let alignment = styles.cell_formats[format_index].alignment
+      if fixed_height && !alignment.wrap {
+        continue
+      }
       let indent = xlsx_plain_indent(alignment, cell.kind, mdw)
       let mut height = 0.0
       let mut measured_cell = None
@@ -5154,6 +5157,18 @@ fn xlsx_plain_fitted_rows(
                 run.segments, base_size, styles.fonts[font_index], width, face,
               )
             }
+            if fixed_height {
+              // The fallback remains available for runs that would exceed
+              // the authored row height.
+              let drawn_height = Float::from_double(row.height).to_double()
+              if measured_cell is Some(wrapped) &&
+                xlsx_measured_wrap_fits(
+                  wrapped, width, drawn_height, alignment.vertical,
+                ) {
+                placements.push((cell.column, wrapped, width, alignment.vertical))
+              }
+              continue
+            }
             let mut first = 0.0
             for segment in run.segments {
               if segment.text == "" {
@@ -5178,6 +5193,9 @@ fn xlsx_plain_fitted_rows(
               rich_measure.push({ text: segment.text, size: actual, vertical, })
             }
           }
+          if fixed_height {
+            continue
+          }
           let mut text_height = 0.0
           if varying {
             let base_size = match layout_base_sizes.get(row.index) {
@@ -5198,7 +5216,7 @@ fn xlsx_plain_fitted_rows(
           text_height = text_height + 1.5 - 1.5
           height = text_height
           if measured_cell is Some(wrapped) {
-            placements.push((wrapped, width, alignment.vertical))
+            placements.push((cell.column, wrapped, width, alignment.vertical))
           }
         }
       } else if xlsx_default_font_line_height(size, font) >
@@ -5260,38 +5278,41 @@ fn xlsx_plain_fitted_rows(
       }
       best = Double::max(best, height)
       if measured_cell is Some(wrapped) {
-        let cells = match measured {
-          Some(cells) => cells
-          None => {
-            let cells : Map[Int32, @sheet.MeasuredRichWrap] = Map([])
-            measured = Some(cells)
-            cells
-          }
-        }
-        cells[cell.column] = wrapped
         measured_best = Double::max(measured_best, wrapped.height)
       } else {
         measured_best = Double::max(measured_best, height)
       }
     }
-    let legacy = if best > 0.0 { xlsx_fitted_row_height(best) } else { 0.0 }
-    if legacy > 0.0 {
-      result[row.index] = legacy
-    }
-    // Approve both the geometry and the corresponding drawing plans together.
-    if measured is Some(cells) {
+    if !fixed_height {
+      let legacy = if best > 0.0 { xlsx_fitted_row_height(best) } else { 0.0 }
+      if legacy > 0.0 {
+        result[row.index] = legacy
+      }
+      if placements.is_empty() {
+        continue
+      }
+      // Keep the fallback when its row geometry would shrink or the measured
+      // runs would cross a cell boundary.
       let chosen = Double::max(default_row, xlsx_fitted_row_height(measured_best))
       let baseline = Double::min(409.5, Double::max(default_row, legacy))
       let actual = Float::from_double(chosen).to_double()
-      if chosen <= 409.5 &&
+      let fits = chosen <= 409.5 &&
         actual >= Float::from_double(baseline).to_double() &&
         placements.all(item => {
-          let (wrap, width, vertical) = item
+          let (_, wrap, width, vertical) = item
           xlsx_measured_wrap_fits(wrap, width, actual, vertical)
-        }) {
-        result[row.index] = chosen
-        measured_rows[row.index] = cells
+        })
+      if !fits {
+        continue
       }
+      result[row.index] = chosen
+    }
+    if !placements.is_empty() {
+      let measured : Map[Int32, @sheet.MeasuredRichWrap] = Map([])
+      for (column, wrap, _, _) in placements {
+        measured[column] = wrap
+      }
+      measured_rows[row.index] = measured
     }
   }
   (result, measured_rows)
