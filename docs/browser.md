@@ -460,8 +460,12 @@ styles, theme fonts, paragraph spacing, indentation and keep/widow settings
 can participate in natural pagination. Opening measures line heights and
 source ranges. A page request positions only the characters on that page,
 including a paragraph continued from the previous page. Finish writes the
-complete page view in document order. Tables, fields, headers, notes, page
-ranges and supplied fonts use the existing converter. Default conversion
+complete page view in document order. A page range keeps the matching
+physical pages in document order, with repeated page numbers collapsed.
+Preview requests address the selected pages by zero-based index. In the
+two-view result the Scroll view includes the whole document. Tables, fields,
+headers, notes and supplied fonts use the existing converter, as do ranges
+that select zero pages. Default conversion
 retains both views. With an older Worker the
 explicit selection privately opens the input once, closes an intermediate
 Word stream, and converts confirmed Word content in page mode.

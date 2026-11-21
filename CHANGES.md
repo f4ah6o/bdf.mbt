@@ -4,6 +4,11 @@
 
 ### Added
 
+- Word previews honor page ranges during progressive conversion. The selected
+  pages appear in document order, and the completed Scroll view covers the
+  whole document when requested.
+  [Word progressive preview](issues/open/20261120-docx-progressive-preview.md)
+
 - Generate four PNG thumbnails directly from BDF with the browser render
   worker. MoonBit hosts can use the same thumbnail layout with their own
   rasterizer and seal page segments through their platform crypto provider.
