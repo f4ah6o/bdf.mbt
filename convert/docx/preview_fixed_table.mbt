@@ -49,20 +49,44 @@ fn docx_preview_fixed_table_xml(node : DocxXmlNode) -> Bool {
     docx_attribute(width.element, "type", "") == "dxa" &&
     docx_preview_table_positive(width, "w") is Some(twips) &&
     docx_preview_table_node(layout, "tblLayout", ["type"], []) &&
-    docx_attribute(layout.element, "type", "") == "fixed" &&
-    docx_preview_table_node(grid, "tblGrid", [], ["gridCol"]) &&
-    grid.children is [column] &&
-    docx_preview_table_node(column, "gridCol", ["w"], []) &&
-    docx_preview_table_positive(column, "w") == Some(twips) &&
-    docx_preview_table_node(row, "tr", [], ["trPr", "tc"]) &&
-    row.children is [row_props, cell] &&
-    docx_preview_table_node(row_props, "trPr", [], ["cantSplit", "trHeight"]) &&
+    docx_attribute(layout.element, "type", "") == "fixed" else {
+    return false
+  }
+  let columns = grid.children.length()
+  let shape_ok = match columns {
+    1 =>
+      docx_preview_table_node(grid, "tblGrid", [], ["gridCol"]) &&
+      docx_preview_table_node(row, "tr", [], ["trPr", "tc"])
+    2 =>
+      docx_preview_table_node(grid, "tblGrid", [], ["gridCol", "gridCol"]) &&
+      docx_preview_table_node(row, "tr", [], ["trPr", "tc", "tc"])
+    _ => false
+  }
+  guard shape_ok else { return false }
+  let row_props = row.children[0]
+  guard docx_preview_table_node(row_props, "trPr", [], ["cantSplit", "trHeight"]) &&
     row_props.children is [cant_split, height] &&
     docx_preview_table_node(cant_split, "cantSplit", [], []) &&
     docx_preview_table_node(height, "trHeight", ["val", "hRule"], []) &&
     docx_attribute(height.element, "hRule", "") == "exact" &&
-    docx_preview_table_positive(height, "val") is Some(_) &&
-    docx_preview_table_node(cell, "tc", [], ["tcPr", "p"]) &&
+    docx_preview_table_positive(height, "val") is Some(_) else {
+    return false
+  }
+  let mut total = 0
+  for i, column in grid.children {
+    guard docx_preview_table_node(column, "gridCol", ["w"], []) &&
+      docx_preview_table_positive(column, "w") is Some(column_twips) &&
+      docx_preview_fixed_table_cell_xml(row.children[i + 1], column_twips) else {
+      return false
+    }
+    total += column_twips
+  }
+  total == twips
+}
+
+///|
+fn docx_preview_fixed_table_cell_xml(cell : DocxXmlNode, twips : Int32) -> Bool {
+  guard docx_preview_table_node(cell, "tc", [], ["tcPr", "p"]) &&
     cell.children is [cell_props, paragraph] &&
     docx_preview_table_node(cell_props, "tcPr", [], ["tcW"]) &&
     cell_props.children is [cell_width] &&
@@ -95,6 +119,7 @@ fn docx_preview_fixed_table_height(
   body_width : Double,
   pitch : Double,
 ) -> Double? {
+  let columns = table.grid.length()
   guard table.layout_type == "fixed" &&
     table.width_type == "dxa" &&
     table.width > 0.0 &&
@@ -102,34 +127,46 @@ fn docx_preview_fixed_table_height(
     table.width < body_width &&
     table.cell_spacing == 0.0 &&
     table.ind == 0.0 &&
-    table.grid is [column] &&
-    column == table.width &&
+    (columns == 1 || columns == 2) &&
+    table.grid.all(width => width > 0.0) &&
     table.rows is [row] &&
     row.exact &&
     row.cant_split &&
     !row.header &&
     row.grid_before == 0 &&
     row.height > 1.0 &&
-    row.cells is [cell] &&
-    cell.span == 1 &&
-    cell.col == 0 &&
-    cell.row_span == 1 &&
-    cell.blocks is [DocxParaBlock(paragraph)] else {
+    row.cells.length() == columns else {
     return None
   }
-  let (top, left, bottom, right) = docx_table_cell_margins(table, cell)
-  // For one column with no spacing or indents the emitted table grid equals
-  // its declared width; the normal cell layout subtracts these same margins.
-  let inner = table.width - left - right
-  guard inner > 1.0 &&
-    docx_preview_single_line_height(paragraph, inner, pitch) is Some(line) &&
-    top +
-    docx_para_before(paragraph.props) +
-    line +
-    docx_para_after(paragraph.props) +
-    bottom <
-    row.height else {
-    return None
+  for i, cell in row.cells {
+    guard cell.span == 1 &&
+      cell.col == i &&
+      cell.row_span == 1 &&
+      cell.vmerge == "" else {
+      return None
+    }
+  }
+  // The XML gate checked exact twip widths. Use the same scaled grid and
+  // cumulative column boundaries as rendering to avoid floating-point drift
+  // at the right edge; this performs no cell layout or draw operations.
+  let grid = docx_table_grid_widths(table, body_width)
+  let mut x = 0.0
+  for i, cell in row.cells {
+    let next = x + grid[i]
+    let (top, left, bottom, right) = docx_table_cell_margins(table, cell)
+    let inner = next - x - left - right
+    x = next
+    guard cell.blocks is [DocxParaBlock(paragraph)] &&
+      inner > 1.0 &&
+      docx_preview_single_line_height(paragraph, inner, pitch) is Some(line) &&
+      top +
+      docx_para_before(paragraph.props) +
+      line +
+      docx_para_after(paragraph.props) +
+      bottom <
+      row.height else {
+      return None
+    }
   }
   // docx_flow_emit_table consumes the exact row and then advances one point.
   Some(row.height + 1.0)
