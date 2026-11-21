@@ -10,12 +10,19 @@ pub struct DocxPreview {
 }
 
 ///|
-fn docx_preview_node(node : DocxXmlNode, parent : String) -> Bool {
+fn docx_preview_node(
+  node : DocxXmlNode,
+  parent : String,
+  allow_fixed_table~ : Bool = false,
+) -> Bool {
   let ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
   if node.element.name.namespace_uri != Some(ns) {
     return false
   }
   let name = node.name()
+  if allow_fixed_table && parent == "body" && name == "tbl" {
+    return docx_preview_fixed_table_xml(node)
+  }
   let attrs : Array[String] = match (parent, name) {
     ("", "document")
     | ("document", "body")
@@ -57,7 +64,7 @@ fn docx_preview_node(node : DocxXmlNode, parent : String) -> Bool {
       return false
     }
     seen[key] = true
-    if !docx_preview_node(child, name) {
+    if !docx_preview_node(child, name, allow_fixed_table~) {
       return false
     }
   }
@@ -138,9 +145,20 @@ pub fn open_docx_preview(
 }
 
 ///|
+/// Native Worker opt-in for the unselected default two-view route.
+/// The existing public pages entry deliberately does not admit tables.
+pub fn open_docx_default_both_preview(
+  data : Bytes,
+  title~ : String = "",
+) -> DocxPreview? raise {
+  open_docx_preview_all(data, title, allow_fixed_table=true)
+}
+
+///|
 fn open_docx_preview_all(
   data : Bytes,
   title : String,
+  allow_fixed_table~ : Bool = false,
 ) -> DocxPreview? raise {
   let pkg = @ooxml.open_ooxml(data)
   guard pkg.has("[Content_Types].xml") &&
@@ -160,36 +178,44 @@ fn open_docx_preview_all(
     rel.target == "word/document.xml" else {
     return None
   }
-  guard docx_preview_node(root, "") else { return None }
+  guard docx_preview_node(root, "", allow_fixed_table~) else { return None }
   // Only the three basic package parts are present; parsing here cannot resolve
   // images, fonts or stories from other parts.
   let document = docx_document_text(data)
-  guard document.sections is [section] &&
-    document.paragraphs.length() == document.blocks.length() else {
+  guard document.sections is [section] else {
     return None
   }
   let width = section.width - section.left - section.right
   let height = section.height - section.top - section.bottom
   let starts = [0]
   let mut used = 0.0
+  let pitch = docx_section_grid_pitch(section)
+  let mut has_table = false
   for i, block in document.blocks {
-    guard block is DocxParaBlock(p) && !p.items.is_empty() else { return None }
-    if p.props.page_break_before {
-      if i == 0 {
-        return None
+    match block {
+      DocxParaBlock(p) => {
+        guard !p.items.is_empty() else { return None }
+        if p.props.page_break_before {
+          if i == 0 {
+            return None
+          }
+          starts.push(i)
+          used = 0.0
+        }
+        guard docx_preview_single_line_height(p, width, pitch) is Some(line_height) else {
+          return None
+        }
+        used += docx_para_before(p.props) + line_height + docx_para_after(p.props)
       }
-      starts.push(i)
-      used = 0.0
+      DocxTableBlock(table) => {
+        guard allow_fixed_table && !has_table && starts.length() > 1 &&
+          docx_preview_fixed_table_height(table, width, pitch) is Some(occupied) else {
+          return None
+        }
+        has_table = true
+        used += occupied
+      }
     }
-    guard docx_preview_single_line_height(
-        p,
-        width,
-        docx_section_grid_pitch(section),
-      )
-      is Some(line_height) else {
-      return None
-    }
-    used += docx_para_before(p.props) + line_height + docx_para_after(p.props)
     if used >= height {
       return None
     }
@@ -270,7 +296,12 @@ pub fn DocxPreview::page(self : DocxPreview, index : Int32) -> Bytes raise {
   let start = self.starts[physical]
   let end = self.starts[physical + 1]
   let blocks = self.document.blocks[start:end].to_array()
-  let paragraphs = self.document.paragraphs[start:end].to_array()
+  let paragraphs = []
+  for block in blocks {
+    if block is DocxParaBlock(paragraph) {
+      paragraphs.push(paragraph)
+    }
+  }
   let local = { ..self.document, blocks, paragraphs, }
   docx_render_document(
     local,
