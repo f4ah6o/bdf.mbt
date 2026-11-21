@@ -1,0 +1,8 @@
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/image/formula",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
