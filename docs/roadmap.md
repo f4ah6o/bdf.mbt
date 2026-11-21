@@ -303,7 +303,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 B | `20261109-image-barcode-rowenc` | 2,286 | open |
 | M2 B | `20261109-image-svg-formula` | 1,440 | open |
 | M2 B | `20261109-text-markdownbdf` | 1,542 | done: export and pinned-fixture audit |
-| Follow-up | `20261121-markdown-export-view-running` | — | open |
+| Follow-up | `20261121-markdown-export-view-running` | — | done: view selection and running text |
 | Follow-up | `20261121-markdown-export-text-structure` | — | open |
 | Follow-up | `20261121-markdown-export-tables-images` | — | open |
 | M2 C | `20261109-thumbnail-segment` | 537 | open |
