@@ -423,7 +423,7 @@ try {
       window.__posted = [];
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, transfer) {
-        if (message?.type === "convert" || message?.type === "open") window.__posted.push(message.options);
+        if (message?.type === "convert" || (message?.type === "open" && message.options?.name)) window.__posted.push(message.options);
         return post.call(this, message, transfer);
       };
     });
