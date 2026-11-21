@@ -6,7 +6,7 @@ pub fn convert(Bytes, title? : String, views? : String, pages? : String) -> Docx
 
 pub fn detect(Bytes) -> Bool
 
-pub fn open_docx_preview(Bytes, title? : String) -> DocxPreview? raise
+pub fn open_docx_preview(Bytes, title? : String, pages? : String) -> DocxPreview? raise
 
 // Errors
 pub suberror DocxConvertError {

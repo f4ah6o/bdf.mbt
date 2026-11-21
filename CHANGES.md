@@ -4,6 +4,11 @@
 
 ### Added
 
+- Word previews honor page ranges during progressive conversion. The selected
+  pages appear in document order, and the completed Scroll view covers the
+  whole document when requested.
+  [Word progressive preview](issues/done/20261120-docx-progressive-preview.md)
+
 - PowerPoint previews show the first slide while the remaining slides are
   converting. The completed document supports search, copy, and BDF download.
   [PowerPoint progressive preview](issues/done/20261120-pptx-progressive-preview.md)

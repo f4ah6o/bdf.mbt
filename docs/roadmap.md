@@ -361,7 +361,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | Follow-up | `20261120-pptx-progressive-preview` | — | done |
 | Follow-up | `20261120-xdw-progressive-preview` | — | done |
 | Follow-up | `20261120-xlsx-progressive-preview` | — | open |
-| Follow-up | `20261120-docx-progressive-preview` | — | open |
+| Follow-up | `20261120-docx-progressive-preview` | — | done |
 
 ## Risks
 
