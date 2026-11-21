@@ -1403,7 +1403,16 @@ fn yaml_scalar(text : String) -> String {
       plain = false
     }
   }
-  if ["true", "false", "yes", "no", "on", "off", "null", "~"].contains(text.to_lower()) {
+  if [
+    "true", "false", "y", "n", "yes", "no", "on", "off", "null", "~", ".inf",
+    "+.inf", ".nan",
+  ].contains(text.to_lower()) {
+    plain = false
+  }
+  // Decimal parsing alone misses YAML timestamps and base-prefixed integers.
+  let number_start = if text.has_prefix("+") { 1 } else { 0 }
+  if text.length() > number_start &&
+    text[number_start] >= '0' && text[number_start] <= '9' {
     plain = false
   }
   let numeric = try {
