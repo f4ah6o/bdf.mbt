@@ -19,6 +19,7 @@ test "explicit page intervals measure every paragraph before accepting" {
     fail("expected explicit pages")
   }
   assert_eq(session.pages(), 2)
+  assert_eq(session.finish_both().bdf, convert(data).bdf)
   assert_eq(session.finish().bdf, convert(data, views="pages").bdf)
   for
     blocks in [
@@ -84,5 +85,6 @@ test "natural wrapping preserves page objects across keeps, spaces and run sizes
       )
     }
     assert_eq(session.finish().bdf, batch.bdf)
+    assert_eq(session.finish_both().bdf, convert(data).bdf)
   }
 }

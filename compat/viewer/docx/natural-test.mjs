@@ -3,15 +3,49 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { BdfDocument, BufferSource, decodeTextIndex } from '@bdfkit/core';
 
-export async function checkNatural(page) {
-  const data = await readFile(new URL('prose.docx', import.meta.url));
-  await page.evaluate(() => {
+export async function checkNatural(page, both = false) {
+  const data = await readFile(new URL(both ? 'prose-both.docx' : 'prose.docx', import.meta.url));
+  await page.evaluate((both) => {
     window.naturalInput = true;
     window.firstReturned = false;
     window.events = [];
     window.done = 0;
     window.callbacks = 0;
-  });
+    window.adoptions = 0;
+    if (both) {
+      testViewer.addEventListener(
+        'conversionprogress',
+        () => {
+          testViewer.stage.scrollTop = 75;
+          window.readingPosition = [testViewer.view.id, testViewer.stage.scrollTop];
+        },
+        { once: true },
+      );
+      const renderer = testViewer.renderer;
+      const originals = [renderer.open, renderer.replace];
+      const mutations = [];
+      for (const [i, name] of ['open', 'replace'].entries()) {
+        renderer[name] = function (...args) {
+          mutations.push(name);
+          return originals[i].apply(this, args);
+        };
+      }
+      window.restoreRendererProbe = () => {
+        [renderer.open, renderer.replace] = originals;
+        return mutations;
+      };
+      const selector = document.querySelector('#view');
+      let available = false;
+      window.choiceObserver = new MutationObserver(() => {
+        const next =
+          !selector.disabled &&
+          Array.from(selector.options).some((o) => o.value === 'scroll' && !o.disabled);
+        if (next && !available) events.push({ kind: 'selectable', at: tick(), done });
+        available = next;
+      });
+      window.choiceObserver.observe(selector, { childList: true, attributes: true, subtree: true });
+    }
+  }, both);
   await page.locator('#preview').scrollIntoViewIfNeeded();
   await page
     .locator('#file')
@@ -24,6 +58,74 @@ export async function checkNatural(page) {
   );
   const { events, done, callbacks } = await page.evaluate(() => ({ events, done, callbacks }));
   assert.deepEqual([done, callbacks], [1, 1]);
+  let selectedScrollText;
+  if (both) {
+    assert.deepEqual(
+      await page.evaluate(() => [testViewer.view.id, testViewer.stage.scrollTop]),
+      await page.evaluate(() => readingPosition),
+    );
+    assert.ok((await page.evaluate(() => readingPosition))[1] > 0);
+    const scroll = events.filter((e) => e.kind === 'scroll'),
+      available = events.filter((e) => e.kind === 'selectable');
+    assert.deepEqual(await page.evaluate(() => restoreRendererProbe()), ['open', 'replace']);
+    assert.equal(scroll.length, 1);
+    assert.equal(scroll[0].phase, 'finish');
+    assert.ok(
+      events.some((e) => e.kind === 'scroll-line') &&
+        events
+          .filter((e) => e.kind === 'scroll-line')
+          .every((e) => e.phase === 'finish' && e.at >= scroll[0].at),
+    );
+    assert.equal(available.length, 1);
+    assert.equal(available[0].done, 1);
+    assert.ok(
+      events.find((e) => e.kind === 'red').at < scroll[0].at && scroll[0].at < available[0].at,
+    );
+    assert.deepEqual(
+      await page.evaluate(() => {
+        choiceObserver.disconnect();
+        return [
+          adoptions,
+          testViewer.view.id,
+          ...Array.from(document.querySelector('#view').options, (o) => o.value),
+        ];
+      }),
+      [1, 'pages', 'pages', 'scroll'],
+    );
+    await page.locator('#view').selectOption('scroll');
+    await page.waitForFunction(
+      () =>
+        testViewer.view.id === 'scroll' &&
+        document.querySelector('#preview canvas[data-loaded="ready"]'),
+    );
+    assert.equal(await page.evaluate(async () => (await testViewer.find('section0001')).total), 1);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('#preview .bdfTextLayer')).some((layer) =>
+        layer.textContent.includes('section0001'),
+      ),
+    );
+    const copied = await page.evaluate(async () => {
+      const layer = Array.from(document.querySelectorAll('#preview .bdfTextLayer')).find((l) =>
+        l.textContent.includes('section0001'),
+      );
+      const range = document.createRange();
+      range.selectNodeContents(layer);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const text = (await import('../browser.js')).bdf_selection_text(testViewer.host);
+      selection.removeAllRanges();
+      return text;
+    });
+    assert.ok(copied.includes('section0001'));
+    selectedScrollText = copied;
+    console.log(
+      'PASS default visible ink/scroll generation/Scroll selectable',
+      events.find((e) => e.kind === 'red').at,
+      scroll[0].at,
+      available[0].at,
+    );
+  }
   const first = events.find((e) => e.kind === 'red');
   const later = (k) => events.find((e) => e.phase === 1 && e.kind === k);
   const continuation = later('source');
@@ -67,7 +169,7 @@ export async function checkNatural(page) {
     window.naturalInput = false;
   });
   const evidence = await page.evaluate(
-    async (bytes) => {
+    async ({ bytes, both, selectedScrollText }) => {
       const {
         bdf_create_native_converter,
         bdf_create_render_worker,
@@ -77,12 +179,14 @@ export async function checkNatural(page) {
       const siteWorker = window.lastNativeWorker;
       const options = {
         name: 'prose.docx',
-        docxPreview: { view: 'pages' },
+        docxPreview: { view: both ? 'both' : 'pages' },
         progressivePreview: true,
-        acceptedPreviewKinds: ['docxPages'],
+        acceptedPreviewKinds: [both ? 'docxBoth' : 'docxPages'],
       };
-      const w = bdf_create_native_converter('../native_converter_worker.js');
-      const oracle = bdf_create_native_converter('../natural-oracle.js');
+      const w = bdf_create_native_converter('../plain-candidate.js');
+      const oracle = bdf_create_native_converter(
+        both ? '../both-oracle.js' : '../natural-oracle.js',
+      );
       const renderer = bdf_create_render_worker('../render_worker.js');
       const data = Uint8Array.from(bytes),
         digest = async (bytes) =>
@@ -105,8 +209,9 @@ export async function checkNatural(page) {
         workerUrl: new URL('../render_worker.js', location.href).href,
         layout: 'single',
       });
-      async function copyPage(bytes, index) {
+      async function copyPage(bytes, index, viewId = 'pages') {
         await viewer.open({ kind: 'buffer', buffer: bytes.slice().buffer });
+        if (viewer.view.id !== viewId) viewer.setView(viewId);
         viewer.scrollToPage(index);
         const sel = '[data-bdf-page="' + index + '"] .bdfTextLayer';
         const deadline = performance.now() + 10000;
@@ -121,21 +226,37 @@ export async function checkNatural(page) {
         selection.addRange(range);
         const text = bdf_selection_text(host);
         selection.removeAllRanges();
-        const token = text.match(/section[0-9]{4}/)?.[0];
-        if (!token || (await viewer.find(token)).total !== 1)
-          throw Error('search failed on ' + index);
+        const token = text.match(/section[0-9]{4}|An intense quotation/)?.[0];
+        const matches = token ? (await viewer.find(token)).total : 0;
+        if (!token || matches !== 1)
+          throw Error(
+            'search failed ' +
+              JSON.stringify({
+                index,
+                token,
+                matches,
+                view: viewer.view.id,
+                text: text.slice(0, 150),
+              }),
+          );
         return text;
       }
       try {
         await Promise.all([w.ready, oracle.ready]);
         const baseline = await oracle.convert(data, {
           name: options.name,
-          params: { views: 'pages' },
+          params: both ? {} : { views: 'pages' },
         });
+        if (both) {
+          if (baseline.summary !== '5 page(s), 3 scroll strip(s), 0 embedded font(s)')
+            throw Error(baseline.summary);
+          if ((await copyPage(baseline.bdf, 0, 'scroll')) !== selectedScrollText)
+            throw Error('Scroll selection mismatch');
+        }
         const outputs = [];
         for (const mode of ['immediate', 'partial', 'reverse']) {
           const opened = await w.open(data, options);
-          if (opened.previewKind !== 'docxPages' || opened.pages < 2)
+          if (opened.previewKind !== (both ? 'docxBoth' : 'docxPages') || opened.pages < 2)
             throw Error('expected natural pages');
           if (mode === 'partial') await w.page(opened.stream, 0);
           if (mode === 'reverse') {
@@ -185,8 +306,13 @@ export async function checkNatural(page) {
             throw Error('default/scroll mismatch');
         }
         const basic = new Uint8Array(await (await fetch('../samples/basic.docx')).arrayBuffer());
+        const font = new Uint8Array(await (await fetch('../samples/stix.ttf')).arrayBuffer());
         for (const [input, opts] of [
           [basic, options],
+          [data, { name: options.name }],
+          [data, { ...options, acceptedPreviewKinds: [] }],
+          [data, { ...options, params: { views: 'scroll' } }],
+          [data, { ...options, fontFiles: [{ name: 'stix.ttf', bytes: font }] }],
           [data, { ...options, pages: '2' }],
         ]) {
           const a = await w.open(input, opts),
@@ -202,7 +328,7 @@ export async function checkNatural(page) {
           if (a.stream != null) await w.close(a.stream);
           if (b.stream != null) await oracle.close(b.stream);
         }
-        return { full: [...baseline.bdf], outputs };
+        return { full: [...baseline.bdf], outputs, summary: baseline.summary };
       } finally {
         viewer.destroy();
         host.remove();
@@ -212,7 +338,7 @@ export async function checkNatural(page) {
         window.lastNativeWorker = siteWorker;
       }
     },
-    [...data],
+    { bytes: [...data], both, selectedScrollText },
   );
   const index = async (bytes) => {
     const doc = await BdfDocument.open(new BufferSource(Uint8Array.from(bytes)));
@@ -225,11 +351,16 @@ export async function checkNatural(page) {
       full.filter((r) => r.a === i).map((r) => ({ ...r, a: 0 })),
     );
   }
+  let saves = 0;
+  const onSave = () => saves++;
+  page.on('download', onSave);
   const [saved] = await Promise.all([
     page.waitForEvent('download'),
     page.locator('#download').evaluate((e) => e.click()),
   ]);
   assert.deepEqual(await readFile(await saved.path()), Buffer.from(evidence.full));
+  page.off('download', onSave);
+  assert.equal(saves, 1);
   console.log(
     'PASS natural paragraphs: canvas/source/placement/glyph/MARK/part/IDX',
     sequence,
@@ -237,6 +368,7 @@ export async function checkNatural(page) {
     continuation.value,
     'pages',
     evidence.outputs.length,
+    evidence.summary,
     'final bytes',
     evidence.full.length,
     'SHA256',

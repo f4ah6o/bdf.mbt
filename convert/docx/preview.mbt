@@ -252,6 +252,12 @@ pub fn DocxPreview::finish(self : DocxPreview) -> DocxResult raise {
 }
 
 ///|
+/// Complete the default two-view document after the physical pages have painted.
+pub fn DocxPreview::finish_both(self : DocxPreview) -> DocxResult raise {
+  docx_render_document(self.document, self.title, self.data, "both", None, measured_pages=self.pages())
+}
+
+///|
 priv struct DocxPreviewLine {
   para : Int32
   start : Int32
