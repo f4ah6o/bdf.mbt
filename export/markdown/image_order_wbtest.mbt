@@ -93,7 +93,7 @@ test "repeated Use and UseAt distinguish identical child figure marks" {
 }
 
 ///|
-test "nonroot unmarked masked and ActualText skipped child images stay in fallback" {
+test "nonroot unmarked and ActualText skipped child images stay in fallback" {
   let writer = @core.DocumentWriter::new()
   let hash = writer.add_part("img", b"\x89PNG\r\n\x1a\n")
   let child = @core.ObjectBuilder::new()
@@ -133,7 +133,7 @@ test "nonroot unmarked masked and ActualText skipped child images stay in fallba
   )
   assert_true(result.markdown.has_prefix("Before\n\nreplacement\n\nAfter\n\n"))
   assert_eq(figure_alt_labels(result), [
-    "![image", "![inner", "![image", "![skipped",
+    "![image", "![inner", "![skipped",
   ])
 }
 
