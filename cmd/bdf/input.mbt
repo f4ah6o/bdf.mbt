@@ -19,12 +19,7 @@ async fn read_bounded(path : String) -> Bytes {
   let buf : FixedArray[Byte] = FixedArray::make(max_input + 1, b'\x00')
   let mut total = 0
   while total < buf.length() {
-    let n = file.read_at(
-      buf,
-      position=total.to_int64(),
-      offset=total,
-      len=buf.length() - total,
-    )
+    let n = file.read_into(buf.mut_view(start=total))
     if n == 0 {
       break
     }
