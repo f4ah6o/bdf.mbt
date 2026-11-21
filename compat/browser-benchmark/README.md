@@ -125,3 +125,101 @@ would hide this spread. The probe does not attribute the spikes to any
 particular runtime mechanism. It did not perform multiple independent memory
 runs for each arm, so memory is only the stated observed scope, not general
 footprint or a recommendation.
+
+## Later verified upstream release provenance
+
+The initial raw file above remains exactly as recorded, including
+`sourceCommit: null` from the npm archives' own metadata. The separate
+[release provenance check](upstream-release.md) binds those same bytes to
+upstream v0.2.1 and distinguishes verified signed facts, configured tools
+and actual build-log versions.
+
+## Embedded-image tiers
+
+The synthetic generators add distinct lossless RGB assets, not repeated
+empty pages. Medium uses 24 physical pages/slides and 4 unique 256×192
+images; large uses 72 and 12 unique 384×288 images. Every page references
+an image; the colors repeat across later pages, but each of the distinct
+images is confirmed by its own rendered sentinel. PDF uses 8-bit DeviceRGB
+Flate XObjects. Word embeds opaque inline PNG and uses exact line spacing.
+PowerPoint embeds PNG pictures in slide relationships. These are gradients
+and deterministic color texture, not natural photographs or an arbitrary
+Office workload. Tested semantics are image positions/order/fontless
+text and index, not pixel equality or fidelity of every output feature.
+
+The per-format readback must match the full physical count and dimensions,
+specified text/index representatives and warnings. It checks reachable BDF
+image parts across all physical pages, and renders the first occurrence of
+every distinct image plus the first, middle and final page in the same
+renderer. A large contiguous stripe of the expected color identifies the
+marker; its bounds must match (108×80 in this Chromium profile) and be at
+the expected position for PDF/PPTX, and the two sides must agree on the
+position. Isolated matching pixels do not qualify a case. An absent or
+shifted marker/image, invalid output, or difference between the engines
+prevents timing for that case. The Word Scroll
+dimensions/index are checked but its pixels are not included.
+
+On the same dedicated bench host, ensure at least 30 GiB free disk, 12 GiB
+available memory, and no competing heavy build. Use local host coordination
+locks and run one Chromium arm at a time. Reuse a verified Wasm build only
+if the pinned runtime code, ABI and assets are unchanged; the committed
+samples used the same `d16532bd` runtime bits as #270 (verified diff and
+SHA-256 `f1d33d83871bda875c836cb15cd97d6f18ace2fb894cbf900a7a9d3686deb08b`).
+No new SDK installation is part of this experiment.
+
+```sh
+# Qualification only: writes evidence but no timing result.
+timeout --kill-after=5s 150s node compat/browser-benchmark/run.mjs \
+  /tmp/qualified.json "$RENDERER_PAGES" "$MOON_VERSION_TXT" "$RUNTIME_SHA" medium qualify
+
+# Benchmark selected tiers in one bounded batch.
+timeout --kill-after=5s 480s sh -c '
+  set -e
+  for tier in medium large; do
+    node compat/browser-benchmark/run.mjs "/tmp/${tier}.raw.json" "$1" "$2" "$3" "$tier"
+    node compat/browser-benchmark/report.mjs "/tmp/${tier}.raw.json" >"/tmp/${tier}.report.json"
+  done
+' sh "$RENDERER_PAGES" "$MOON_VERSION_TXT" "$RUNTIME_SHA"
+```
+
+Each tier input is bounded to 8 MiB, and the estimated uncompressed RGBA
+of *all* placements in each document (including reuse) to 32 MiB. An arm
+has a 60-second timing/qualification or 40-second memory work-phase
+watchdog, plus browser launch time. The external deadline is still
+mandatory. Observed Chromium family PSS of 1.5 GiB or host available memory
+under 12 GiB stops that arm and is not a hard OS-level limit between
+samples. The 150 ms safety poll runs during all tier arms; use the measured
+results as as-tested, not as isolated CPU performance. For admitted cases
+three paired cold arms per engine each include
+one excluded warm-up and three retained warm operations. Input fetch and
+digest/readback use the same path outside the interval. Memory is measured
+separately during three repeated conversions with yields, not the original
+small case's 60-conversion memory workload. The last BDF remains held
+through the retained sample and readback happens after it. An incomplete or unequal-scope
+memory arm is N/A, not a lower value. No production performance or
+cross-machine conclusion follows from this experiment.
+
+For both Word tiers, the centered image marker was offset vertically
+between the engines (first sampled page: upstream `y=95`, Moon `y=89`;
+both boxes `x=90, 108×80`). Counts, dimensions, indexed text and warnings
+alone would have admitted it. These cases are retained as non-comparable
+diagnostics, with **no Word-tier timing or memory values** in the final data.
+The parent issue stays open; this does not alter either layout engine.
+
+| Qualified case (input bytes) | Upstream / Moon cold median, ms | Upstream / Moon warm median, ms | Upstream / Moon observed browser PSS peak, MiB |
+| --- | ---: | ---: | ---: |
+| Medium PDF (440,217) | 411.0 / 363.7 | 109.9 / 228.7 | 545 / 285 |
+| Medium PPTX (454,197) | 320.7 / 252.8 | 59.7 / 120.1 | 532 / 279 |
+| Large PDF (2,958,756) | 769.1 / 1,733.4 | 337.3 / 1,546.5 | 696 / 469 |
+| Large PPTX (3,000,478) | 404.1 / 941.7 | 150.9 / 787.1 | 620 / 375 |
+| Medium and large DOCX | Not comparable | Not comparable | Not comparable |
+
+November 21, 2026 UTC. [Medium raw evidence](2026-11-21-medium.raw.json)
+and [large raw evidence](2026-11-21-large.raw.json) regenerate the
+unrounded statistics, including ranges and baseline/retained PSS. They
+include the qualified physical image checks and rejected Word geometry
+evidence. Peak is an observation in the three-conversion memory workload,
+not an upper memory bound. Runs used the same host/build profile as the
+small tier. In these image-bearing synthetic cases, a smaller module and
+smaller process PSS did not imply faster warm conversion; this result says
+nothing about the relative cause or different documents and hosts.
