@@ -110,15 +110,21 @@ fn simple_list_runs(runs : Array[@render.TextRun]) -> Bool {
 }
 
 ///|
-// Format a marked root list in place. Ordinary continuations and a direct
-// nested list keep their item context. Leave more complex containers on the
-// existing path, including FIGURE/DATA and deeper trees that need separate
-// output-amplification handling.
+fn marked_list_has_sublist(index : MarkdownTextIndex, list : Int) -> Bool {
+  index.children(list).any(item =>
+    index.children(item).any(child => index.content.nodes[child].kind == "list"),
+  )
+}
+
+///|
+// Format a marked root list in place. Ordinary continuations and
+// nested lists keep their item context. Cap depth because each level adds
+// indentation to every descendant line.
 fn render_marked_list(
   index : MarkdownTextIndex,
   list : Int,
   options : MarkdownOptions,
-  nested~ : Bool = false,
+  depth~ : Int = 0,
 ) -> String? {
   let content = index.content
   let node = content.nodes[list]
@@ -127,7 +133,8 @@ fn render_marked_list(
     return None
   }
   let children_of_list = index.children(list)
-  if !nested && !children_of_list.any(item => {
+  if depth == 0 && !marked_list_has_sublist(index, list) &&
+    !children_of_list.any(item => {
       match index.children(item).get(0) {
         Some(lead) if plain_list_paragraph(content.nodes[lead]) =>
           drawn_list_marker(content, index.runs_for(lead, include_empty=true), options, ordered) is Some({ removable: true, .. })
@@ -171,7 +178,7 @@ fn render_marked_list(
     // A conventional bullet can be represented by Markdown's list marker.
     // Any other drawn glyph can distinguish this item even in a one-item list.
     let replace_marker = match marker {
-      Some({ glyph, removable: true, .. }) => ordered || glyph == "•"
+      Some({ glyph, removable: true, .. }) => ordered || glyph == "•" || (depth > 0 && glyph == "◦")
       _ => false
     }
     let head = markdown_inline(
@@ -217,8 +224,8 @@ fn render_marked_list(
           previous_nested = None
         }
         render_list_fragment(out, fragment, indent)
-      } else if part.kind == "list" && !nested {
-        guard render_marked_list(index, child, options, nested=true) is Some(lines) else {
+      } else if part.kind == "list" && depth < 16 {
+        guard render_marked_list(index, child, options, depth=depth + 1) is Some(lines) else {
           return None
         }
         if lines != "" {

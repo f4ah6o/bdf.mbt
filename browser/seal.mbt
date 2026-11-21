@@ -60,22 +60,8 @@ async fn seal_document(
   plan : @core.SealingPlan,
   key : BrowserSealingKey,
 ) -> Bytes {
-  let encrypted : Array[Bytes] = []
-  for part in plan.parts() {
-    encrypted.push(seal_bytes(key, part.data, part.hash).wait())
-  }
-  let inner = plan.inner_manifest(encrypted)
-  let sealed_manifest = seal_bytes(key, inner.data, "manifest").wait()
   let slot = @json.parse(sealing_key_slot(key))
-  let split = plan.finish(encrypted, inner, sealed_manifest, [slot])
-  let parts : Map[String, Bytes] = Map([])
-  for part in split.parts { parts[part.hash] = part.data }
-  @core.split_to_single(split.manifest, (hash, _) => {
-    match parts.get(hash) {
-      Some(data) => data
-      None => raise BadFormat("sealed part missing")
-    }
-  })
+  plan.seal_single([slot], (data, hash) => seal_bytes(key, data, hash).wait())
 }
 
 ///|

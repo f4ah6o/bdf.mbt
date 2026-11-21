@@ -127,10 +127,68 @@ fn MarkdownInlineWriter::append(
 }
 
 ///|
+fn markdown_shift(
+  run : @render.TextRun,
+  reference : @render.TextRun,
+) -> Int {
+  let (a, b, c, d, _, _) = run.matrix
+  guard !run.alt_text && !reference.alt_text &&
+    run.text != "" && reference.text != "" &&
+    run.size > 0.0 && reference.size > run.size * 1.15 &&
+    run.align == 0 && reference.align == 0 &&
+    run.node == reference.node && run.matrix == reference.matrix &&
+    a > 0.0 && d > 0.0 && b == 0.0 && c == 0.0 else { return 0 }
+  let dy = reference.y - run.y
+  if dy > reference.size * 0.15 && dy < reference.size * 1.2 {
+    1
+  } else if dy < -reference.size * 0.05 && dy > -reference.size * 0.8 {
+    -1
+  } else {
+    0
+  }
+}
+
+///|
+fn markdown_adjacent(left : @render.TextRun, right : @render.TextRun) -> Bool {
+  let (scale, _, _, _, _, _) = left.matrix
+  let gap = right.x - (left.x + scale * left.advance)
+  left.node == right.node && left.matrix == right.matrix &&
+  left.align == 0 && right.align == 0 &&
+  left.advance > 0.0 && right.x >= left.x &&
+  gap < left.size * 0.3 && gap.abs() < left.size
+}
+
+///|
+fn markdown_shift_reference(
+  runs : Array[@render.TextRun],
+  index : Int,
+) -> (Int, Double) {
+  let run = runs[index]
+  if index > 0 && markdown_adjacent(runs[index - 1], run) {
+    let reference = runs[index - 1]
+    let shift = markdown_shift(run, reference)
+    if shift != 0 {
+      return (shift, reference.y)
+    }
+  }
+  // A leading note marker can precede its baseline reference. A smaller
+  // prose word followed by a larger word is ambiguous in that direction.
+  if run.text.length() <= 4 && index + 1 < runs.length() &&
+    markdown_adjacent(run, runs[index + 1]) {
+    let reference = runs[index + 1]
+    let shift = markdown_shift(run, reference)
+    if shift != 0 {
+      return (shift, reference.y)
+    }
+  }
+  (0, run.y)
+}
+
+///|
 fn markdown_flush_span(
   output : MarkdownInlineWriter,
   raw : String,
-  style : (String, Bool, Bool, Bool),
+  style : (String, Bool, Bool, Bool, Int),
   heading : Bool,
   emphasis : Bool,
   follows_code : Bool,
@@ -138,7 +196,7 @@ fn markdown_flush_span(
   if raw == "" {
     return follows_code
   }
-  let (url, bold, italic, mono) = style
+  let (url, bold, italic, mono, shift) = style
   if !emphasis && url == "" {
     output.append(markdown_escape(raw)[:])
     return false
@@ -190,6 +248,11 @@ fn markdown_flush_span(
       let markers = (if bold && !heading { "**" } else { "" }) +
         (if italic { "*" } else { "" })
       markers + markdown_escape(core.to_owned()) + markers
+    }
+    let styled = match shift {
+      1 => "<sup>" + styled + "</sup>"
+      -1 => "<sub>" + styled + "</sub>"
+      _ => styled
     }
     if url == "" {
       output.append(styled[:])
@@ -303,7 +366,7 @@ fn markdown_inline(
     pending_bang: false,
   }
   let segment = StringBuilder()
-  let mut current = ("", false, false, false)
+  let mut current = ("", false, false, false, 0)
   let mut follows_code = false
   let mut segment_ends_space = false
   for index, run in runs {
@@ -319,20 +382,22 @@ fn markdown_inline(
       destination
     }
     let bold = bold || (embedded_bold is Some(flags) && flags[index])
-    let style = (url, bold, italic, mono)
-    let separator = if index == 0 || run.separator == 0 {
+    let (shift, _) = if emphasis { markdown_shift_reference(runs, index) } else { (0, run.y) }
+    let style = (url, bold, italic, mono, shift)
+    let (previous_url, _, _, previous_mono, previous_shift) = current
+    let separator = if index == 0 || run.separator == 0 ||
+      ((shift != 0 || previous_shift != 0) && markdown_adjacent(runs[index - 1], run)) {
       ""
     } else if preserve_newlines && run.separator == 2 {
       "\n"
     } else {
       " "
     }
-    let (previous_url, _, _, previous_mono) = current
-    let (url, _, _, _) = style
     let merge_code = previous_mono &&
       mono &&
       previous_url == "" &&
       url == "" &&
+      shift == previous_shift &&
       separator == "" &&
       !segment_ends_space &&
       !run.text.has_prefix(" ")

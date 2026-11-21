@@ -460,8 +460,12 @@ styles, theme fonts, paragraph spacing, indentation and keep/widow settings
 can participate in natural pagination. Opening measures line heights and
 source ranges. A page request positions only the characters on that page,
 including a paragraph continued from the previous page. Finish writes the
-complete page view in document order. Tables, fields, headers, notes, page
-ranges and supplied fonts use the existing converter. Default conversion
+complete page view in document order. A page range keeps the matching
+physical pages in document order, with repeated page numbers collapsed.
+Preview requests address the selected pages by zero-based index. In the
+two-view result the Scroll view includes the whole document. Tables, fields,
+headers, notes and supplied fonts use the existing converter, as do ranges
+that select zero pages. Default conversion
 retains both views. With an older Worker the
 explicit selection privately opens the input once, closes an intermediate
 Word stream, and converts confirmed Word content in page mode.
@@ -474,3 +478,26 @@ For natural paragraph pagination also set `BDF_DOCX_NATURAL_REFERENCE_SITE` to a
 
 The default two-view browser test uses `BDF_DOCX_BOTH_REFERENCE_SITE` from #255
 (`8b9e6ea91cc4ad50ca9df1d3a97f89cb3089d660`).
+
+## PNG thumbnails
+
+Render a single-file BDF in a dedicated worker. The default sizes are 96, 160,
+256 and 480 pixels, in that order. Each entry contains `size`, `width`,
+`height`, the resolved `mode` and a PNG `Blob`.
+
+```js
+const thumbnails = await bdf_make_thumbnails(bdfBytes, renderWorkerUrl, {
+  sizes: [96, 160, 256, 480],
+  mode: "auto",
+});
+```
+
+Import `bdf_make_thumbnails` from the browser bundle and pass the URL of the
+matching `render_worker.js`. Use `view` to select a view by ID. `crop` draws
+a top-left square, and `fit` fits the first page to the requested longer side.
+Continuous views start at the top and sheets start at A1. For sheets,
+`sheetDpi` sets the sampled area and defaults to 72. Automatic mode uses the
+source in the BDF metadata, with the optional `source` string as fallback.
+The input bytes remain available after the call. Browser canvas output can
+vary with the available fonts. On non-browser targets, `thumbnail.plan`
+and `thumbnail.make_png` provide the layout and PNG encoding for a host rasterizer.

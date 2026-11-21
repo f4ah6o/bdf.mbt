@@ -6,6 +6,9 @@ import {
 
 import {
   "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/hex",
+  "f4ah6o/bdf/crypto",
+  "moonbitlang/async",
 } for "wbtest"
 
 supported_targets = "+js+wasm-gc+native"

@@ -5,6 +5,8 @@ pub struct DocxPreview {
   priv starts : Array[Int32]
   priv natural : Array[Array[DocxPreviewLine]]
   priv title : String
+  priv selection : Array[@convert.PageSpan]?
+  priv indices : Array[Int]?
 }
 
 ///|
@@ -116,6 +118,29 @@ fn docx_preview_single_line_height(
 pub fn open_docx_preview(
   data : Bytes,
   title~ : String = "",
+  pages~ : String = "",
+) -> DocxPreview? raise {
+  let selection = @convert.parse_pages(pages)
+  guard open_docx_preview_all(data, title) is Some(session) else {
+    return None
+  }
+  guard selection is Some(_) else { return Some(session) }
+  let (keep, _) = docx_page_selection(selection, session.pages())
+  let indices = []
+  for index, kept in keep {
+    if kept {
+      indices.push(index)
+    }
+  }
+  // An empty page view uses the batch response so both views can still be read.
+  guard !indices.is_empty() else { return None }
+  Some({ ..session, selection, indices: Some(indices) })
+}
+
+///|
+fn open_docx_preview_all(
+  data : Bytes,
+  title : String,
 ) -> DocxPreview? raise {
   let pkg = @ooxml.open_ooxml(data)
   guard pkg.has("[Content_Types].xml") &&
@@ -171,15 +196,31 @@ pub fn open_docx_preview(
   }
   guard starts.length() >= 2 else { return None }
   starts.push(document.blocks.length())
-  Some({ data, document, starts, title, natural: [], })
+  Some({
+    data,
+    document,
+    starts,
+    natural: [],
+    title,
+    selection: None,
+    indices: None,
+  })
 }
 
 ///|
-pub fn DocxPreview::pages(self : DocxPreview) -> Int32 {
+fn DocxPreview::physical_pages(self : DocxPreview) -> Int32 {
   if self.natural.is_empty() {
     self.starts.length() - 1
   } else {
     self.natural.length()
+  }
+}
+
+///|
+pub fn DocxPreview::pages(self : DocxPreview) -> Int32 {
+  match self.indices {
+    Some(indices) => indices.length()
+    None => self.physical_pages()
   }
 }
 
@@ -211,6 +252,10 @@ pub fn DocxPreview::page(self : DocxPreview, index : Int32) -> Bytes raise {
   guard index >= 0 && index < self.pages() else {
     raise DocxInvalid("invalid preview page index")
   }
+  let physical = match self.indices {
+    Some(indices) => indices[index]
+    None => index
+  }
   if !self.natural.is_empty() {
     return docx_render_document(
         self.document,
@@ -219,11 +264,11 @@ pub fn DocxPreview::page(self : DocxPreview, index : Int32) -> Bytes raise {
         "pages",
         None,
         measured_pages=1,
-        preview_lines=Some(self.natural[index]),
+        preview_lines=Some(self.natural[physical]),
       ).bdf
   }
-  let start = self.starts[index]
-  let end = self.starts[index + 1]
+  let start = self.starts[physical]
+  let end = self.starts[physical + 1]
   let blocks = self.document.blocks[start:end].to_array()
   let paragraphs = self.document.paragraphs[start:end].to_array()
   let local = { ..self.document, blocks, paragraphs, }
@@ -246,15 +291,22 @@ pub fn DocxPreview::finish(self : DocxPreview) -> DocxResult raise {
     self.title,
     self.data,
     "pages",
-    None,
-    measured_pages=self.pages(),
+    self.selection,
+    measured_pages=self.physical_pages(),
   )
 }
 
 ///|
 /// Complete the default two-view document after the physical pages have painted.
 pub fn DocxPreview::finish_both(self : DocxPreview) -> DocxResult raise {
-  docx_render_document(self.document, self.title, self.data, "both", None, measured_pages=self.pages())
+  docx_render_document(
+    self.document,
+    self.title,
+    self.data,
+    "both",
+    self.selection,
+    measured_pages=self.physical_pages(),
+  )
 }
 
 ///|
@@ -451,7 +503,15 @@ fn docx_natural_preview(
   } else {
     title
   }
-  Some({ data, document, starts: [], natural: pages, title, })
+  Some({
+    data,
+    document,
+    starts: [],
+    natural: pages,
+    title,
+    selection: None,
+    indices: None,
+  })
 }
 
 ///|

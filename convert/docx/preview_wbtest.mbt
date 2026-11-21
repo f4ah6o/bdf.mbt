@@ -21,6 +21,22 @@ test "explicit page intervals measure every paragraph before accepting" {
   assert_eq(session.pages(), 2)
   assert_eq(session.finish_both().bdf, convert(data).bdf)
   assert_eq(session.finish().bdf, convert(data, views="pages").bdf)
+  for spec in ["2", "2-", "2,2,9", "2,1,2", " , "] {
+    guard open_docx_preview(data, pages=spec) is Some(selected) else {
+      fail("expected an in-range page for " + spec)
+    }
+    let batch = convert(data, views="pages", pages=spec)
+    assert_eq(selected.pages(), batch.pages)
+    if batch.pages == 1 {
+      assert_eq(selected.page(0), session.page(1))
+    } else {
+      assert_eq(selected.page(0), session.page(0))
+      assert_eq(selected.page(1), session.page(1))
+    }
+    assert_eq(selected.finish().bdf, batch.bdf)
+    assert_eq(selected.finish_both().bdf, convert(data, pages=spec).bdf)
+  }
+  assert_true(open_docx_preview(data, pages="9-") is None)
   for
     blocks in [
       para + boundary + docx_test_repeat(para, 100),
@@ -86,5 +102,14 @@ test "natural wrapping preserves page objects across keeps, spaces and run sizes
     }
     assert_eq(session.finish().bdf, batch.bdf)
     assert_eq(session.finish_both().bdf, convert(data).bdf)
+    let last = session.pages() - 1
+    let spec = session.pages().to_string()
+    guard open_docx_preview(data, pages=spec) is Some(selected) else {
+      fail("expected the last natural page")
+    }
+    assert_eq(selected.pages(), 1)
+    assert_eq(selected.page(0), session.page(last))
+    assert_eq(selected.finish().bdf, convert(data, views="pages", pages=spec).bdf)
+    assert_eq(selected.finish_both().bdf, convert(data, pages=spec).bdf)
   }
 }

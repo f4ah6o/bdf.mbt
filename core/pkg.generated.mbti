@@ -462,6 +462,7 @@ pub struct SealingPlan {
 pub fn SealingPlan::finish(Self, Array[Bytes], SealingManifest, Bytes, Array[@json.Json]) -> SplitOutput raise
 pub fn SealingPlan::inner_manifest(Self, Array[Bytes]) -> SealingManifest raise
 pub fn SealingPlan::parts(Self) -> Array[SplitPart]
+pub async fn SealingPlan::seal_single(Self, Array[@json.Json], async (Bytes, String) -> Bytes) -> Bytes
 
 #derive(Eq, @debug.Debug)
 pub(all) struct SearchHit {

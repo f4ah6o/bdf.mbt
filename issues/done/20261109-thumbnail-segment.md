@@ -1,10 +1,10 @@
 # thumbnail と segment の移植
 
-Status: open
+Status: done
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-16
-Branch: fix/20261116-thumbnail-blank
+Updated: 2026-11-21
+Branch: feat/20261121-thumbnail-segment
 
 ## 概要
 
@@ -32,9 +32,9 @@ HTTP サーバ本体（`print/server` とは別）。
 
 ## 受け入れ条件
 
-- [ ] `thumbnail` が 4 サイズのサムネイルを返す
-- [ ] `segment` がリクエストの鍵で封印したセグメントを返す
-- [ ] `moon test --target js`、`--target wasm-gc`、`--target native` が green
+- [x] `thumbnail` が 4 サイズのサムネイルを返す
+- [x] `segment` がリクエストの鍵で封印したセグメントを返す
+- [x] `moon test --target js`、`--target wasm-gc`、`--target native` が green
 
 ## テスト計画
 
@@ -77,3 +77,15 @@ HTTP サーバ本体（`print/server` とは別）。
 
 - サイトのサムネイルは従来、暗い画素が現れるまで待っていたため、白紙や疎な内容をタイムアウトしていた。ページとシートの描画完了状態を待つようにした。
 - `BDF_ONLY="thumbnail page" node site/test.mjs` は、既存 DOCX、白紙 BDF、XLSX からの 4 サイズ生成を確認して成功。`moon test browser --target js` は 49/49、vlmkit のサンプル選択フローも成功。サーバー側 thumbnail パッケージは未実装なので受け入れ条件は未完了のまま。
+
+
+## 2026-11-21 API 実装と検証
+
+- `bdf_make_thumbnails` は固定ページの先頭、連続ビューの上部、またはシートの A1 から、既定で 96 / 160 / 256 / 480 px の PNG を返す。文書メタデータで自動モードを決める。プレビューも同じ API を使う。[ブラウザー API](../../docs/browser.md#png-thumbnails)
+- `thumbnail.plan` と `thumbnail.make_png` は JS・Wasm GC・native で描画領域の計算と PNG エンコードを提供する。ブラウザーの描画には既存 Canvas Worker を使う。ブラウザー外で画素を生成する場合はホストのラスタライザーを渡す。
+- `segment.seal_ecdh` は指定ページを含む範囲と依存パーツを取り出し、ホストの ECDH/AES-GCM で要求元の公開鍵向けに封印する。ブラウザー版は Web Crypto を使用する。HTTP 配信とアクセス許可の判定は呼び出し元が担う。[セグメント API](../../segment/README.md)
+- **PASS** `node .github/local/moon-test.mjs <target>`。保守対象は JS 8,200/8,200、Wasm GC 8,111/8,111、native 8,109/8,109。固定上流の7ページ BDF から範囲を封印し、復号後のページと依存パーツを3ターゲットで照合した。
+- **PASS** `BDF_ONLY="thumbnail page" node site/test.mjs` の Chromium 3件と、`node compat/thumbnail/verify.mjs <upstream-checkout>`。固定上流 `a5e4d7a6` の Word、PowerPoint、PDF 2件、Excel、Markdown から各4枚を出力し、寸法・crop/fit・PNG の画素を確認した。
+- **PASS** `npm run test:segment-sealed`。上流のブラウザーリーダーでの復号、共有パーツの復元、リクエストごとの新規鍵、誤った鍵・破損・不正範囲の拒否を確認した。
+- **PASS** `npm run build:site`、`node site/check-links.mjs`（40ページ）、`ROADMAP_BASE=HEAD node .github/local/validate-roadmap.mjs`（64課題）。
+- **FAIL（基点でも再現）** `moon build cmd/bdf --target wasm` は使用した MoonBit で `cmd/bdf/input.mbt` の `File.read_at` を解決できない。今回の3ターゲットの試験とは別の線形 Wasm CLI。

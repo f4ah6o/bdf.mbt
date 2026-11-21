@@ -307,13 +307,37 @@ export async function checkNatural(page, both = false) {
         }
         const basic = new Uint8Array(await (await fetch('../samples/basic.docx')).arrayBuffer());
         const font = new Uint8Array(await (await fetch('../samples/stix.ttf')).arrayBuffer());
+        const pages = '2,2,9999';
+        const selected = await oracle.convert(data, {
+          name: options.name,
+          params: {views: both ? 'both' : 'pages'},
+          pages,
+        });
+        for (const readPage of [false, true]) {
+          const opened = await w.open(data, {...options, pages});
+          if (opened.previewKind !== (both ? 'docxBoth' : 'docxPages') || opened.pages !== 1)
+            throw Error('expected one selected preview page');
+          if (readPage) {
+            const page = await w.page(opened.stream, 0);
+            if ((await pixels(page.bdf, 0)) !== (await pixels(selected.bdf, 0)))
+              throw Error('selected preview pixels differ from batch');
+            if ((await copyPage(page.bdf, 0)) !== (await copyPage(selected.bdf, 0)))
+              throw Error('selected preview text differs from batch');
+          }
+          const final = await w.finish(opened.stream);
+          if (
+            (await digest(final.bdf)) !== (await digest(selected.bdf)) ||
+            final.summary !== selected.summary ||
+            JSON.stringify(final.warnings) !== JSON.stringify(selected.warnings)
+          ) throw Error('selected finish differs from batch');
+        }
         for (const [input, opts] of [
           [basic, options],
           [data, { name: options.name }],
-          [data, { ...options, acceptedPreviewKinds: [] }],
+          [data, { ...options, acceptedPreviewKinds: [], pages }],
           [data, { ...options, params: { views: 'scroll' } }],
           [data, { ...options, fontFiles: [{ name: 'stix.ttf', bytes: font }] }],
-          [data, { ...options, pages: '2' }],
+          [data, { ...options, pages: '9999' }],
         ]) {
           const a = await w.open(input, opts),
             b = await oracle.open(input, opts);
@@ -324,7 +348,7 @@ export async function checkNatural(page, both = false) {
             a.summary !== b.summary ||
             JSON.stringify(a.warnings) !== JSON.stringify(b.warnings)
           )
-            throw Error('complex/selected fallback mismatch');
+            throw Error('batch fallback differs from baseline');
           if (a.stream != null) await w.close(a.stream);
           if (b.stream != null) await oracle.close(b.stream);
         }
