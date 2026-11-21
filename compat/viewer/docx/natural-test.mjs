@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { BdfDocument, BufferSource, decodeTextIndex } from '@bdfkit/core';
+import { checkBasicInlineRasterDelta } from './inline-raster-batch-guard.mjs';
 
 export async function checkNatural(page, both = false) {
   const data = await readFile(new URL(both ? 'prose-both.docx' : 'prose.docx', import.meta.url));
@@ -331,6 +332,7 @@ export async function checkNatural(page, both = false) {
             JSON.stringify(final.warnings) !== JSON.stringify(selected.warnings)
           ) throw Error('selected finish differs from batch');
         }
+        let basicFallback;
         for (const [input, opts] of [
           [basic, options],
           [data, { name: options.name }],
@@ -342,17 +344,28 @@ export async function checkNatural(page, both = false) {
           const a = await w.open(input, opts),
             b = await oracle.open(input, opts);
           if (
-            a.provisional ||
+            a.provisional || b.provisional ||
             a.pages !== b.pages ||
-            (await digest(a.bdf)) !== (await digest(b.bdf)) ||
             a.summary !== b.summary ||
             JSON.stringify(a.warnings) !== JSON.stringify(b.warnings)
           )
+            throw Error('batch fallback contract differs from baseline');
+          if (input === basic) {
+            const current = await w.convert(basic, {
+              name: opts.name, params: {views: both ? 'both' : 'pages'},
+            });
+            if ((await digest(a.bdf)) !== (await digest(current.bdf)) ||
+                a.summary !== current.summary ||
+                JSON.stringify(a.warnings) !== JSON.stringify(current.warnings))
+              throw Error('basic fallback differs from same-worker batch');
+            basicFallback = {before: [...b.bdf], after: [...a.bdf]};
+          } else if ((await digest(a.bdf)) !== (await digest(b.bdf))) {
             throw Error('batch fallback differs from baseline');
+          }
           if (a.stream != null) await w.close(a.stream);
           if (b.stream != null) await oracle.close(b.stream);
         }
-        return { full: [...baseline.bdf], outputs, summary: baseline.summary };
+        return { full: [...baseline.bdf], outputs, summary: baseline.summary, basicFallback };
       } finally {
         viewer.destroy();
         host.remove();
@@ -363,6 +376,10 @@ export async function checkNatural(page, both = false) {
       }
     },
     { bytes: [...data], both, selectedScrollText },
+  );
+  assert.ok(evidence.basicFallback, 'basic fallback must be exercised');
+  await checkBasicInlineRasterDelta(
+    Uint8Array.from(evidence.basicFallback.before), Uint8Array.from(evidence.basicFallback.after),
   );
   const index = async (bytes) => {
     const doc = await BdfDocument.open(new BufferSource(Uint8Array.from(bytes)));

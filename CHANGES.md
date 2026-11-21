@@ -24,6 +24,9 @@
 
 ### Fixed
 
+- Simple inline PNG pictures in Word page previews align their bottom edge with
+  the surrounding text baseline. Scroll previews are unchanged.
+
 - BDF-to-Markdown preserves deeper nested lists, superscripts and subscripts,
   and escapes link destinations inside nested quotations.
   [Text structure and links](issues/done/20261121-markdown-export-text-structure.md)

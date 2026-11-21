@@ -176,14 +176,16 @@ export async function checkBatchExports(page, files, candidate, historical) {
   });
   const complete = name => page.waitForFunction(name =>
     !document.querySelector('#file').disabled && document.querySelector('#download').download === name, name);
-  async function save(selector, expectedMarkdown) {
+  async function save(selector, expectedMarkdown, capture) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).evaluate(a => a.click())]);
     const filename = file.suggestedFilename(), path = await file.path();
     if (expectedMarkdown !== undefined) {
       assert.equal(filename, 'basic.zip');
       checkBasicMarkdownArchive(path, expectedMarkdown);
     }
-    return [filename, createHash('sha256').update(await readFile(path)).digest('hex')];
+    const bytes = await readFile(path);
+    if (capture) capture(bytes);
+    return [filename, createHash('sha256').update(bytes).digest('hex')];
   }
   const markdown = () => page.evaluate(() => ({
     text: document.querySelector('[data-export-markdown]').value,
@@ -192,13 +194,14 @@ export async function checkBatchExports(page, files, candidate, historical) {
   }));
   await page.evaluate(() => document.addEventListener('bdf:document', e => changes.push(e.detail?.name ?? null)));
   const results = [];
+  let basic;
   for (const [i, name] of ['table', 'basic'].entries()) {
     await reset();
     await choose(name + '.docx', files[name]);
     if (i === 0) await page.getByRole('button', {name: 'フォントなしで続ける'}).click();
     await complete(name + '.bdf');
     assert.deepEqual(await counts(), [0, 0, 1, [name + '.docx']]);
-    results.push(await save('#download'));
+    results.push(await save('#download', undefined, name === 'basic' ? bytes => { basic = bytes; } : undefined));
   }
   await page.locator('[data-export-run="md"]').evaluate(b => b.click());
   await page.waitForFunction(() => document.querySelector('[data-export-md-save]').hasAttribute('href'));
@@ -249,5 +252,5 @@ export async function checkBatchExports(page, files, candidate, historical) {
   assert.equal((await save('#download'))[1], results[0][1]);
   console.log('PASS held PDF and Word errors before client delivery; busy with zero completions before drop; retained basic.bdf and adopted only latest.docx');
   console.log('PASS unchecked table and basic batch notifications 0/0, adoption 1; invalid DOCX retained', before.text.length, 'Markdown characters and both downloads', results, md);
-  return [...results, md, before.text];
+  return { values: [...results, md, before.text], basic };
 }

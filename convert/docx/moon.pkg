@@ -10,6 +10,7 @@ import {
   "moonbitlang/core/string",
   "moonbitlang/core/math",
   "gaato/deflate/gzip",
+  "gaato/deflate/zlib",
   "Milky2018/xml",
 }
 
