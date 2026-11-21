@@ -35,8 +35,9 @@ with tempfile.TemporaryDirectory(prefix='bdf-readonly-') as temp:
     (inputs / 'empty').write_bytes(b'')
     (inputs / 'bad').write_bytes(b'not bdf')
     (inputs / 'encrypted.bdf').write_bytes(bdf(plain, flags=1))
-    (inputs / 'at-limit.bdf').write_bytes(bdf(plain) + bytes(limit - len(bdf(plain))))
-    (inputs / 'oversize.bdf').write_bytes(bytes(limit + 1))
+    at_limit = bdf(plain).ljust(limit, b'\0')
+    (inputs / 'at-limit.bdf').write_bytes(at_limit)
+    (inputs / 'oversize.bdf').write_bytes(at_limit + b'\0')
     outside = root / 'outside.bdf'
     outside.write_bytes(bdf(plain))
     policy = root / 'policy.json'

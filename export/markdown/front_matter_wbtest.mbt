@@ -18,6 +18,28 @@ test "markdown front matter preserves Dublin Core lists and quotes YAML scalars"
 }
 
 ///|
+test "markdown front matter retains date, numeric and boolean-looking strings" {
+  let meta = Json::object({
+    "dc": Json::object({
+      "date": Json::string("2026-11-21"),
+      "created": Json::string("2026-11-21 10:00:00 Z"),
+      "identifier": Json::array([
+        Json::string("0xFF"), Json::string("0o77"), Json::string("0b101"),
+        Json::string("+0xFF"), Json::string("1_000"), Json::string("1e3"),
+      ]),
+      "rights": Json::array([
+        Json::string(".Inf"), Json::string("+.inf"), Json::string(".NaN"),
+        Json::string("Y"), Json::string("n"), Json::string("Public domain"),
+      ]),
+    }),
+  })
+  assert_eq(
+    front_matter(meta),
+    "---\ndate: \"2026-11-21\"\ncreated: \"2026-11-21 10:00:00 Z\"\nidentifier: [\"0xFF\", \"0o77\", \"0b101\", \"+0xFF\", \"1_000\", \"1e3\"]\nrights: [\".Inf\", \"+.inf\", \".NaN\", \"Y\", \"n\", Public domain]\n---",
+  )
+}
+
+///|
 fn markdown_framing_fixture(with_title : Bool, with_body : Bool) -> Bytes raise {
   let meta = if with_title {
     Json::object({

@@ -1,10 +1,10 @@
 # text/markdownbdf の移植: BDF から Markdown へ
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-20
-Branch: fix/20261117-markdown-image-order
+Updated: 2026-11-21
+Branch: fix/20261121-markdown-export-front-matter
 
 ## 概要
 
@@ -33,8 +33,8 @@ Branch: fix/20261117-markdown-image-order
 ## 受け入れ条件
 
 - [x] BDF→Markdown の公開 API と、逆方向の変換器との違いを明確にする。
-- [ ] 上流 fixture で Markdown・付属ファイル・警告の互換性を検証する。
-- [ ] ビュー、構造、リンク、表、画像、running text の差分と制限を解消または独立した作業に分ける。
+- [x] 上流 fixture で Markdown・付属ファイル・警告の互換性を検証する。
+- [x] ビュー、構造、リンク、表、画像、running text の差分と制限を解消または独立した作業に分ける。
 - [x] `moon test export/markdown` が js / wasm-gc / native で green。
 
 ## テスト計画
@@ -211,3 +211,15 @@ Branch: fix/20261117-markdown-image-order
 
 - 非反復の未注釈バイナリ列で、従来の16進省略値を CSV 添付では `0x` 付き全桁にする。公開 `types/bin` の元40バイトを保持し、100行プレビューと単体変換の表示は維持する。
 - 添付の累積上限は64 MiBを維持する。CSV の UTF-8、引用、列・行の区切りを確保前に計測し、上限を超える添付は表ごとの警告にする。親 issue の受入条件は継続する。
+
+
+## 2026-11-21 受け入れ結果
+
+Dublin Core の日付、基数付き識別子、YAML の特殊値に見える文字列を引用し、front matter の再読込で文字列型を保持する。JS で修正前の回帰を再現した。
+`moon test export/markdown` は JS、Wasm GC、native で各 220 件 PASS。
+
+固定上流との比較は [出力監査](../../compat/markdown/export-audit.md#2026-11-21-closure-audit) に記録した。残差は次の課題で追跡する。
+
+- [ビュー選択と running text](20261121-markdown-export-view-running.md)
+- [本文構造・書式・リンク](20261121-markdown-export-text-structure.md)
+- [表・画像・添付ファイル](../open/20261121-markdown-export-tables-images.md)

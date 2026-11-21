@@ -428,7 +428,7 @@ fn render_node(
         text_index.runs_for(index, include_empty=true),
         options,
         heading=true,
-        protect_links=!in_cell && node.parent == -1,
+        protect_links=!in_cell,
       )
       if text != "" && in_cell {
         blocks.push("**" + text + "**")
@@ -448,13 +448,16 @@ fn render_node(
       let ordinary_prose = !in_cell &&
         (is_root_prose_paragraph(node) || figure_paragraph)
       let quoted_prose = !in_cell && node.parent == -1 &&
-        node.quote == 1 && !node.code
+        node.quote > 0 && !node.code
       let runs = text_index.runs_for(index, include_empty=true)
       let embedded_bold = if ordinary_prose && embedded_bold is Some(fonts) {
         if markdown_bold_boundaries(content, runs, options) {
           fonts.paragraph_bold(content, runs, options)
         } else if is_root_prose_paragraph(node) {
-          fonts.cached_bold_before_period(content, runs, options)
+          match fonts.cached_bold_before_period(content, runs, options) {
+            Some(flags) => Some(flags)
+            None => fonts.bold_before_comma(content, runs, options)
+          }
         } else {
           None
         }
@@ -709,6 +712,7 @@ priv struct MarkdownVisibleList {
 ///|
 priv struct MarkdownListEdge {
   fallback : String?
+  has_sublist : Bool
 }
 
 ///|
@@ -728,11 +732,15 @@ fn append_markdown_block_group(
   if edges.first is Some(first) &&
     previous is Some((index, last)) {
     // An output boundary without a visible block does not separate lists.
-    if last.fallback is Some(text) {
-      blocks[index] = text
-    }
-    if first.fallback is Some(text) {
-      group[0] = text
+    if last.has_sublist || first.has_sublist {
+      blocks[index] = blocks[index] + "\n\n<!-- -->"
+    } else {
+      if last.fallback is Some(text) {
+        blocks[index] = text
+      }
+      if first.fallback is Some(text) {
+        group[0] = text
+      }
     }
   }
   blocks.append(group)
@@ -745,11 +753,17 @@ fn markdown_list_edge(
   text_index : MarkdownTextIndex,
   options : MarkdownOptions,
 ) -> MarkdownListEdge {
-  let fallback = list.normalized.map(location => {
-    let (root, _) = location
-    render_node(text_index, root, options).join("\n\n")
-  })
-  { fallback, }
+  let has_sublist = list.normalized is Some((root, _)) &&
+    marked_list_has_sublist(text_index, root)
+  let fallback = if has_sublist {
+    None
+  } else {
+    list.normalized.map(location => {
+      let (root, _) = location
+      render_node(text_index, root, options).join("\n\n")
+    })
+  }
+  { fallback, has_sublist }
 }
 
 ///|
@@ -1082,7 +1096,15 @@ fn structured_blocks(
       // Bullet glyphs are preserved by the list renderer. Only ordered lists
       // need fallback labels when adjacent Markdown blocks would renumber them.
       if root_list && node.list == Some("ordered") {
-        let normalized = if previous_list is Some(previous) {
+        let nested_boundary = (marked is Some(_) && marked_list_has_sublist(text_index, index)) ||
+          (previous_list is Some({ normalized: Some((root, _)) }) &&
+            marked_list_has_sublist(text_index, root))
+        let normalized = if previous_list is Some(_) && nested_boundary {
+          // A blank line merges adjacent ordered lists. Keep the visible
+          // boundary without flattening either list's nested items.
+          entries.push((0, "<!-- -->"))
+          if marked is Some(_) { Some((index, entries.length())) } else { None }
+        } else if previous_list is Some(previous) {
           // Empty structures between these blocks do not separate CommonMark
           // lists. Restore source labels on both sides before joining them.
           if previous.normalized is Some((root, entry)) {
@@ -1237,9 +1259,20 @@ fn guess_blocks(
   if runs.length() == 0 {
     return []
   }
+  // Use the neighboring baseline for ordering, while retaining the original
+  // coordinates for link matching and inline script detection.
+  let baselines : Map[Int32, Double] = Map([])
+  for index, run in runs {
+    let (shift, y) = markdown_shift_reference(runs, index)
+    if shift != 0 {
+      baselines[run.ordinal] = y
+    }
+  }
   runs.sort_by((a, b) => {
-    if (a.y - b.y).abs() > 0.5 {
-      a.y.compare(b.y)
+    let ay = baselines.get(a.ordinal).unwrap_or(a.y)
+    let by = baselines.get(b.ordinal).unwrap_or(b.y)
+    if (ay - by).abs() > 0.5 {
+      ay.compare(by)
     } else {
       a.x.compare(b.x)
     }
@@ -1254,12 +1287,14 @@ fn guess_blocks(
   let mut line_start = 0
   let mut previous_ordinal = -1
   while line_start < runs.length() {
-    let line_y = runs[line_start].y
+    let first = runs[line_start]
+    let line_y = baselines.get(first.ordinal).unwrap_or(first.y)
     let mut line_size = runs[line_start].size
     let mut line_end = line_start
     while line_end < runs.length() {
       let run = runs[line_end]
-      if (run.y - line_y).abs() > Double::max(run.size, line_size) * 0.5 {
+      let y = baselines.get(run.ordinal).unwrap_or(run.y)
+      if (y - line_y).abs() > Double::max(run.size, line_size) * 0.5 {
         break
       }
       line_size = Double::max(line_size, run.size)
@@ -1403,7 +1438,16 @@ fn yaml_scalar(text : String) -> String {
       plain = false
     }
   }
-  if ["true", "false", "yes", "no", "on", "off", "null", "~"].contains(text.to_lower()) {
+  if [
+    "true", "false", "y", "n", "yes", "no", "on", "off", "null", "~", ".inf",
+    "+.inf", ".nan",
+  ].contains(text.to_lower()) {
+    plain = false
+  }
+  // Decimal parsing alone misses YAML timestamps and base-prefixed integers.
+  let number_start = if text.has_prefix("+") { 1 } else { 0 }
+  if text.length() > number_start &&
+    text[number_start] >= '0' && text[number_start] <= '9' {
     plain = false
   }
   let numeric = try {

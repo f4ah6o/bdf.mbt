@@ -290,32 +290,51 @@ async function openBytes(name, input, retry = false, useFonts = true) {
       }
       let result;
       const wordPages = !plugin && $("#word-pages")?.checked === true;
-      if (wordPages) options.docxPreview = { view: "pages" };
+      // Confirm ZIP content with the native detector before changing a file's
+      // normal route. Older clients keep their existing conversion behavior.
+      const wordBoth = !plugin && !wordPages && !fontFiles?.length &&
+        input[0] === 0x50 && input[1] === 0x4b &&
+        typeof activeConverter.detectDocx === "function" &&
+        await viewer.supportsDocxBoth?.() && await activeConverter.detectDocx(input);
+      if (token !== selection) return;
+      if (wordPages || wordBoth) options.docxPreview = { view: wordPages ? "pages" : "both" };
       const existingPreview = (isPdf && activeConverter.progressivePdf) ||
         (/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i.test(name) && activeConverter.progressivePptx) ||
         (/\.(?:xdw|xbd)$/i.test(name) && activeConverter.progressiveXdw) ||
         (/\.(?:xlsx|xlsm|xltx|xltm)$/i.test(name) && activeConverter.progressiveXlsx);
       // A Word-only choice must not opt another detected format into streaming.
-      if (wordPages && !existingPreview) options.docxPreview.only = true;
-      if (wordPages || existingPreview) {
+      if ((wordPages || wordBoth) && !existingPreview) options.docxPreview.only = true;
+      if (wordPages || wordBoth || existingPreview) {
         activePreview = new AbortController();
         options.signal = activePreview.signal;
-        let previousDocument = openDocument;
-        openDocument = null;
-        download.hidden = true;
-        download.removeAttribute("href");
-        document.dispatchEvent(new CustomEvent("bdf:document"));
         const search = $("#search");
-        search.disabled = true;
+        let batch = false;
         try {
           const completed = new Promise((resolve, reject) => {
             options.progressivePreview = true;
             options.onPreviewComplete = resolve;
             options.onPreviewFailure = reject;
+            if (wordBoth) options.onBatchResult = value => {
+              batch = true;
+              // Filenames already routed through openFile retain its completion event.
+              if (existingPreview) return false;
+              resolve(value);
+              return true;
+            };
           });
           const opened = viewer.openFile(activeConverter, input, options).then(outline => {
             if (token !== selection) return;
-            previousDocument = null;
+            if (batch) {
+              viewer.stage.scrollTop = 0;
+              viewer.stage.scrollLeft = 0;
+              return;
+            }
+            // Only an adopted outline supersedes the last exportable document.
+            openDocument = null;
+            download.hidden = true;
+            download.removeAttribute("href");
+            document.dispatchEvent(new CustomEvent("bdf:document"));
+            search.disabled = true;
             if (downloadUrl) URL.revokeObjectURL(downloadUrl);
             downloadUrl = null;
             viewer.stage.scrollTop = 0;
@@ -329,13 +348,7 @@ async function openBytes(name, input, retry = false, useFonts = true) {
           manifest = viewer.document;
         } finally {
           activePreview = null;
-          search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
-          if (!previewOpened && previousDocument && !search.disabled) {
-            openDocument = previousDocument;
-            download.href = downloadUrl;
-            download.hidden = false;
-            document.dispatchEvent(new CustomEvent("bdf:document", { detail: { name: previousDocument.name } }));
-          }
+          if (token === selection) search.disabled = viewer.host.hasAttribute("data-bdf-preview-pending");
         }
       } else {
         result = await activeConverter.convert(input, options);

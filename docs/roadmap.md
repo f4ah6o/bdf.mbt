@@ -302,7 +302,10 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 A | `20261109-vector-psbdf` | 2,083 | open |
 | M2 B | `20261109-image-barcode-rowenc` | 2,286 | open |
 | M2 B | `20261109-image-svg-formula` | 1,440 | open |
-| M2 B | `20261109-text-markdownbdf` | 1,542 | open |
+| M2 B | `20261109-text-markdownbdf` | 1,542 | done: export and pinned-fixture audit |
+| Follow-up | `20261121-markdown-export-view-running` | — | done: view selection and running text |
+| Follow-up | `20261121-markdown-export-text-structure` | — | done |
+| Follow-up | `20261121-markdown-export-tables-images` | — | open |
 | M2 C | `20261109-thumbnail-segment` | 537 | done |
 | M2 C | `20261109-sign` | 736 | open |
 | M2 C | `20261109-encoding-htmlro` | 5,278 | done |

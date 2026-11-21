@@ -429,15 +429,30 @@ and `BDF_XLSX_NOTES_REFERENCE_SITE` to a release site build from
 
 ### Word page preview
 
-Select **Word をページ表示で開く** before opening the file in the viewer. A
+With **Word をページ表示で開く** unchecked, the site can show physical pages
+as they finish and offer the Scroll view when conversion completes. It
+checks ZIP content with the native converter and negotiates support with
+the Viewer and render Worker. The provisional manifest has one view,
+`pages`. The completed BDF contains `pages` followed by `scroll` in the
+usual order. Selecting the checkbox requests a pages-only document.
+
+For a pages-only preview, a
 native Worker advertising `progressiveDocx` accepts the Word-specific
 `docxPreview: { view: "pages" }` after detecting DOCX content. An API
 consumer implementing page replacement opts into the outline with
 `progressivePreview: true` and `acceptedPreviewKinds: ["docxPages"]`.
 A `provisional: true`, `previewKind: "docxPages"` response owns a stream.
 Read zero-based pages, call `finish` for the canonical BDF, summary and
-warnings, and close abandoned streams. The Viewer waits for the first canvas
+warnings, and close abandoned streams. For both views, the native Worker
+advertises `progressiveDocxBoth`. Use `docxPreview: { view: "both" }`,
+`progressivePreview: true` and accept `docxBoth` in the same open request.
+Only the final BDF contains the Scroll strips and their search index. The Viewer waits for the first canvas
 to paint and intersect the viewport before requesting the next page.
+With the default Word selection, the site keeps the previous BDF and Markdown
+downloads until it adopts a provisional outline or a complete replacement.
+A complete fallback is adopted once. Ordinary Word filenames keep their batch
+notification behavior. Names already handled by preview (such as PDF aliases)
+retain their existing completion event.
 
 The page preview supports explicit paragraph breaks in simple packages and
 natural wrapping in single-section, single-column horizontal text. Ordinary
@@ -457,6 +472,8 @@ Set `BDF_DOCX_REFERENCE_SITE` to a release site built from #253
 For natural paragraph pagination also set `BDF_DOCX_NATURAL_REFERENCE_SITE` to a release site built from #254 (
 `537d38cd7028d3821aebf62a6c24840a31d5c6f6`).
 
+The default two-view browser test uses `BDF_DOCX_BOTH_REFERENCE_SITE` from #255
+(`8b9e6ea91cc4ad50ca9df1d3a97f89cb3089d660`).
 
 ## PNG thumbnails
 

@@ -28,9 +28,12 @@ extern "js" fn viewer_convert(
   active : () -> Bool,
 ) -> @js_async.Promise[ViewerConversion] =
   #|async (converter,data,options,streaming,renderer,active) => {
-  #| const {onPreviewComplete,onPreviewFailure,signal,...wire}=options??{};
+  #| const {onPreviewComplete,onPreviewFailure,onBatchResult,signal,...wire}=options??{};
   #| delete wire.acceptedPreviewKinds;
   #| if(streaming && wire.progressivePreview===true && !wire.docxPreview?.only && converter.progressiveXlsx===true && typeof renderer.addView==='function')wire.acceptedPreviewKinds=['sheetViews'];
+  #| if(wire.docxPreview?.view==='both' && streaming && wire.progressivePreview===true && converter.detectDocx && typeof renderer.addPage==='function' && typeof renderer.replace==='function' && await renderer.supportsDocxBoth?.()){
+  #|   wire.acceptedPreviewKinds=[...(wire.acceptedPreviewKinds??[]),'docxBoth'];
+  #| }
   #| if(wire.docxPreview?.view==='pages' && !wire.params?.views && !wire.views && !wire.format){
   #|   if(converter.progressiveDocx===true){
   #|     if(streaming && wire.progressivePreview===true && typeof renderer.addPage==='function')
@@ -80,7 +83,7 @@ extern "js" fn viewer_accepts_sheet_preview(converter : ViewerConverter, options
 
 ///|
 extern "js" fn viewer_accepts_docx_preview(converter : ViewerConverter, options : ViewerFileOptions, result : ViewerConversion, renderer : BrowserRenderClient) -> Bool =
-  #|(c,o,r,renderer) => c.progressiveDocx===true && o?.docxPreview?.view==='pages' && o.progressivePreview===true && r.format==='docx' && r.provisional===true && r.stream!=null && r.pages>0 && typeof renderer.addPage==='function'
+  #|(c,o,r,renderer) => ((r.previewKind==='docxPages' && c.progressiveDocx===true && o?.docxPreview?.view==='pages') || (r.previewKind==='docxBoth' && typeof c.detectDocx==='function' && o?.docxPreview?.view==='both' && typeof renderer.replace==='function' && typeof renderer.supportsDocxBoth==='function')) && o.progressivePreview===true && r.format==='docx' && r.provisional===true && r.stream!=null && r.pages>0 && typeof renderer.addPage==='function'
 
 ///|
 extern "js" fn viewer_add_sheet(dom : ViewerDom, renderer : BrowserRenderClient, part : ViewerConversion, index : Int) -> @js_async.Promise[RenderValue] =
@@ -130,7 +133,7 @@ extern "js" fn viewer_renderer_replace(
   renderer : BrowserRenderClient,
   result : ViewerConversion,
 ) -> @js_async.Promise[RenderValue] =
-  #|(renderer,result) => {const b=result.bdf;return renderer.replace({kind:'buffer',buffer:b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)})}
+  #|async (renderer,result) => {const b=result.bdf;return renderer.replace({kind:'buffer',buffer:b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)})}
 
 ///|
 extern "js" fn viewer_password_none() -> CryptoCredential =
@@ -179,7 +182,7 @@ extern "js" fn viewer_progressive(
   converter : ViewerConverter,
   options : ViewerFileOptions,
 ) -> Bool =
-  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true || converter.progressiveXlsx===true || options?.docxPreview?.view==='pages') && options?.progressivePreview===true
+  #|(converter,options) => (converter.progressivePdf===true || converter.progressivePptx===true || converter.progressiveXdw===true || converter.progressiveXlsx===true || options?.docxPreview?.view==='pages' || (options?.docxPreview?.view==='both' && typeof converter.detectDocx==='function')) && options?.progressivePreview===true
 
 ///|
 extern "js" fn viewer_preview_lock(dom : ViewerDom, locked : Bool) -> Unit =
@@ -195,6 +198,13 @@ extern "js" fn viewer_preview_complete(
   result : ViewerConversion,
 ) -> Unit =
   #|(options,result) => options?.onPreviewComplete?.(result)
+
+///|
+extern "js" fn viewer_deliver_batch(options : ViewerFileOptions, result : ViewerConversion) -> Bool =
+  #|(o,r) => {
+  #| if(o?.docxPreview?.view!=='both' || r.format!=='docx' || r.provisional || typeof o.onBatchResult!=='function') return false;
+  #| return o.onBatchResult(r)===true;
+  #|}
 
 ///|
 extern "js" fn viewer_preview_failure(
@@ -390,7 +400,7 @@ async fn ViewerController::open_file(
   })
   let preview_kind = viewer_sheet_preview_kind(result)
   let sheets = preview_kind == "sheetViews" && viewer_accepts_sheet_preview(converter, options, result, self.renderer)
-  let word = preview_kind == "docxPages" && viewer_accepts_docx_preview(converter, options, result, self.renderer)
+  let word = (preview_kind == "docxPages" || preview_kind == "docxBoth") && viewer_accepts_docx_preview(converter, options, result, self.renderer)
   if preview_kind != "" && !sheets && !word {
     raise BadFormat("bdf: unsupported preview response")
   }
@@ -433,8 +443,10 @@ async fn ViewerController::open_file(
     }
     viewer_preview_lock(self.dom, false)
     viewer_clear_preview(self.dom)
-    viewer_preview_complete(options, result)
-    viewer_dom_event(self.dom, "conversiondone", manifest)
+    if !viewer_deliver_batch(options, result) {
+      viewer_preview_complete(options, result)
+      viewer_dom_event(self.dom, "conversiondone", manifest)
+    }
   }
   manifest
 }
