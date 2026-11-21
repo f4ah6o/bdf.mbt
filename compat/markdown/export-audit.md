@@ -166,3 +166,34 @@ with the pinned upstream Go CLI, run
 `types.parquet` with a Parquet reader. Upstream Go callers can use
 `Reader.Table("data")` to obtain the part bytes directly. This section records
 the open Markdown acceptance work without changing the product export.
+
+## 2026-11-21 closure audit
+
+Re-ran the six profiles on the 134 hash-verified upstream fixtures with Go
+1.27.0 and MoonBit 0.1.20261119. The reference is pinned upstream `a5e4d7a6`.
+The candidate is `8b9e6ea9` plus the front-matter scalar fix.
+
+| Scope | Cases | Exact | Different | Both error |
+|---|---:|---:|---:|---:|
+| Full inventory | 804 | 306 | 474 | 24 |
+| Maintained formats | 732 | 306 | 402 | 24 |
+| Historical formats | 72 | 0 | 72 | 0 |
+
+Neither side had a one-sided error. Both exporters returned errors for the
+four encrypted fixtures across all six profiles (`demo-encrypted.bdf` and
+`segments/basic-{1,4,7}.bdf`). Of the different cases, 468 changed Markdown
+text, 29 changed attachment lists or bytes, and 3 changed warnings. These
+categories overlap. The DOCX, Markdown, and PPTX default examples still differ
+in the Markdown text even where the attachments and counters match.
+
+The same cases were compared to the MoonBit build of the immediate base
+`8b9e6ea9` with the same comparison rules. The fix changes only front-matter
+quoting for 11 fixtures across all six profiles. The Markdown body, attachment
+names and bytes, counters, and warnings match the base in all 804 cases.
+Pay particular attention to `markdown/basic.bdf` and `audio/tagged-mp3.bdf`,
+whose `created` and `date` values respectively now decode as strings in YAML.
+
+The [port issue](../../issues/done/20261109-text-markdownbdf.md) includes the
+follow-ups for view selection and running text, text structure and links, and
+tables, images and attachments. The pinned audit still reports exact-output
+differences for this work.

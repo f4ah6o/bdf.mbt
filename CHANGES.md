@@ -14,59 +14,63 @@
 
 ### Fixed
 
+- BDF-to-Markdown keeps Dublin Core dates, numeric-looking identifiers, and
+  YAML keywords as strings in exported front matter.
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
+
 - BDF-to-Markdown now exports a picture with proven figure ownership in a
   supported single-tile sheet. The first selected view to emit a shared image
   determines attachment registration order and ownership of a colliding short
   file name.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown retains explicit figure descriptions in pages where other
   direct images are drawn outside those figures.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown retains the original figure description above supported
   inline related-data tables in sheets.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown retains the explicit alternative text of supported
   image-free figures in single-tile sheets.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown keeps a standalone image before its following paragraph
   when the original drawing commands identify that block boundary.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown retains verified bold speaker labels before a standalone
   period in supported ordinary paragraphs.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown preserves embedded-font bold across supported standalone
   spaces in ordinary paragraphs without duplicating the source spaces.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown retains explicit alternative text for supported figures
   without images, including reference numbers and URLs in forms.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown retains extracted paragraphs and links inside supported
   text-only figures, including transparent text already present in extraction.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown keeps explicit line feeds in supported ordinary replacement
   text for formulas and other outlined content.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown preserves bold text in supported ordinary paragraphs when
   the weight is declared by the embedded font.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown includes inline related chart tables at the positions of
   their figures on supported single-tile sheets.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF-to-Markdown keeps an isolated bullet list tight when each item has just
   one paragraph.
-  [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - Unrotated XLSX shrink-to-fit cells with rich text use the supplied font to
   measure each run, keeping text that previously overflowed visible within
@@ -74,7 +78,7 @@
 
 - Related DATA CSV attachments preserve all bytes of unannotated binary values
   that previously used abbreviated hexadecimal. The inline preview keeps its
-  bounded display. [Markdown export](issues/open/20261109-text-markdownbdf.md)
+  bounded display. [Markdown export](issues/done/20261109-text-markdownbdf.md)
 
 - BDF を PDF に出力するとき、円グラフの扇形や回転した楕円弧を正しい角度と向きで描画するよう修正した。塗り、線、クリップで既存パスとの接続を保持する。[PDF 出力の差分](issues/open/20261109-vector-pdfbdf.md)
 
