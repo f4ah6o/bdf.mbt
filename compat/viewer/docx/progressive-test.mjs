@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
+import {checkDefaultControls,checkBatchExports} from './default-controls.mjs';
 import {checkNatural} from './natural-test.mjs';
 import {BdfDocument,BufferSource,decodeTextIndex} from '@bdfkit/core';
 
@@ -16,12 +17,21 @@ const fixedNatural=await readFile(resolve(process.env.BDF_DOCX_NATURAL_REFERENCE
 assert.equal(digest(fixedNatural),'adff95d6a808918f36cece4757a908710246c64b482a20aaaea8f8a94f189ec6','set BDF_DOCX_NATURAL_REFERENCE_SITE to the #254 site');
 for(const [file,sha] of Object.entries({'browser.js':'96608605d086e8e7d9eb3d6ce2942181d5e902c1c7e49fe781aa45bc3902a045','viewer.js':'c5c6d0351d861c86d30afe5e357787b4ec18ee7f1998de10535e3d0ba3b8ce62'}))
  assert.equal(digest(await readFile(resolve(reference,file))),sha);
+const bothSite=process.env.BDF_DOCX_BOTH_REFERENCE_SITE;
+assert.ok(bothSite,'Set BDF_DOCX_BOTH_REFERENCE_SITE to the #255 site');
+const previousWorker=await readFile(resolve(bothSite,'native_converter_worker.js'));
+assert.equal(digest(previousWorker),'be22019d2a5e6314daf6d7cb646976b9b406fce9ff2dfdb3377ed6eca86f1dda');
+for(const [file,sha] of Object.entries({'browser.js':'0c68222a4b6194b3271e7fab518a446a250512a18c0c8535730cc48720e1a1f2','render_worker.js':'97aece8088c06c3f1f3954851ef48650538d0f92d345ea73e3a3a22f4dccb2ef'}))
+ assert.equal(digest(await readFile(resolve(bothSite,file))),sha);
 const files={};
 for(const key of ['pair','control','natural'])files[key]=await readFile(new URL(key+'.docx',import.meta.url));
 files.excel=await readFile(resolve(site,'samples/basic.xlsx'));
 let traced=await readFile(resolve(site,'native_converter_worker.js'),'utf8');
 for(const [suffix,body] of [
  ['DocxPreview4page',"phase=index;trace('page',index);if(index===1&&selfFail())index=-1;"],
+ ['DocxPreview12finish__both',"phase='finish';trace('finish');"],
+ ['14DocxScrollLine',"trace('scroll-line');"],
+ ['docx__render__scroll',"trace('scroll');if(globalThis.finishFault)throw Error('controlled scroll conversion failure');"],
  ['DocxPreview6finish',"phase='finish';trace('finish');"],
  ['open__docx__preview_2einner',"phase='open';trace('measure');"],
  ['16DocxTextDocument',"for(let p=0;p<param3.len;p++){const items=param3.buf[p].items;for(let i=0;i<items.len;i++)sourceItems.set(items.buf[i],[p,i]);}"],
@@ -49,6 +59,7 @@ traced=traced.replace(local,'$& globalThis.pageRef=new WeakRef(local);');
 traced=`const sourceItems=new WeakMap();let counter,phase,fault=false;function selfFail(){return fault}function trace(kind,value){if(counter)postMessage({trace:{at:Atomics.add(counter,0,1),phase,kind,value}})}
 addEventListener('message',e=>{
  if(e.data.counter){counter=e.data.counter;e.stopImmediatePropagation()}
+ if(e.data.finishFault){globalThis.finishFault=true;e.stopImmediatePropagation()}
  if(e.data.fault){fault=true;e.stopImmediatePropagation()}
  if(e.data.inspect){e.stopImmediatePropagation();gc();postMessage({live:globalThis.refs?.map(r=>!!r.deref()),temporary:!!globalThis.pageRef?.deref()})}
 },true);\n`+traced;
@@ -57,12 +68,15 @@ const server=createServer(async(req,res)=>{
  try{
   const [mode,...path]=new URL(req.url,'http://localhost').pathname.slice(1).split('/');
   const name=path.join('/')+(path.at(-1)?'':'index.html');
-  const base=resolve(mode==='old-new'?reference:site),file=resolve(base,name);
+  const base=resolve(mode==='batch-reference'?bothSite:mode==='old-new'?reference:site),file=resolve(base,name);
   assert.ok(file.startsWith(base+sep));
   let bytes;
-  if(name==='oracle.js')bytes=old;
+  if(name==='plain-candidate.js')bytes=await readFile(resolve(site,'native_converter_worker.js'));
+  else if(name==='both-oracle.js'||(mode==='previous-worker'&&name==='native_converter_worker.js'))bytes=previousWorker;
+  else if((mode==='previous-viewer'&&name==='browser.js')||(mode==='previous-renderer'&&name==='render_worker.js'))bytes=await readFile(resolve(bothSite,name));
+  else if(name==='oracle.js')bytes=old;
   else if(name==='natural-oracle.js')bytes=fixedNatural;
-  else if(name==='native_converter_worker.js')bytes=mode==='new-old'?old:traced;
+  else if(name==='native_converter_worker.js')bytes=mode==='batch-reference'?previousWorker:mode==='new-old'?old:traced;
   else if(mode==='old-library' && name==='browser.js')bytes=await readFile(resolve(reference,name));
   else if(name==='viewer.js'){
    const code=await readFile(file,'utf8');
@@ -77,16 +91,26 @@ const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
  browser=await chromium.launch({args:['--js-flags=--expose-gc']});
- for(const mode of ['new-new','new-old','old-library','old-new']){
+ let referenceExports;
+ for(const mode of ['batch-reference','batch-candidate','new-new','new-old','old-library','old-new','previous-viewer','previous-worker','previous-renderer']){
   const page=await browser.newPage({viewport:{width:1280,height:1000}});
   await page.addInitScript(mode=>{
    window.events=[];window.calls=[];window.callbacks=0;window.done=0;window.adoptions=0;
-   const counter=new Int32Array(new SharedArrayBuffer(4));
+   const counter=new Int32Array(new SharedArrayBuffer(4));window.tick=()=>Atomics.add(counter,0,1);
    window.Worker=class extends Worker{
     constructor(...args){
      super(...args);this.observed=String(args[0]).includes('native_converter_worker.js');
      if(this.observed)window.lastNativeWorker=this;
-     if(this.observed&&mode!=='new-old')super.postMessage({counter});
+     if(this.observed && mode.startsWith('batch-'))this.addEventListener('message',e=>{
+      if(!window.holdNextError || e.data.ok!==false)return;
+      window.holdNextError=false;
+      e.stopImmediatePropagation();
+      window.releaseHeldError=()=>{
+       delete window.releaseHeldError;
+       this.dispatchEvent(new MessageEvent('message',{data:e.data}));
+      };
+     },true);
+     if(this.observed&&mode!=='new-old'&&mode!=='previous-worker'&&mode!=='batch-reference')super.postMessage({counter});
      if(this.observed)this.addEventListener('message',e=>{
       if(e.data.trace)events.push(e.data.trace);
       if((window.standard || window.naturalInput) && e.data.id===this.firstId && e.data.ok)window.firstReturned=true;
@@ -128,6 +152,33 @@ try{
   page.on('pageerror',e=>console.error('pageerror',e.message));
   await page.goto(origin+'/'+mode+'/viewer/?file=upstream-demo.bdf');
   await page.waitForFunction(()=>document.querySelector('#download')?.download==='upstream-demo.bdf');
+  if(mode.startsWith('batch-')){
+   const exports=await checkBatchExports(page,{
+    table:await readFile(new URL('batch-table.docx',import.meta.url)),
+    invalid:await readFile(new URL('malformed.docx',import.meta.url)),
+    basic:await readFile(resolve(site,'samples/basic.docx')),
+    encrypted:await readFile(resolve(site,'samples/pdf-encrypted.pdf')),
+   },mode==='batch-candidate');
+   if(mode==='batch-reference')referenceExports=exports;
+   else assert.deepEqual(exports,referenceExports);
+   await page.close();continue;
+  }
+  if(mode.startsWith('previous-')){
+   const f=await readFile(new URL('pair.docx',import.meta.url));
+   await page.locator('#file').setInputFiles({name:'ordinary.docx',mimeType:'application/octet-stream',buffer:f});
+   const prompt=page.getByRole('button',{name:'フォントなしで続ける'});
+   await Promise.race([prompt.waitFor({state:'visible'}),page.waitForFunction(()=>document.querySelector('#download').download==='ordinary.bdf')]);
+   if(await prompt.isVisible()) await prompt.click();
+   await page.waitForFunction(()=>!document.querySelector('#file').disabled && document.querySelector('#download').download==='ordinary.bdf');
+   const state=await page.evaluate(()=>({views:testViewer.document.views.map(v=>v.id),calls:calls.map(c=>c.type),done}));
+   assert.deepEqual(state.views,['pages','scroll']);assert.equal(state.done,0);
+   assert.ok(!state.calls.includes('page')&&!state.calls.includes('finish')&&state.calls.includes('convert'));
+   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#download').evaluate(e=>e.click())]);
+   assert.equal(digest(await readFile(await file.path())),'ddaddc4aad692e76206c0c4cc872a34cf78bebcf90ba46bad9c29c8c20aa81c2');
+   console.log('PASS',mode,'unchecked legacy both with one saved BDF',state.calls);
+   await page.close();continue;
+  }
+  if(mode==='new-new'){await checkNatural(page,true);await checkDefaultControls(page,files.pair,files.excel);}
   if(mode!=='old-new')await page.locator('#word-pages').check();
   const cases=[['pair','renamed.pdf'],['excel','renamed.docx']];
   const off=new Map();
@@ -198,7 +249,7 @@ try{
    }else if(mode==='new-old')assert.deepEqual(state.calls.map(c=>c.type),key==='pair'?['open','close','convert']:['open']);
    console.log('PASS',mode,name,hash,'callbacks/events/adoptions',state.callbacks,state.done,state.adoptions);
   }
-  if(mode==='new-new'){await checkNatural(page);await hiddenFailure(page);await direct(page);await lifetime(page);}
+  if(mode==='new-new'){await checkNatural(page);await page.locator('#word-pages').uncheck();await hiddenFailure(page);await direct(page);await lifetime(page);}
   await page.close();
  }
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
