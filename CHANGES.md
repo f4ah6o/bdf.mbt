@@ -14,6 +14,10 @@
 
 ### Fixed
 
+- BDF-to-Markdown preserves deeper nested lists, superscripts and subscripts,
+  and escapes link destinations inside nested quotations.
+  [Text structure and links](issues/done/20261121-markdown-export-text-structure.md)
+
 - BDF-to-Markdown keeps Dublin Core dates, numeric-looking identifiers, and
   YAML keywords as strings in exported front matter.
   [Markdown export](issues/done/20261109-text-markdownbdf.md)

@@ -212,6 +212,38 @@ fn MarkdownEmbeddedBold::cached_bold_before_period(
 }
 
 ///|
+// A word bounded by a space and a plain comma can be styled independently
+// when unrelated runs elsewhere make paragraph-wide recovery ambiguous.
+fn MarkdownEmbeddedBold::bold_before_comma(
+  self : MarkdownEmbeddedBold,
+  content : @render.TextContent,
+  runs : Array[@render.TextRun],
+  options : MarkdownOptions,
+) -> FixedArray[Bool]? {
+  let mut flags : FixedArray[Bool]? = None
+  let all_links = { ..options, internal_links: true }
+  for index in 1..<(runs.length() - 1) {
+    let run = runs[index]
+    let next = runs[index + 1]
+    if run.separator == 1 && next.separator == 0 && next.text == "," &&
+      runs[index - 1].y == run.y && next.y == run.y &&
+      !run.alt_text && !next.alt_text &&
+      !run.text.is_empty() && run.text.iter().all(ch => ch.is_ascii_alphabetic()) &&
+      markdown_font_style(run) == (false, false, false) &&
+      markdown_font_style(next) == (false, false, false) &&
+      markdown_run_link(content, run, all_links) == "" &&
+      markdown_run_link(content, next, all_links) == "" &&
+      run.font.bind(font => font.hash) is Some(hash) &&
+      runs[index - 1].font.bind(font => font.hash) != Some(hash) && self.is_bold(hash) {
+      let recovered = flags.unwrap_or_else(() => FixedArray::make(runs.length(), false))
+      recovered[index] = true
+      flags = Some(recovered)
+    }
+  }
+  flags
+}
+
+///|
 // Inline spans own their links. Adding bold must neither split an existing
 // anchor nor merge two anchors with the same destination.
 fn MarkdownEmbeddedBold::paragraph_bold(
