@@ -1,4 +1,4 @@
-name: Deploy site to Cloudflare Pages
+name: Deploy site to Cloudflare Workers Static Assets
 # Manual site deployment; npm-release.yaml separately handles npm releases. It has a
 # workflow_dispatch trigger and nothing else, so it starts only when a
 # maintainer dispatches it, and only after the deployment is separately
@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   # Let an in-flight production deployment finish before starting the next one.
-  group: pages-deploy
+  group: workers-deploy
   cancel-in-progress: false
 
 jobs:
@@ -40,18 +40,15 @@ jobs:
         run: npm ci
       - name: Build the site (bdf.mbt in JavaScript and wasm-gc)
         run: npm run build:site
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Workers Static Assets
         id: deployment
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: >-
-            pages deploy _build/pages
-            --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }}
-            --branch=main
-            --commit-message=bdf.mbt-site
+          wranglerVersion: '4.166.0'
+          command: deploy --config wrangler.json
       - name: Show deployment URL
         env:
           DEPLOYMENT_URL: ${{ steps.deployment.outputs.deployment-url }}
-        run: printf 'Cloudflare Pages deployment\n\n%s\n' "$DEPLOYMENT_URL" >> "$GITHUB_STEP_SUMMARY"
+        run: printf 'Cloudflare Workers Static Assets deployment\n\n%s\n' "$DEPLOYMENT_URL" >> "$GITHUB_STEP_SUMMARY"

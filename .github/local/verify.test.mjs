@@ -600,7 +600,7 @@ test("verification workflows are inert on GitHub", () => {
   }
 });
 
-test("the manual deployment workflow publishes only the main site build to Cloudflare Pages", () => {
+test("the manual deployment workflow publishes only the main site build to Cloudflare Workers Static Assets", () => {
   const file = path.join(REPO_ROOT, DEPLOY_WORKFLOW);
   const text = fs.readFileSync(file, "utf8");
   const onBlock = onBlockOf(file);
@@ -613,16 +613,21 @@ test("the manual deployment workflow publishes only the main site build to Cloud
   assert.match(text, /if: github\.ref == 'refs\/heads\/main'/);
   assert.doesNotMatch(text, /pages: write|id-token: write|actions\/(upload-pages-artifact|deploy-pages)/);
   assert.match(text, /cancel-in-progress: false/);
-  assert.match(text, /group: pages-deploy/);
+  assert.match(text, /group: workers-deploy/);
   assert.match(text, /actions\/checkout@v6/);
   assert.match(text, /actions\/setup-node@v6/);
   assert.match(text, /cloudflare\/wrangler-action@v4/);
-  assert.match(text, /pages deploy _build\/pages/);
-  assert.match(text, /--branch=main/);
-  assert.match(text, /vars\.CLOUDFLARE_PAGES_PROJECT/);
+  assert.match(text, /run: npm run build:site\b[\s\S]*command: deploy --config wrangler\.json\b/);
+  assert.doesNotMatch(text, /pages deploy|CLOUDFLARE_PAGES_PROJECT/);
   assert.match(text, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(text, /secrets\.CLOUDFLARE_ACCOUNT_ID/);
   assert.match(text, /steps\.deployment\.outputs\.deployment-url/);
+
+  const wrangler = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "wrangler.json"), "utf8"));
+  assert.equal(wrangler.assets.directory, "./_build/pages");
+  assert.equal(wrangler.assets.html_handling, "auto-trailing-slash");
+  assert.equal(wrangler.workers_dev, true);
+  assert.ok(!Object.hasOwn(wrangler, "main"));
 });
 
 test("no local gate targets the deployment workflow", () => {

@@ -7,7 +7,7 @@ name: Site pages
 # the workspace, and only .github/workflows resolves to the repository root.
 #
 # This workflow only builds and checks the site. It has no deployment job and
-# never publishes to Cloudflare Pages; deployment is the separate manual workflow in
+# never publishes to Cloudflare Workers; deployment is the separate manual workflow in
 # pages-deploy.yml.
 on:
   push:

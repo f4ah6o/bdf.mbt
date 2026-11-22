@@ -1,5 +1,5 @@
 // このサイトのビルド。site/ のページと、moon が作った bdf.mbt の束を
-// _build/pages にまとめる。Cloudflare Pages はこのディレクトリを公開する。
+// _build/pages にまとめる。Cloudflare Workers Static Assets はこのディレクトリを公開する。
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

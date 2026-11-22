@@ -205,7 +205,7 @@ const GATES = [
       'moon update',
       'npm ci',
       'install Playwright Chromium',
-      'Deploy to Cloudflare Pages',
+      'Deploy to Cloudflare Workers Static Assets',
     ],
   },
 ];
@@ -213,12 +213,12 @@ const GATES = [
 const HOSTED_ONLY = [
   {
     id: 'pages/deploy',
-    title: 'Cloudflare Pages deployment',
+    title: 'Cloudflare Workers Static Assets deployment',
     workflow: DEPLOY_WORKFLOW,
     job: 'deploy',
     status: 'unsupported',
     reason:
-      'The separate manual workflow pages-deploy.yml uploads _build/pages to Cloudflare Pages using Wrangler. It is workflow_dispatch only and the local flow never runs or dispatches it.',
+      'The separate manual workflow pages-deploy.yml deploys _build/pages as Cloudflare Workers Static Assets using Wrangler. It is workflow_dispatch only and the local flow never runs or dispatches it.',
   },
   {
     id: 'hosted/setup',
@@ -235,7 +235,7 @@ const FORBIDDEN_LOCAL_STEPS = new Set([
   'npm ci',
   'moon update',
   'install Playwright Chromium',
-  'Deploy to Cloudflare Pages',
+  'Deploy to Cloudflare Workers Static Assets',
 ]);
 
 const USAGE = `Usage: node .github/local/verify.mjs [options]
@@ -1498,7 +1498,7 @@ function makeManifest({ options, git, environment, prerequisites, evidenceDir, s
     limitations: [
       'Local runs use the installed Node, MoonBit, Playwright and Python versions, not the GitHub-hosted runner image or the versions installed by actions/setup-node and hustcer/setup-moonbit.',
       'npm ci, moon update and npx playwright install --with-deps chromium are skipped locally. The run uses the existing node_modules, .mooncakes and Playwright Chromium; missing prerequisites block the affected gates instead of being skipped silently.',
-      'The GitHub-hosted runner image, action setup steps, Cloudflare Pages upload and deployment are not exercised. Deployment is the separate manual workflow pages-deploy.yml, which the local flow never runs or dispatches.',
+      'The GitHub-hosted runner image, action setup steps, Cloudflare Workers Static Assets upload and deployment are not exercised. Deployment is the separate manual workflow pages-deploy.yml, which the local flow never runs or dispatches.',
       'Local runs execute in the current worktree, including uncommitted changes. The manifest records the commit and dirty diff hashes; it is not a clean-checkout run.',
       'GitHub never runs the verification workflows: the only trigger is push with branches-ignore [**], which matches no branch, and there is no manual trigger. actrun 0.32.0 only accepts a push trigger and ignores branch filters, so the local flow still runs them.',
       'The workflow-lint gate uses actrun lint. Warnings are recorded but do not fail the gate.',
