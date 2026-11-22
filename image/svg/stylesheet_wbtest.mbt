@@ -203,3 +203,45 @@ test "SVG declaration keys use simple lowercase but selectors stay case sensitiv
   assert_eq(doc.declared(doc.tree.ids["s"], "fill"), None)
   assert_eq(doc.declared(doc.tree.ids["t"], "fill"), Some("red"))
 }
+
+///|
+test "SVG stylesheet documents and preserves selector combinator inheritance and declaration boundaries" {
+  let src =
+    #|<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://example.com/a.css); @media screen { rect { x-media: 1; } } @keyframes spin { from { opacity: 0; } } [x-attr] { x-attr: yes; } rect[x-attr="1"] { x-attr-eq: yes; } rect[class~="a"] { x-class-tilde: yes; } rect.a[width] { x-compound-attr: yes; } :root { x-pseudo: yes; } rect:first-child { x-first: yes; } rect:nth-child(2) { x-nth: yes; } rect::before { x-before: yes; } rect + circle { x-adj: yes; } rect ~ circle { x-sib: yes; } #target { fill: yellow; } rect { fill: blue !important; stroke: red !important; stroke: green; }</style><g id="grp" fill="red" stroke="blue" style="opacity:0.5"><rect id="child" class="a" x-attr="1" width="10"/><circle id="sib" fill="url(#loop)" stroke="url(https://example.com/x)"/></g><rect id="target"/><rect id="inl" style="fill: first !important; fill: second"/></svg>
+  let styled = parse_styled_tree(@utf8.encode(src))
+  assert_eq(styled.tree.warnings.length(), 0)
+  let child = styled.tree.ids["child"]
+  let sib = styled.tree.ids["sib"]
+  let grp = styled.tree.ids["grp"]
+  let target = styled.tree.ids["target"]
+  let inl = styled.tree.ids["inl"]
+  for
+    prop in [
+      "x-attr-eq", "x-class-tilde", "x-compound-attr", "x-pseudo", "x-first", "x-nth",
+      "x-before", "x-media",
+    ] {
+    assert_eq(styled.declared(child, prop), None)
+  }
+  assert_eq(styled.declared(0, "x-pseudo"), None)
+  assert_eq(styled.declared(sib, "x-adj"), None)
+  assert_eq(styled.declared(sib, "x-sib"), None)
+  // Non-inheritance: parent attributes/inline styles never inherit into child.
+  assert_eq(styled.declared(grp, "fill"), Some("red"))
+  assert_eq(styled.declared(grp, "stroke"), Some("blue"))
+  assert_eq(styled.declared(grp, "opacity"), Some("0.5"))
+  assert_eq(styled.declared(child, "opacity"), None)
+  // !important is stripped without priority boost; ID beats tag rule, source order wins within rule, inline keeps first.
+  assert_eq(styled.declared(target, "fill"), Some("yellow"))
+  assert_eq(styled.declared(target, "stroke"), Some("green"))
+  assert_eq(styled.declared(inl, "fill"), Some("first"))
+  // URL references stay inert strings without external fetches or loop resolution.
+  assert_eq(styled.declared(sib, "fill"), Some("url(#loop)"))
+  assert_eq(styled.declared(sib, "stroke"), Some("url(https://example.com/x)"))
+  // Simple declaration lexer boundaries (semicolon inside quotes, first colon split, no CSS escapes).
+  assert_eq(parse_declarations("content:\"a;b\";fill:green"), [
+    ("content", "\"a"),
+    ("fill", "green"),
+  ])
+  assert_eq(parse_declarations("content:\"a:b\""), [("content", "\"a:b\"")])
+  assert_eq(parse_declarations("\\66 ill:red"), [("\\66 ill", "red")])
+}
