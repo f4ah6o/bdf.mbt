@@ -3,10 +3,15 @@ package "f4ah6o/bdf/image/formula"
 
 import {
   "f4ah6o/bdf/core",
+  "f4ah6o/bdf/font/sfnt",
 }
 
 // Values
+pub fn font_glyph_provider(@sfnt.Font) -> (Char) -> Glyph?
+
 pub fn layout_object(String, Double, (Char) -> Glyph?) -> FormulaObject raise
+
+pub fn layout_object_with_font(String, Double, @sfnt.Font) -> FormulaObject raise
 
 // Errors
 pub suberror FormulaError {

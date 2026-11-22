@@ -4,6 +4,12 @@
 
 ### Added
 
+- Extend `image/formula` with quadratic/cubic Bezier glyph outlines,
+  `font_glyph_provider` / `layout_object_with_font` for parsed TrueType and
+  CFF `@sfnt.Font` faces, binary `-` / `=`, unary `-`, parenthesized groups,
+  and `\frac{num}{den}` stacked fraction layout.
+  [Formula layout parity](issues/open/20261122-image-formula-layout.md)
+
 - PDFMe barcode fields can opt into checksum-free MSI with
   `format: "msi-standard"`. This draws standard patterns for 8 and 9
   and reserves white space on both sides. The existing `msi` format is unchanged.
