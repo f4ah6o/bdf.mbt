@@ -24,13 +24,18 @@ page.use_object_at(part, 20.0F, 44.0F)
 // Store page.encode() as an "obj" and use it as the body's layer.
 ```
 
-- Supported input: ASCII letters and digits, binary `+`, `-`, and `=`, leading or
-  post-`=` unary `-`, parenthesized groups `(...)`, `\frac{num}{den}`, and one
-  `^` and/or `_` per operand in either order. A script takes one glyph or a braced
-  expression; nested groups, scripts, and fractions are allowed up to four
-  levels. ASCII whitespace is ignored. Everything else (including unknown
-  commands and bare top-level `{...}` groups) is an error. Maximum input: 256
-  code units, including whitespace.
+- Supported input: ASCII letters and digits, `,`, `.`, binary `+`, `-`, `=`, `<`,
+  `>`, leading or relational unary `-`, delimited groups `(...)` / `[...]` and
+  `\left`..`\right` (`(`, `)`, `[`, `]`, `|`), `\frac{num}{den}`,
+  `\sqrt[idx]{rad}` / `\sqrt{rad}`, `\sum` / `\prod` / `\int`, Greek/relational
+  commands (`\alpha`..`\omega`, `\Delta`, `\Sigma`, `\Omega`, `\infty`,
+  `\partial`, `\cdot`, `\times`, `\pm`, `\le`, `\ge`, `\neq`, `\approx`, `\to`),
+  and one `^` and/or `_` per operand in either order. A script takes one
+  glyph, non-binary symbol command, or a braced expression; nested groups,
+  scripts, radicals, and fractions are allowed up to four levels. ASCII
+  whitespace is ignored. Everything else (including unknown commands and bare
+  top-level `{...}` groups) is an error. Maximum input: 256 code units,
+  including whitespace.
 - `size` is in BDF units, from 1 to 256 inclusive. Supply every requested glyph
   with a positive em advance in `[0.001, 4]` and closed contours (`move`,
   `line`, `quad`, `cubic`, and `close` only). Each path is bounded to 512 verbs,
@@ -43,12 +48,18 @@ page.use_object_at(part, 20.0F, 44.0F)
   `@sfnt.Font`, rejecting restricted-embedding or non-subsettable faces
   (`OS/2.fsType`).
 - Scripts and fractions use 70% of the parent size per level, with fixed baseline
-  offsets and a baseline-relative fraction bar. Advances and ink bounds are
+  offsets and a baseline-relative fraction bar; `\left`..`\right` and oversized
+  groups vertically stretch supplied delimiters, `\sqrt` draws a vector radical
+  polygon + optional index, and `\sum` / `\prod` center limits above/below the
+  operator while `\int` keeps side scripts. Advances and ink bounds are
   distinct: the API does not promise that arbitrary supplied glyph outlines
   don't overlap. No typeface is bundled or discovered.
-  Converter integration (`convert/markdown`), PDF/image export, search/copy,
-  radicals (`\sqrt`), large operators, stretchy delimiters, and OpenType `MATH`
-  table metrics remain outside this scope.
+  `convert/markdown` optionally accepts `formula_font` or `formula_glyph` to
+  embed fenced ```` ```math ```` blocks (`MdMath`) as deduplicated path-only
+  BOBJ `obj` parts while falling back to linear text when no font/glyph provider
+  is supplied or a glyph is missing (inline `$...$` and `$$...$$` paragraphs
+  remain linear text). PDF/image export, search/copy inside custom outlines, and
+  OpenType `MATH` table metrics remain outside this scope.
 
 The native vector object mirrors the representation of the fixed upstream
 `image/formula.Layout.Object`. It is **not** a BDF `img` part. See

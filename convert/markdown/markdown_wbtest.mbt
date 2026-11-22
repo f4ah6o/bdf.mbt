@@ -520,3 +520,234 @@ test "Markdown front matter maps Dublin Core terms" {
   assert_eq(subjects[0], "bdf")
   assert_eq(subjects[1], "markdown")
 }
+
+///|
+fn md_test_glyph(ch : Char) -> @formula.Glyph? {
+  if (ch >= 'a' && ch <= 'z') ||
+    (ch >= 'A' && ch <= 'Z') ||
+    (ch >= '0' && ch <= '9') ||
+    ch == '+' ||
+    ch == '-' ||
+    ch == '=' ||
+    ch == '(' ||
+    ch == ')' ||
+    ch == '[' ||
+    ch == ']' ||
+    ch == '|' {
+    Some({
+      advance: 0.625,
+      outline: {
+        verbs: b"\x00\x01\x01\x01\x04",
+        coordinates: [0.0, -0.5, 0.5, -0.5, 0.5, 0.0, 0.0, 0.0],
+      },
+    })
+  } else {
+    None
+  }
+}
+
+///|
+fn md_test_ttf(fs_type~ : Int = 0) -> @sfnt.Font raise {
+  // Minimal SFNT TTF carrying quadratic glyph 'x' with configurable OS/2.fsType.
+  let push_u16 = (buf : Array[Byte], v : Int) => {
+    buf.push(((v >> 8) & 0xff).to_byte())
+    buf.push((v & 0xff).to_byte())
+  }
+  let push_u32 = (buf : Array[Byte], v : UInt) => {
+    buf.push(((v >> 24) & 0xffU).to_byte())
+    buf.push(((v >> 16) & 0xffU).to_byte())
+    buf.push(((v >> 8) & 0xffU).to_byte())
+    buf.push((v & 0xffU).to_byte())
+  }
+  let put_u16 = (buf : Array[Byte], off : Int, v : Int) => {
+    buf[off] = ((v >> 8) & 0xff).to_byte()
+    buf[off + 1] = (v & 0xff).to_byte()
+  }
+  let put_u32 = (buf : Array[Byte], off : Int, v : UInt) => {
+    buf[off] = ((v >> 24) & 0xffU).to_byte()
+    buf[off + 1] = ((v >> 16) & 0xffU).to_byte()
+    buf[off + 2] = ((v >> 8) & 0xffU).to_byte()
+    buf[off + 3] = (v & 0xffU).to_byte()
+  }
+  let head = Array::make(54, b'\x00')
+  put_u16(head, 18, 1000)
+  put_u16(head, 50, 1)
+  let maxp = Array::make(6, b'\x00')
+  put_u32(maxp, 0, 0x00010000U)
+  put_u16(maxp, 4, 2)
+  let hhea = Array::make(36, b'\x00')
+  put_u16(hhea, 4, 800)
+  put_u16(hhea, 6, 65536 - 200)
+  put_u16(hhea, 34, 2)
+  let hmtx : Array[Byte] = []
+  push_u16(hmtx, 500)
+  push_u16(hmtx, 0)
+  push_u16(hmtx, 600)
+  push_u16(hmtx, 0)
+  let os2 = Array::make(78, b'\x00')
+  put_u16(os2, 8, fs_type)
+  put_u16(os2, 74, 800)
+  put_u16(os2, 76, 200)
+  let cmap : Array[Byte] = []
+  push_u16(cmap, 0)
+  push_u16(cmap, 1)
+  push_u16(cmap, 3)
+  push_u16(cmap, 10)
+  push_u32(cmap, 12U)
+  push_u16(cmap, 12)
+  push_u16(cmap, 0)
+  push_u32(cmap, 28U)
+  push_u32(cmap, 0U)
+  push_u32(cmap, 1U)
+  push_u32(cmap, 'x'.to_int().reinterpret_as_uint())
+  push_u32(cmap, 'x'.to_int().reinterpret_as_uint())
+  push_u32(cmap, 1U)
+  let glyf : Array[Byte] = [
+    0, 1, 0, 0, 0, 0, 1, 144, 1, 244, 0, 2, 0, 0, 1, 1, 0, 0, 0, 1, 144, 255, 56,
+    0, 0, 0, 0, 1, 244,
+  ]
+  let loca : Array[Byte] = []
+  push_u32(loca, 0U)
+  push_u32(loca, 0U)
+  push_u32(loca, glyf.length().reinterpret_as_uint())
+  let tables : Array[(String, Array[Byte])] = [
+    ("OS/2", os2),
+    ("cmap", cmap),
+    ("glyf", glyf),
+    ("head", head),
+    ("hhea", hhea),
+    ("hmtx", hmtx),
+    ("loca", loca),
+    ("maxp", maxp),
+  ]
+  let out : Array[Byte] = [0, 1, 0, 0]
+  push_u16(out, tables.length())
+  push_u16(out, 0)
+  push_u16(out, 0)
+  push_u16(out, 0)
+  let mut cursor = 12 + tables.length() * 16
+  let offsets : Array[Int] = []
+  for entry in tables {
+    offsets.push(cursor)
+    cursor += (entry.1.length() + 3) / 4 * 4
+  }
+  for i, entry in tables {
+    for ch in entry.0 {
+      out.push(ch.to_int().to_byte())
+    }
+    push_u32(out, 0U)
+    push_u32(out, offsets[i].reinterpret_as_uint())
+    push_u32(out, entry.1.length().reinterpret_as_uint())
+  }
+  for entry in tables {
+    for b in entry.1 {
+      out.push(b)
+    }
+    while out.length() % 4 != 0 {
+      out.push(0)
+    }
+  }
+  @sfnt.parse(Bytes::from_array(out))
+}
+
+///|
+test "Markdown embeds supported math blocks as path-only obj parts when provider given and preserves fallback" {
+  let source = "Before\n\n```math\nx^2 + \\frac{1}{2}\n```\n\n```math\n\\unknowncmd{x}\n```\n\nAfter\n"
+  let bytes = @utf8.encode(source)
+
+  // Default convert (no formula provider): linear text only, no child UseAt/Use formula objects.
+  let plain = convert(bytes, views="both")
+  let plain_doc = @core.open_single(plain.bdf)
+  for view in plain_doc.manifest.views {
+    for page in view.pages {
+      for layer in page.layers {
+        let res = @core.decode_object_resources(plain_doc.part(layer.object))
+        assert_true(res.object.objects.is_empty())
+      }
+    }
+  }
+  let plain_text = markdown_text_of_view(plain_doc, plain_doc.manifest.views[0])
+  assert_true(plain_text.contains(md_latex_linear("x^2 + \\frac{1}{2}")))
+  assert_true(plain_text.contains("x^2+1/2"))
+
+  // With formula_glyph: first block embeds one deduplicated path-only BOBJ across both views;
+  // unsupported second block falls back cleanly to linear text.
+  let embedded = convert(bytes, views="both", formula_glyph=Some(md_test_glyph))
+  let emb_doc = @core.open_single(embedded.bdf)
+  let seen_hashes : Map[String, Bool] = Map([])
+  for view in emb_doc.manifest.views {
+    let mut use_at_count = 0
+    for page in view.pages {
+      for layer in page.layers {
+        let res = @core.decode_object_resources(emb_doc.part(layer.object))
+        assert_eq(res.object.objects.length(), 1)
+        let child_hash = res.object.objects[0]
+        seen_hashes[child_hash] = true
+        let child_res = @core.decode_object_resources(emb_doc.part(child_hash))
+        assert_true(child_res.fonts.is_empty())
+        assert_true(child_res.object.images.is_empty())
+        assert_true(child_res.paths.length() >= 3)
+        let cmds = @render.decode_commands(emb_doc.part(layer.object))
+        for cmd in cmds {
+          if cmd is @render.UseAt(used_hash, _, _) && used_hash == child_hash {
+            use_at_count += 1
+          }
+        }
+        assert_true(
+          cmds.any(c => c is @render.Mark(10, "x^2+1/2")),
+          msg="expected searchable alt text Mark(10, ...) around formula object",
+        )
+        let extracted = @render.extract_text_with_budget(
+          res,
+          fn(_) { None },
+          @render.TextExtractionBudget::new(),
+        )
+        assert_true(
+          extracted.nodes.any(n => n.kind == "figure" && n.alt == Some("x^2+1/2")),
+        )
+      }
+    }
+    assert_eq(use_at_count, 1)
+  }
+  assert_eq(seen_hashes.length(), 1)
+  let emb_text = markdown_text_of_view(emb_doc, emb_doc.manifest.views[0])
+  assert_true(emb_text.contains("Before"))
+  assert_true(emb_text.contains("unknowncmd"))
+  assert_true(emb_text.contains("After"))
+
+  // Embeddable TrueType @sfnt.Font embeds path-only quadratic BOBJ via UseAt.
+  let font_math = convert(
+    @utf8.encode("```math\nx\n```\n"),
+    views="scroll",
+    formula_font=Some(md_test_ttf()),
+  )
+  let font_doc = @core.open_single(font_math.bdf)
+  let font_layer = font_doc.manifest.views[0].pages[0].layers[0].object
+  let font_res = @core.decode_object_resources(font_doc.part(font_layer))
+  assert_eq(font_res.object.objects.length(), 1)
+  let child_hash = font_res.object.objects[0]
+  let child_res = @core.decode_object_resources(font_doc.part(child_hash))
+  assert_true(
+    child_res.paths.any(entry => {
+      entry is @core.Inline(p) && p.verbs.to_array().contains(b'\x02')
+    }),
+    msg="expected quadratic Bezier outline inside Markdown formula object",
+  )
+  assert_true(
+    @render.decode_commands(font_doc.part(font_layer)).any(cmd => {
+      cmd is @render.UseAt(used_hash, _, _) && used_hash == child_hash
+    }),
+  )
+
+  // Restricted OS/2 font falls back cleanly without embedding restricted outlines.
+  let restricted = convert(
+    bytes,
+    views="scroll",
+    formula_font=Some(md_test_ttf(fs_type=0x0002)),
+  )
+  let rest_doc = @core.open_single(restricted.bdf)
+  let layer_hash = rest_doc.manifest.views[0].pages[0].layers[0].object
+  assert_true(
+    @core.decode_object_resources(rest_doc.part(layer_hash)).object.objects.is_empty(),
+  )
+}

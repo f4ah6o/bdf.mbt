@@ -176,6 +176,12 @@ priv struct MdPainter {
   mut page : Int32
   mut page_dirty : Bool
   quote_bars : Array[Double]
+  formula_provider : ((Char) -> @formula.Glyph?)?
+  formula_cache : Map[
+    (String, Int32),
+    (String, @formula.FormulaObject, (Double, Double, Double, Double)),
+  ]
+  formula_objects : Map[String, Int32]
 }
 
 ///|
@@ -366,6 +372,7 @@ fn MdPainter::flush_page(self : MdPainter) -> Unit raise {
   }
   self.object = md_object()
   self.fonts.clear()
+  self.formula_objects.clear()
   self.page += 1
   self.page_dirty = false
 }
@@ -652,31 +659,32 @@ fn MdPainter::layout_block(
       )
       self.y += 9.0
     }
-    MdMath(formula) => {
-      self.ensure(26.6)
-      self.y += 8.0
-      let text = md_latex_linear(formula)
-      let style = md_style(size=12.0 * self.scale, italic=true)
-      let runs : Array[MdRun] = []
-      md_push_run(runs, text, style, "")
-      for line in md_wrap_runs(runs, width) {
-        let (measured_baseline, measured_advance) = md_line_metrics(line)
-        let baseline = if md_line_image_height(line) > 0.0 {
-          measured_baseline
-        } else {
-          14.4
+    MdMath(formula) =>
+      if !self.try_draw_formula(formula, x, width) {
+        self.ensure(26.6)
+        self.y += 8.0
+        let text = md_latex_linear(formula)
+        let style = md_style(size=12.0 * self.scale, italic=true)
+        let runs : Array[MdRun] = []
+        md_push_run(runs, text, style, "")
+        for line in md_wrap_runs(runs, width) {
+          let (measured_baseline, measured_advance) = md_line_metrics(line)
+          let baseline = if md_line_image_height(line) > 0.0 {
+            measured_baseline
+          } else {
+            14.4
+          }
+          let advance = if md_line_image_height(line) > 0.0 {
+            measured_advance
+          } else {
+            18.6
+          }
+          self.ensure(advance)
+          self.draw_aligned(line, x, width, self.y + baseline, 1)
+          self.y += advance
         }
-        let advance = if md_line_image_height(line) > 0.0 {
-          measured_advance
-        } else {
-          18.6
-        }
-        self.ensure(advance)
-        self.draw_aligned(line, x, width, self.y + baseline, 1)
-        self.y += advance
+        self.y += 8.0
       }
-      self.y += 8.0
-    }
     MdImage(alt, url, _title) => {
       self.object.mark(10, alt)
       match md_resolve_image(url) {
@@ -955,6 +963,88 @@ priv struct MdRenderResult {
 }
 
 ///|
+fn MdPainter::try_draw_formula(
+  self : MdPainter,
+  formula : String,
+  x : Double,
+  width : Double,
+) -> Bool raise {
+  guard self.formula_provider is Some(provider) else { return false }
+  let base_size = Double::min(256.0, Double::max(1.0, 14.0 * self.scale))
+  let base_key = (formula, (base_size * 100.0).to_int())
+  let cached_entry = match self.formula_cache.get(base_key) {
+    Some(entry) if Double::max(entry.1.width, entry.2.2) <= width ||
+      width <= 0.0 => Some(entry)
+    _ => {
+      let first = @formula.layout_object(formula, base_size, provider) catch {
+        _ => return false
+      }
+      let first_bbox = @core.decode_object(first.bytes).bbox
+      let first_box_w = Double::max(first.width, first_bbox.2)
+      if first_box_w > width && width > 0.0 {
+        let shrunk = Double::max(1.0, base_size * width / first_box_w)
+        let shrunk_key = (formula, (shrunk * 100.0).to_int())
+        match self.formula_cache.get(shrunk_key) {
+          Some(entry) => Some(entry)
+          None => {
+            let scaled = @formula.layout_object(formula, shrunk, provider) catch {
+              _ => return false
+            }
+            let hash = self.writer.add_part("obj", scaled.bytes)
+            let bbox = @core.decode_object(scaled.bytes).bbox
+            let entry = (hash, scaled, bbox)
+            self.formula_cache[shrunk_key] = entry
+            Some(entry)
+          }
+        }
+      } else {
+        let hash = self.writer.add_part("obj", first.bytes)
+        let entry = (hash, first, first_bbox)
+        self.formula_cache[base_key] = entry
+        Some(entry)
+      }
+    }
+  }
+  guard cached_entry is Some((hash, laid, bbox)) else { return false }
+  let (bx, by, bw, bh) = bbox
+  let above = Double::max(laid.height, -by)
+  let below = Double::max(laid.depth, by + bh)
+  let total_h = Double::max(1.0, above + below)
+  self.ensure(total_h + 16.0)
+  let obj_ref = match self.formula_objects.get(hash) {
+    Some(existing) => existing
+    None => {
+      let added = self.object.add_object(
+        hash,
+        (
+          Float::from_double(bx),
+          Float::from_double(by),
+          Float::from_double(bw),
+          Float::from_double(bh),
+        ),
+      )
+      self.formula_objects[hash] = added
+      added
+    }
+  }
+  let draw_x = Double::max(
+    x - bx,
+    x + Double::max(0.0, (width - laid.width) / 2.0),
+  )
+  let baseline_y = self.y + 8.0 + above
+  self.object.mark(10, md_latex_linear(formula))
+  self.object.use_object_at(
+    obj_ref,
+    Float::from_double(draw_x),
+    Float::from_double(baseline_y),
+  )
+  self.object.mark(11, "")
+  self.y += total_h + 16.0
+  self.page_dirty = true
+  true
+}
+
+///|
 fn md_render(
   blocks : Array[MdBlock],
   writer : @core.DocumentWriter,
@@ -964,6 +1054,11 @@ fn md_render(
   images~ : Ref[Int],
   size~ : Double = 12.0,
   width~ : Double = 432.0,
+  formula_provider~ : ((Char) -> @formula.Glyph?)? = None,
+  formula_cache~ : Map[
+    (String, Int32),
+    (String, @formula.FormulaObject, (Double, Double, Double, Double)),
+  ] = Map([]),
 ) -> MdRenderResult raise {
   let margin = if page_view { 56.7 } else { 36.0 }
   let content_width = if page_view { 481.9 } else { width }
@@ -987,6 +1082,9 @@ fn md_render(
     page: 0,
     page_dirty: false,
     quote_bars: [],
+    formula_provider,
+    formula_cache,
+    formula_objects: Map([]),
   }
   let mut list_open = false
   for block in blocks {
