@@ -88,7 +88,7 @@ priv struct DocxCellNestedBlock {
 
 ///|
 priv enum DocxCellBlockLayout {
-  DocxCellLines(Array[DocxTableCellLine])
+  DocxCellLines(Array[DocxTableCellLine], DocxParagraphProps)
   DocxCellAnchors(Array[DocxPlacedImage])
   DocxCellNested(DocxCellNestedBlock)
 }
@@ -1303,6 +1303,7 @@ fn docx_emit_para_line(
   language : Ref[String],
   text_parity~ : Bool = true,
   inline_baseline~ : Double? = None,
+  before_text~ : (() -> Unit)? = None,
 ) -> Unit raise {
   match line.shade {
     Some(color) => {
@@ -1435,6 +1436,7 @@ fn docx_emit_para_line(
     }
   }
   if inline_baseline is Some(shared) { baseline = shared }
+  let mut pending = before_text
   for item in runs {
     if item.kind == "bookmark" {
       continue
@@ -1458,6 +1460,10 @@ fn docx_emit_para_line(
       docx_text_width(text, item.size)
     } else {
       item.advance
+    }
+    if pending is Some(emit) && item.kind == "text" && !text.trim().is_empty() {
+      emit()
+      pending = None
     }
     if (item.kind == "text" || item.kind == "field" || item.kind == "footnote" || item.kind == "endnote") && text != "" {
       let mut tag = item.language
@@ -1967,7 +1973,7 @@ fn docx_layout_cell_blocks(
           y += line.height
         }
         if !lines.is_empty() {
-          layout.push(DocxCellLines(lines))
+          layout.push(DocxCellLines(lines, paragraph.props))
         }
         if !para.anchors.is_empty() {
           layout.push(
@@ -2132,7 +2138,7 @@ fn docx_table_safe_cut(
       let cell_layout = row_layout.cells[cell_index]
       for block in cell_layout.blocks {
         match block {
-          DocxCellLines(lines) =>
+          DocxCellLines(lines, _) =>
             for positioned in lines {
               let top = cell_layout.mar_top + positioned.y
               let bottom = top + positioned.line.height
@@ -2173,15 +2179,47 @@ fn docx_emit_table_lines(
   cut0 : Double,
   cut1 : Double,
   partial : Bool,
+  table_marks~ : (DocxTableMarkEmission, String)? = None,
 ) -> Unit raise {
+  let mut opened_cell = false
   for block in cell_layout.blocks {
     match block {
-      DocxCellLines(lines) =>
+      DocxCellLines(lines, props) => {
+        let mut first = true
+        let mut last = '\u{0}'
         for positioned in lines {
           let top = cell_layout.mar_top + positioned.y
           if partial && (top < cut0 - 0.01 || top >= cut1 - 0.01) {
             continue
           }
+          let before_text = if table_marks is Some((marks, address)) &&
+            docx_table_text_line(positioned.line) {
+            Some(fn() {
+              if !marks.opened {
+                docx_table_mark(marks, ctx.object, @core.MARK_TABLE, "")
+                marks.opened = true
+              }
+              let (next, trailing) = docx_line_edges(positioned.line)
+              if !opened_cell {
+                docx_table_mark(marks, ctx.object, @core.MARK_CELL, address)
+                if props.outline >= 0 && props.outline < 6 {
+                  docx_table_mark(marks, ctx.object, @core.MARK_HEADING, (props.outline + 1).to_string())
+                }
+                opened_cell = true
+              } else if first {
+                if props.outline >= 0 && props.outline < 6 {
+                  docx_table_mark(marks, ctx.object, @core.MARK_HEADING, (props.outline + 1).to_string())
+                } else {
+                  docx_table_mark(marks, ctx.object, @core.MARK_PARAGRAPH, "")
+                }
+              } else {
+                let kind = if docx_lines_join(last, next) { @core.MARK_WRAP } else { @core.MARK_LINE }
+                docx_table_mark(marks, ctx.object, kind, "")
+              }
+              first = false
+              last = trailing
+            })
+          } else { None }
           docx_emit_para_line(
             ctx.object,
             ctx.writer,
@@ -2199,8 +2237,10 @@ fn docx_emit_table_lines(
             ctx.doc_language,
             ctx.language,
             text_parity=ctx.text_parity,
+            before_text~,
           )
         }
+      }
       DocxCellAnchors(anchors) =>
         for anchor in anchors {
           docx_emit_image(
@@ -2255,6 +2295,7 @@ fn docx_emit_table_rows(
       row_layout.height,
       x_origin,
       y,
+      None,
     )
     y += row_layout.height
   }
@@ -2269,6 +2310,7 @@ fn docx_emit_table_row(
   cut1 : Double,
   x_origin : Double,
   y_top : Double,
+  table_marks : DocxTableMarkEmission?,
 ) -> Unit raise {
   let table = layout.table
   let row = table.rows[row_index]
@@ -2330,6 +2372,13 @@ fn docx_emit_table_row(
         _ => ()
       }
     }
+    let cell_marks = match table_marks {
+      Some(marks) => {
+        let address = marks.payloads[row_index][cell_index]
+        if address == "" { None } else { Some((marks, address)) }
+      }
+      None => None
+    }
     docx_emit_table_lines(
       ctx,
       cell_layout,
@@ -2338,6 +2387,7 @@ fn docx_emit_table_row(
       cut0,
       cut1,
       partial,
+      table_marks=cell_marks,
     )
     let mut top_border = docx_table_border_for(layout, row_index, cell, 0)
     if partial && cut0 > 0.01 {
@@ -2461,6 +2511,7 @@ priv struct DocxFlow {
   // The page view's number for each kept page, by index among those laid
   // out. Links resolve through it, so a link to a page left out is dropped.
   view_pages : Map[Int32, Int32]
+  table_mark_ranges : Array[(Int, Int)]
   mut body : @core.ObjectBuilder
   mut header_object : @core.ObjectBuilder
   mut footer_object : @core.ObjectBuilder
@@ -2892,6 +2943,7 @@ fn docx_flow_new_page(flow : DocxFlow) -> Unit raise {
   flow.vertical = flow.section.vertical
   flow.language.val = ""
   flow.body = docx_object()
+  flow.table_mark_ranges.clear()
   if flow.section.vertical {
     flow.body.save()
     flow.body.transform(
@@ -3540,9 +3592,10 @@ fn docx_append_page_index(
   encoded : Bytes,
   page_index : Int32,
   layer_index : Int32,
+  table_marks : Array[(Int, Int)],
 ) -> Unit {
   let content = @render.extract_text_with_budget(
-    @core.decode_object_resources(encoded),
+    docx_index_without_table_marks(@core.decode_object_resources(encoded), table_marks),
     fn(_) { None },
     flow.budget,
   ) catch {
@@ -3812,7 +3865,7 @@ fn docx_flow_flush_page(flow : DocxFlow) -> Unit raise {
         "obj": Json::string(header_hash),
       }),
     )
-    docx_append_page_index(flow, header_encoded, page_index, text_layer)
+    docx_append_page_index(flow, header_encoded, page_index, text_layer, [])
     text_layer += 1
   }
   if has_footer {
@@ -3824,13 +3877,13 @@ fn docx_flow_flush_page(flow : DocxFlow) -> Unit raise {
         "obj": Json::string(footer_hash),
       }),
     )
-    docx_append_page_index(flow, footer_encoded, page_index, text_layer)
+    docx_append_page_index(flow, footer_encoded, page_index, text_layer, [])
     text_layer += 1
   }
   layers.push(
     Json::object({ "role": Json::string("body"), "obj": Json::string(hash) }),
   )
-  docx_append_page_index(flow, encoded, page_index, text_layer)
+  docx_append_page_index(flow, encoded, page_index, text_layer, flow.table_mark_ranges)
   flow.pages.push(
     Json::object({
       "page": Json::number((page_index + 1).to_double()),
@@ -4303,7 +4356,7 @@ fn docx_flow_repeat_headers(
     let height = layout.rows[index].height
     docx_flow_ensure(flow, height)
     let ctx = docx_flow_table_context(flow)
-    docx_emit_table_row(ctx, layout, index, 0.0, height, flow.x0, flow.y)
+    docx_emit_table_row(ctx, layout, index, 0.0, height, flow.x0, flow.y, None)
     flow.y += height
   }
   true
@@ -4316,6 +4369,7 @@ fn docx_flow_emit_table(flow : DocxFlow, table : DocxTable) -> Unit raise {
     docx_flow_add_note(flow, note.0, note.1)
   }
   let mut ctx = docx_flow_table_context(flow)
+  let table_marks = docx_table_mark_plan(flow, layout)
   let mut header_rows = 0
   while header_rows < table.rows.length() && table.rows[header_rows].header {
     header_rows += 1
@@ -4342,6 +4396,7 @@ fn docx_flow_emit_table(flow : DocxFlow, table : DocxTable) -> Unit raise {
         row_height,
         flow.x0,
         flow.y,
+        table_marks,
       )
       flow.y += remaining
       row_index += 1
@@ -4370,6 +4425,7 @@ fn docx_flow_emit_table(flow : DocxFlow, table : DocxTable) -> Unit raise {
           candidate,
           flow.x0,
           flow.y,
+          None,
         )
         flow.y += candidate - cut
         cut = candidate
@@ -4388,6 +4444,7 @@ fn docx_flow_emit_table(flow : DocxFlow, table : DocxTable) -> Unit raise {
         row_height,
         flow.x0,
         flow.y,
+        None,
       )
       flow.y += remaining
       row_index += 1
@@ -4398,6 +4455,9 @@ fn docx_flow_emit_table(flow : DocxFlow, table : DocxTable) -> Unit raise {
     docx_flow_next_column(flow)
     fresh = docx_flow_repeat_headers(flow, layout, header_rows, row_index)
     ctx = docx_flow_table_context(flow)
+  }
+  if table_marks is Some(marks) && marks.opened {
+    docx_table_mark(marks, flow.body, @core.MARK_END, "")
   }
   flow.y += 1.0
 }
@@ -4501,6 +4561,7 @@ fn docx_layout_document(
     bookmark_pages: bookmarks,
     keep,
     view_pages,
+    table_mark_ranges: [],
     body: docx_object(),
     header_object: docx_object(),
     footer_object: docx_object(),

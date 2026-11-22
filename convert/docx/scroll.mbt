@@ -231,7 +231,7 @@ fn docx_scroll_table_row(
     let cell_layout = row_layout.cells[cell_index]
     for block in cell_layout.blocks {
       match block {
-        DocxCellLines(cell_lines) =>
+        DocxCellLines(cell_lines, _) =>
           for positioned in cell_lines {
             entries.push(
               (

@@ -218,7 +218,7 @@ test "DOCX table cell text wraps inside its grid column" {
   let mut wrapped = 0
   for block in first.blocks {
     match block {
-      DocxCellLines(lines) => wrapped += lines.length()
+      DocxCellLines(lines, _) => wrapped += lines.length()
       DocxCellAnchors(_) => ()
       DocxCellNested(_) => ()
     }

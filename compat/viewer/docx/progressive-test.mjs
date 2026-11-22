@@ -184,7 +184,7 @@ try{
      assert.deepEqual(exceptBasic(exports),exceptBasic(referenceExports));
      assert.deepEqual(batch.warnings,referenceBatch.warnings);
      await checkBasicInlineRasterDelta(referenceExports.basic,exports.basic);
-     console.log('PASS current Word download equals same-head batch; only the basic.docx inline image and adjacent text y coordinates changed');
+     console.log('PASS current Word download equals same-head batch; only the verified basic.docx inline-image geometry and physical table structure changed');
     }else{
      referenceExports=exports;
      referenceBatch=batch;
