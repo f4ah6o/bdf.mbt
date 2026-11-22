@@ -1,6 +1,7 @@
 ///|
 #export_name("tile_bdf")
-pub fn tile_bdf(rotated : Bool, order : Int32) -> Bytes {
+pub fn tile_bdf(rotated : Bool, mode : Int32) -> Bytes {
+  guard mode >= 0 && mode <= 6 else { abort("invalid tile fixture mode") }
   let writer = @core.DocumentWriter::new()
   let object = @core.ObjectBuilder::new()
   let pixels : Array[Byte] = []
@@ -18,36 +19,47 @@ pub fn tile_bdf(rotated : Bool, order : Int32) -> Bytes {
   let png = try! @raster.encode_png(8, 8, Bytes::from_array(pixels))
   let img = object.add_image(try! writer.add_part("img", png))
   object.smoothing(false, 0)
-  if order == 1 {
-    try! object.image(img, 100.0F, 100.0F, 16.0F, 16.0F)
+  // 0: tile only; 1–4: each direct operator before/after the tile;
+  // 5–6: pure legacy controls, without any tile paint or fill.
+  let direct = fn(crop : Bool) {
+    if crop {
+      try! object.image_sub(
+        img, 1.0F, 1.0F, 4.0F, 4.0F, 100.0F, 100.0F, 16.0F, 16.0F,
+      )
+    } else {
+      try! object.image(img, 100.0F, 100.0F, 16.0F, 16.0F)
+    }
   }
-  object.save()
-  if rotated {
-    object.transform(0.0F, 1.0F, -1.0F, 0.0F, 103.0F, 15.0F)
-    object.clip_rect(14.0F, 15.0F, 38.0F, 31.0F)
+  if mode == 1 || mode == 3 {
+    direct(mode == 3)
   }
-  let paint = object.add_paint(
-    @core.Pattern(img, 0, [1.5, 0.0, 0.0, 1.5, 7.0, 9.0]),
-  )
-  try! object.fill_paint(paint)
-  if rotated {
-    let path = object.add_path(
-      @core.Inline({
-        verbs: b"\x00\x01\x01\x01\x04",
-        coordinates: [12.0, 13.0, 56.0, 13.0, 56.0, 49.0, 12.0, 49.0],
-      }),
+  if mode < 5 {
+    object.save()
+    if rotated {
+      object.transform(0.0F, 1.0F, -1.0F, 0.0F, 103.0F, 15.0F)
+      object.clip_rect(14.0F, 15.0F, 38.0F, 31.0F)
+    }
+    let paint = object.add_paint(
+      @core.Pattern(img, 0, [1.5, 0.0, 0.0, 1.5, 7.0, 9.0]),
     )
-    try! object.fill_path(path, 1)
-  } else {
-    object.fill_rect(12.0F, 13.0F, 44.0F, 36.0F)
+    try! object.fill_paint(paint)
+    if rotated {
+      let path = object.add_path(
+        @core.Inline({
+          verbs: b"\x00\x01\x01\x01\x04",
+          coordinates: [12.0, 13.0, 56.0, 13.0, 56.0, 49.0, 12.0, 49.0],
+        }),
+      )
+      try! object.fill_path(path, 1)
+    } else {
+      object.fill_rect(12.0F, 13.0F, 44.0F, 36.0F)
+    }
+    object.restore()
   }
-  object.restore()
   object.fill_color(0x010204ffU)
   object.fill_rect(0.0F, 0.0F, 3.0F, 3.0F)
-  if order == 2 {
-    try! object.image_sub(
-      img, 1.0F, 1.0F, 4.0F, 4.0F, 100.0F, 100.0F, 16.0F, 16.0F,
-    )
+  if mode == 2 || mode == 4 || mode >= 5 {
+    direct(mode == 4 || mode == 6)
   }
   let hash = try! writer.add_part("obj", object.encode())
   writer.add_view(

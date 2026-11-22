@@ -38,10 +38,17 @@ PRODUCT_ROOT="$PWD"
   GOPROXY=off GOTOOLCHAIN=local go build -p 2 -o "$ORACLE" "$PRODUCT_ROOT/compat/pdf_conic/oracle.go"
 )
 moon build -j 2 --target js compat/pdf_tile
-node compat/pdf_tile/verify.mjs "$ORACLE" "$OUTPUT"
+node compat/pdf_tile/verify.mjs "$ORACLE" "$OUTPUT" "$BASELINE_JS"
 ```
 
-The optional final argument is the JS `pdf_tile` module built at the prior
-product base using the identical synthetic harness. It verifies that sharing
-a tile image with an ordinary IMAGE or IMAGE_SUB (in both orders) leaves the
-old direct XObject dictionary, stream bytes, and rendered sample unchanged.
+For the direct-image regression check, `BASELINE_JS` is the JS `pdf_tile`
+module built at product base `070a05336f719f4a49221a9bad9c5001c3ff8764`
+in an isolated checkout with the same `compat/pdf_tile` harness copied over,
+leaving the legacy exporter unchanged. The four mixed arms exercise IMAGE
+before and after a tile fill and IMAGE_SUB before and after a tile fill, all
+sharing the same image part. Each arm checks a live colored candidate pattern,
+the actual PDF draw order and distinct ordinary/cropped operators, exact equality of the ordinary image dictionary and XObject stream, warnings,
+and 400 Poppler pixels around the ordinary image. Two additional no-tile arms
+(IMAGE only and IMAGE_SUB only) compare the entire legacy PDF byte for byte,
+plus warnings. Omitting `BASELINE_JS` runs only the three Go/Poppler examples,
+not any of the six old-exporter controls.

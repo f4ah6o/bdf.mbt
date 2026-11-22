@@ -22,7 +22,8 @@ function stream(pdf, tag) {
   const text = pdf.toString('latin1');
   const at = text.indexOf(tag);
   assert.ok(at > 0, 'missing ' + tag);
-  const start = text.lastIndexOf(' obj\n', at) + 5;
+  const objectAt = text.lastIndexOf(' obj\n', at);
+  const start = objectAt < 0 ? 0 : objectAt + 5;
   const marker = text.indexOf('\nstream\n', at);
   assert.ok(start < at && marker > at);
   const header = text.slice(start, marker);
@@ -120,27 +121,87 @@ writeFileSync(slide.base+'-wrong-phase.pdf', shifted, {flag:'wx'});
 const wrong = pixels(slide.base+'-wrong-phase.pdf', slide.base+'-wrong-phase', 4);
 assert.notDeepEqual(wrong(173,316), dark, 'a one-point incorrect origin changes the tested pixels');
 
-function directRecord(pdf) {
-  const asc = pdf.toString('latin1');
-  const ref = /\/Im0\s+(\d+) 0 R/.exec(asc)?.[1];
-  assert.ok(ref);
-  const at = asc.indexOf('\n'+ref+' 0 obj\n');
-  const part = stream(pdf.subarray(at + 1), '/Subtype /Image');
-  return part;
+function indirectBody(pdf, ref) {
+  const marker = '\n'+ref+' 0 obj\n';
+  const at = pdf.toString('latin1').indexOf(marker);
+  assert.ok(at >= 0, 'missing object ' + ref);
+  return pdf.subarray(at + marker.length);
 }
-if (baseline) {
-  for (const order of [1,2]) {
-    const bdf = Buffer.from(tile_bdf(false,order));
-    const a = Buffer.from(baseline.tile_pdf(bdf)), b = Buffer.from(tile_pdf(bdf));
-    assert.deepEqual(directRecord(a), directRecord(b), 'old cached IMAGE/IMAGE_SUB dict/stream '+order);
-    assert.ok(!directRecord(b).header.includes('/Interpolate true'));
-    assert.equal(baseline.tile_warnings(bdf), tile_warnings(bdf));
-    const base = join(directory,'direct-order-'+order);
-    writeFileSync(base+'-baseline.pdf', a);
-    writeFileSync(base+'-candidate.pdf', b);
-    const before = pixels(base+'-baseline.pdf', base+'-baseline');
-    const after = pixels(base+'-candidate.pdf', base+'-candidate');
-    assert.deepEqual(after(107,107), before(107,107), 'direct rendered pixels unchanged');
+function directRecord(pdf) {
+  const ref = /\/Im0\s+(\d+) 0 R/.exec(pdf.toString('latin1'))?.[1];
+  assert.ok(ref);
+  return stream(indirectBody(pdf, ref), '/Subtype /Image');
+}
+function assertDirectOperators(pdf, mode, label) {
+  const ref = /\/Contents (\d+) 0 R/.exec(pdf.toString('latin1'))?.[1];
+  assert.ok(ref, label + ': page content reference');
+  const body = indirectBody(pdf, ref);
+  const end = body.indexOf('\nstream\n');
+  assert.ok(end > 0, label + ': page content stream');
+  const header = body.subarray(0,end).toString();
+  const length = Number(/\/Length (\d+)/.exec(header)?.[1]);
+  assert.ok(Number.isSafeInteger(length) && length > 0, label + ': content stream size');
+  const raw = body.subarray(end+8,end+8+length);
+  const ops = (header.includes('/FlateDecode') ? inflateSync(raw) : raw).toString();
+  const clipped = (mode === 3 || mode === 4 || mode === 6);
+  const croppedOp = '100 100 16 16 re W n\n32 0 0 -32 96 128 cm\n/Im0 Do';
+  const plainOp = '16 0 0 -16 100 116 cm\n/Im0 Do';
+  const at = ops.indexOf(clipped ? croppedOp : plainOp);
+  assert.ok(at >= 0, label + ': distinct direct/cropped operator');
+  assert.equal(ops.indexOf('/Im0 Do'), ops.lastIndexOf('/Im0 Do'), label + ': one direct draw');
+  const tilingAt = ops.indexOf('/Tile0 scn');
+  if (mode >= 5) {
+    assert.equal(tilingAt, -1, label + ': no tile draw');
+  } else {
+    assert.ok(tilingAt >= 0, label + ': existing tile draw');
+    assert.equal(at < tilingAt, mode === 1 || mode === 3, label + ': actual draw order');
   }
 }
-console.log(JSON.stringify({examples,directImageOrdersCompared: baseline ? 2 : 0},null,2));
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const mixedDirectImages = [];
+const legacyDirectImages = [];
+if (baseline) {
+  const controls = [
+    [1, 'image-before-tile'], [2, 'image-after-tile'],
+    [3, 'image-sub-before-tile'], [4, 'image-sub-after-tile'],
+    [5, 'image-no-tile'], [6, 'image-sub-no-tile'],
+  ];
+  for (const [mode, label] of controls) {
+    const bdf = Buffer.from(tile_bdf(false,mode));
+    const a = Buffer.from(baseline.tile_pdf(bdf)), b = Buffer.from(tile_pdf(bdf));
+    assertDirectOperators(b, mode, label);
+    const warnings = tile_warnings(bdf);
+    assert.equal(warnings, baseline.tile_warnings(bdf), label + ': warnings');
+    const base = join(directory,label);
+    writeFileSync(base+'.bdf', bdf, {flag:'wx'});
+    writeFileSync(base+'-baseline.pdf', a, {flag:'wx'});
+    writeFileSync(base+'-candidate.pdf', b, {flag:'wx'});
+    if (mode >= 5) {
+      assert.ok(!a.includes('/PatternType') && !b.includes('/PatternType'), label + ': no tile');
+      assert.deepEqual(a, b, label + ': untouched legacy PDF bytes');
+      legacyDirectImages.push({label, bdfSha256: sha256(bdf), pdfSha256: sha256(b), bytes: b.length, warnings});
+      continue;
+    }
+    assert.ok(!a.includes('/PatternType 1'), label + ': legacy fallback');
+    assert.deepEqual(cell(b).matrix, [1.5,0,0,-1.5,7,119], label + ': live candidate tile');
+    const oldDirect = directRecord(a), newDirect = directRecord(b);
+    assert.deepEqual(oldDirect, newDirect, label + ': direct XObject dictionary/stream');
+    assert.ok(!newDirect.header.includes('/Interpolate true'), label + ': direct interpolation');
+    const before = pixels(base+'-baseline.pdf', base+'-baseline');
+    const after = pixels(base+'-candidate.pdf', base+'-candidate');
+    const directColors = new Set();
+    for (let y = 98; y < 118; y++) {
+      for (let x = 98; x < 118; x++) {
+        const now = after(x,y);
+        assert.deepEqual(now, before(x,y), label + ': isolated pixels at '+[x,y]);
+        directColors.add(now.join(','));
+      }
+    }
+    assert.ok(directColors.size >= 4, label + ': colored image and blank margin must be present');
+    mixedDirectImages.push({label, bdfSha256: sha256(bdf), streamSha256: sha256(newDirect.bytes), pixelsCompared: 400, warnings});
+  }
+  assert.equal(new Set([...mixedDirectImages, ...legacyDirectImages].map(row => row.bdfSha256)).size, 6);
+  assert.equal(new Set(mixedDirectImages.map(row => row.streamSha256)).size, 1,
+    'all mixed arms use the same original direct image bytes');
+}
+console.log(JSON.stringify({examples,mixedDirectImages,legacyDirectImages},null,2));
