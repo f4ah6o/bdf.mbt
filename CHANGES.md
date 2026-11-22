@@ -6,8 +6,12 @@
 
 - Extend `image/formula` with quadratic/cubic Bezier glyph outlines,
   `font_glyph_provider` / `layout_object_with_font` for parsed TrueType and
-  CFF `@sfnt.Font` faces, binary `-` / `=`, unary `-`, parenthesized groups,
-  and `\frac{num}{den}` stacked fraction layout.
+  CFF `@sfnt.Font` faces, binary `-` / `=` / `<` / `>`, unary `-`,
+  parenthesized/bracketed groups and stretchy `\left`..`\right` delimiters,
+  `\frac{num}{den}`, indexed/nested `\sqrt`, large operators (`\sum`, `\prod`,
+  `\int`), Greek/relational TeX commands, and optional path-only formula object
+  embedding for fenced ```` ```math ```` blocks in `convert/markdown`
+  (`formula_font` / `formula_glyph`) with automatic linear-text fallback.
   [Formula layout parity](issues/open/20261122-image-formula-layout.md)
 
 - PDFMe barcode fields can opt into checksum-free MSI with

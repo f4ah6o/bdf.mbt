@@ -103,10 +103,13 @@ test "malformed subsets fail before calling the glyph provider" {
   for
     invalid in [
       "", "  ", "+x", "x+", "x++y", "a{b}", "x}", "x^", "x^{}", "x^{2", "x^2^3",
-      "x_1_2", "x^{+1}", "x^2\\sqrt{y}", "α", "x^{x^{x^{x^{x^2}}}}}",
+      "x_1_2", "x^{+1}", "x^2\\unknown{y}", "α", "x^{x^{x^{x^{x^2}}}}}",
       "-", "--x", "x-", "x=", "=x", "x+-y", "()", "(x", "x)", "(x)^2^3",
       "\\frac", "\\frac{a}", "\\frac{}{b}", "\\frac{a}{}", "\\frac a b",
       "(((((x)))))", "\\frac{1}{\\frac{1}{\\frac{1}{\\frac{1}{\\frac{1}{2}}}}}",
+      "\\sqrt", "\\sqrt{}", "\\sqrt[]{x}", "\\sqrt[3]", "\\left", "\\left(",
+      "\\left(x)", "\\right)", "[", "[]", "(x]", "[x)", "\\cdot x", "x \\cdot",
+      "x,", ",x", "1.", ".1", "x^{\\cdot}",
     ] {
     rejects(invalid, 32.0, _ => abort("invalid formula requested a glyph"))
   }
@@ -313,4 +316,111 @@ test "extended operators, parentheses, and stacked fractions lay out cleanly" {
       assert_true(vx >= bx && vx <= bx + bw && vy >= by && vy <= by + bh)
     }
   }
+}
+
+///|
+fn ext_fixture_glyph(ch : Char) -> Glyph? {
+  match ch {
+    '[' | ']' | '|' | ',' | '.' | '<' | '>' | '\u2211' | '\u220f' | '\u222b' |
+    '\u22c5' | '\u00d7' | '\u00b1' | '\u2264' | '\u2265' | '\u2260' |
+    '\u2248' | '\u2192' | 'α' | 'β' | 'γ' | 'δ' | 'ε' | 'θ' | 'λ' | 'μ' |
+    'π' | 'σ' | 'φ' | 'ω' | 'Δ' | 'Σ' | 'Ω' | '∞' | '∂' =>
+      Some({
+        advance: 0.625,
+        outline: {
+          verbs: b"\x00\x01\x01\x01\x04",
+          coordinates: [0.0, -0.5, 0.5, -0.5, 0.5, 0.0, 0.0, 0.0],
+        },
+      })
+    _ => fixture_glyph(ch)
+  }
+}
+
+///|
+test "radicals, stretchy delimiters, large operators, and symbol commands lay out cleanly" {
+  // Radicals: simple, indexed, and containing a fraction.
+  let sq_simple = layout_object("\\sqrt{x^2+y^2}", 32.0, ext_fixture_glyph)
+  let sq_idx = layout_object("\\sqrt[3]{x+1}", 32.0, ext_fixture_glyph)
+  let sq_frac = layout_object("\\sqrt{\\frac{a+b}{c}}", 32.0, ext_fixture_glyph)
+  for sq in [sq_simple, sq_idx, sq_frac] {
+    let resources = @core.decode_object_resources(sq.bytes)
+    assert_true(
+      resources.paths.any(entry => {
+        entry is @core.Inline(p) && p.verbs.length() == 10
+      }),
+      msg="expected 10-verb radical polygon",
+    )
+    let (bx, by, bw, bh) = resources.object.bbox
+    assert_true(bx <= 0.0 && by <= -sq.height && by + bh >= sq.depth)
+    assert_true(bw > 0.0)
+  }
+  assert_true(sq_idx.width > layout_object("\\sqrt{x+1}", 32.0, ext_fixture_glyph).width)
+  assert_true(
+    sq_frac.height > layout_object("\\sqrt{x+1}", 32.0, ext_fixture_glyph).height,
+  )
+  assert_true(sq_frac.depth > sq_simple.depth)
+
+  // Stretchy \left..\right delimiters scale taller than unstretched delimiters.
+  let stretch = layout_object("\\left(\\frac{a}{b}\\right) + [x+1] + \\left|x\\right|", 32.0, ext_fixture_glyph)
+  let stretch_res = @core.decode_object_resources(stretch.bytes)
+  let plain_open = layout_object("(x)", 32.0, ext_fixture_glyph)
+  let plain_open_h = {
+    let mut h = 0.0
+    for entry in @core.decode_object_resources(plain_open.bytes).paths {
+      if entry is @core.Inline(p) {
+        for i in 0..<(p.coordinates.length() / 2) {
+          h = Double::max(h, -p.coordinates[i * 2 + 1])
+        }
+      }
+    }
+    h
+  }
+  let mut max_stretched_span = 0.0
+  for entry in stretch_res.paths {
+    if entry is @core.Inline(p) {
+      let mut lo = 1.0e10
+      let mut hi = -1.0e10
+      for i in 0..<(p.coordinates.length() / 2) {
+        let py = p.coordinates[i * 2 + 1]
+        lo = Double::min(lo, py)
+        hi = Double::max(hi, py)
+      }
+      max_stretched_span = Double::max(max_stretched_span, hi - lo)
+    }
+  }
+  assert_true(max_stretched_span > plain_open_h * 1.4)
+
+  // Large operators (\sum / \prod centered limits; \int side scripts).
+  let sum_res = layout_object("\\sum_{i=1}^{n} x_i", 32.0, ext_fixture_glyph)
+  let sum_placements = decode_formula_placements(
+    @core.decode_object_resources(sum_res.bytes),
+  )
+  // Expect \sum glyph first, superscript centered above it, subscript centered below it.
+  assert_true(sum_placements.length() >= 6)
+  let (_, sum_x, sum_y) = sum_placements[0]
+  let (_, sup_x, sup_y) = sum_placements[1]
+  let (_, sub_x, sub_y) = sum_placements[2]
+  assert_true(sup_y < sum_y, msg="sum upper limit must sit above operator")
+  assert_true(sub_y > sum_y, msg="sum lower limit must sit below operator")
+  assert_true((sup_x - sum_x).abs() < 32.0)
+  assert_true((sub_x - sum_x).abs() < 32.0)
+
+  let prod_int = layout_object("\\prod_{k=1}^{m} a_k + \\int_0^1 x", 32.0, ext_fixture_glyph)
+  assert_true(prod_int.height > 20.0 && prod_int.depth > 5.0)
+
+  // Greek & relational commands + scaling check.
+  let rel = layout_object("\\alpha + \\beta \\le \\pi \\cdot x - 1.5, y", 32.0, ext_fixture_glyph)
+  let rel2 = layout_object("\\alpha + \\beta \\le \\pi \\cdot x - 1.5, y", 64.0, ext_fixture_glyph)
+  near(rel2.width, rel.width * 2.0)
+  near(rel2.height, rel.height * 2.0)
+  near(rel2.depth, rel.depth * 2.0)
+}
+
+///|
+test "radical index and superscript at same depth do not share cached glyph scale" {
+  let a = layout_object("\\sqrt[2]{x}+x^2", 32.0, ext_fixture_glyph)
+  let b = layout_object("x^2+\\sqrt[2]{x}", 32.0, ext_fixture_glyph)
+  assert_true((a.width - b.width).abs() < 1.0e-6)
+  assert_eq(@core.decode_object_resources(a.bytes).paths.length(), 5)
+  assert_eq(@core.decode_object_resources(b.bytes).paths.length(), 5)
 }

@@ -287,3 +287,34 @@ test "TrueType self-intersecting bow-tie contour is accepted by layout_object_wi
   let doc = @core.open_single(writer.write_single())
   assert_eq(doc.part(hash), result.bytes)
 }
+
+///|
+test "TrueType @sfnt.Font lays out radicals and stretchy delimiters" {
+  let font = @sfnt.parse(
+    build_formula_ttf(['x', 'y', '1', '+', '-', '(', ')']),
+  )
+  let expr = "\\sqrt{\\frac{x+1}{y-1}}+\\left(\\frac{x}{y}\\right)"
+  let result = layout_object_with_font(expr, 32.0, font)
+  let resources = @core.decode_object_resources(result.bytes)
+  assert_true(resources.fonts.is_empty())
+  assert_true(resources.object.images.is_empty())
+  assert_true(resources.object.objects.is_empty())
+  assert_true(
+    resources.paths.any(entry => {
+      entry is @core.Inline(p) && p.verbs.length() == 10
+    }),
+    msg="expected 10-verb radical outline path",
+  )
+  assert_true(
+    resources.paths.any(entry => {
+      entry is @core.Inline(p) && p.verbs.to_array().contains(b'\x02')
+    }),
+    msg="expected quadratic Bezier glyph outlines",
+  )
+  let plain_parens = layout_object_with_font("(x)", 32.0, font)
+  assert_true(result.height > plain_parens.height)
+  let writer = @core.DocumentWriter::new()
+  let hash = writer.add_part("obj", result.bytes)
+  let doc = @core.open_single(writer.write_single())
+  assert_eq(doc.part(hash), result.bytes)
+}

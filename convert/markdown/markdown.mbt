@@ -60,6 +60,8 @@ pub fn convert(
   font~ : String = "",
   mono~ : String = "",
   views~ : String = "scroll",
+  formula_font~ : @sfnt.Font? = None,
+  formula_glyph~ : ((Char) -> @formula.Glyph?)? = None,
 ) -> MarkdownResult raise MarkdownError {
   let views = if views == "" { "scroll" } else { views }
   if views != "scroll" && views != "pages" && views != "both" {
@@ -67,6 +69,22 @@ pub fn convert(
       "unknown views \"" + views + "\" (want both, pages or scroll)",
     )
   }
+  let formula_provider : ((Char) -> @formula.Glyph?)? = match formula_glyph {
+    Some(cb) => Some(cb)
+    None =>
+      match formula_font {
+        Some(f) if f.metrics.embeddable &&
+          f.metrics.subsettable &&
+          f.metrics.units_per_em > 0 &&
+          (!f.metrics.is_cff || f.cff_outlines() is Some(_)) =>
+          Some(@formula.font_glyph_provider(f))
+        _ => None
+      }
+  }
+  let formula_cache : Map[
+    (String, Int32),
+    (String, @formula.FormulaObject, (Double, Double, Double, Double)),
+  ] = Map([])
   let text = md_decode_text(data)
   let document = md_parse(text)
   let document_title = if title != "" {
@@ -121,6 +139,8 @@ pub fn convert(
         images=images,
         size=text_size,
         width=text_width,
+        formula_provider~,
+        formula_cache~,
       ) catch {
         _ => raise MarkdownInvalid("Markdown pages could not be laid out")
       },
@@ -137,6 +157,8 @@ pub fn convert(
         images=images,
         size=text_size,
         width=text_width,
+        formula_provider~,
+        formula_cache~,
       ) catch {
         _ => raise MarkdownInvalid("Markdown document could not be laid out")
       },

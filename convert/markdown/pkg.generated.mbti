@@ -1,8 +1,13 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "f4ah6o/bdf/convert/markdown"
 
+import {
+  "f4ah6o/bdf/font/sfnt",
+  "f4ah6o/bdf/image/formula",
+}
+
 // Values
-pub fn convert(Bytes, title? : String, size? : Double, width? : Double, font? : String, mono? : String, views? : String) -> MarkdownResult raise MarkdownError
+pub fn convert(Bytes, title? : String, size? : Double, width? : Double, font? : String, mono? : String, views? : String, formula_font? : @sfnt.Font?, formula_glyph? : ((Char) -> @formula.Glyph?)?) -> MarkdownResult raise MarkdownError
 
 pub fn detect(Bytes) -> Bool
 

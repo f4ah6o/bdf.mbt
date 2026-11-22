@@ -417,6 +417,34 @@ fn scaled_outline(path : @core.Path, scale : Double) -> @core.Path {
 }
 
 ///|
+fn scaled_outline_xy(
+  path : @core.Path,
+  scale_x : Double,
+  scale_y : Double,
+) -> @core.Path {
+  let coords : Array[Double] = []
+  for i in 0..<(path.coordinates.length() / 2) {
+    coords.push(Float::from_double(path.coordinates[i * 2] * scale_x).to_double())
+    coords.push(
+      Float::from_double(path.coordinates[i * 2 + 1] * scale_y).to_double(),
+    )
+  }
+  { verbs: path.verbs, coordinates: coords, }
+}
+
+///|
+fn outline_y_bounds(path : @core.Path) -> (Double, Double) {
+  let mut min_y = 1.0e10
+  let mut max_y = -1.0e10
+  for i in 0..<(path.coordinates.length() / 2) {
+    let py = path.coordinates[i * 2 + 1]
+    min_y = Double::min(min_y, py)
+    max_y = Double::max(max_y, py)
+  }
+  (min_y, max_y)
+}
+
+///|
 priv struct InkBounds {
   mut min_x : Double
   mut min_y : Double
