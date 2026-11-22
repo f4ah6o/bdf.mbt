@@ -1,0 +1,294 @@
+{
+  "base": "7824ab544aee82d25f83a2d959ec3ab67edd6f4b",
+  "historicalRawUnchanged": {
+    "linux-x64": "0beb286bad5e5f41dc2f17fa75a31385b0944acb06171750e9e3a34c8fa492ff",
+    "medium": "0474b3febf629071af3ea1e658b26bba528b55ce7b48772e37608524fd992b4b",
+    "large": "1fded68a4ea1604b9b667cb689a6f09d1a605a88d81621429092db7927e86750"
+  },
+  "newRawSha": {
+    "small": "4c430b07e9e16b01897d12f56d310a8a8066b1827923a6b463dce06f5e1f6f06",
+    "medium": "70d6b11b48f5282c8eb37359e585978770c94e171ce5b636b484ffb9aff9a5d7"
+  },
+  "preflightSha": {
+    "small": "330f3b5fe9a7a9365384aaa9cb03f5ed86d9328d28f7cde0205194213d445159",
+    "medium": "da87ef7e7799e311044c78bf76e0c01bcae435e2adb2c6ca9f096df657f501a0",
+    "large": "bc100f1ed45d813f8737a8c2095216448d9251b9073180f6aa6687e81cf9abe7"
+  },
+  "hostBoundaries": [],
+  "assets": {
+    "/go/release.js": {
+      "sha256": "a4300a3766ad99e3071fbd770e26ed765037f02aec9ebceb627d37e21a5b9452",
+      "raw": 309,
+      "gzip": 211,
+      "br": 181
+    },
+    "/go/index.js": {
+      "sha256": "cb486daab01462731ffa66779aad5b67234d997576a44d2ddaf81572ab7b3de9",
+      "raw": 3349,
+      "gzip": 1028,
+      "br": 963
+    },
+    "/go/worker.js": {
+      "sha256": "6b1eb272e7b2abaaab6cb4a08ab8e92427c0a7a6435719eb6f78352d873d32b9",
+      "raw": 19878,
+      "gzip": 5458,
+      "br": 5235
+    },
+    "/go/converter.wasm": {
+      "sha256": "6ec4ad1693bd5a51c5036a03826b290d0b42ac907e3d04bda525fbb68569ece5",
+      "raw": 15652735,
+      "gzip": 6235394,
+      "br": 5442665
+    },
+    "/moon/worker.js": {
+      "sha256": "c4862c5740acad3ca239968580e112c3b507e188ea4db808906843190f8033b5",
+      "raw": 763,
+      "gzip": 419,
+      "br": 383
+    },
+    "/moon/wasm-gc.js": {
+      "sha256": "2ea79d506cdc2abe34b6d1e169bfe18a4fbdc86664448b101c08528777325024",
+      "raw": 1897,
+      "gzip": 803,
+      "br": 753
+    },
+    "/moon/wasm-gc.wasm": {
+      "sha256": "f14961d7416e1050ecadea846704d290c46a406103b70408e3e12905ab423159",
+      "raw": 7423506,
+      "gzip": 3423089,
+      "br": 2933564
+    },
+    "/verify/browser.js": {
+      "sha256": "5934753e9e8ca451946e3fd8b3fbbd5a1e9044adea7a47b0e3f71cccd838a47b",
+      "raw": 26400059,
+      "gzip": 4089914,
+      "br": 3482259
+    },
+    "/verify/render_worker.js": {
+      "sha256": "07092c44c00b1d27421e7b5ae1033ab306267b1349b117216aad3f8e38e89b0b",
+      "raw": 2036855,
+      "gzip": 264561,
+      "br": 209090
+    }
+  },
+  "profiles": {
+    "small": {
+      "cohorts": [
+        {
+          "f": "pair.pdf",
+          "arms": 10,
+          "warmPerEngine": 25,
+          "qualification": true,
+          "pss": "matched"
+        },
+        {
+          "f": "pair.docx",
+          "arms": 10,
+          "warmPerEngine": 25,
+          "qualification": true,
+          "pss": "matched"
+        },
+        {
+          "f": "pair.pptx",
+          "arms": 10,
+          "warmPerEngine": 25,
+          "qualification": true,
+          "pss": "matched"
+        }
+      ],
+      "memoryCounts": {
+        "valid": 3,
+        "unavailable": []
+      }
+    },
+    "medium": {
+      "cohorts": [
+        {
+          "f": "medium.pdf",
+          "arms": 6,
+          "warmPerEngine": 9,
+          "qualification": true,
+          "pss": "matched"
+        },
+        {
+          "f": "medium.docx",
+          "arms": 6,
+          "warmPerEngine": 9,
+          "qualification": true,
+          "pss": "matched"
+        },
+        {
+          "f": "medium.pptx",
+          "arms": 6,
+          "warmPerEngine": 9,
+          "qualification": true,
+          "pss": "matched"
+        }
+      ],
+      "memoryCounts": {
+        "valid": 3,
+        "unavailable": []
+      }
+    }
+  },
+  "initialHostBoundaries": [
+    {
+      "boundary": "pre-small",
+      "atUTC": "2026-11-22T03:25:11Z",
+      "availableMiB": 26509.1,
+      "diskGiB": 39.286,
+      "load": [
+        0.71826171875,
+        0.724609375,
+        0.72265625
+      ],
+      "busyShare": 0.0324,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": true
+    },
+    {
+      "boundary": "pre-medium",
+      "atUTC": "2026-11-22T03:25:57Z",
+      "availableMiB": 26418.7,
+      "diskGiB": 39.286,
+      "load": [
+        1.60205078125,
+        0.96630859375,
+        0.806640625
+      ],
+      "busyShare": 0.022,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": true
+    },
+    {
+      "boundary": "pre-large",
+      "atUTC": "2026-11-22T03:26:38Z",
+      "availableMiB": 26213.1,
+      "diskGiB": 39.286,
+      "load": [
+        2.49755859375,
+        1.3232421875,
+        0.9384765625
+      ],
+      "busyShare": 0.0225,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": false
+    },
+    {
+      "boundary": "pre-large-resume",
+      "atUTC": "2026-11-22T03:28:26Z",
+      "availableMiB": 26477.6,
+      "diskGiB": 39.286,
+      "load": [
+        1.04248046875,
+        1.19921875,
+        0.93701171875
+      ],
+      "busyShare": 0.0205,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": true
+    },
+    {
+      "boundary": "post-large",
+      "atUTC": "2026-11-22T03:30:30Z",
+      "availableMiB": 26241.6,
+      "diskGiB": 39.285,
+      "load": [
+        2.00439453125,
+        1.40087890625,
+        1.04541015625
+      ],
+      "busyShare": 0.0208,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": false
+    }
+  ],
+  "retryHostBoundaries": [
+    {
+      "boundary": "pre-medium-retry",
+      "atUTC": "2026-11-22T03:32:38Z",
+      "availableMiB": 26514.4,
+      "diskGiB": 39.285,
+      "load": [
+        0.609375,
+        1.04345703125,
+        0.95654296875
+      ],
+      "loadCeiling": 0.7,
+      "busyShare": 0.0198,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": true
+    },
+    {
+      "boundary": "post-medium-retry",
+      "atUTC": "2026-11-22T03:33:19Z",
+      "availableMiB": 26307.3,
+      "diskGiB": 39.286,
+      "load": [
+        1.6533203125,
+        1.2568359375,
+        1.0341796875
+      ],
+      "loadCeiling": 2,
+      "busyShare": 0.0282,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": true
+    },
+    {
+      "boundary": "pre-large-retry",
+      "atUTC": "2026-11-22T03:35:29Z",
+      "availableMiB": 26554,
+      "diskGiB": 39.286,
+      "load": [
+        0.7724609375,
+        1.072265625,
+        0.994140625
+      ],
+      "loadCeiling": 0.7,
+      "busyShare": 0.0209,
+      "governor": "powersave",
+      "powerSupplySignals": [],
+      "visibleCompetingNames": [],
+      "admitted": false
+    }
+  ],
+  "timingUTC": {
+    "smallStart": "2026-11-22T03:25:11Z",
+    "smallEnd": "2026-11-22T03:25:52.224Z",
+    "mediumFirstEnd": "2026-11-22T03:26:33.872Z",
+    "largeFirstStart": "2026-11-22T03:28:26Z",
+    "largeFirstEnd": "2026-11-22T03:30:25Z",
+    "mediumAcceptedStart": "2026-11-22T03:32:38Z",
+    "mediumAcceptedEnd": "2026-11-22T03:33:14Z"
+  },
+  "initialProvisionalSha": {
+    "medium": "8eba443018a95bb12147507cc8e6b0a2ca626c82e8773ff7642744321e40349f",
+    "large": "9902d912e1e10f0850b9f7fca579a2139b3329755e5d3bba5890f37e5e0b93f0"
+  },
+  "totals": {
+    "time": 48,
+    "memory": 18,
+    "comparablePss": 6,
+    "cases": 6,
+    "qualifiedOnlyAdditional": 3
+  },
+  "measurementDisposition": {
+    "small": "first full profile only; passing initial bracket",
+    "medium": "first full profile excluded; one full rerun passed prospective start and immediate finish gates",
+    "large": "first full profile excluded; rerun did not start; functional qualification only, no released measurements"
+  }
+}

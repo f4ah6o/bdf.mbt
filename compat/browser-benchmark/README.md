@@ -7,6 +7,11 @@ native code, energy, or the runners used for the site's published benchmark.
 This comparison is documented in the repository; it does not publish or
 update the site.
 
+The [November 22 refresh](2026-11-22-r7824ab54.md) uses one later pinned runtime
+for all nine content checks. Small and medium have admissible performance
+results; large is N/A because of the host gates. The rest of this page records
+the November 21 historical runtime and original measurements.
+
 ## What was compared
 
 All results below were measured on November 21, 2026 UTC using the same
