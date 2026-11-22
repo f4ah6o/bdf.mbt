@@ -150,6 +150,16 @@ fn PdfResources::png_image(
     Ok(p) => p
     Err(e) => return Err(e)
   }
+  Ok(self.pixels_image(pixels, name, smooth))
+}
+
+///|
+fn PdfResources::pixels_image(
+  self : PdfResources,
+  pixels : PngPixels,
+  name : String,
+  smooth : Bool,
+) -> PdfImage {
   let dimensions = " /Width " +
     pixels.width.to_string() +
     " /Height " +
@@ -178,10 +188,10 @@ fn PdfResources::png_image(
     mask,
     @png_zlib.compress(pixels.samples[:]),
   )
-  Ok({
+  {
     name,
     image_ref: reference,
     width: pixels.width.to_double(),
     height: pixels.height.to_double(),
-  })
+  }
 }

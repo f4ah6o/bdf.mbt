@@ -4,6 +4,11 @@
 
 ### Added
 
+- PDF export includes SVG images made from supported solid rectangles and
+  circles. Images with unsupported SVG features still use the previous
+  fallback.
+  [PDF export parity](issues/open/20261109-vector-pdfbdf.md)
+
 - PDF export preserves supported opaque repeating PNG fills on rectangles,
   including PowerPoint's opaque pct5 dot pattern. Transparent and one-axis
   patterns keep the previous fallback.

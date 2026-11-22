@@ -20,6 +20,10 @@ struct PdfResources {
   fonts : Array[PdfFont]
   images : Array[PdfImage]
   image_cache : Map[String, PdfImage?]
+  leaf_svg_sources : Map[String, LeafSvgEntry]
+  leaf_svg_images : Array[PdfImage]
+  mut leaf_svg_pixels : Int32
+  mut leaf_svg_work : Int32
   font_keys : Map[String, Int32]
   mut std_ref : Int32?
   shadings : Array[(String, Int32)]
@@ -50,6 +54,10 @@ fn PdfResources::new(writer : PdfWriter) -> PdfResources {
     fonts: [],
     images: [],
     image_cache: Map([]),
+    leaf_svg_sources: Map([]),
+    leaf_svg_images: [],
+    leaf_svg_pixels: 0,
+    leaf_svg_work: 0,
     font_keys: Map([]),
     std_ref: None,
     shadings: [],
@@ -699,9 +707,14 @@ fn PdfResources::finish(self : PdfResources) -> String {
       gstate_entries.to_string() +
       " >>"
   }
-  if self.images.length() > 0 {
+  if self.images.length() > 0 || self.leaf_svg_images.length() > 0 {
     let entries = StringBuilder()
     for image in self.images {
+      entries.write_string(
+        " /" + image.name + " " + image.image_ref.to_string() + " 0 R",
+      )
+    }
+    for image in self.leaf_svg_images {
       entries.write_string(
         " /" + image.name + " " + image.image_ref.to_string() + " 0 R",
       )

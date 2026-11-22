@@ -149,6 +149,21 @@ PNG サイズ・寸法と取得/デコード試行回数、発行する pattern 
 クリップ付き輪郭、PPTX pct5 の pattern/cell と代表画素を照合した。
 実際の PPTX 変換から得られた8×8不透明 PNG と両軸の0.75倍・非ゼロ原点
 (37,73) pt を確認し、原点を1pt変えると Poppler の画素検査が差を検出した。
-通常画像/クロップとの共有順2件で XObject と画素が変わらず、旧 gradient
-11 fixture の PDF bytes と警告も一致した。JS / wasm-gc / native の
+通常画像とクロップのそれぞれを前後に置く4件で直接画像の XObject と画素が変わらず、
+タイルなし2件と旧 gradient 11件で PDF bytes と警告も一致した。JS / wasm-gc / native の
 `export/pdf` tests は各142件通過。親イシューは open を維持する。
+
+### 2026-11-22 限定 SVG 画像の書き出し
+
+単独 SVG のうち、有限・有界な viewport と比例する viewBox を持つ
+不透明単色の rect / circle を、通常の BDF IMAGE から PDF の RGB
+画像と必要な透明度画像に書き出す。BDF 側の座標・配置・クリップや
+通常画像のキャッシュは維持する。既存 SVG reader / Viewer は変えない。
+対応外の SVG、圧縮された BDF 画像部品、IMAGE_SUB、変形や境界が
+対象外の配置では従来の省略と警告を維持する。
+
+[合成比較](../../compat/pdf_leaf_svg/README.md)で、実際の SVG 変換を経た
+BDF を固定 Go と比較し、Poppler の色・背景点7箇所と独立した矩形の境界を
+確認した。通常の PNG/JPEG、対応外 SVG とその順序、および既存グラデーションと
+RepeatXY の回帰を検証した。SVG 全体・一般マスクや影への対応は未達のため
+元のイシューを open に維持する。
