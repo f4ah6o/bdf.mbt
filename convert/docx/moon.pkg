@@ -6,6 +6,7 @@ import {
   "f4ah6o/bdf/font/db" @fontdb,
   "f4ah6o/bdf/render",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/buffer",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/string",
   "moonbitlang/core/math",
@@ -15,8 +16,8 @@ import {
 }
 
 import {
-  "moonbitlang/core/buffer",
   "moonbitlang/core/json",
+  "f4ah6o/bdf/export/markdown" @mdexport,
   "moonbitlang/core/quickcheck",
 } for "wbtest"
 

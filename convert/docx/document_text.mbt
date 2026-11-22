@@ -111,6 +111,7 @@ priv struct DocxTableRow {
 
 ///|
 priv struct DocxTable {
+  semantic_grid_source_valid : Bool
   grid : Array[Double]
   width_type : String
   width : Double
@@ -1824,6 +1825,21 @@ fn docx_table_conditions(
 }
 
 ///|
+// Legacy drawing uses the first property with a given name. Its table MARK
+// admission must not assume that interpretation of ambiguous singletons.
+fn docx_table_duplicate_properties(node : DocxXmlNode, singleton : Array[String]) -> Bool {
+  let seen : Array[String] = []
+  for child in node.children {
+    let name = child.name()
+    if singleton.contains(name) {
+      if seen.contains(name) { return true }
+      seen.push(name)
+    }
+  }
+  false
+}
+
+///|
 fn docx_text_table(
   walker : DocxTextWalker,
   node : DocxXmlNode,
@@ -2037,11 +2053,28 @@ fn docx_text_table(
     None => ()
   }
   let grid : Array[Double] = []
+  let mut semantic_grid_source_valid = match props {
+    Some(value) => value.child("tblpPr") is None &&
+      (match value.child("bidiVisual") {
+        Some(flag) => !docx_bool(flag.element, "val", true)
+        None => true
+      })
+    None => true
+  }
+  if docx_table_duplicate_properties(node, ["tblPr", "tblGrid"]) ||
+    (props is Some(value) && docx_table_duplicate_properties(value, [
+      "tblStyle", "tblW", "tblLayout", "jc", "tblInd", "tblCellSpacing",
+      "tblCellMar", "bidiVisual", "tblpPr",
+    ])) {
+    semantic_grid_source_valid = false
+  }
   match node.child("tblGrid") {
     Some(value) =>
       for column in value.children {
         if column.name() == "gridCol" {
-          grid.push(docx_measure(docx_attribute(column.element, "w", ""), 0.0))
+          let value = docx_measure(docx_attribute(column.element, "w", ""), 0.0)
+          if !value.is_finite() || value <= 0.0 { semantic_grid_source_valid = false }
+          grid.push(value)
         }
       }
     None => ()
@@ -2051,6 +2084,12 @@ fn docx_text_table(
   let rows : Array[DocxTableRow] = []
   for row_index, row_node in row_nodes {
     let row_props = row_node.child("trPr")
+    if docx_table_duplicate_properties(row_node, ["trPr"]) ||
+      (row_props is Some(value) && docx_table_duplicate_properties(value, [
+        "tblHeader", "gridBefore", "gridAfter", "trHeight", "cantSplit",
+      ])) {
+      semantic_grid_source_valid = false
+    }
     let mut height = 0.0
     let mut exact = false
     let mut cant_split = false
@@ -2070,16 +2109,27 @@ fn docx_text_table(
           None => ()
         }
         match value.child("tblHeader") {
-          Some(flag) => header = docx_bool(flag.element, "val", true)
+          Some(flag) => {
+            header = docx_bool(flag.element, "val", true)
+            let raw = docx_attribute(flag.element, "val", "1")
+            if raw != "0" && raw != "1" && raw != "false" && raw != "true" &&
+              raw != "off" && raw != "on" {
+              semantic_grid_source_valid = false
+            }
+          }
           None => ()
         }
         match value.child("gridBefore") {
-          Some(count) =>
-            grid_before = docx_number(
-              docx_attribute(count.element, "val", "0"),
-              0.0,
-            ).to_int()
+          Some(count) => {
+            let raw = docx_attribute(count.element, "val", "0")
+            grid_before = docx_number(raw, 0.0).to_int()
+            if raw != "0" { semantic_grid_source_valid = false }
+          }
           None => ()
+        }
+        if value.child("gridAfter") is Some(count) &&
+          docx_attribute(count.element, "val", "0") != "0" {
+          semantic_grid_source_valid = false
         }
       }
       None => ()
@@ -2090,6 +2140,12 @@ fn docx_text_table(
     let mut col = grid_before
     for cell_node in cell_nodes {
       let cell_props = cell_node.child("tcPr")
+      if docx_table_duplicate_properties(cell_node, ["tcPr"]) ||
+        (cell_props is Some(value) && docx_table_duplicate_properties(value, [
+          "gridSpan", "vMerge", "hMerge", "textDirection", "tcW", "tcMar", "vAlign",
+        ])) {
+        semantic_grid_source_valid = false
+      }
       let span = match cell_props {
         Some(value) =>
           match value.child("gridSpan") {
@@ -2097,9 +2153,13 @@ fn docx_text_table(
               let number = @string.parse_int(
                 docx_attribute(grid_span.element, "val", "1"),
               ) catch {
-                _ => 1
+                _ => {
+                  semantic_grid_source_valid = false
+                  1
+                }
               }
               if number < 1 {
+                semantic_grid_source_valid = false
                 1
               } else {
                 number
@@ -2124,6 +2184,16 @@ fn docx_text_table(
             None => ""
           }
         None => ""
+      }
+      if cell_props is Some(value) {
+        if value.child("hMerge") is Some(_) ||
+          (value.child("vMerge") is Some(_) && vmerge != "continue" && vmerge != "restart") {
+          semantic_grid_source_valid = false
+        }
+        if value.child("textDirection") is Some(direction) &&
+          docx_attribute(direction.element, "val", "") != "lrTb" {
+          semantic_grid_source_valid = false
+        }
       }
       if hmerge == "continue" && !cells.is_empty() {
         let previous = cells[cells.length() - 1]
@@ -2330,6 +2400,7 @@ fn docx_text_table(
     }
   }
   {
+    semantic_grid_source_valid,
     grid,
     width_type,
     width,

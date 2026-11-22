@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { assertBasicTableMarkStrings, withoutBasicTableMarks } from './basic-table-marks.mjs';
 import { BdfDocument, BufferSource, NoopSink, TextSearch, walk } from '@bdfkit/core';
 
 function commands(object) {
@@ -51,7 +52,10 @@ export async function checkBasicInlineRasterDelta(oldBytes, newBytes) {
 
   const [{ops: oldOps, ...oldResources}, {ops: currentOps, ...currentResources}] =
     await Promise.all([old.object(oldBody), current.object(currentBody)]);
-  assert.deepEqual(currentResources, oldResources);
+  const {strings: oldStrings, ...oldOther} = oldResources;
+  const {strings: newStrings, ...newOther} = currentResources;
+  assert.deepEqual(newOther, oldOther);
+  assertBasicTableMarkStrings(oldStrings, newStrings);
   const before = commands({ops: oldOps, ...oldResources});
   const after = commands({ops: currentOps, ...currentResources});
   const indices = imageText.map(text => before.findIndex(op => op[0] === 'fillText' && op[1] === text));
@@ -71,5 +75,5 @@ export async function checkBasicInlineRasterDelta(oldBytes, newBytes) {
   const baseline = 674.4953002929688;
   for (const i of indices) before[i][3] = baseline;
   image[3] = baseline - image[5];
-  assert.deepEqual(after, before);
+  assert.deepEqual(withoutBasicTableMarks(after), before);
 }
