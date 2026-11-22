@@ -3,7 +3,7 @@
 Status: open
 Model: SWE-2 Max
 Created: 2026-11-18
-Updated: 2026-11-18
+Updated: 2026-11-22
 Branch: feat/20261118-site-benchmark-bdfmbt
 
 ## 概要
@@ -87,19 +87,19 @@ bdf.mbt の行は時間グラフの `basic.docx`・`basic.pptx`・`basic.xlsx` �
 
 ## 受け入れ条件
 
-- [ ] `cmd/bdfbench` が `moon build --target native cmd/bdfbench` で通り、`convert` で入力→BDF を書き出す。retained selector の完備チェックを壊さない（`supported_targets` で js/wasm-gc から自動除外される）。
-- [ ] 同条件グループの 3 指標（経過時間・最大 RSS・CPU 時間）が同一環境・同一入力・変換のみで記録され、`bdfmbt.json` に workflow 別の中央値が入る。basic 3 件の sha256 が upstream.json と一致する。
-- [ ] 生成した `many-sheets.xlsx`・`many-slides.pptx` を `bdfbench`・JS Worker・wasm-gc・（あれば）上流 `bdf` の全経路で変換できる。生成物は git 管理外で再生成可能。
-- [ ] 同条件でない系列は別グループ／カードに分かれ、変換のみ・サムネイルなし・ブラウザ内などの条件差が注記される。上流の公開値に bdf.mbt の行が混ざらない。
-- [ ] 失敗した変換が数値行を出さないこと（JS の reject・wasm の `ok:false`・非 0 終了・空出力の各ケースを試験する）。
-- [ ] BDF の読み戻し検証（ページ数・シート数・代表コンテンツの期待値一致）が成功条件に含まれ、不一致は集計対象外になること。部分的な出力（例: 100 スライドの入力から 1 ページだけの BDF）を失敗として検出する試験を含み、検証が計測区間の外であることを明記する。
-- [ ] ハイライトが同一グループ内のデータから自動計算され、上流と本計測のマシンをまたぐ比較をしない。
-- [ ] `site/benchmark-power.mjs（新設）` がこの Linux では計測不能を明示し、macOS での実行手順が出力される。`--workflow` ごとの work 相の回し方と、ゼロ完了・サンプラー失敗の扱いが定義される。
-- [ ] `benchmarks/bdfmbt*.json` が無い環境でもトップページが従来どおり描画される（4 状態の表示 matrix）。
-- [ ] `npm run bench:site -- --check` が従来どおり JSON を変更せず終了する。
-- [ ] `site/check-links.mjs`・`site/test.mjs`・`.github/local/validate-roadmap.mjs` が通る。
+- [x] `cmd/bdfbench` が `moon build --target native cmd/bdfbench` で通り、`convert` で入力→BDF を書き出す。retained selector の完備チェックを壊さない（`supported_targets` で js/wasm-gc から自動除外される）。
+- [x] 同条件グループの 3 指標（経過時間・最大 RSS・CPU 時間）が同一環境・同一入力・変換のみで記録され、`bdfmbt.json` に workflow 別の中央値が入る。basic 3 件の sha256 が upstream.json と一致する。
+- [x] 生成した `many-sheets.xlsx`・`many-slides.pptx` を `bdfbench`・JS Worker・wasm-gc・（あれば）上流 `bdf` の全経路で変換できる。生成物は git 管理外で再生成可能。
+- [x] 同条件でない系列は別グループ／カードに分かれ、変換のみ・サムネイルなし・ブラウザ内などの条件差が注記される。上流の公開値に bdf.mbt の行が混ざらない。
+- [x] 失敗した変換が数値行を出さないこと（JS の reject・wasm の `ok:false`・非 0 終了・空出力の各ケースを試験する）。
+- [x] BDF の読み戻し検証（ページ数・シート数・代表コンテンツの期待値一致）が成功条件に含まれ、不一致は集計対象外になること。部分的な出力（例: 100 スライドの入力から 1 ページだけの BDF）を失敗として検出する試験を含み、検証が計測区間の外であることを明記する。
+- [x] ハイライトが同一グループ内のデータから自動計算され、上流と本計測のマシンをまたぐ比較をしない。
+- [ ] `site/benchmark-power.mjs（新設）` がこの Linux では計測不能を明示し、macOS での実行手順が出力される。`--workflow` ごとの work 相の回し方と、ゼロ完了・サンプラー失敗の扱いが定義される（サンプラー連続性・計測領域の証明とブラウザ実電力が未完）。
+- [x] `benchmarks/bdfmbt*.json` が無い環境でもトップページが従来どおり描画される（4 状態の表示 matrix）。
+- [x] `npm run bench:site -- --check` が従来どおり JSON を変更せず終了する。
+- [x] `site/check-links.mjs`・`site/test.mjs`・`.github/local/validate-roadmap.mjs` が通る。
 
-- [ ] LibreOffice の専用 profile・新規出力、計測外 PDF 読み戻し検証と途中 PDF の除外が実装される。上流再生成入力の未確認系列は比較・ハイライトに使わない。XLSX はシート ID とシート別末尾内容を確認する。
+- [ ] LibreOffice の専用 profile・新規出力、計測外 PDF 読み戻し検証と途中 PDF の除外が実装される。上流再生成入力の未確認系列は比較・ハイライトに使わない。XLSX はシート ID とシート別末尾内容を確認する（2026-11-18 記録通り、PDF 読み戻し・完全性期待値不足により省略中）。
 
 ## テスト計画
 

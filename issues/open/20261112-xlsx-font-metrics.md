@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-12
-Updated: 2026-11-20
+Updated: 2026-11-21
 Branch: feat/20261112-xlsx-font-metrics
 
 ## 概要

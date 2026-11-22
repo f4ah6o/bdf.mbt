@@ -1,9 +1,9 @@
 # image/svg と image/formula の移植
 
-Status: open
+Status: close
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-18
+Updated: 2026-11-22
 Branch: feat/20261109-image-svg-formula
 
 ## 概要
@@ -101,3 +101,10 @@ Chromium Viewer で同じ部品を異なる位置に配置して描画できる�
 
 `obj` は `img` ではない。画像パーツ化、SVG 描画、完全な数式組版、
 既存変換器への接続は未対応のため、受け入れチェックは変更しない。
+
+## 2026-11-22 トリアージ処置 (close / 分割)
+
+`main` (`af104342`) 時点のトリアージにより、固定上流の責務（`image/svg` は要素木・CSS reader、`image/formula` は独立 BDF `obj` 組版）と乖離していた「SVG・数式を画像パーツ (`img`) 化する」旧統合 issue を `close` に移し、実態と独立優先度に沿った 2 件へ分割する。
+
+- 引き継ぎ先（`image/svg` reader パリティと描画境界）: [20261122-image-svg-parity.md](../open/20261122-image-svg-parity.md)
+- 引き継ぎ先（`image/formula` 組版拡張と変換器接続）: [20261122-image-formula-layout.md](../open/20261122-image-formula-layout.md)

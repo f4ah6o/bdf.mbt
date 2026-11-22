@@ -41,20 +41,20 @@ Upstream is `shibukawa/bdf` at commit
 
 | Upstream | Lines | MoonBit | State |
 |---|---|---|---|
-| `vector/pdfbdf` | 4,801 | `export/pdf` (1,717) | partial: gradients, tiling patterns, SMask, JPEG passthrough, SVG and shadows are missing |
-| `vector/psbdf` | 2,083 | — | missing |
-| `vector/internal` | 750 | — | missing, shared by both vector packages |
-| `encoding/htmlro` | 5,278 | — | missing |
-| `text/markdownbdf` | 1,542 | `export/markdown` | partial: BDF-to-Markdown export exists; upstream parity remains |
-| `image/barcode` | 1,356 | — | missing |
-| `image/svg` | 937 | — | missing |
-| `image/rowenc` | 930 | — | missing |
-| `sign` | 736 | — | missing |
-| `conformance` | 657 | — | missing |
-| `image/formula` | 503 | — | missing |
-| `fixture` | 416 | — | missing |
-| `thumbnail` | 357 | `thumbnail`, `browser` | thumbnail layout, PNG, and Canvas rendering |
-| `segment` | 180 | `segment` | page range selection and host-backed ECDH sealing |
+| `vector/pdfbdf` | 4,801 | `export/pdf` (1,717) | partial: gradients, tiling patterns, SMask, JPEG passthrough, SVG and shadows tracked in `20261109-vector-pdfbdf` |
+| `vector/psbdf` | 2,083 | `export/postscript` | partial: Level 3 opaque paths/gradients/images and Type3 fill exist; full fixture and raster flattening tracked in `20261109-vector-psbdf` |
+| `vector/internal` | 750 | — | shared upstream vector helper scope |
+| `encoding/htmlro` | 5,278 | `encoding/htmlro` | implemented in `encoding/htmlro` |
+| `text/markdownbdf` | 1,542 | `export/markdown` | `done` (`20261109-text-markdownbdf`); table/image follow-up in `20261121-markdown-export-tables-images` |
+| `image/barcode` | 1,356 | `image/barcode` | implemented (`20261109-image-barcode-rowenc`); `form/pdfme` `msi-standard` opt-in merged in PR #282 |
+| `image/svg` | 937 | `image/svg` | partial: value/element-tree/CSS reader exists; remaining reader parity and rendering boundary tracked in `20261122-image-svg-parity` |
+| `image/rowenc` | 930 | `image/rowenc` | implemented; parity checks in `20261109-image-barcode-rowenc` |
+| `sign` | 736 | `sign/jcs`, `sign/document` | partial: JCS and document signing helpers exist; full parity tracked in `20261109-sign` |
+| `conformance` | 657 | `conformance` | implemented in `conformance` |
+| `image/formula` | 503 | `image/formula` | partial: V1 native vector `obj` layout exists; extended formula layout, font metrics, and converter wiring tracked in `20261122-image-formula-layout` |
+| `fixture` | 416 | `fixture` | implemented in `fixture` |
+| `thumbnail` | 357 | `thumbnail`, `browser` | `done` (`20261109-thumbnail-segment`): thumbnail layout, PNG, and Canvas rendering |
+| `segment` | 180 | `segment` | `done` (`20261109-thumbnail-segment`): page range selection and host-backed ECDH sealing |
 
 Everything already ported stays in scope for parity.
 
@@ -288,9 +288,9 @@ One issue is one branch and one worktree. Up to two run at once, because
 ## Issue index
 
 The status column uses the vocabulary above. Every issue file under the state directories in `issues/` appears exactly once.
-The index was reconciled on 2026-11-13; the earlier milestone measurements
+The index was reconciled on 2026-11-22 (following [the 2026-11-13 triage disposition](issue-triage-20261113.md)); the earlier milestone measurements
 and Work in flight table remain historical, not current job status.
-See [the triage disposition](issue-triage-20261113.md).
+See [the 2026-11-22 triage disposition](issue-triage-20261122.md).
 
 | Milestone | Issue | Upstream lines | Status |
 |---|---|---|---|
@@ -301,7 +301,9 @@ See [the triage disposition](issue-triage-20261113.md).
 | M2 A | `20261109-vector-pdfbdf` | 4,801 + 750 | open |
 | M2 A | `20261109-vector-psbdf` | 2,083 | open |
 | M2 B | `20261109-image-barcode-rowenc` | 2,286 | open |
-| M2 B | `20261109-image-svg-formula` | 1,440 | open |
+| M2 B | `20261109-image-svg-formula` | 1,440 | close: superseded by `20261122-image-svg-parity` and `20261122-image-formula-layout` |
+| M2 B | `20261122-image-svg-parity` | 937 | open |
+| M2 B | `20261122-image-formula-layout` | 503 | open |
 | M2 B | `20261109-text-markdownbdf` | 1,542 | done: export and pinned-fixture audit |
 | Follow-up | `20261121-markdown-export-view-running` | — | done: view selection and running text |
 | Follow-up | `20261121-markdown-export-text-structure` | — | done |
@@ -324,7 +326,7 @@ See [the triage disposition](issue-triage-20261113.md).
 | XDW | `20261109-xdw-corpus-parity` | — | done: default6 pass; acquired32 reported (14 diffs), 11 excluded; no full-fidelity claim |
 | Local | `20261110-async-cancellation-cleanup` | — | done |
 | Local | `20261110-compiler-warning-classes` | — | done |
-| Local | `20261110-docx-page-count-sample` | — | open |
+| Local | `20261110-docx-page-count-sample` | — | close: unreproducible without external sample/selector; synthetic selector proof recorded |
 | Local | `20261110-downstream-render-feedback` | — | done |
 | Local | `20261110-jww-text-index-sample` | — | done |
 | Local | `20261110-pages-node24-actions` | — | done |

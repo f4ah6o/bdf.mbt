@@ -1,9 +1,9 @@
 # docx: 下流の「ページ要素 4 対 3」を数え方ごと切り分ける
 
-Status: open
+Status: close
 Model: unknown
 Created: 2026-11-10
-Updated: 2026-11-16
+Updated: 2026-11-22
 Branch: research/20261116-docx-page-count
 
 ## 概要
@@ -105,3 +105,10 @@ node compat/parity/verify.mjs --format=docx
 - `node compat/parity/verify.mjs --format=docx` は 0 pass / 12 diff / 0 error。BDF を開いて全ビューを個別に数えると、pages ビューのページ数は全ケースで一致。basic の scroll は default と scroll-only の双方で上流 2・MoonBit 1、それ以外の scroll も一致した。過去の `views[0]` の調査では default の 2 番目のビューを数えていなかった。差分レポート全体は未解消のまま。
 - `npm run build:site` と `BDF_ONLY="top page" node site/test.mjs` が成功し、既存のページ枠と内部リンクを数え分けるテストも通った。
 - 元の DOCX と下流ハーネスの数え方が未提供のため、下流報告の原因特定・不一致入力の再現は未完了として open に残す。ピクセル比較のしきい値は変更していない。
+
+## 2026-11-22 トリアージ処置 (close)
+
+`main` (`af104342`) 時点のローカル issue トリアージにより、本件は **再現入力・比較セレクタの未提供（外部ブロック）** として `issues/close/` へアーカイブする。
+
+- 確認済みの範囲では、リポジトリ内 DOCX 12 ケースは `pages` ビューで全件上流とページ数が一致しており（既知の `docx/basic#scroll` 2 対 1 のみ記録済み）、合成 DOCX 再現（`compat/docx/page-count-test.mjs`）でも `div[data-bdf-page]` (3) と `[data-bdf-page]` (4) の数え方差を実測済み。
+- 下流から元の DOCX サンプルと実行セレクタが提供された場合、または実体のあるページ数不一致が再現できた場合は、新しい issue を起票するか本記録を再開する。

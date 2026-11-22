@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-18
+Updated: 2026-11-22
 Branch: feat/20261118-barcode-upce-msi
 
 ## 概要
@@ -147,3 +147,13 @@ QR（`moon-qrcode` で既に実装済み）。
 - PDFMeは全modulesが同じ場合のみ共通化。NS1の正規check入力、MSI0–7には実共有例がある。NS0、指定check不正、MSI8/9は旧経路を維持。変更前base `287ae8b5` で15 BDF SHA256を採取して固定し、変更後期待値の再作成はしていない。
 - 未解決の既存PDFMe互換性バグ：UPC-EはNS0のparity逆転・指定check未検証、MSI8/9は誤pattern。旧出力を保持しただけで正しいと扱わない。既存Code93 K20同様、修正には別途互換性方針が必要。ITF/NW7の比率・guard差などを含む全共通化は未完了のため、本issueはopenを維持する。
 - 固定実装 `29eef1c5` のscoped3targetは各502/502 PASS（既存Code93/basic/full-ASCIIを含む）。固定29eef1c5で全repositoryのcheck/test/buildを3target一度ずつ実行し、9コマンド成功。test件数はJS7686、wasm-gc7598、native7596（すべて成功）。配布・ブラウザー・npmリリースの全ゲートは今回未実施。独立受入でも3target各502、418oracle rowsと旧15hashを照合した。
+
+## 2026-11-22 トリアージおよび PR #282 レビュー・再検証
+
+- **PR #282 (`feat/20261122-pdfme-msi-standard-opt-in`, `daa30b32` -> `main` `6c83b751` マージ済み) 読み取り専用レビュー**:
+  - `format: "msi-standard"` を opt-in 経路として追加し、`@barcode.encode("msi", value, quiet=0)` によりチェックサムなし標準 MSI（1〜256 ASCII 数字、前後 10 モジュール quiet zone、不透明白背景＋黒バー、背景色・枠線・不透明度を非継承、空文字列時は無描画）を実装。
+  - `Float::from_double(right_edge - left.to_double())` と `drawn_right != right_edge` による module 境界崩壊・Float32 精度落ち拒否が機能しており、既存の `msi`（8/9 誤パターン互換維持）や他形式・大文字小文字バリアントへの退行リスクはない。`CHANGES.md`・`docs/port-status.md` への記載もコードと一致する。
+  - ソース上の重大欠陥は未検出であり、`6c83b751` として `main` に統合済み。
+- **3 ターゲット再検証（`main` `6c83b751`, `moon 0.1.20261119` / `moonc v0.10.22+124d61d05`）**:
+  - `moon test -p f4ah6o/bdf/image/barcode -p f4ah6o/bdf/image/rowenc -p f4ah6o/bdf/form/pdfme` を実行し、`js` / `wasm-gc` / `native` の 3 ターゲットすべてで **513/513 PASS**（`msi_standard_wbtest.mbt` を含む）。
+- **完了境界の残論点**: `image/barcode` と `image/rowenc` の移植自体は主要範囲が完了済み。親 issue を `done` にするには、(a) PR #282 等の opt-in 方式を許容して「旧 PDFMe 互換バグ（Code 93 K=20・UPC-E NS0・MSI 8/9・ITF 比率・NW-7 guard）の標準移行」を別互換方針 issue へ分離するか、(b) 破壊的変更で全面共通化するかの判断が残るため open を維持する。

@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-13
-Updated: 2026-11-13
+Updated: 2026-11-22
 Branch: research/20261113-upstream-performance-comparison
 
 ## 概要
@@ -48,12 +48,12 @@ PDF・DOCX・PPTX の同じ変換機能を含む上流 Go 版と bdf.mbt のビ�
 
 ## 受け入れ条件
 
-- [ ] PDF・DOCX・PPTX を含む両ビルドの機能・依存対応表と固定 SHA/toolchain がある。
-- [ ] 同条件の Wasm raw/gzip/Brotli と初回ロード総量・内訳を並べ、測定不能・非同等条件を明示している。
-- [ ] 同一入力の成功と出力妥当性を確認し、cold/warm 処理時間と反復統計を併記している。
-- [ ] メモリ baseline/peak/retained と測定範囲・限界を示し、異なる種類のメモリ指標を同列比較していない。
-- [ ] 生データから集計表を再生成でき、追試に必要な環境・コマンド・入力ハッシュが揃っている。
-- [ ] README/比較文書に上流と bdf.mbt の結果を併記し、現行版に対する測定日と条件を示している。
+- [x] PDF・DOCX・PPTX を含む両ビルドの機能・依存対応表と固定 SHA/toolchain がある（`2026-11-22-r7824ab54.md` に記載。上流の単独 clang バイナリ版のみ CI ログ非出力で不明を明記）。
+- [x] 同条件の Wasm raw/gzip/Brotli と初回ロード総量・内訳を並べ、測定不能・非同等条件を明示している。
+- [ ] 同一入力の成功と出力妥当性を確認し、cold/warm 処理時間と反復統計を併記している（Small / Medium の 6 ケースは完了。Large 3 ケースはコンテンツ適格確認済みだがホスト負荷ゲート超過により性能値 N/A）。
+- [x] メモリ baseline/peak/retained と測定範囲・限界を示し、異なる種類のメモリ指標を同列比較していない。
+- [x] 生データから集計表を再生成でき、追試に必要な環境・コマンド・入力ハッシュが揃っている。
+- [x] README/比較文書に上流と bdf.mbt の結果を併記し、現行版に対する測定日と条件を示している。
 
 ## テスト計画
 
@@ -101,3 +101,10 @@ TinyGo 0.42.0 / LLVM 22.1.4 を確認。単独の clang バイナリの版は不
 インク数だけでは見えない差を検出したため、両サイズとも時間・PSS を比較に
 入れていない。サイズ別の再現手順と原データを残し、Word の同等な代表結果が
 欠けるため、このイシューは open のまま。
+
+## 2026-11-22 現行ランタイム再計測と機能対応表の追加
+
+- PR #272 (`457117e2`) / #274 (`45e262c1`) により DOCX 単純インライン画像のベースライン配置ずれを解消し、PR #275 (`2f662e8b`) で `7824ab54`（MoonBit `0.1.20261119` / `moonc v0.10.22+124d61d05`）の再計測を実施した。PR #273 (`19135891`) および PR #275 により `README.md` からの比較節参照も追加済み。
+- [2026-11-22 比較レポート](../../compat/browser-benchmark/2026-11-22-r7824ab54.md) にて PDF・DOCX・PPTX 全 9 入力（Small / Medium / Large）がコンテンツ適格確認を通過し、Small・Medium の 6 件は cold/warm 速度と Linux Chromium PSS・配信バイト（raw/gzip/Brotli/初回転送）を収録。さらに同文書へ **Feature and dependency correspondence** 表を追記した（上流の単独 clang バイナリ版のみ不明として記録）。
+- Large 3 件（PDF/DOCX/PPTX）はコンテンツ適格通過済みだが、2026-11-22 実行時のホスト負荷ゲート（postflight 2.0044 > 上限 2.00、再実行前 0.7725 > 上限 0.70）により性能値 N/A としている。静穏な Linux ホストでの Large 再計測をもって完了となるため、受け入れ条件 3 項目目のみ未チェックで `open` を維持する。
+- 本ホストでの再生検証：`node --test compat/browser-benchmark/report.test.mjs compat/browser-benchmark/tiers.test.mjs`（21/21 PASS）および `small` / `medium` 生データの `report.mjs` 再集計がエラー 0 で完了。

@@ -93,8 +93,8 @@ A synthetic three-page DOCX with one internal link also produces three page
 frames and four elements matching `[data-bdf-page]` in the MoonBit Viewer
 for both converters. The original report did not identify its selector or
 input, so this example does not establish its cause. See
-`issues/done/20261110-jww-text-index-sample.md` and the open DOCX
-investigation, `issues/open/20261110-docx-page-count-sample.md`.
+`issues/done/20261110-jww-text-index-sample.md` and the closed DOCX
+investigation, `issues/close/20261110-docx-page-count-sample.md`.
 
 What is reproducible at this commit:
 

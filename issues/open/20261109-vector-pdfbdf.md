@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-20
+Updated: 2026-11-22
 Branch: feat/20261109-vector-pdfbdf
 
 ## 概要
