@@ -116,3 +116,22 @@ BDF の楕円弧を PDF に出力するとき、開始・終了角、方向、�
 公開 LibreOffice の `vary_color.xlsx` と `strict_chart.xlsx` を印刷 PDF に変換し、プロット内で各扇形の色が残ることを確認した。
 製品の PDF 出力では原弧を三次ベジェ曲線で近似するため、固定 Go との比較では輪郭のラスタ差が残る場合がある。
 SVG や他の PDF 出力差を含む元の受け入れ条件は引き続き追跡する。
+
+### 2026-11-22 限定 conic gradient fill
+
+不透明 stop と不透明描画状態を持つ長方形・単一輪郭パスの塗りを、RGB の
+Type 4 メッシュと既存の PatternType 2 で出力する。
+固定 Go と同じ180個の独立三角形を使う。
+0/1 の端点と2〜64個の有効 stop、描画域・変換の境界、
+1文書当たり128メッシュの上限を設けた。
+透明 stop、非単位の描画時不透明度、線・文字、配置付き・繰り返しパス、
+複数の部分パス、符号付き面積が相殺する輪郭、無視された変換、
+メッシュの内接範囲外は従来の代替出力を維持する。
+
+[合成 fixture の比較手順](../../compat/pdf_conic/README.md)で、固定 Go と
+2件のデコード済みメッシュ全バイト、Poppler で軸・継ぎ目・変換・
+クリップ・後続の通常塗りの代表画素が一致した。
+既存の軸/放射 gradient fixtures 9件の PDF バイト列と警告は変更前と
+一致し、`export/pdf` tests は JS / wasm-gc / native 各134件通過した。
+PDF 全体の互換性、透明 gradient や一般 SMask、tiles、SVG、shadow は
+対象外。親 issue は open を維持する。

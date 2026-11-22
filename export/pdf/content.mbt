@@ -2,6 +2,7 @@
 /// The graphics state that Canvas save/restore keeps.
 struct PdfGState {
   mut matrix : @render.Matrix
+  mut conic_transform_exact : Bool
   mut fill_color : Int32
   mut stroke_color : Int32
   mut fill_paint : Int32?
@@ -23,6 +24,7 @@ struct PdfGState {
 fn PdfGState::new() -> PdfGState {
   {
     matrix: (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+    conic_transform_exact: true,
     fill_color: 0x000000ffU.reinterpret_as_int(),
     stroke_color: 0x000000ffU.reinterpret_as_int(),
     fill_paint: None,
@@ -534,6 +536,17 @@ fn fill_gradient(
   if name == "" {
     return false
   }
+  state.fill_pattern(name, path, rule)
+  true
+}
+
+///|
+fn ContentState::fill_pattern(
+  state : ContentState,
+  name : String,
+  path : String,
+  rule : String,
+) -> Unit {
   state.op("q")
   if state.gs.alpha < 0.999 {
     state.op("/" + state.resources.alpha_gs(state.gs.alpha) + " gs")
@@ -543,7 +556,6 @@ fn fill_gradient(
   state.out.write_string(path)
   state.op(rule)
   state.op("Q")
-  true
 }
 
 ///|
@@ -570,17 +582,30 @@ fn fill_path(
   resources : @core.ObjectResources,
   index : Int32,
   rule : Int32,
+  allow_conic~ : Bool = false,
 ) -> Unit {
-  let path = match path_of(state, resources, index) {
-    Some(path) => path_ops(path)
+  let resolved = match path_of(state, resources, index) {
+    Some(path) => path
     None => {
       state.warnings.push("a path could not be read")
       return
     }
   }
+  let path = path_ops(resolved)
   let paint = state.gs.fill_paint
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
-    if fill_gradient(state, resources.paints[p], path, if rule == 1 { "f*" } else { "f" }) {
+    let brush = resources.paints[p]
+    let rule = if rule == 1 { "f*" } else { "f" }
+    let name = if allow_conic {
+      conic_fill_name(state, brush, Some(resolved), None)
+    } else {
+      ""
+    }
+    if name != "" {
+      state.fill_pattern(name, path, rule)
+      return
+    }
+    if fill_gradient(state, brush, path, rule) {
       return
     }
   }
@@ -618,7 +643,13 @@ fn fill_rect(
   let path = num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n"
   let paint = state.gs.fill_paint
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
-    if fill_gradient(state, resources.paints[p], path, "f") {
+    let brush = resources.paints[p]
+    let name = conic_fill_name(state, brush, None, Some((x, y, w, h)))
+    if name != "" {
+      state.fill_pattern(name, path, "f")
+      return
+    }
+    if fill_gradient(state, brush, path, "f") {
       return
     }
   }
@@ -1019,6 +1050,7 @@ fn write_object(
       @render.Transform(a, b, c, d, e, f) => {
         let next = pdf_mul(state.gs.matrix, (a, b, c, d, e, f))
         if !pdf_finite([a, b, c, d, e, f]) || !pdf_matrix_finite(next) {
+          state.gs.conic_transform_exact = false
           state.warnings.push(
             "a non-finite or overflowing transform is ignored",
           )
@@ -1038,26 +1070,31 @@ fn write_object(
           num(f) +
           " cm",
         )
+        state.keep_conic_transform([a, b, c, d, e, f])
         state.gs.matrix = next
       }
       @render.Translate(x, y) => {
         let next = pdf_mul(state.gs.matrix, (1.0, 0.0, 0.0, 1.0, x, y))
         if !pdf_finite([x, y]) || !pdf_matrix_finite(next) {
+          state.gs.conic_transform_exact = false
           state.warnings.push(
             "a non-finite or overflowing translation is ignored",
           )
           continue
         }
         state.op("1 0 0 1 " + num(x) + " " + num(y) + " cm")
+        state.keep_conic_transform([x, y])
         state.gs.matrix = next
       }
       @render.Scale(x, y) => {
         let next = pdf_mul(state.gs.matrix, (x, 0.0, 0.0, y, 0.0, 0.0))
         if !pdf_finite([x, y]) || !pdf_matrix_finite(next) {
+          state.gs.conic_transform_exact = false
           state.warnings.push("a non-finite or overflowing scale is ignored")
           continue
         }
         state.op(num(x) + " 0 0 " + num(y) + " 0 0 cm")
+        state.keep_conic_transform([x, y])
         state.gs.matrix = next
       }
       @render.ClipPath(index, rule) =>
@@ -1117,7 +1154,8 @@ fn write_object(
         let path = num(x) + " " + num(y) + " " + num(w) + " " + num(h) + " re\n"
         stroke_with_paint(state, resources, path)
       }
-      @render.FillPath(index, rule) => fill_path(state, resources, index, rule)
+      @render.FillPath(index, rule) =>
+        fill_path(state, resources, index, rule, allow_conic=true)
       @render.StrokePath(index) => stroke_path(state, resources, index)
       @render.FillPathAt(index, rule, x, y) => {
         state.op("q")
@@ -1182,6 +1220,7 @@ fn write_object(
         }
         state.save()
         state.op("1 0 0 1 " + num(x) + " " + num(y) + " cm")
+        state.keep_conic_transform([x, y])
         state.gs.matrix = next
         write_object(state, child_resources, depth + 1, false)
         state.restore()
@@ -1321,6 +1360,7 @@ fn page_content(
   }
   state.op("q")
   state.op("1 0 0 -1 0 " + num(height) + " cm")
+  state.keep_conic_transform([height])
   state.gs.matrix = pdf_mul(state.gs.matrix, (1.0, 0.0, 0.0, -1.0, 0.0, height))
   for layer in page.layers {
     let layer_resources = @core.decode_object_resources(
