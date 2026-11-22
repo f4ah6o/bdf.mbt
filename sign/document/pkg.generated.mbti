@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/sign/document"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn append_signature(Bytes, sign_cms~ : (Bytes) -> Bytes raise, verify_cms~ : (Bytes) -> Bytes raise, claims? : @json.Json?) -> Bytes raise SignatureError
+
+pub fn verify_signatures(Bytes, verify_cms~ : (Bytes) -> Bytes raise) -> Array[VerifiedSignature] raise SignatureError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror SignatureError {
+  InvalidDocument
+  InvalidTrailer
+  UnsignedDocument
+  InvalidClaim
+  InvalidPayload(Int32)
+  DocumentMismatch(Int32)
+  LimitExceeded(String)
+  SigningProviderRejected
+  VerificationProviderRejected(Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct VerifiedSignature {
+  index : Int32
+  der_sha256 : String
+  claims : @json.Json?
+}
+
+// Type aliases
+
+// Traits
