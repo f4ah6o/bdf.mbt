@@ -23,19 +23,14 @@ fn check_ecdsa_sig_alg(elem : DerElement, depth : Int32) -> Unit raise CmsError 
     raise InvalidCms("invalid signatureAlgorithm length")
   }
   let oid = der_read_oid(parts[0])
-  if oid == oid_ecdsa_sha256[:] {
-    if parts.length() != 1 {
-      raise UnsupportedAlgorithm("unexpected parameters on ecdsa-with-SHA256")
-    }
-    return
+  if oid != oid_ecdsa_sha256[:] {
+    raise UnsupportedAlgorithm(
+      "only ecdsa-with-SHA256 signatureAlgorithm is supported",
+    )
   }
-  if oid == oid_ec_public_key[:] {
-    if parts.length() == 2 && der_read_oid(parts[1]) != oid_prime256v1[:] {
-      raise UnsupportedAlgorithm("unsupported EC curve in signatureAlgorithm")
-    }
-    return
+  if parts.length() != 1 {
+    raise UnsupportedAlgorithm("unexpected parameters on ecdsa-with-SHA256")
   }
-  raise UnsupportedAlgorithm("only ECDSA P-256 SHA-256 signatures are supported")
 }
 
 ///|

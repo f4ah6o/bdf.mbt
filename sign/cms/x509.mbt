@@ -58,6 +58,7 @@ pub fn parse_p256_certificate(
   let tbs = der_expect_sequence(top[0], 2, "tbsCertificate") catch {
     err => raise InvalidCertificate(cms_error_message(err))
   }
+  let mut version : Int32 = 0
   let mut idx = 0
   if idx < tbs.length() && tbs[idx].tag == b'\xa0' {
     let ver_items = der_read_children(tbs[idx].value, 3) catch {
@@ -66,12 +67,13 @@ pub fn parse_p256_certificate(
     if ver_items.length() != 1 {
       raise InvalidCertificate("invalid certificate version")
     }
-    let version = der_read_small_int(ver_items[0]) catch {
+    let parsed_version = der_read_small_int(ver_items[0]) catch {
       err => raise InvalidCertificate(cms_error_message(err))
     }
-    if version < 0 || version > 2 {
+    if parsed_version < 0 || parsed_version > 2 {
       raise InvalidCertificate("unsupported certificate version")
     }
+    version = parsed_version
     idx += 1
   }
   if idx + 6 > tbs.length() {
@@ -110,10 +112,41 @@ pub fn parse_p256_certificate(
   while idx < tbs.length() {
     let tag = tbs[idx].tag.to_int()
     if tag == 0x81 && min_opt_tag <= 1 {
+      if version < 1 {
+        raise InvalidCertificate(
+          "issuerUniqueID is only permitted in X.509 v2 or v3",
+        )
+      }
+      if tbs[idx].value.length() == 0 || tbs[idx].value[0].to_int() > 7 {
+        raise InvalidCertificate("invalid issuerUniqueID BIT STRING")
+      }
       min_opt_tag = 2
     } else if tag == 0x82 && min_opt_tag <= 2 {
+      if version < 1 {
+        raise InvalidCertificate(
+          "subjectUniqueID is only permitted in X.509 v2 or v3",
+        )
+      }
+      if tbs[idx].value.length() == 0 || tbs[idx].value[0].to_int() > 7 {
+        raise InvalidCertificate("invalid subjectUniqueID BIT STRING")
+      }
       min_opt_tag = 3
     } else if tag == 0xa3 && min_opt_tag <= 3 {
+      if version < 2 {
+        raise InvalidCertificate("extensions are only permitted in X.509 v3")
+      }
+      let ext_wrap = der_read_children(tbs[idx].value, 3) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if ext_wrap.length() != 1 {
+        raise InvalidCertificate("invalid certificate extensions wrapper")
+      }
+      let exts = der_expect_sequence(ext_wrap[0], 4, "extensions") catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if exts.is_empty() {
+        raise InvalidCertificate("certificate extensions cannot be empty")
+      }
       min_opt_tag = 4
     } else {
       raise InvalidCertificate("unexpected trailing element in tbsCertificate")

@@ -233,3 +233,125 @@ test "CMS and DER verification reject tampering, detached payloads, and non-mini
     err is InvalidCms(_)
   })
 }
+
+///|
+fn replace_cms_sig_alg(
+  cms_der : Bytes,
+  new_sig_alg : Bytes,
+) -> Bytes raise CmsError {
+  let ci = der_expect_sequence(der_parse_exact(cms_der), 1, "ContentInfo")
+  let sd_wrap = der_read_children(ci[1].value, 2)
+  let sd = der_expect_sequence(sd_wrap[0], 3, "SignedData")
+  let signer_infos = der_expect_set(sd[sd.length() - 1], 4, "signerInfos")
+  let si = der_expect_sequence(signer_infos[0], 5, "SignerInfo")
+  let new_si = der_sequence([
+    si[0].raw.to_owned(),
+    si[1].raw.to_owned(),
+    si[2].raw.to_owned(),
+    si[3].raw.to_owned(),
+    new_sig_alg,
+    si[5].raw.to_owned(),
+  ])
+  let sd_items : Array[Bytes] = []
+  for i in 0..<(sd.length() - 1) {
+    sd_items.push(sd[i].raw.to_owned())
+  }
+  sd_items.push(der_set_sorted([new_si]))
+  der_sequence([ci[0].raw.to_owned(), der_tlv(b'\xa0', der_sequence(sd_items))])
+}
+
+///|
+test "CMS rejects non-RFC5753 signatureAlgorithm OID substitution" {
+  let cert1 = cms_cert1()
+  let signed = sign_p256_attached(b"hello bdf cms", cert1, cms_priv1())
+
+  // Control: ecdsa-with-SHA256 without parameters verifies cleanly.
+  let control = replace_cms_sig_alg(
+    signed,
+    der_sequence([der_oid(oid_ecdsa_sha256)]),
+  )
+  assert_eq(verify_p256_attached(control, [cert1]), b"hello bdf cms")
+
+  // Rejected: SPKI key-type OID id-ecPublicKey (bare or with curve param) and parameterized ecdsa-with-SHA256.
+  for
+    bad_alg in [
+      der_sequence([der_oid(oid_ec_public_key)]),
+      der_sequence([der_oid(oid_ec_public_key), der_oid(oid_prime256v1)]),
+      der_sequence([der_oid(oid_ecdsa_sha256), der_tlv(b'\x05', b"")]),
+    ] {
+    let forged = replace_cms_sig_alg(signed, bad_alg)
+    expect_cms_err(() => verify_p256_attached(forged, [cert1]), err => {
+      err is UnsupportedAlgorithm(_)
+    })
+  }
+}
+
+///|
+fn rebuild_cert_with_version(
+  base_cert : Bytes,
+  version : Int32?,
+  opt_fields : Array[Bytes],
+) -> Bytes raise CmsError {
+  let top = der_expect_sequence(der_parse_exact(base_cert), 1, "Certificate")
+  let tbs = der_expect_sequence(top[0], 2, "tbsCertificate")
+  let start = if tbs[0].tag == b'\xa0' { 1 } else { 0 }
+  let tbs_items : Array[Bytes] = []
+  if version is Some(v) {
+    tbs_items.push(der_tlv(b'\xa0', der_integer_uint(v)))
+  }
+  for i in start..<(start + 6) {
+    tbs_items.push(tbs[i].raw.to_owned())
+  }
+  for opt in opt_fields {
+    tbs_items.push(opt)
+  }
+  der_sequence([
+    der_sequence(tbs_items),
+    top[1].raw.to_owned(),
+    top[2].raw.to_owned(),
+  ])
+}
+
+///|
+test "X.509 parser enforces version-gated TBSCertificate optional fields" {
+  let cert1 = cms_cert1()
+  let issuer_uid = der_tlv(b'\x81', b"\x00\x01")
+  let subject_uid = der_tlv(b'\x82', b"\x00\x02")
+  let ext_field = der_tlv(
+    b'\xa3',
+    der_sequence([
+      der_sequence([
+        der_oid(b"\x55\x1d\x13"),
+        der_octet_string(der_sequence([])),
+      ]),
+    ]),
+  )
+
+  // Valid v1 (omitted version), v2 (unique IDs), and v3 (unique IDs + extensions).
+  let v1 = rebuild_cert_with_version(cert1, None, [])
+  let v2 = rebuild_cert_with_version(cert1, Some(1), [issuer_uid, subject_uid])
+  let v3 = rebuild_cert_with_version(
+    cert1,
+    Some(2),
+    [issuer_uid, subject_uid, ext_field],
+  )
+  assert_eq(parse_p256_certificate(v1).public_key, parse_p256_certificate(cert1).public_key)
+  assert_eq(parse_p256_certificate(v2).public_key, parse_p256_certificate(cert1).public_key)
+  assert_eq(parse_p256_certificate(v3).public_key, parse_p256_certificate(cert1).public_key)
+
+  // Reject extensions in v1 (omitted & explicit) and v2, unique IDs in v1, and empty v3 extensions.
+  let empty_ext = der_tlv(b'\xa3', der_sequence([]))
+  for
+    invalid in [
+      rebuild_cert_with_version(cert1, None, [ext_field]),
+      rebuild_cert_with_version(cert1, Some(0), [ext_field]),
+      rebuild_cert_with_version(cert1, None, [issuer_uid]),
+      rebuild_cert_with_version(cert1, None, [subject_uid]),
+      rebuild_cert_with_version(cert1, Some(1), [ext_field]),
+      rebuild_cert_with_version(cert1, Some(2), [empty_ext]),
+    ] {
+    expect_cms_err(() => parse_p256_certificate(invalid), err => {
+      err is InvalidCertificate(_)
+    })
+  }
+}
