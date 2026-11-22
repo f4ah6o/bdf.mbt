@@ -673,6 +673,11 @@ fn PdfGraphics::draw_form_xobject(
   if self.form_depth == 0 && self.list_scan is Some(scan) {
     scan.reject(scan.current())
   }
+  if self.form_depth == 0 && self.table_scan is Some(table) {
+    if table.decorating() { table.boundaries.invalid = true }
+    table.boundaries.reject(table.boundaries.current())
+    table.boundaries.reject(table.boundaries.output.active)
+  }
   let group = match file.page_deref(pdf_dict_get(dict, b"Group")) {
     PdfNull => None
     PdfDict(_) => Some(file.page_deref(pdf_dict_get(dict, b"Group")))
@@ -884,6 +889,10 @@ fn PdfGraphics::execute(
         self.begin_marked_content(property)
         let tag = args[count - 2]
         self.begin_heading_scope(tag, property)
+        if self.form_depth == 0 && self.table_scan is Some(table) {
+          if count != 2 || !(tag is Name(_)) { table.boundaries.invalid = true }
+          table.begin(tag, property, self.hidden > 0, inherited_actual, self.actual_text is Some(_))
+        }
         if self.form_depth == 0 && self.list_scan is Some(scan) {
           if count != 2 || !(tag is Name(_)) { scan.invalid = true }
           scan.begin(tag, property, self.hidden > 0, inherited_actual)
@@ -896,6 +905,10 @@ fn PdfGraphics::execute(
         self.begin_marked_content(None)
         let tag = args[args.length() - 1]
         self.begin_heading_scope(tag, None)
+        if self.form_depth == 0 && self.table_scan is Some(table) {
+          if args.length() != 1 || !(tag is Name(_)) { table.boundaries.invalid = true }
+          table.begin(tag, None, self.hidden > 0, false, self.actual_text is Some(_))
+        }
         if self.form_depth == 0 && self.list_scan is Some(scan) {
           if args.length() != 1 || !(tag is Name(_)) { scan.invalid = true }
           scan.begin(tag, None, self.hidden > 0, false)
@@ -904,6 +917,7 @@ fn PdfGraphics::execute(
       return
     }
     b"EMC" => {
+      if self.form_depth == 0 && self.table_scan is Some(table) { table.end() }
       if self.form_depth == 0 && self.list_scan is Some(scan) {
         if scan.scopes.pop() is None { scan.invalid = true }
       }
@@ -1235,6 +1249,13 @@ fn PdfGraphics::run_ops(
         }
       }
       Operator(op) => {
+        if self.form_depth == 0 && self.table_scan is Some(table) {
+          table.step(op)
+          if op == b"BI" {
+            table.boundaries.reject(table.boundaries.current())
+            table.boundaries.reject(table.boundaries.output.active)
+          }
+        }
         if op == b"BI" {
           if self.form_depth == 0 && self.list_scan is Some(scan) {
             scan.invalid = true
@@ -1272,6 +1293,7 @@ fn PdfFile::graphics_page_parts(
   link_targets~ : PdfLinkTargets? = None,
   headings~ : Map[Int64, PdfHeading] = {},
   lists~ : Map[Int64, PdfListTarget] = {},
+  table~ : PdfTablePlan? = None,
 ) -> (
   PdfPageGeometry,
   Bytes,
@@ -1281,6 +1303,7 @@ fn PdfFile::graphics_page_parts(
   Array[Bytes],
   Array[String],
   Array[PdfListMark],
+  Array[PdfTableMark],
 ) raise PdfStreamError {
   match page.error {
     Some(message) => raise InvalidStream(message)
@@ -1308,6 +1331,13 @@ fn PdfFile::graphics_page_parts(
       }
       graphics.list_scan = Some(scan)
     }
+    if table is Some(plan) && content.length() <= 2097152 {
+      let scan = PdfTableScan::new(plan)
+      for mcid, target in plan.targets {
+        if headings.contains(mcid) || lists.contains(mcid) { scan.boundaries.reject(Some(target)) }
+      }
+      graphics.table_scan = Some(scan)
+    }
     graphics.run(content)
     graphics
   }
@@ -1330,6 +1360,10 @@ fn PdfFile::graphics_page_parts(
     }
   }
   let list_marks = match graphics.list_scan {
+    Some(scan) => scan.finish(graphics.object.ops.length())
+    None => []
+  }
+  let table_marks = match graphics.table_scan {
     Some(scan) => scan.finish(graphics.object.ops.length())
     None => []
   }
@@ -1361,6 +1395,7 @@ fn PdfFile::graphics_page_parts(
     graphics.font_parts,
     graphics.warnings,
     list_marks,
+    table_marks,
   )
 }
 
@@ -1370,7 +1405,7 @@ fn PdfFile::graphics_page(
   page : PdfPageLeaf,
   which : String,
 ) -> (PdfPageGeometry, Bytes) raise PdfStreamError {
-  let (geometry, encoded, children, _, images, fonts, _, _) = self.graphics_page_parts(
+  let (geometry, encoded, children, _, images, fonts, _, _, _) = self.graphics_page_parts(
     page, which,
   )
   if !children.is_empty() || !images.is_empty() || !fonts.is_empty() {

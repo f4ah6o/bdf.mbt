@@ -15,4 +15,8 @@ import {
   "moonbitlang/x/crypto" @xcrypto,
 }
 
+import {
+  "f4ah6o/bdf/export/markdown" @mdexport,
+} for "wbtest"
+
 supported_targets = "+js+wasm-gc+native"

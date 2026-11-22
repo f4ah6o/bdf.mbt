@@ -71,7 +71,11 @@ fn PdfFile::heading_deref(self : PdfFile, value : PdfObject) -> PdfObject? {
 }
 
 ///|
-fn PdfFile::heading_tree(self : PdfFile, catalog : PdfObject) -> PdfHeadingTree? {
+fn PdfFile::heading_tree(
+  self : PdfFile,
+  catalog : PdfObject,
+  max_rows~ : Int = 65536,
+) -> PdfHeadingTree? {
   guard pdf_dict_get(catalog, b"StructTreeRoot") is Some(PdfRef(_, _) as root) &&
     self.heading_deref(root) is Some(root_dict) &&
     pdf_dict_get(root_dict, b"Type") == Some(PdfName(b"StructTreeRoot")) &&
@@ -80,7 +84,7 @@ fn PdfFile::heading_tree(self : PdfFile, catalog : PdfObject) -> PdfHeadingTree?
     pdf_dict_get(tree, b"Kids") is None &&
     pdf_dict_get(tree, b"Nums") is Some(nums) &&
     self.heading_deref(nums) is Some(PdfArray(entries)) else { return None }
-  if entries.length() > 131072 || entries.length() % 2 != 0 {
+  if entries.length() > max_rows * 2 || entries.length() % 2 != 0 {
     return None
   }
   let role_map = match pdf_dict_get(root_dict, b"RoleMap") {
