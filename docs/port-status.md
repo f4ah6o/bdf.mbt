@@ -220,6 +220,13 @@ packages.
   back to the defaults; text wraps/clips with vertical alignment, and images,
   checkboxes, radio groups, QR codes and barcodes honor colors, borders and
   opacity, with per-column table border colors/widths/styles (36 tests).
+  For a PDFMe `type: "barcode"` field, `format: "msi-standard"` opts into
+  checksum-free MSI with 1–256 ASCII digits. It preserves leading zeros
+  and leaves empty fields unpainted. It always draws opaque black on
+  white with a ten-module quiet zone on each side, ignoring border,
+  background-color and opacity settings for this mode. Invalid data or
+  geometry that collapses module boundaries is an error. Historical
+  `format: "msi"` output and defaults are unchanged.
 - `form/schema` writes the JSON Schema of the data of a template from its
   fields and a sample (objects, lists, conditions, pictures/codes, number
   formats, options, defaults, slots and the `x-bdf` keyword), and names the

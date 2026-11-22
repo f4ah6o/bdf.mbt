@@ -4,6 +4,11 @@
 
 ### Added
 
+- PDFMe barcode fields can opt into checksum-free MSI with
+  `format: "msi-standard"`. This draws standard patterns for 8 and 9
+  and reserves white space on both sides. The existing `msi` format is unchanged.
+  [PDFMe barcode parity](issues/open/20261109-image-barcode-rowenc.md)
+
 - Preserve simple single-page tables with explicit column headers when
   importing tagged PDFs. Markdown export can retain these tables; the
   PDF preview's drawing and saved search index are unchanged.
