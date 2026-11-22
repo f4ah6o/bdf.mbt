@@ -1,7 +1,7 @@
 ///|
 // Go strings.ToLower uses one-codepoint Unicode lowercase, not full case folding.
 fn svg_go_lower(input : String) -> String {
-  let out = StringBuilder::new()
+  let out = StringBuilder()
   for c in input.iter() {
     // UCD 0.5.2 is Unicode 16.0.0. These are all 28 lowercase changes
     // in Go's Unicode 17.0.0, verified over every Unicode scalar value.

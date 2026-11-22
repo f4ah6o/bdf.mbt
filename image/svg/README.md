@@ -47,17 +47,40 @@ Depth and retained-node stops are still honored. This intentionally rejects
 some otherwise recoverable malformed inputs rather than duplicating the XML
 namespace resolver in this package.
 Malformed XML after an SVG root otherwise returns the partial tree with a warning; before
-a root it returns an error. UTF-8 errors and all inputs containing the literal
-`<!DOCTYPE` are rejected before the XML parser, including that literal inside
-comments or CDATA. This conservative rule prevents DTD and external entity
-processing. `href` values are retained as inert strings; they are never fetched.
+a root it returns an error. UTF-8 errors, XML declarations other than `version="1.0"`,
+non-UTF-8 `encoding` declarations (checked ASCII case-insensitively on raw XML bytes
+even when an ASCII payload claims `ISO-8859-1`, `Shift_JIS`, `US-ASCII`, or `UTF-16`),
+UTF-16 BOMs, and all inputs containing the literal `<!DOCTYPE` are rejected before or
+at tree construction with `SvgTreeInvalid`, matching Go `encoding/xml`'s default
+UTF-8-only `CharsetReader == nil` contract without DTD or external entity processing.
+`href` values are retained as inert strings; they are never fetched or recursively
+expanded (including cyclic `<use href="#a"/>` references).
+
+### DTD, Entity, Encoding, and Recovery Boundary Matrix
+
+| Feature / Input | Upstream `image/svg` (`a5e4d7a6`) | `image/svg` Decision in `bdf.mbt` |
+|---|---|---|
+| XML `1.0` + UTF-8 / UTF-8 BOM | Supported | Supported (`<?xml version="1.0"?>`, ASCII case-insensitive `utf-8`, BOM stripped) |
+| Non-`1.0` XML version (`1.1`, etc.) | Rejected (`xml.NewDecoder`) | Explicitly rejected with `SvgTreeInvalid("svg: unsupported XML version")` |
+| Non-UTF-8 encoding / UTF-16 BOM (`CharsetReader == nil`) | Rejected by `encoding/xml` | Explicitly rejected (`svg: encoding is not supported` / `svg: input is not UTF-8`) |
+| Predefined XML (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) & numeric (`&#160;`, `&#xA9;`) refs | Decoded | Decoded as text; `&` pre-capped at `MAX_SVG_REFERENCES` (`4096`) |
+| `<!DOCTYPE ...>` / internal or external DTD entities | Supported only in strict XML when declared or via `d.Entity` | Explicitly rejected (`<!DOCTYPE` rejected pre-parse with `SvgTreeInvalid`; DTDless `<!ENTITY` stops with error/warning) |
+| HTML named entities (`&nbsp;`, `&copy;`) & undefined entities | Requires `d.Entity = xml.HTMLEntity` / fails in default strict `xml.NewDecoder` | Not expanded; fails before root or yields partial tree + warning after root |
+| HTML void elements / mismatched end tags (`<svg><rect><g/></svg>`) | Requires `d.Strict = false` / `HTMLAutoClose` | No HTML auto-close; stops with partial tree + warning (`"invalid XML"`) |
+| Trailing elements/markup after `</svg>` | Stops after root `</svg>` | Stops at root boundary with warning; trailing elements are never added |
+
+### Embedded Stylesheet Limits
 
 The stylesheet subset supports type, ID, class, compound and descendant
-selectors. As upstream does, it treats `>` as descendant, skips at-rules,
-unsupported selector branches and pseudo-classes, and strips `!important` without giving
-it priority. `declared` checks the first inline declaration, then stylesheet,
-then presentation attribute; it does not inherit. URL values are inert strings.
-Two fixed-upstream parser quirks are deliberately retained: selector lists are
+selectors. As upstream does, it treats `>` as descendant, skips at-rules (`@import`,
+`@media`, `@keyframes`), attribute selectors (`[attr]`, `[attr="v"]`, `[class~="a"]`),
+pseudo-classes (`:root`, `:first-child`, `:nth-child`), pseudo-elements (`::before`),
+sibling combinators (`+`, `~`), and strips `!important` without giving it priority
+(inline styles still take first occurrence; tag/rule cascades compare specificity and
+source order). `declared` checks the first inline declaration, then stylesheet, then
+presentation attribute; it does not perform CSS inheritance from parent elements. URL
+values are inert strings and declarations split naively on `;` and first `:` without
+CSS escape decoding. Two fixed-upstream parser quirks are deliberately retained: selector lists are
 split on every comma before unsupported branches are rejected, so a quoted
 comma in an attribute selector can expose a supported branch (for example
 `rect[data=",rect,"]` also matches rectangles). Text/CDATA fragments inside a
@@ -82,6 +105,14 @@ HTML named entities, HTML void-element recovery, non-UTF-8 encodings and
 upstream's lenient parsing and DTD entity support. The XML dependency validates namespaces and duplicate
 expanded attributes more strictly than upstream. The limits bound this reader's
 input and output but are not a claim of full SVG or CSS conformance.
+
+### Cross-Package SVG Responsibility Boundaries
+
+| Package | Role & Supported Subset | Non-Recursion & No External Fetch Guarantee |
+|---|---|---|
+| `image/svg` | Bounded value, UTF-8 element-tree, and embedded CSS reader matching upstream `a5e4d7a6` semantics | `parse_tree` / `parse_styled_tree` never follow `href`, `xlink:href`, `@import`, or `url(...)`, and never expand DTDs |
+| `convert/image` (`svg.mbt`, `svg_size.mbt`) | Extracts canvas dimensions (`width`/`height`/`viewBox`, CSS units) and `<title>`/`<desc>`/`<metadata>` into a single-page BDF wrapping the raw SVG bytes in an `img` part (`vector: true` on Canvas/browser) | Independent of `image/svg` (also accepts UTF-16 BOMs and escapes undefined entities while failing closed on recursive internal DTD entities); never dereferences external URLs or cyclic `<use>` |
+| `export/pdf` (`leaf_svg.mbt`) | Strictly bounded standalone leaf rasterizer for identity `img` parts (`<= 32 KiB`, unprefixed SVG namespace, unitless `width`/`height` in `1..128`, proportional `viewBox`, flat root `<rect>`/`<circle>` with `#RRGGBB` fill) | Independent of `image/svg`; rejects `<!`, `&`, comments, non-UTF-8 declarations, `<use>`, `<image>`, `<style>`, and nested elements with legacy omission warning; never recurses or fetches |
 
 `compat/svg/compare_upstream.py` compares the implemented subset with the
 actual fixed upstream Go functions using temporary copies of their source and

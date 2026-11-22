@@ -20,6 +20,35 @@ pub const MAX_SVG_REFERENCES : Int32 = 4096
 pub const MAX_SVG_NAMESPACE_URI_UNITS : Int32 = 4096
 
 ///|
+/// Return true iff encoding is ASCII case-insensitive "utf-8".
+fn svg_is_utf8_encoding(encoding : String) -> Bool {
+  encoding.length() == 5 &&
+  (encoding[0] == 'u' || encoding[0] == 'U') &&
+  (encoding[1] == 't' || encoding[1] == 'T') &&
+  (encoding[2] == 'f' || encoding[2] == 'F') &&
+  encoding[3] == '-' &&
+  encoding[4] == '8'
+}
+
+///|
+/// Match Go encoding/xml's version="1.0" and default UTF-8-only boundary.
+fn svg_validate_xml_decl(
+  version : String,
+  encoding : String?,
+) -> Unit raise SvgTreeError {
+  if version != "" && version != "1.0" {
+    raise SvgTreeInvalid("svg: unsupported XML version")
+  }
+  match encoding {
+    Some(enc) =>
+      if enc != "" && !svg_is_utf8_encoding(enc) {
+        raise SvgTreeInvalid("svg: encoding is not supported")
+      }
+    None => ()
+  }
+}
+
+///|
 fn svg_check_namespace_budget(
   content : String,
   depth_limit : Int32,
@@ -34,8 +63,9 @@ fn svg_check_namespace_budget(
   while true {
     let event = reader.read_event() catch { _ => break }
     // NamespaceReader resolves this event before the main loop flushes text.
-    // Check the URI first, then mirror the retained-text node boundaries.
+    // Check declarations and URIs first, then mirror retained-text node stops.
     match event.kind {
+      Decl(version~, encoding~, ..) => svg_validate_xml_decl(version, encoding)
       Start(element) | Empty(element) =>
         for attr in element.attributes {
           if (attr.name == "xmlns" || attr.name.has_prefix("xmlns:")) &&
@@ -300,6 +330,7 @@ fn svg_parse_tree(
             }
           }
         }
+      Decl(version~, encoding~, ..) => svg_validate_xml_decl(version, encoding)
       DocType(_) => raise SvgTreeInvalid("svg: DOCTYPE is not allowed")
       Eof => break
       _ => ()

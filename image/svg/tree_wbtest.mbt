@@ -171,16 +171,16 @@ test "SVG tree bounds shared namespace expansion before namespace reader" {
 ///|
 test "SVG namespace preflight stops at reachable depth and element limits" {
   let uri = String::from_array(Array::make(4097, 'u'))
-  let unreachable = "<g xmlns:p=\"" + uri + "\"/>"
+  let later_ns = "<g xmlns:p=\"" + uri + "\"/>"
   // Main reads the boundary g event, then stops before the oversized namespace.
   let depth = parse_tree(
-    @utf8.encode("<svg><g>" + unreachable + "</g></svg>"),
+    @utf8.encode("<svg><g>" + later_ns + "</g></svg>"),
     max_depth=1,
   )
   assert_eq(depth.nodes.length(), 1)
   assert_eq(depth.warnings.length(), 1)
   let nodes = parse_tree(
-    @utf8.encode("<svg><g>" + unreachable + "</g></svg>"),
+    @utf8.encode("<svg><g>" + later_ns + "</g></svg>"),
     max_nodes=1,
   )
   assert_eq(nodes.nodes.length(), 1)
@@ -190,7 +190,7 @@ test "SVG namespace preflight stops at reachable depth and element limits" {
   for _ in 0..<4096 {
     many.write_string("<g>")
   }
-  many.write_string(unreachable)
+  many.write_string(later_ns)
   let bounded = parse_tree(@utf8.encode(many.to_string()))
   assert_eq(bounded.nodes.length(), 256)
   assert_eq(bounded.warnings.length(), 1)
@@ -225,4 +225,155 @@ test "SVG namespace safety guard may precede malformed namespace recovery" {
   assert_true(try { ignore(parse_tree(@utf8.encode(input))); false } catch {
     SvgTreeInvalid(message) => message == "svg: namespace URI exceeds length limit"
   })
+}
+
+///|
+test "SVG tree validates XML declaration version and UTF-8 encoding" {
+  for
+    input in [
+      b"<?xml version=\"1.0\"?><svg/>",
+      b"<?xml version=\"1.0\" encoding=\"UTF-8\"?><svg/>",
+      b"<?xml version=\"1.0\" encoding=\"utf-8\"?><svg/>",
+      b"<?xml version=\"1.0\" encoding=\"Utf-8\" standalone=\"no\"?><svg/>",
+      b"\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"UTF-8\"?><svg/>",
+    ] {
+    let doc = parse_tree(input)
+    assert_eq(doc.nodes.length(), 1)
+    assert_eq(doc.nodes[0].name, "svg")
+    assert_eq(doc.warnings.length(), 0)
+  }
+  let long_pad = String::from_array(Array::make(120, ' '))
+  let oversized_ns = String::from_array(Array::make(4097, 'u'))
+  for
+    input in [
+      "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><svg/>",
+      "<?xml version=\"1.0\" encoding=\"Shift_JIS\"?><svg/>",
+      "<?xml version=\"1.0\" encoding=\"US-ASCII\"?><svg/>",
+      "<?xml version=\"1.0\" encoding=\"UTF-16\"?><svg>" + long_pad + "</svg>",
+      "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><svg xmlns:p=\"" +
+      oversized_ns +
+      "\"/>",
+    ] {
+    assert_true(
+      try {
+        ignore(parse_tree(@utf8.encode(input)))
+        false
+      } catch {
+        SvgTreeInvalid(message) => message == "svg: encoding is not supported"
+      },
+    )
+  }
+  assert_true(
+    try {
+      ignore(
+        parse_tree(b"<?xml version=\"1.0\" encoding=\"UTF-16\"?><svg/>"),
+      )
+      false
+    } catch {
+      SvgTreeInvalid(_) => true
+    },
+  )
+  for
+    bom_input in [
+      b"\xff\xfe<\x00s\x00v\x00g\x00/\x00>\x00",
+      b"\xfe\xff\x00<\x00s\x00v\x00g\x00/\x00>",
+    ] {
+    assert_true(
+      try {
+        ignore(parse_tree(bom_input))
+        false
+      } catch {
+        SvgTreeInvalid(message) => message == "svg: input is not UTF-8"
+      },
+    )
+  }
+  for
+    version_input in [
+      "<?xml version=\"1.1\"?><svg/>",
+      "<?xml version=\"1.1\" encoding=\"UTF-8\"?><svg/>",
+    ] {
+    assert_true(
+      try {
+        ignore(parse_tree(@utf8.encode(version_input)))
+        false
+      } catch {
+        SvgTreeInvalid(message) => message == "svg: unsupported XML version"
+      },
+    )
+  }
+}
+
+///|
+test "SVG tree explicit rejection and warning boundaries for entities void elements and trailing markup" {
+  let num = parse_tree(b"<svg><text>&#160;&#xA9;</text></svg>")
+  assert_eq(num.warnings.length(), 0)
+  assert_eq(num.nodes[num.nodes[1].children[0]].text, "\u{00A0}©")
+
+  for
+    attr_entity in [
+      "<svg title=\"&nbsp;\"/>",
+      "<svg title=\"&copy;\"/>",
+      "<svg title=\"&unknown;\"/>",
+    ] {
+    assert_true(
+      try {
+        ignore(parse_tree(@utf8.encode(attr_entity)))
+        false
+      } catch {
+        SvgTreeInvalid(_) => true
+      },
+    )
+  }
+  for
+    body_entity in [
+      "<svg><text>A&nbsp;B</text><rect/></svg>",
+      "<svg><text>A&copy;B</text><rect/></svg>",
+      "<svg><text>A&unknown;B</text><rect/></svg>",
+    ] {
+    let partial = parse_tree(@utf8.encode(body_entity))
+    assert_eq(partial.nodes.length(), 2)
+    assert_false(partial.nodes.iter().any(n => n.name == "rect"))
+    assert_eq(partial.warnings.length(), 1)
+    assert_true(partial.warnings[0].contains("invalid XML"))
+  }
+  let void_doc = parse_tree(b"<svg><rect><g/></svg>")
+  assert_eq(void_doc.nodes.length(), 3)
+  assert_eq(void_doc.warnings.length(), 1)
+
+  assert_true(
+    try {
+      ignore(parse_tree(b"<!ENTITY e '1'><svg/>"))
+      false
+    } catch {
+      SvgTreeInvalid(_) => true
+    },
+  )
+  let entity_after = parse_tree(b"<svg><!ENTITY e '1'><rect/></svg>")
+  assert_eq(entity_after.nodes.length(), 1)
+  assert_eq(entity_after.warnings.length(), 1)
+
+  let trailing = parse_tree(b"<svg><g/></svg><rect/>")
+  assert_eq(trailing.nodes.length(), 2)
+  assert_false(trailing.nodes.iter().any(n => n.name == "rect"))
+  assert_eq(trailing.warnings.length(), 1)
+}
+
+///|
+test "SVG tree keeps cyclic use and external hrefs inert without recursion or fetching" {
+  let xml =
+    #|<svg xmlns:xlink="http://www.w3.org/1999/xlink"><use id="a" href="#a"/><use id="u1" href="#u2"/><use id="u2" xlink:href="#u1"/><image id="ext1" href="https://example.com/x.png"/><image id="ext2" xlink:href="file:///etc/passwd"/></svg>
+  let doc = parse_tree(@utf8.encode(xml))
+  assert_eq(doc.warnings.length(), 0)
+  assert_eq(doc.nodes.length(), 6)
+  assert_eq(doc.nodes[doc.ids["a"]].attributes.get("href"), Some("#a"))
+  assert_eq(doc.nodes[doc.ids["u1"]].attributes.get("href"), Some("#u2"))
+  assert_eq(doc.nodes[doc.ids["u2"]].attributes.get("href"), Some("#u1"))
+  assert_eq(
+    doc.nodes[doc.ids["ext1"]].attributes.get("href"),
+    Some("https://example.com/x.png"),
+  )
+  assert_eq(
+    doc.nodes[doc.ids["ext2"]].attributes.get("href"),
+    Some("file:///etc/passwd"),
+  )
 }

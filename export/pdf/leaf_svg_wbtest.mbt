@@ -217,3 +217,35 @@ test "regular SVG data represented by a compressed BDF part remains in legacy fa
     "image " + hash + " is omitted: only JPEG images are supported",
   ])
 }
+
+///|
+test "leaf SVG rejects use image style external URLs entities DOCTYPE and non-UTF-8 declarations" {
+  for
+    data in [
+      leaf_test_data("<use id='a' href='#a'/>"),
+      leaf_test_data(
+        "<image href='https://example.com/x.png' width='4' height='4'/>",
+      ),
+      leaf_test_data(
+        "<style>rect{fill:#ff0000}</style><rect width='4' height='4' fill='#00ff00'/>",
+      ),
+      @utf8.encode(
+        "<!DOCTYPE svg><svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><rect width='4' height='4' fill='#00ff00'/></svg>",
+      ),
+      leaf_test_data(
+        "<!-- comment --><rect width='4' height='4' fill='#00ff00'/>",
+      ),
+      @utf8.encode(
+        "<?xml version='1.0' encoding='ISO-8859-1'?><svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><rect width='4' height='4' fill='#00ff00'/></svg>",
+      ),
+      leaf_test_data("<rect id='a&amp;b' width='4' height='4' fill='#00ff00'/>"),
+    ] {
+    assert_true(parse_leaf_svg(data) is None)
+    let r = leaf_test_draw(data, 0)
+    assert_false(@utf8.decode_lossy(r.bytes).contains("/Svg"))
+    assert_eq(r.warnings.length(), 1)
+    assert_true(
+      r.warnings[0].has_suffix("is omitted: only JPEG images are supported"),
+    )
+  }
+}

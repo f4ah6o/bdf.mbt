@@ -47,3 +47,36 @@ test "SVG entity recovery leaves CDATA intact and is bounded" {
   long.write_string("</title></svg>")
   assert_eq(svg_repair_entities(long.to_string()), None)
 }
+
+///|
+test "SVG image conversion stays non-recursive and inert on cyclic use external URLs and DTD entities" {
+  let cyclic_svg =
+    #|<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="10"><style>@import url(https://example.com/a.css);</style><use id="loop" href="#loop"/><use id="u1" href="#u2"/><use id="u2" xlink:href="#u1"/><image href="https://example.com/x.png"/></svg>
+  let raw = @utf8.encode(cyclic_svg)
+  let converted = convert(raw)
+  assert_eq(converted.format, "svg")
+  assert_eq((converted.width, converted.height), (20.0, 10.0))
+  assert_eq(converted.warnings, [])
+  let doc = @core.open_single(converted.bdf)
+  assert_eq(doc.manifest.parts[0].kind, "img")
+  assert_eq(doc.part(doc.manifest.parts[0].hash), raw)
+
+  let external_dtd =
+    #|<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><title>&xxe;</title></svg>
+  let xxe = convert(@utf8.encode(external_dtd))
+  assert_eq(xxe.format, "svg")
+  assert_eq((xxe.width, xxe.height), (12.0, 8.0))
+  let xxe_doc = @core.open_single(xxe.bdf)
+  assert_eq(xxe_doc.manifest.views[0].title, "&xxe;")
+
+  let recursive_dtd =
+    #|<!DOCTYPE svg [<!ENTITY a "&b;"><!ENTITY b "&a;">]><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><title>&a;</title></svg>
+  let rejected = try {
+    ignore(convert(@utf8.encode(recursive_dtd)))
+    false
+  } catch {
+    ImageFailure(_) => true
+    _ => false
+  }
+  assert_true(rejected)
+}
