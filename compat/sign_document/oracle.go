@@ -5,12 +5,14 @@ package main
 import (
 	"bytes"
 	"crypto/x509"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 	"time"
 
+	"github.com/shibukawa/bdf"
 	"github.com/shibukawa/bdf/sign"
 )
 
@@ -38,6 +40,27 @@ func main() {
 		log.Fatal("supply synthetic sign/verify mode")
 	}
 	switch os.Args[1] {
+	case "empty":
+		if len(os.Args) != 3 {
+			log.Fatal("empty NEW_BDF")
+		}
+		f, err := os.OpenFile(os.Args[2], os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		check(err)
+		// Marshal the real Go manifest type with a nil Parts slice; the
+		// higher-level Document writer normally allocates an empty slice.
+		manifest, err := json.Marshal(bdf.Manifest{BDF: 1, Opset: 1})
+		check(err)
+		header := make([]byte, bdf.HeaderSize)
+		copy(header, "bdf\x00")
+		binary.LittleEndian.PutUint16(header[4:], 1)
+		binary.LittleEndian.PutUint64(header[8:], uint64(len(header)))
+		binary.LittleEndian.PutUint64(header[16:], uint64(len(manifest)))
+		_, err = f.Write(header)
+		check(err)
+		_, err = f.Write(manifest)
+		check(err)
+		check(f.Close())
+		open(os.Args[2])
 	case "sign":
 		if len(os.Args) != 7 {
 			log.Fatal("sign SYNTHETIC_BDF NEW_BDF SYNTHETIC_KEY SYNTHETIC_CERT CLAIMS_JSON")

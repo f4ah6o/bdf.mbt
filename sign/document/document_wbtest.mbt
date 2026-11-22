@@ -318,3 +318,51 @@ test "a non-object or excessively large claims value is rejected before signing"
   )
   assert_eq(calls, 0)
 }
+
+///|
+fn sign_test_plain_manifest(parts : String) -> Bytes {
+  let raw = @utf8.encode(
+    "{\"bdf\":1,\"opset\":1,\"parts\":" + parts + ",\"views\":[]}",
+  )
+  let output = @buffer.Buffer()
+  output.write_bytes(b"bdf\x00\x01\x00\x00\x00\x20\x00\x00\x00\x00\x00\x00\x00")
+  output.write_uint_le(raw.length().reinterpret_as_uint())
+  output.write_bytes(b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+  output.write_bytes(raw)
+  output.to_bytes()
+}
+
+///|
+test "null listed parts are empty but remain null in the authenticated manifest" {
+  let nullable = sign_test_plain_manifest("null")
+  let array = sign_test_plain_manifest("[]")
+  assert_eq(@core.open_single(nullable).manifest.parts.length(), 0)
+  assert_eq(document_fingerprints(nullable).parts, [])
+  assert_true(
+    document_fingerprints(nullable).manifest !=
+    document_fingerprints(array).manifest,
+  )
+  let signed = append_signature(
+    nullable,
+    sign_cms=stub_provider,
+    verify_cms=stub_provider,
+  )
+  assert_eq(verify_signatures(signed, verify_cms=stub_provider).length(), 1)
+  let changed = encode_appended(
+    parse_signature_trailer(array),
+    parse_signature_trailer(signed).signatures[0],
+  )
+  assert_true(
+    sign_test_result(() => verify_signatures(changed, verify_cms=stub_provider))
+    is Err(DocumentMismatch(0)),
+  )
+  for invalid in ["3", "{}", "\"parts\""] {
+    let doc = sign_test_plain_manifest(invalid)
+    assert_true(
+      sign_test_result(() => {
+        append_signature(doc, sign_cms=stub_provider, verify_cms=stub_provider)
+      })
+      is Err(InvalidDocument),
+    )
+  }
+}

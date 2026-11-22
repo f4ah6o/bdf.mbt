@@ -88,8 +88,10 @@ The harness generates and removes its own temporary synthetic RSA keys,
 uses only the synthetic certificate and no OS root store, and tests both
 directions: Go signatures verified through MoonBit and OpenSSL, and
 MoonBit/OpenSSL signatures verified by Go. It runs the pinned demo,
-a synthetic BDF with identity and compressed stored parts, and an
-empty-part BDF. It checks one/two records, exact embedded canonical payloads,
+a synthetic BDF with identity and compressed stored parts, and the
+distinct empty manifests: MoonBit `parts:[]`, and `parts:null` produced by
+marshalling the pinned Go Manifest type with a nil Parts slice (the
+higher-level Go document writer normally uses an empty array). It checks one/two records, exact embedded canonical payloads,
 the preserved body and previous DER, a known valid prefix, document changes,
 misordered/missing earlier records, unsigned input, provider refusal and a
 different synthetic signing certificate. Retained output files contain no

@@ -81,7 +81,9 @@ fn document_fingerprints(body : Bytes) -> Fingerprints raise SignatureError {
   // Its inputs have already passed the tighter decode and JSON bounds.
   let declared = match fields.get("parts") {
     Some(Array(parts)) => parts
-    None => []
+    // Go encodes a nil Parts slice as JSON null. Do not rewrite it: the
+    // original null, rather than an array, is covered by the manifest digest.
+    Some(Null) | None => []
     _ => raise InvalidDocument
   }
   if declared.length() > PartLimit {

@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, chmodSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {inflateRawSync} from 'node:zlib';
 import {signature_append, signature_verify, synthetic_bdf, empty_bdf} from '../../_build/js/debug/build/compat/sign_document/sign_document.js';
 
 const [oracle, demo, out] = process.argv.slice(2);
@@ -42,6 +43,12 @@ function syntheticIdentity(label) {
     '-subj','/CN=BDF synthetic '+label,'-keyout',key,'-out',cert]);
   chmodSync(key,0o600);
   return {cert,key,der:new X509Certificate(readFileSync(cert)).raw};
+}
+
+function storedManifest(input) {
+  const start = Number(input.readBigUInt64LE(8)), length = Number(input.readBigUInt64LE(16));
+  const raw = input.subarray(start,start+length);
+  return JSON.parse((input[24]===1 ? inflateRawSync(raw):raw).toString());
 }
 
 function footer(input) {
@@ -108,10 +115,17 @@ try {
   };
   put('synthetic-trusted.pem',readFileSync(trusted.cert));
   put('synthetic-other.pem',readFileSync(other.cert));
+  const goEmptyPath = join(out,'source-go-null-parts.bdf');
+  expectRun(oracle,['empty',goEmptyPath]);
+  const goEmpty = readFileSync(goEmptyPath);
+  assert.equal(storedManifest(goEmpty).parts,null,'actual upstream nil parts representation');
+  const empty = Buffer.from(empty_bdf());
+  assert.deepEqual(storedManifest(empty).parts,[],'current product empty parts representation');
   const pieces = [
     {label:'demo',original:demoBytes},
     {label:'ordinary',original:Buffer.from(synthetic_bdf('作品ABC',Buffer.from('neutral first part')))},
-    {label:'empty',original:Buffer.from(empty_bdf())},
+    {label:'empty',original:empty},
+    {label:'go-null-parts',original:goEmpty},
   ];
   const arms = [];
   const claimA = {role:'author',note:'合成文書の作成者'};
@@ -181,7 +195,9 @@ try {
   assert.equal(signature_append(synthetic,claimA.role,claimA.note).length,0);
   globalThis.bdfSyntheticCms.verify = fallbackVerify;
   assert.ok(arms[1].storedParts.length===2);
-  assert.deepEqual(arms[2].storedParts,null,'Go writes nullable parts on empty manifest');
+  assert.deepEqual(arms[2].storedParts,null,'Go writes nullable payload parts on an empty array manifest');
+  assert.deepEqual(arms[3].storedParts,null,'Go writes nullable payload parts on a null manifest');
+  assert.notEqual(arms[2].manifest,arms[3].manifest,'null vs empty array remains distinct in the signed manifest');
   console.log(JSON.stringify({arms, independentSyntheticRootsIsolated:true,
     openssl:openssl(['version']).toString().trim(),
     cases:['content change','manifest change','absent/reordered preceding signatures','known valid prefix',
