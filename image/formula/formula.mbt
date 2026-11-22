@@ -33,7 +33,7 @@ priv struct Placement {
 priv struct Layout {
   provider : (Char) -> Glyph?
   object : @core.ObjectBuilder
-  paths : Map[(Char, Int32), Placement]
+  paths : Map[(Char, UInt32), Placement]
   glyphs : Map[Char, Glyph]
   entries : Array[(Int32, @core.Path, Double, Double)]
 }
@@ -71,10 +71,9 @@ fn Layout::resolve_glyph(
 fn Layout::resolve_placement(
   self : Layout,
   symbol : Char,
-  cache_depth : Int32,
   scale : Double,
 ) -> Placement raise FormulaError {
-  let key = (symbol, cache_depth)
+  let key = (symbol, Float::from_double(scale).reinterpret_as_uint())
   match self.paths.get(key) {
     Some(placement) => placement
     None => {
@@ -95,14 +94,13 @@ fn Layout::resolve_placement(
 fn Layout::place_glyph_at_slot(
   self : Layout,
   symbol : Char,
-  depth : Int32,
   scale : Double,
   x : Double,
   y : Double,
   bounds : InkBounds,
   slot : Int32,
 ) -> Double raise FormulaError {
-  let placement = self.resolve_placement(symbol, depth, scale)
+  let placement = self.resolve_placement(symbol, scale)
   self.entries[slot] = (placement.path_ref, placement.outline, x, y)
   bounds.include_outline(
     placement.outline,
@@ -116,13 +114,12 @@ fn Layout::place_glyph_at_slot(
 fn Layout::place_glyph(
   self : Layout,
   symbol : Char,
-  depth : Int32,
   scale : Double,
   x : Double,
   y : Double,
   bounds : InkBounds,
 ) -> Double raise FormulaError {
-  let placement = self.resolve_placement(symbol, depth, scale)
+  let placement = self.resolve_placement(symbol, scale)
   self.entries.push((placement.path_ref, placement.outline, x, y))
   bounds.include_outline(
     placement.outline,
@@ -215,7 +212,7 @@ fn Layout::sequence(
       Symbol(ch, is_binary_op) => {
         let operator_space = if is_binary_op { scale * 0.125 } else { 0.0 }
         x += operator_space
-        x += self.place_glyph(ch, depth, scale, x, baseline, bounds)
+        x += self.place_glyph(ch, scale, x, baseline, bounds)
         x += self.scripts(a, depth, scale, x, baseline, bounds) + operator_space
       }
       Group(open_ch, close_ch, inner, explicit_stretch) => {
@@ -244,7 +241,7 @@ fn Layout::sequence(
         }
         if !needs_stretch {
           let open_w = self.place_glyph_at_slot(
-            open_ch, depth, scale, x, baseline, bounds, open_slot,
+            open_ch, scale, x, baseline, bounds, open_slot,
           )
           self.shift_entries(
             inner_start,
@@ -255,7 +252,6 @@ fn Layout::sequence(
           )
           let close_w = self.place_glyph(
             close_ch,
-            depth,
             scale,
             x + open_w + inner_w,
             baseline,
@@ -434,7 +430,7 @@ fn Layout::sequence(
       }
       LargeOp(op_ch) => {
         let op_scale = scale * 1.35
-        let placement = self.resolve_placement(op_ch, -depth - 1, op_scale)
+        let placement = self.resolve_placement(op_ch, op_scale)
         let (gy_min, gy_max) = outline_y_bounds(placement.outline)
         let axis_y = baseline - scale * 0.25
         let op_y = axis_y - (gy_min + gy_max) / 2.0

@@ -973,14 +973,21 @@ fn MdPainter::try_draw_formula(
   let base_size = Double::min(256.0, Double::max(1.0, 14.0 * self.scale))
   let base_key = (formula, (base_size * 100.0).to_int())
   let cached_entry = match self.formula_cache.get(base_key) {
-    Some(entry) if Double::max(entry.1.width, entry.2.2) <= width ||
+    Some(entry) if Double::max(
+        entry.1.width,
+        Double::max(entry.2.2, entry.2.0 + entry.2.2),
+      ) <=
+      width ||
       width <= 0.0 => Some(entry)
     _ => {
       let first = @formula.layout_object(formula, base_size, provider) catch {
         _ => return false
       }
       let first_bbox = @core.decode_object(first.bytes).bbox
-      let first_box_w = Double::max(first.width, first_bbox.2)
+      let first_box_w = Double::max(
+        first.width,
+        Double::max(first_bbox.2, first_bbox.0 + first_bbox.2),
+      )
       if first_box_w > width && width > 0.0 {
         let shrunk = Double::max(1.0, base_size * width / first_box_w)
         let shrunk_key = (formula, (shrunk * 100.0).to_int())

@@ -415,3 +415,12 @@ test "radicals, stretchy delimiters, large operators, and symbol commands lay ou
   near(rel2.height, rel.height * 2.0)
   near(rel2.depth, rel.depth * 2.0)
 }
+
+///|
+test "radical index and superscript at same depth do not share cached glyph scale" {
+  let a = layout_object("\\sqrt[2]{x}+x^2", 32.0, ext_fixture_glyph)
+  let b = layout_object("x^2+\\sqrt[2]{x}", 32.0, ext_fixture_glyph)
+  assert_true((a.width - b.width).abs() < 1.0e-6)
+  assert_eq(@core.decode_object_resources(a.bytes).paths.length(), 5)
+  assert_eq(@core.decode_object_resources(b.bytes).paths.length(), 5)
+}
