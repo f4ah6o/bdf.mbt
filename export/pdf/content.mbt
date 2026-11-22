@@ -582,7 +582,7 @@ fn fill_path(
   resources : @core.ObjectResources,
   index : Int32,
   rule : Int32,
-  allow_conic~ : Bool = false,
+  allow_special_fill~ : Bool = false,
 ) -> Unit {
   let resolved = match path_of(state, resources, index) {
     Some(path) => path
@@ -596,8 +596,11 @@ fn fill_path(
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
     let brush = resources.paints[p]
     let rule = if rule == 1 { "f*" } else { "f" }
-    let name = if allow_conic {
-      conic_fill_name(state, brush, Some(resolved), None)
+    let name = if allow_special_fill {
+      match brush {
+        @core.Pattern(_, 0, _) => tile_fill_name(state, resources, brush, tile_rect_path(resolved))
+        _ => conic_fill_name(state, brush, Some(resolved), None)
+      }
     } else {
       ""
     }
@@ -644,7 +647,10 @@ fn fill_rect(
   let paint = state.gs.fill_paint
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
     let brush = resources.paints[p]
-    let name = conic_fill_name(state, brush, None, Some((x, y, w, h)))
+    let name = match brush {
+      @core.Pattern(_, 0, _) => tile_fill_name(state, resources, brush, Some((x, y, w, h)))
+      _ => conic_fill_name(state, brush, None, Some((x, y, w, h)))
+    }
     if name != "" {
       state.fill_pattern(name, path, "f")
       return
@@ -1155,7 +1161,7 @@ fn write_object(
         stroke_with_paint(state, resources, path)
       }
       @render.FillPath(index, rule) =>
-        fill_path(state, resources, index, rule, allow_conic=true)
+        fill_path(state, resources, index, rule, allow_special_fill=true)
       @render.StrokePath(index) => stroke_path(state, resources, index)
       @render.FillPathAt(index, rule, x, y) => {
         state.op("q")

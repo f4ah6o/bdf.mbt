@@ -25,6 +25,8 @@ struct PdfResources {
   shadings : Array[(String, Int32)]
   patterns : Array[(String, Int32)]
   mut conic_meshes : Int32
+  tile_sources : Map[String, PdfTile?]
+  tile_patterns : Array[PdfTilePattern]
   gstates : Array[(String, Double, Int32)]
   /// The subset of the fallback font that draws the characters of the
   /// document, and the font it was made from. The subset joins `fonts` only
@@ -53,6 +55,8 @@ fn PdfResources::new(writer : PdfWriter) -> PdfResources {
     shadings: [],
     patterns: [],
     conic_meshes: 0,
+    tile_sources: Map([]),
+    tile_patterns: [],
     gstates: [],
     fallback: None,
     fallback_parsed: None,
@@ -671,6 +675,11 @@ fn PdfResources::finish(self : PdfResources) -> String {
       " /" + entry.0 + " " + entry.1.to_string() + " 0 R",
     )
   }
+  for entry in self.tile_patterns {
+    pattern_entries.write_string(
+      " /" + entry.name + " " + entry.reference.to_string() + " 0 R",
+    )
+  }
   let gstate_entries = StringBuilder()
   for entry in self.gstates {
     gstate_entries.write_string(
@@ -681,7 +690,7 @@ fn PdfResources::finish(self : PdfResources) -> String {
   if self.shadings.length() > 0 {
     resources = resources + " /Shading <<" + shading_entries.to_string() + " >>"
   }
-  if self.patterns.length() > 0 {
+  if self.patterns.length() > 0 || self.tile_patterns.length() > 0 {
     resources = resources + " /Pattern <<" + pattern_entries.to_string() + " >>"
   }
   if self.gstates.length() > 0 {

@@ -4,6 +4,11 @@
 
 ### Added
 
+- PDF export preserves supported opaque repeating PNG fills on rectangles,
+  including PowerPoint's opaque pct5 dot pattern. Transparent and one-axis
+  patterns keep the previous fallback.
+  [PDF export parity](issues/open/20261109-vector-pdfbdf.md)
+
 - PDF export preserves opaque conic gradients on supported rectangles and
   paths instead of replacing them with a solid color. Transparent stops,
   stroked paths, and text still use the previous fallback.

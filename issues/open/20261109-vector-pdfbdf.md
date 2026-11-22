@@ -135,3 +135,20 @@ Type 4 メッシュと既存の PatternType 2 で出力する。
 一致し、`export/pdf` tests は JS / wasm-gc / native 各134件通過した。
 PDF 全体の互換性、透明 gradient や一般 SMask、tiles、SVG、shadow は
 対象外。親 issue は open を維持する。
+
+### 2026-11-22 限定 RepeatXY PNG tile fill
+
+不透明な PNG を使う RepeatXY の長方形・単一の正確な長方形輪郭を、
+色付き PatternType 1 のタイルとして出力する。
+PNG サイズ・寸法と取得/デコード試行回数、発行する pattern 数、
+変換後のセル間隔と1回の塗りの繰返数を制限する。
+透明、他の repeat modes、任意パス・変換、他形式のタイルは従来通り。
+タイル専用画像を分離し、通常 IMAGE / IMAGE_SUB のキャッシュと平滑化設定を変えない。
+
+[合成比較](../../compat/pdf_tile/README.md)で、固定 Go と長方形、回転・
+クリップ付き輪郭、PPTX pct5 の pattern/cell と代表画素を照合した。
+実際の PPTX 変換から得られた8×8不透明 PNG と両軸の0.75倍・非ゼロ原点
+(37,73) pt を確認し、原点を1pt変えると Poppler の画素検査が差を検出した。
+通常画像/クロップとの共有順2件で XObject と画素が変わらず、旧 gradient
+11 fixture の PDF bytes と警告も一致した。JS / wasm-gc / native の
+`export/pdf` tests は各142件通過。親イシューは open を維持する。
