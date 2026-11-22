@@ -130,6 +130,15 @@ npm run bench:upstream  # refreshes upstream's numbers in site/benchmarks/upstre
 
 The benchmark section keeps upstream's published measurements (LibreOffice + Poppler against BDF's Go converters, with their methodology and date) and appends bdf.mbt's own, measured in Chromium by `site/benchmark.mjs`: Office conversion through the converter Worker, and the round trip in both the JavaScript and the wasm-gc build. The memory and energy charts stay upstream's alone, because a browser tab cannot measure what those numbers mean.
 
+Separate from the site benchmark, the [browser Wasm release comparison](compat/browser-benchmark/README.md)
+compares the upstream TinyGo release and a pinned bdf.mbt Wasm GC build on the
+same Linux Chromium host, with saved input qualifications, timing, and
+process-memory observations from November 21, 2026 UTC. Both qualified on small
+PDF, Word, and PowerPoint inputs and on medium and large PDF and PowerPoint
+inputs. Medium and large Word did not qualify and have no timing or memory
+comparison. These are repository results for the measured builds, not numbers
+from the deployed site or a general speed ranking.
+
 `site/docs-src/` holds the Japanese pages taken from upstream (`*.md`, MIT, listed with their commit in `site/docs-src/UPSTREAM-COMMIT`) and the two pages written for bdf.mbt (`api.md`, `licenses.md`). `site/build.mjs` renders them to `_build/pages/docs/`; each page names its source and says where bdf.mbt differs. `site/home.mjs` builds the top page, `site/nav.mjs` the sidebar, and `site/assets/` the stylesheet (upstream's, MIT) and the page scripts.
 
 Publishing is a separate manual workflow: `.github/workflows/pages-deploy.yml`.

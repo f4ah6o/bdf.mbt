@@ -1,14 +1,65 @@
-# Browser Wasm release comparison: initial synthetic profile
+# Browser Wasm release comparison
 
 This experiment compares the upstream npm TinyGo release to a pinned MoonBit
 release Wasm build on one Linux Chromium host. It measures **batch
 conversion**, not Viewer load, deployment delivery, streaming preview, Mac,
 native code, energy, or the runners used for the site's published benchmark.
+This comparison is documented in the repository; it does not publish or
+update the site.
+
+## What was compared
+
+All results below were measured on November 21, 2026 UTC using the same
+Linux x86-64 host and Chromium 156.0.8078.4. The small, medium, and large
+records use MoonBit runtime commit
+`d16532bde454179200ee753d7ed05c5a7932c803` (Moon 0.1.20261119,
+moonc v0.10.22+124d61d05), not the current repository head.
+
+| Build | Converter and required browser assets | Batch transport |
+| --- | --- | --- |
+| Upstream 0.2.1 | Official `@bdfkit/convert-all@0.2.1` loader and TinyGo Wasm; matching `@bdfkit/convert@0.2.1` client and dedicated Worker | Binary input and BDF result |
+| bdf.mbt, pinned runtime above | `bridge/wasm` release build targeting Wasm GC, `wasm-gc.js` loader, and dedicated benchmark Worker adapter | Binary input to the Worker; base64 across the conversion ABI and decoded BDF returned to the caller |
+
+Both runs require Chromium, with Wasm GC for the MoonBit arm. The Node
+harness and common bdf.mbt renderer are for measurement and validation,
+not part of the converter asset totals. The Office fixtures do not embed
+or fetch fonts; their expected warning documents estimated metrics.
+These builds include more than the tested formats, and the comparison
+does not establish that both format registries or feature sets match.
+
+| Input | Small: 2 pages or slides | Medium: 24, and large: 72, with embedded images |
+| --- | --- | --- |
+| PDF | Qualified red/blue vector markers on both pages | Qualified for timing and memory |
+| Word (DOCX) | Qualified fixed line spacing and an explicit page break | Not comparable: the image position differed. Timing and memory are N/A. |
+| PowerPoint (PPTX) | Qualified two different title slides | Qualified for timing and memory |
+
+Qualification checks only the described fixtures and sentinels. In
+particular, Word Scroll geometry and index were checked, but not Scroll
+pixels. The data do not establish all-format fidelity, a production
+performance estimate, or a general speed ranking. See the
+[initial results](#initial-results-2026-11-21-utc),
+[embedded-image results](#embedded-image-tiers), and
+[release attribution](upstream-release.md).
 
 ## Reproduce
 
-From the repository root, with the locked npm packages already available
-including both registry archives in the configured default npm cache, a
+To regenerate the report from the three saved raw files (no browser or
+new measurement required), run this from the repository root:
+
+```sh
+reports=$(mktemp -d)
+for profile in linux-x64 medium large; do
+  raw="compat/browser-benchmark/2026-11-21-$profile.raw.json"
+  node compat/browser-benchmark/report.mjs "$raw" > "$reports/$profile.report.json" || exit 1
+done
+printf '%s\n' "$reports"
+```
+
+For a fresh measurement, use a separate checkout of the measured runtime
+with this benchmark harness. The runner rejects changes outside the
+comparison harness and its issue record, so running it on current main
+is not a way to reproduce these historical measurements. Use the locked
+npm packages (including both archives in the default npm cache), the
 verified MoonBit toolchain, and Playwright Chromium:
 
 ```sh
@@ -39,17 +90,17 @@ warning.
 
 PDF contains red/blue vector rectangles, DOCX two very short paragraphs
 with exact line spacing and a physical page break, PPTX two title-only
-slides. These are generated locally; there is no medium, large, and
-image-heavy workload coverage. Public basic DOCX and PPTX samples showed
-scroll and/or index differences in discovery and are not in these data.
+slides. These form the initial small profile, separate from the later
+embedded-image tiers. Public basic DOCX and PPTX samples showed scroll
+and/or index differences in discovery and are not in these measurements.
 
 ## Boundaries and provenance
 
 - The upstream npm release uses the official loader, dedicated Worker and
   all-format TinyGo module. Both npm archives are checked against their
   lockfile SHA-512 and installed Wasm/JS files against each archive. The
-  Home comparison does **not** bind the npm bytes to an upstream source
-  commit or a TinyGo/clang version.
+  initial raw record did not yet bind those npm bytes to a source commit
+  or toolchain; subsequent release attribution is recorded below.
 - Moon uses the indicated exact product-runtime source, the repository
   Wasm-GC loader and this directory's small dedicated Worker adapter.
   The adapter deliberately includes the ABI's base64 encode/decode;
@@ -93,10 +144,10 @@ scroll and/or index differences in discovery and are not in these data.
   repeated-load observation, not single conversion peak, and is not
   pooled with stopwatch runs.
 
-The original upstream comparison issue remains open: exact upstream
-source/toolchain provenance and representative medium/large/image-heavy
-inputs are not established here. This report should not be used to
-recommend a runtime or infer production performance.
+The original upstream comparison issue remains open. The later checks
+add release attribution and qualified embedded-image PDF/PPTX cases, not
+qualified medium/large Word, a byte-identical source rebuild, or new
+numbers for current main.
 
 ## Initial results, 2026-11-21 UTC
 
@@ -131,8 +182,14 @@ footprint or a recommendation.
 The initial raw file above remains exactly as recorded, including
 `sourceCommit: null` from the npm archives' own metadata. The separate
 [release provenance check](upstream-release.md) binds those same bytes to
-upstream v0.2.1 and distinguishes verified signed facts, configured tools
-and actual build-log versions.
+upstream v0.2.1 source commit
+`4f9af52dca60be1eb0daade39f7dc41d6a1fe431`: each signed SLSA subject
+matches the measured npm tarball. The publishing workflow requests
+Go 1.27.3 and TinyGo 0.42.0; the run log reports Go 1.27.3 linux/amd64
+and TinyGo 0.42.0 using LLVM 22.1.4. The separate clang version is
+unknown: LLVM is not evidence of a clang binary version. Attributing
+the published bytes to that run is not a demonstration that a local
+source build reproduces them.
 
 ## Embedded-image tiers
 
