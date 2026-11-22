@@ -34,9 +34,10 @@ page.use_object_at(part, 20.0F, 44.0F)
 - `size` is in BDF units, from 1 to 256 inclusive. Supply every requested glyph
   with a positive em advance in `[0.001, 4]` and closed contours (`move`,
   `line`, `quad`, `cubic`, and `close` only). Each path is bounded to 512 verbs,
-  coordinates in `[-4, 4]`, and exact operand counts; degenerate contours are
-  rejected using exact Green's theorem signed areas. The callback is invoked at
-  most once for each distinct character in a call.
+  coordinates in `[-4, 4]`, and exact operand counts; degenerate zero-area
+  contours are rejected while valid self-intersecting contours with nonzero
+  filled area are accepted. The callback is invoked at most once for each
+  distinct character in a call.
 - `font_glyph_provider(font)` and `layout_object_with_font` extract outlines
   (TrueType `glyf` or OpenType `CFF`) and horizontal advances from a parsed
   `@sfnt.Font`, rejecting restricted-embedding or non-subsettable faces

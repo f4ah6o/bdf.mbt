@@ -162,10 +162,68 @@ test "glyph path bounds and malformed outlines are rejected" {
       verbs: b"\x00\x03\x04",
       coordinates: [0.0, 0.0, 0.1, 0.0, 0.0 / 0.0, -0.5, 0.5, 0.0],
     },
+    // Non-collinear zero-width folded/retracing polygon loop.
+    {
+      verbs: b"\x00\x01\x01\x01\x04",
+      coordinates: [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+    },
+    // Zero-width retracing quadratic loop.
+    {
+      verbs: b"\x00\x02\x02\x04",
+      coordinates: [0.0, 0.0, 0.5, -0.5, 1.0, 0.0, 0.5, -0.5, 0.0, 0.0],
+    },
   ]
   for path in paths {
     rejects("x", 12.0, _ => Some({ ..valid, outline: path, }))
   }
+}
+
+///|
+test "self-intersecting contours with cancelling signed area are accepted" {
+  // Exact bow-tie contour M(0,0) L(1,1) L(0,1) L(1,0) Z whose signed area sums to 0.
+  let bowtie : Glyph = {
+    advance: 1.0,
+    outline: {
+      verbs: b"\x00\x01\x01\x01\x04",
+      coordinates: [0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0],
+    },
+  }
+  let res = layout_object("x", 32.0, _ => Some(bowtie))
+  let resources = @core.decode_object_resources(res.bytes)
+  assert_eq(resources.paths.length(), 1)
+  guard resources.paths[0] is @core.Inline(p) else {
+    abort("expected inline bow-tie path")
+  }
+  assert_eq(p.verbs, b"\x00\x01\x01\x01\x04")
+  let writer = @core.DocumentWriter::new()
+  let hash = writer.add_part("obj", res.bytes)
+  let doc = @core.open_single(writer.write_single())
+  assert_eq(doc.part(hash), res.bytes)
+
+  // Symmetric cubic S-curve and quadratic figure-8 contours with cancelling signed area.
+  let cubic_s : Glyph = {
+    advance: 0.625,
+    outline: {
+      verbs: b"\x00\x03\x04",
+      coordinates: [0.0, 0.0, 0.0, -0.5, 0.5, 0.5, 0.5, 0.0],
+    },
+  }
+  let quad_fig8 : Glyph = {
+    advance: 1.0,
+    outline: {
+      verbs: b"\x00\x02\x02\x04",
+      coordinates: [0.0, 0.0, 0.25, -0.5, 0.5, 0.0, 0.75, 0.5, 1.0, 0.0],
+    },
+  }
+  let curved = layout_object("x+y", 32.0, ch => {
+    match ch {
+      'x' => Some(cubic_s)
+      'y' => Some(quad_fig8)
+      '+' => Some(bowtie)
+      _ => None
+    }
+  })
+  assert_eq(@core.decode_object_resources(curved.bytes).paths.length(), 3)
 }
 
 ///|

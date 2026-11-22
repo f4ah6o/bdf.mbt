@@ -88,7 +88,38 @@ fn simple_quadratic_glyph_bytes() -> Array[Byte] {
 }
 
 ///|
-fn build_formula_ttf(chars : Array[Char], fs_type~ : Int32 = 0) -> Bytes {
+fn bowtie_glyph_bytes() -> Array[Byte] {
+  // 1 contour, 4 on-curve points forming a bow-tie: (0,0) -> (1000,1000) -> (0,1000) -> (1000,0).
+  let g : Array[Byte] = []
+  write_u16_be(g, 1) // numberOfContours
+  write_u16_be(g, 0) // xMin
+  write_u16_be(g, 0) // yMin
+  write_u16_be(g, 1000) // xMax
+  write_u16_be(g, 1000) // yMax
+  write_u16_be(g, 3) // endPtsOfContours[0]
+  write_u16_be(g, 0) // instructionLength
+  for _ in 0..<4 {
+    g.push(1) // on-curve, 16-bit deltas
+  }
+  // x deltas: 0, +1000, -1000, +1000
+  write_u16_be(g, 0)
+  write_u16_be(g, 1000)
+  write_u16_be(g, 65536 - 1000)
+  write_u16_be(g, 1000)
+  // y deltas: 0, +1000, 0, -1000
+  write_u16_be(g, 0)
+  write_u16_be(g, 1000)
+  write_u16_be(g, 0)
+  write_u16_be(g, 65536 - 1000)
+  g
+}
+
+///|
+fn build_formula_ttf(
+  chars : Array[Char],
+  fs_type~ : Int32 = 0,
+  glyph_bytes~ : Array[Byte] = simple_quadratic_glyph_bytes(),
+) -> Bytes {
   let glyph_count = 1 + chars.length()
   let head = Array::make(54, b'\x00')
   put_u16_be(head, 18, 1000) // unitsPerEm
@@ -140,11 +171,10 @@ fn build_formula_ttf(chars : Array[Char], fs_type~ : Int32 = 0) -> Bytes {
 
   let glyf : Array[Byte] = []
   let loca : Array[Byte] = []
-  let sample_glyph = simple_quadratic_glyph_bytes()
   write_u32_be(loca, 0U) // gid 0 empty .notdef start
   write_u32_be(loca, 0U) // gid 0 end == gid 1 start
   for _ in 0..<chars.length() {
-    for b in sample_glyph {
+    for b in glyph_bytes {
       glyf.push(b)
     }
     write_u32_be(loca, glyf.length().reinterpret_as_uint())
@@ -231,4 +261,29 @@ test "restricted OS/2 fonts are rejected by font_glyph_provider and layout_objec
     }
     assert_true(result is Err(FormulaError(_)))
   }
+}
+
+///|
+test "TrueType self-intersecting bow-tie contour is accepted by layout_object_with_font" {
+  let font = @sfnt.parse(
+    build_formula_ttf(['x'], glyph_bytes=bowtie_glyph_bytes()),
+  )
+  let result = layout_object_with_font("x", 32.0, font)
+  let resources = @core.decode_object_resources(result.bytes)
+  assert_eq(resources.paths.length(), 1)
+  guard resources.paths[0] is @core.Inline(p) else {
+    abort("expected inline TrueType bow-tie path")
+  }
+  assert_eq(p.verbs, b"\x00\x01\x01\x01\x04")
+  let expected = [0.0, 0.0, 32.0, -32.0, 0.0, -32.0, 32.0, 0.0]
+  assert_eq(p.coordinates.length(), expected.length())
+  for i in 0..<expected.length() {
+    near(p.coordinates[i], expected[i])
+  }
+  let (bx, by, bw, bh) = resources.object.bbox
+  assert_true(bx <= 0.0 && by <= -32.0 && bx + bw >= 32.0 && by + bh >= 0.0)
+  let writer = @core.DocumentWriter::new()
+  let hash = writer.add_part("obj", result.bytes)
+  let doc = @core.open_single(writer.write_single())
+  assert_eq(doc.part(hash), result.bytes)
 }
