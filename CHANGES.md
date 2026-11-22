@@ -4,6 +4,11 @@
 
 ### Added
 
+- PDF export preserves opaque conic gradients on supported rectangles and
+  paths instead of replacing them with a solid color. Transparent stops,
+  stroked paths, and text still use the previous fallback.
+  [PDF export parity](issues/open/20261109-vector-pdfbdf.md)
+
 - Word previews honor page ranges during progressive conversion. The selected
   pages appear in document order, and the completed Scroll view covers the
   whole document when requested.

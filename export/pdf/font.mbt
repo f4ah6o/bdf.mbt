@@ -24,6 +24,7 @@ struct PdfResources {
   mut std_ref : Int32?
   shadings : Array[(String, Int32)]
   patterns : Array[(String, Int32)]
+  mut conic_meshes : Int32
   gstates : Array[(String, Double, Int32)]
   /// The subset of the fallback font that draws the characters of the
   /// document, and the font it was made from. The subset joins `fonts` only
@@ -51,6 +52,7 @@ fn PdfResources::new(writer : PdfWriter) -> PdfResources {
     std_ref: None,
     shadings: [],
     patterns: [],
+    conic_meshes: 0,
     gstates: [],
     fallback: None,
     fallback_parsed: None,
