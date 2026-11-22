@@ -62,6 +62,7 @@ priv struct PdfGraphics {
   heading_scopes : Array[(PdfHeading?, Bool)]
   mut emitted_heading : PdfHeading?
   mut list_scan : PdfListScan?
+  mut table_scan : PdfTableScan?
   started_headings : Map[Int64, Bool]
   last_heading_order : Map[Int64, Array[Int]]
   rejected_headings : Map[Int64, Bool]
@@ -169,6 +170,7 @@ fn PdfGraphics::new(
     heading_scopes: [],
     emitted_heading: None,
     list_scan: None,
+    table_scan: None,
     started_headings: {},
     last_heading_order: {},
     rejected_headings: {},

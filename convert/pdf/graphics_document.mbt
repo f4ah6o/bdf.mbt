@@ -94,6 +94,7 @@ priv type PdfPageParts = (
   Array[Bytes],
   Array[String],
   Array[PdfListMark],
+  Array[PdfTableMark],
 )
 
 ///|
@@ -109,6 +110,7 @@ pub struct PdfSession {
   priv link_targets : PdfLinkTargets?
   priv heading_rows : Map[Int64, Map[Int64, PdfHeading]]
   priv list_rows : Map[Int64, Map[Int64, PdfListTarget]]
+  priv table_rows : Map[Int64, PdfTablePlan]
   priv parts : Map[Int32, PdfPageParts]
 }
 
@@ -148,6 +150,7 @@ fn pdf_session(
   } else {
     file.page_list_rows(catalog, pages)
   }
+  let table_rows = if no_text_index { {} } else { file.table_page_plans(catalog, pages) }
   let metadata = file.metadata()
   let document_title = if title == "" { metadata.title } else { title }
   let fields : Map[String, Json] = Map([])
@@ -185,6 +188,7 @@ fn pdf_session(
     link_targets,
     heading_rows,
     list_rows,
+    table_rows,
     parts: {},
   }
 }
@@ -206,12 +210,17 @@ fn PdfSession::page_parts(
     Some(PdfRef(number, _)) => self.list_rows.get(number).unwrap_or({})
     _ => {}
   }
+  let table = match page.reference {
+    Some(PdfRef(number, _)) => self.table_rows.get(number)
+    _ => None
+  }
   let parts = self.file.graphics_page_parts(
     page,
     self.box,
     link_targets=self.link_targets,
     headings~,
     lists~,
+    table~,
   )
   self.parts[i] = parts
   parts
@@ -233,6 +242,7 @@ fn PdfSession::assemble(
   let geometry : Array[PdfPageGeometry] = []
   let heading_pages : Array[Bool] = []
   let pending_lists : Map[Int32, Array[PdfListMark]] = {}
+  let pending_tables : Map[Int32, Array[PdfTableMark]] = {}
   for i in indices {
     let page = self.pages[i]
     heading_pages.push(
@@ -250,6 +260,7 @@ fn PdfSession::assemble(
       fonts,
       page_warnings,
       marks,
+      table_marks,
     ) = self.page_parts(i)
     if !preview {
       self.parts.remove(i)
@@ -277,6 +288,7 @@ fn PdfSession::assemble(
     if !preview && !marks.is_empty() {
       pending_lists[body_id] = marks
     }
+    if !preview && !table_marks.is_empty() { pending_tables[body_id] = table_marks }
     let child_ids : Array[Int32] = []
     let child_bounds : Array[(Float, Float, Float, Float)] = []
     for i, child in children {
@@ -326,9 +338,9 @@ fn PdfSession::assemble(
     }
   }
   let objects : Map[String, @core.ObjectResources] = {}
-  // Resolve original resources and their index first. Candidate lists only
-  // alter page bodies, so child hashes stay valid if the candidate is used.
-  let staged = !pending_lists.is_empty()
+  // Resolve original resources and their index first. Candidate structures
+  // only alter page bodies, so child hashes remain valid.
+  let staged = !pending_lists.is_empty() || !pending_tables.is_empty()
   let object_writer = if staged { @core.DocumentWriter::new() } else { writer }
   for i in 0..<pending.length() {
     if i < original_count && replaced.contains(i) {
@@ -337,7 +349,7 @@ fn PdfSession::assemble(
     ignore(pdf_finalize_pending(pending, i, object_writer, objects))
   }
   let index : Array[@core.IndexRun] = []
-  let list_objects : Map[Int32, @core.ObjectResources] = {}
+  let structured_objects : Map[Int32, @core.ObjectResources] = {}
   let mut index_error : String? = None
   for i, body in selected_bodies {
     let item = pending[body]
@@ -354,6 +366,7 @@ fn PdfSession::assemble(
         i,
         heading_pages[i],
       )
+      let mut accepted_list : Array[PdfListMark] = []
       // Prefix sharing can rewrite a body. Its original offsets are unsafe.
       if index_error is None && pending_lists.get(body) is Some(marks) {
         let proposed = pdf_list_tag_object(item.resources, marks)
@@ -373,8 +386,16 @@ fn PdfSession::assemble(
               i,
               heading_pages[i],
             ) {
-            list_objects[body] = candidate
+            structured_objects[body] = candidate
+            accepted_list = visible
           }
+        }
+      }
+      if index_error is None && pending_tables.get(body) is Some(table) {
+        let candidate = pdf_table_tag_object(item.resources, table, accepted_list)
+        let baseline = structured_objects.get(body).unwrap_or(item.resources)
+        if pdf_table_index_matches(baseline, candidate, table, objects, index[first:], i) {
+          structured_objects[body] = candidate
         }
       }
     }
@@ -382,7 +403,7 @@ fn PdfSession::assemble(
   if staged {
     object_writer.parts.clear()
     if index_error is None {
-      for body, candidate in list_objects {
+      for body, candidate in structured_objects {
         let original = pending[body]
         pending[body] = { ..original, resources: candidate, }
       }

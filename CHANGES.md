@@ -4,6 +4,11 @@
 
 ### Added
 
+- Preserve simple single-page tables with explicit column headers when
+  importing tagged PDFs. Markdown export can retain these tables; the
+  PDF preview's drawing and saved search index are unchanged.
+  [Tagged PDF structure](issues/open/20261109-parity-pdf-structure.md)
+
 - Preserve simple Word tables that fit on one physical page, including
   header cells and merged-cell ranges. Markdown export can retain the table
   when it uses the pages view. Scroll views and page drawing are unchanged.

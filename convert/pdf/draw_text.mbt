@@ -248,7 +248,7 @@ fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
     self.object.text_style(0, 0, 0, Float::from_double(text.state.char_spacing))
     self.emitted.letter_spacing = text.state.char_spacing
   }
-  let list_end_offset = if self.list_scan is Some(_) {
+  let list_end_offset = if self.list_scan is Some(_) || self.table_scan is Some(_) {
     self.object.ops.length()
   } else {
     0
@@ -265,6 +265,16 @@ fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
     }
     if self.state.font_size <= 0.0 || !painted { scan.reject(target) }
     scan.output.observe(target, list_end_offset, self.object.ops.length())
+  }
+  if self.table_scan is Some(table) {
+    let mode = text.state.rendering_mode
+    let painted = self.state.font_size > 0.0 && (match mode {
+      0 | 4 => self.state.fill_alpha > 0.0
+      1 | 5 => self.state.stroke_alpha > 0.0
+      2 | 6 => self.state.fill_alpha > 0.0 || self.state.stroke_alpha > 0.0
+      _ => false
+    })
+    table.observe(painted, list_end_offset, self.object.ops.length())
   }
   if text.alt {
     self.object.mark(4, text.actual.to_string())
@@ -367,6 +377,12 @@ fn PdfGraphics::text_operator(
           scan.reject(scan.run)
           scan.reject(scan.output.active)
         }
+        if !bytes.is_empty() && self.table_scan is Some(table) {
+          let scan = table.boundaries
+          scan.reject(scan.current())
+          scan.reject(scan.run)
+          scan.reject(scan.output.active)
+        }
         self.show_type3(font, bytes)
       }
       return true
@@ -390,6 +406,12 @@ fn PdfGraphics::text_operator(
           scan.reject(scan.run)
           scan.reject(scan.output.active)
         }
+        if !bytes.is_empty() && self.table_scan is Some(table) {
+          let scan = table.boundaries
+          scan.reject(scan.current())
+          scan.reject(scan.run)
+          scan.reject(scan.output.active)
+        }
         self.show_vertical(font, bytes)
       }
       return true
@@ -409,6 +431,9 @@ fn PdfGraphics::text_operator(
       } else {
         None
       }
+      let table_target = if self.form_depth == 0 && self.table_scan is Some(table) {
+        table.boundaries.current()
+      } else { None }
       for glyph in glyphs {
         let word_space = glyph.size == 1 &&
           glyph.code == 32L &&
@@ -419,6 +444,7 @@ fn PdfGraphics::text_operator(
         if self.list_scan is Some(scan) {
           scan.glyph(list_target, text.has_run)
         }
+        if self.table_scan is Some(table) { table.glyph(table_target, text.has_run) }
         if !text.has_run {
           let scale = if text.state.horizontal_scale == 0.0 {
             1.0
