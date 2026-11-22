@@ -1,4 +1,13 @@
 ///|
+const KeyUsageDigitalSignature : Int32 = 1
+
+///|
+const KeyUsageContentCommitment : Int32 = 2
+
+///|
+const KeyUsageKeyCertSign : Int32 = 32
+
+///|
 /// Validated NIST P-256 X.509 certificate metadata preserved in raw DER form.
 #derive(Eq, Debug)
 pub(all) struct P256Certificate {
@@ -7,6 +16,26 @@ pub(all) struct P256Certificate {
   issuer_der : Bytes
   subject_der : Bytes
   public_key : Bytes
+}
+
+///|
+priv struct ParsedX509 {
+  cert : P256Certificate
+  version : Int32
+  tbs_raw : Bytes
+  tbs_sig_alg_raw : Bytes
+  outer_sig_alg_raw : Bytes
+  outer_sig_alg_oid : Bytes
+  outer_sig_alg_has_params : Bool
+  signature_value : Bytes
+  not_before : Int64
+  not_after : Int64
+  has_basic_constraints : Bool
+  is_ca : Bool
+  path_len_constraint : Int32?
+  has_key_usage : Bool
+  key_usage : Int32
+  has_unknown_critical_ext : Bool
 }
 
 ///|
@@ -70,11 +99,127 @@ fn validate_bit_string_value(
 }
 
 ///|
-/// Parse a strict DER-encoded X.509 certificate carrying a NIST P-256 public key.
-/// Does not evaluate trust chains, validity timestamps, key usage, or revocation.
-pub fn parse_p256_certificate(
-  cert_der : Bytes,
-) -> P256Certificate raise CmsError {
+fn parse_x509_extensions(
+  exts : Array[DerElement],
+) -> (Bool, Bool, Int32?, Bool, Int32, Bool) raise CmsError {
+  if exts.length() > 64 {
+    raise InvalidCertificate("too many certificate extensions")
+  }
+  let mut has_basic_constraints = false
+  let mut is_ca = false
+  let mut path_len_constraint : Int32? = None
+  let mut has_key_usage = false
+  let mut key_usage = 0
+  let mut has_unknown_critical_ext = false
+  let seen_oids : Array[Bytes] = []
+  for ext in exts {
+    let fields = der_expect_sequence(ext, 5, "Extension") catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }
+    if fields.length() < 2 || fields.length() > 3 {
+      raise InvalidCertificate("invalid certificate Extension length")
+    }
+    let extn_id = der_read_oid(fields[0]).to_owned() catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }
+    if seen_oids.contains(extn_id) {
+      raise InvalidCertificate("duplicate certificate extension OID")
+    }
+    seen_oids.push(extn_id)
+    let (critical, val_elem) = if fields.length() == 3 {
+      let c = der_read_boolean(fields[1]) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if !c {
+        raise InvalidCertificate(
+          "non-minimal Extension.critical DEFAULT FALSE",
+        )
+      }
+      (true, fields[2])
+    } else {
+      (false, fields[1])
+    }
+    let extn_val = der_read_octet_string(val_elem) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }
+    if extn_id[:] == oid_basic_constraints[:] {
+      let bc_root = der_parse_exact(extn_val.to_owned()) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      let bc = der_expect_sequence(bc_root, 1, "BasicConstraints") catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      has_basic_constraints = true
+      if bc.length() == 0 {
+        is_ca = false
+        path_len_constraint = None
+      } else if bc.length() == 1 {
+        let ca = der_read_boolean(bc[0]) catch {
+          err => raise InvalidCertificate(cms_error_message(err))
+        }
+        if !ca {
+          raise InvalidCertificate(
+            "non-minimal BasicConstraints.cA DEFAULT FALSE",
+          )
+        }
+        is_ca = true
+        path_len_constraint = None
+      } else if bc.length() == 2 {
+        let ca = der_read_boolean(bc[0]) catch {
+          err => raise InvalidCertificate(cms_error_message(err))
+        }
+        if !ca {
+          raise InvalidCertificate(
+            "BasicConstraints pathLenConstraint requires cA=TRUE",
+          )
+        }
+        let pathlen = der_read_small_int(bc[1]) catch {
+          err => raise InvalidCertificate(cms_error_message(err))
+        }
+        is_ca = true
+        path_len_constraint = Some(pathlen)
+      } else {
+        raise InvalidCertificate("invalid BasicConstraints extension")
+      }
+    } else if extn_id[:] == oid_key_usage[:] {
+      let ku_root = der_parse_exact(extn_val.to_owned()) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if ku_root.tag != b'\x03' {
+        raise InvalidCertificate("KeyUsage must be BIT STRING")
+      }
+      validate_bit_string_value(ku_root.value, "KeyUsage")
+      if ku_root.value.length() < 2 {
+        raise InvalidCertificate("KeyUsage BIT STRING cannot be empty")
+      }
+      has_key_usage = true
+      let mut bits = 0
+      for bit_idx in 0..<9 {
+        let byte_idx = 1 + bit_idx / 8
+        if byte_idx < ku_root.value.length() {
+          let shift = 7 - bit_idx % 8
+          if ((ku_root.value[byte_idx].to_int() >> shift) & 1) != 0 {
+            bits = bits | (1 << bit_idx)
+          }
+        }
+      }
+      key_usage = bits
+    } else if critical {
+      has_unknown_critical_ext = true
+    }
+  }
+  (
+    has_basic_constraints,
+    is_ca,
+    path_len_constraint,
+    has_key_usage,
+    key_usage,
+    has_unknown_critical_ext,
+  )
+}
+
+///|
+fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
   let root = der_parse_exact(cert_der)
   let top = der_expect_sequence(root, 1, "Certificate") catch {
     err => raise InvalidCertificate(cms_error_message(err))
@@ -112,9 +257,12 @@ pub fn parse_p256_certificate(
       err => raise InvalidCertificate(cms_error_message(err))
     },
   )
-  let _sig_alg = der_expect_sequence(tbs[idx + 1], 3, "tbs signature") catch {
-    err => raise InvalidCertificate(cms_error_message(err))
-  }
+  let tbs_sig_alg_raw = tbs[idx + 1].raw.to_owned()
+  ignore(
+    der_expect_sequence(tbs[idx + 1], 3, "tbs signature") catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    },
+  )
   let issuer_elem = tbs[idx + 2]
   ignore(
     der_expect_sequence(issuer_elem, 3, "issuer") catch {
@@ -127,6 +275,11 @@ pub fn parse_p256_certificate(
   if validity.length() != 2 {
     raise InvalidCertificate("invalid certificate validity")
   }
+  let not_before = der_read_x509_time_utc(validity[0])
+  let not_after = der_read_x509_time_utc(validity[1])
+  if not_before > not_after {
+    raise InvalidCertificate("certificate notBefore exceeds notAfter")
+  }
   let subject_elem = tbs[idx + 4]
   ignore(
     der_expect_sequence(subject_elem, 3, "subject") catch {
@@ -136,6 +289,12 @@ pub fn parse_p256_certificate(
   let public_key = check_p256_spki(tbs[idx + 5], 3)
   idx += 6
   let mut min_opt_tag = 1
+  let mut has_basic_constraints = false
+  let mut is_ca = false
+  let mut path_len_constraint : Int32? = None
+  let mut has_key_usage = false
+  let mut key_usage = 0
+  let mut has_unknown_critical_ext = false
   while idx < tbs.length() {
     let tag = tbs[idx].tag.to_int()
     if tag == 0x81 && min_opt_tag <= 1 {
@@ -170,26 +329,68 @@ pub fn parse_p256_certificate(
       if exts.is_empty() {
         raise InvalidCertificate("certificate extensions cannot be empty")
       }
+      let parsed_ext = parse_x509_extensions(exts)
+      has_basic_constraints = parsed_ext.0
+      is_ca = parsed_ext.1
+      path_len_constraint = parsed_ext.2
+      has_key_usage = parsed_ext.3
+      key_usage = parsed_ext.4
+      has_unknown_critical_ext = parsed_ext.5
       min_opt_tag = 4
     } else {
       raise InvalidCertificate("unexpected trailing element in tbsCertificate")
     }
     idx += 1
   }
-  ignore(
-    der_expect_sequence(top[1], 2, "signatureAlgorithm") catch {
-      err => raise InvalidCertificate(cms_error_message(err))
-    },
-  )
+  let outer_sig_alg_parts = der_expect_sequence(
+    top[1],
+    2,
+    "signatureAlgorithm",
+  ) catch {
+    err => raise InvalidCertificate(cms_error_message(err))
+  }
+  if outer_sig_alg_parts.is_empty() || outer_sig_alg_parts.length() > 2 {
+    raise InvalidCertificate("invalid certificate signatureAlgorithm")
+  }
+  let outer_sig_alg_oid = der_read_oid(outer_sig_alg_parts[0]).to_owned() catch {
+    err => raise InvalidCertificate(cms_error_message(err))
+  }
+  let outer_sig_alg_has_params = outer_sig_alg_parts.length() > 1
   if top[2].tag != b'\x03' {
     raise InvalidCertificate("certificate signatureValue must be BIT STRING")
   }
   validate_bit_string_value(top[2].value, "certificate signatureValue")
   {
-    der: cert_der,
-    serial_der: serial_elem.raw.to_owned(),
-    issuer_der: issuer_elem.raw.to_owned(),
-    subject_der: subject_elem.raw.to_owned(),
-    public_key,
+    cert: {
+      der: cert_der,
+      serial_der: serial_elem.raw.to_owned(),
+      issuer_der: issuer_elem.raw.to_owned(),
+      subject_der: subject_elem.raw.to_owned(),
+      public_key,
+    },
+    version,
+    tbs_raw: top[0].raw.to_owned(),
+    tbs_sig_alg_raw,
+    outer_sig_alg_raw: top[1].raw.to_owned(),
+    outer_sig_alg_oid,
+    outer_sig_alg_has_params,
+    signature_value: top[2].value.to_owned(),
+    not_before,
+    not_after,
+    has_basic_constraints,
+    is_ca,
+    path_len_constraint,
+    has_key_usage,
+    key_usage,
+    has_unknown_critical_ext,
   }
+}
+
+///|
+/// Parse a strict DER-encoded X.509 certificate carrying a NIST P-256 public key.
+/// Does not evaluate trust chains, validity timestamps, key usage, or revocation.
+pub fn parse_p256_certificate(
+  cert_der : Bytes,
+) -> P256Certificate raise CmsError {
+  parse_x509_detailed(cert_der).cert
 }

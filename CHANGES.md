@@ -4,6 +4,14 @@
 
 ### Added
 
+- Extend `sign/cms` with attached chain embedding
+  (`sign_p256_attached_with_chain` / `p256_chain_signer`) and bounded X.509
+  P-256 CA path verification (`verify_p256_attached_with_ca` /
+  `p256_ca_verifier`), enforcing `BasicConstraints` (`cA` and
+  `pathLenConstraint`), `KeyUsage` (`digitalSignature` / `contentCommitment` /
+  `keyCertSign`), critical extension rejection, and UTC validity window checks.
+  [BDF signatures](issues/open/20261109-sign.md)
+
 - Extend `image/formula` with quadratic/cubic Bezier glyph outlines,
   `font_glyph_provider` / `layout_object_with_font` for parsed TrueType and
   CFF `@sfnt.Font` faces, binary `-` / `=` / `<` / `>`, unary `-`,
