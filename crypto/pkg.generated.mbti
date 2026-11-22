@@ -14,7 +14,13 @@ pub fn hkdf_sha256(Bytes, Bytes, Bytes, Int32) -> Bytes raise
 
 pub fn p256_ecdh(Bytes, Bytes) -> Bytes raise
 
+pub fn p256_ecdsa_sign(Bytes, Bytes) -> (Bytes, Bytes) raise
+
+pub fn p256_ecdsa_verify(Bytes, Bytes, Bytes, Bytes) -> Bool
+
 pub fn p256_public_key(Bytes) -> Bytes raise
+
+pub fn p256_validate_public_key(Bytes) -> Bool
 
 pub fn pbkdf2_sha256(Bytes, Bytes, Int32, Int32) -> Bytes
 
