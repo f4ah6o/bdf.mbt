@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "f4ah6o/bdf/sign/cms"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn p256_signer(Bytes, Bytes) -> (Bytes) -> Bytes raise
+
+pub fn p256_verifier(Array[Bytes]) -> (Bytes) -> Bytes raise
+
+pub fn parse_p256_certificate(Bytes) -> P256Certificate raise CmsError
+
+pub fn sign_p256_attached(Bytes, Bytes, Bytes) -> Bytes raise CmsError
+
+pub fn verify_p256_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror CmsError {
+  InvalidDer(String)
+  InvalidCertificate(String)
+  InvalidPrivateKey
+  KeyCertificateMismatch
+  InvalidCms(String)
+  UnsupportedAlgorithm(String)
+  UntrustedSigner
+  SignatureInvalid
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct P256Certificate {
+  der : Bytes
+  serial_der : Bytes
+  issuer_der : Bytes
+  subject_der : Bytes
+  public_key : Bytes
+}
+
+// Type aliases
+
+// Traits
