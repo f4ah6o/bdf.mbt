@@ -5,13 +5,23 @@ const DOCX_INLINE_PNG_MAX_ENCODED : Int = 128 * 1024
 const DOCX_INLINE_PNG_MAX_DECODED : Int = 256 * 1024
 
 ///|
+const DOCX_IMAGE_ONLY_PNG_MAX_ENCODED : Int = 256 * 1024
+
+///|
+const DOCX_IMAGE_ONLY_PNG_MAX_DECODED : Int = 384 * 1024
+
+///|
 // Deliberately handle only small, 8-bit RGB, noninterlaced PNGs with one
 // IDAT and no extra chunks. The guarded zlib decoder validates the stream
 // and Adler-32. Every scanline filter is defined for RGB, so no pixel
 // reconstruction is needed to establish layout eligibility.
-fn docx_inline_png_eligible(bytes : Bytes) -> Bool {
+fn docx_inline_png_eligible(
+  bytes : Bytes,
+  max_encoded~ : Int = DOCX_INLINE_PNG_MAX_ENCODED,
+  max_decoded~ : Int = DOCX_INLINE_PNG_MAX_DECODED,
+) -> Bool {
   let length = bytes.length()
-  guard length >= 65 && length <= DOCX_INLINE_PNG_MAX_ENCODED &&
+  guard length >= 65 && length <= max_encoded &&
     bytes[:8] == b"\x89PNG\r\n\x1a\n"[:] &&
     bytes[8:16] == b"\x00\x00\x00\x0dIHDR"[:] &&
     bytes[24:29] == b"\x08\x02\x00\x00\x00"[:] &&
@@ -24,7 +34,7 @@ fn docx_inline_png_eligible(bytes : Bytes) -> Bool {
   }
   let row = 1 + width.to_int() * 3
   let expected = row * height.to_int()
-  guard expected <= DOCX_INLINE_PNG_MAX_DECODED else { return false }
+  guard expected <= max_decoded else { return false }
   let end = length - 16 // IDAT CRC begins here.
   guard docx_png_u32(bytes, 33) == (end - 41).to_uint() &&
     docx_png_crc(bytes[12:29]) == docx_png_u32(bytes, 29) &&

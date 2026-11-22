@@ -2493,6 +2493,7 @@ priv struct DocxFlow {
   floats : Array[DocxExcl]
   front : Array[DocxFloat]
   inline_rasters : Map[String, Bool]
+  image_only_rasters : Map[String, Bool]
 }
 
 ///|
@@ -3879,7 +3880,7 @@ fn docx_flow_emit_paragraph(
       layout.lines[0] = { ..layout.lines[0], height, }
       Some(baseline)
     }
-    None => None
+    None => docx_image_only_line_bottom(flow, paragraph, layout)
   }
   if props.page_break_before && !docx_flow_at_top(flow) {
     docx_flow_new_page(flow)
@@ -4510,6 +4511,7 @@ fn docx_layout_document(
     floats: [],
     front: [],
     inline_rasters: Map([]),
+    image_only_rasters: Map([]),
     page_open: false,
     page_index: 0,
     page_physical: 0,

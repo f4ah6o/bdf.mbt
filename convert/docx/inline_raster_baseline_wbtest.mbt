@@ -117,7 +117,7 @@ test "physical DOCX keeps legacy layout for overflow, effect, multiple and misla
     (docx_test_inline_raster_fixture("auto", 240, 36, effect=true), 82.0, 73.0, 1),
     (docx_test_inline_raster_fixture("auto", 240, 36, multiple=true), 82.0, 72.0, 2),
     (docx_test_inline_raster_fixture("auto", 240, 36, valid_image=false), 82.0, 72.0, 1),
-    (docx_test_inline_raster_fixture("exact", 960, 36, only_image=true), -1.0, 72.0, 1),
+    (docx_test_inline_raster_fixture("exact", 720, 36, only_image=true), -1.0, 72.0, 1),
   ]
   for (data, text_y, image_y, count) in negatives {
     let result = convert(data, views="pages")
