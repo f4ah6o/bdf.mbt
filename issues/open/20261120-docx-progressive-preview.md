@@ -3,7 +3,7 @@
 Status: open
 Model: GPT-6
 Created: 2026-11-20
-Updated: 2026-11-20
+Updated: 2026-11-21
 Branch: feat/20261120-docx-progressive-preview
 
 ## 概要

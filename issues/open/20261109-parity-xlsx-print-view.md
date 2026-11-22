@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-17
+Updated: 2026-11-18
 Branch: fix/20261109-parity-xlsx-print-view
 
 ## 概要

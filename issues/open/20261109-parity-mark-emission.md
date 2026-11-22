@@ -3,7 +3,7 @@
 Status: open
 Model: deepseek-v4-1-flash-1017
 Created: 2026-11-09
-Updated: 2026-11-18
+Updated: 2026-11-22
 Branch: fix/20261109-parity-mark-emission
 
 ## 概要
@@ -102,3 +102,9 @@ before の百分率基準を先頭行、after を末尾行の natural height に
 - 既存の解決済み text bullet の face/size を先頭行 ascent/descent に含める。先頭の明示改行で作られる空行では paragraph-end metrics との最大値を保持する。
 - 大きな buSzPts/buSzPct、先頭改行、固定/割合行間、top/center/bottom anchors、title/list を合成 PPTX で検証。先頭行以外と画像 bullet は従来経路を維持する。今回の fallback 合成入力では no/small/default bullet の bytes 不変を確認したが、異なる解決済み face の metrics が本文より大きい場合まで不変とは保証しない。
 - buFont選択、buSzPtsのfontScale、bullet指定の継承selector、画像bulletの改善、全フォント/全パリティは対象外。描画位置の変更は意図したもので、MARK契約の変更ではない。本Issueはopenを維持する。
+
+## 2026-11-22 統合済み進捗の同期
+
+- **PR #280 (`f9465145`)**: DOCX の物理ページレイアウトで条件を満たす単一ページ表と結合セル範囲・見出しセルの TABLE / CELL / END MARK を記録する経路が `main` に統合済み（Scroll・描画・検索索引は維持、通常表や複数ページ表・header/footer/figure・per-word run は未完）。
+- **PR #281 (`bc56c060`)**: PDF の単純な単一ページタグ付き表（明示列見出しあり）の TABLE / CELL / END MARK 保持が `main` に統合済み。
+- **責務の整理**: PDF の StructTree 復元および PDF 側 MARK 出力は [20261109-parity-pdf-structure.md](20261109-parity-pdf-structure.md) を主担当とし、本 issue では DOCX（header/footer/figure MARK、per-word run、汎用表）および PPTX 残差と 3 形式間の整合を追跡する。受け入れ条件は未達のため open を維持する。

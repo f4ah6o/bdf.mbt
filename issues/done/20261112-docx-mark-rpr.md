@@ -84,7 +84,7 @@ Word 文書では 1 行空けに `sz` だけ指定した空段落が実務で頻
 
 - `docs/upstream-porting-plan.md` スライス 2
 - `issues/open/20261109-parity-remaining.md`（DOCX 残差の土台修正）
-- `issues/open/20261110-docx-page-count-sample.md`（ページ数サンプルでも
+- `issues/close/20261110-docx-page-count-sample.md`（ページ数サンプルでも
   空段落高さが効く）
 
 ## 出典

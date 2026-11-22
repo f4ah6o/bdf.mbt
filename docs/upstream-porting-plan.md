@@ -77,7 +77,7 @@ show-jump actions are implemented (see
 | Non-image drawings: plain shapes/groups/charts (no blip, no txbx) | drawn via `DrawGraphic` (`drawingml/graphic.go:42-122`); `basic.docx`'s anchored `roundRect` + centered textbox converts with zero warnings (`docx_test.go:150-154`) | `document_text.mbt:649` raises `InvalidDocx` → fatal `DocxInvalid` (`convert.mbt:247,264`, `document_text.mbt:253-255`) | **missing** (hard failure) | high | [V] |
 | Legacy VML `w:pict` | used as Fallback content (see AlternateContent row) | no `pict` handling anywhere in `convert/docx` | missing (reachable only via Fallback row fix) | high | [V] |
 | Header/footer/table/figure marks, per-word run emission, tight/through wrap, shadows, footnote separators, vertical CJK, table styles, SECTIONPAGES | upstream implemented | documented gaps, tracked by parity harness (`docs/parity.md` DOCX row) | partial (tracked) | — | [D]+[I] `issues/open/20261109-parity-remaining.md` |
-| DOCX page-count sample parity | `docx.md` fixture | sample added 2026-11-10 | open | — | [I] `issues/open/20261110-docx-page-count-sample.md` |
+| DOCX page-count sample parity | `docx.md` fixture | sample added 2026-11-10 | close (archived) | — | [I] `issues/close/20261110-docx-page-count-sample.md` |
 
 ### XLSX (`convert/xlsx`, `convert/sheet`, `compat/xlsx` vs upstream `converter/xlsx`)
 

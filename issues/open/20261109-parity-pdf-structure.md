@@ -3,7 +3,7 @@
 Status: open
 Model: unknown
 Created: 2026-11-09
-Updated: 2026-11-19
+Updated: 2026-11-22
 Branch: fix/20261109-parity-pdf-structure
 
 ## 概要
@@ -92,3 +92,13 @@ JPX の残差（別 Issue）。
 - 専用synthetic PDFで、修正前はhidden Image/Formの2テストが失敗（既存707とvisible controlの1テストは成功）。OFF/BaseState、ON/override、D/OCProperties/OC欠落、未知OC、nested Form、marked-content復帰、CTM、壊れたhidden streamのdecode回避を検証する。単純hidden出力はDo省略control、visible出力はOCなしcontrolとBDF全体・warningsを比較する。 直接・間接 OCMD の4 policy を Image / Form の両方で検証し、非表示の未対応 Subtype がエラーを返すことも確認する。
 - 境界制限: text object内のhidden Doは既存の事前flushによってtext commandの分割が変わる。textの内容・始点・終端・総advanceは保持するが、完全byte一致ではない。soft maskだけのコンテキストは既存の事前setupによる空group/maskが残り、省略controlとbyte不一致。group外のpaintは発生しない。後続drawがあるmask controlはbyte一致。不要な上位dispatch再設計は行わない。
 - 最終 JS / wasm-gc / native は各712/712成功。独立レビューは別途確定する。VE/direct/unregistered OCGの意味拡張、OCMD 判定自体の変更、full-repository/corpus/pixel parityは今回対象外。元issueはopenを維持する。
+
+## 2026-11-22 統合済み進捗の同期
+
+以下のタグ付き PDF 構造スライスが `main` (`af104342`) に統合済みである：
+
+- **PR #237 (`7c4756fe`)**: 一意な構造上の見出し (`H1`–`H6`) を抽出し、曖昧・ページ分割・共有見出しを抑止しつつ段落順序を保って HEADING MARK を復元。
+- **PR #241 (`b1a082cd`)**: 可視テキストを伴う平坦なタグ付きリスト（`LIST` / `LI` / `END` MARK）を復元。
+- **PR #281 (`bc56c060`)**: 明示列見出し (`TH` 等) と全セル検証・可視テキストを持つ単一ページの整列したタグ付き表（`TABLE` / `CELL` / `END` MARK）を復元（既存描画・逐次ページ出力・検索索引は保持）。
+
+一般 `StructTree`（段落・図・入れ子・複数ページ表）、子オブジェクトグループ化、`form/pdf` フォームフィールドの BDF 接続および PDF 8 ケースの strict parity は未完のため open を維持する。
