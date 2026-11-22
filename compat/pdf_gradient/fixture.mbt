@@ -1,6 +1,17 @@
 ///|
 #export_name("gradient_pdf")
 pub fn gradient_pdf(kind : Int32) -> Bytes {
+  gradient_result(kind).bytes
+}
+
+///|
+#export_name("gradient_warnings")
+pub fn gradient_warnings(kind : Int32) -> String {
+  gradient_result(kind).warnings.join("\n")
+}
+
+///|
+fn gradient_result(kind : Int32) -> @pdf.PdfResult {
   let writer = @core.DocumentWriter::new()
   let object = @core.ObjectBuilder::new()
   let stops : Array[@core.ColorStop] = [
@@ -62,5 +73,5 @@ pub fn gradient_pdf(kind : Int32) -> Bytes {
       })]),
     })]),
   }))
-  (try! @pdf.write_bytes(writer.write_single(), @pdf.PdfOptions::new())).bytes
+  try! @pdf.write_bytes(writer.write_single(), @pdf.PdfOptions::new())
 }

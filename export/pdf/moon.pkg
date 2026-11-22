@@ -8,6 +8,8 @@ import {
   "moonbitlang/core/math",
   "moonbitlang/core/compress/zlib" @png_zlib,
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
+  "Milky2018/xml",
 }
 
 import {

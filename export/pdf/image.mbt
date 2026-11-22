@@ -16,17 +16,35 @@ fn PdfResources::image_of(
   hash : String,
   smooth : Bool,
   warnings : Array[String],
+  svg_box : (Double, Double)?,
 ) -> PdfImage? {
+  if self.leaf_svg_sources.contains(hash) {
+    if self.leaf_svg_image_of(hash, svg_box, smooth) is Some(svg) {
+      return Some(svg)
+    }
+    if !self.image_cache.contains(hash) {
+      self.image_cache[hash] = None
+      warnings.push("image " + hash + " is omitted: only JPEG images are supported")
+    }
+    return None
+  }
   if self.image_cache.get(hash) is Some(cached) {
     return cached
   }
-  self.image_cache[hash] = None
   let data = document.part(hash) catch {
     _ => {
+      self.image_cache[hash] = None
       warnings.push("image " + hash + " is missing")
       return None
     }
   }
+  if self.leaf_svg_sources.length() < 16 && leaf_svg_input(document, hash, data) {
+    self.leaf_svg_sources[hash] = LeafPending(data)
+    if self.leaf_svg_image_of(hash, svg_box, smooth) is Some(svg) {
+      return Some(svg)
+    }
+  }
+  self.image_cache[hash] = None
   if jpeg_prefix(data, 0, data.length(), b"\x89PNG\r\n\x1a\n") {
     let name = "Im" + self.images.length().to_string()
     let image = match self.png_image(data, name, smooth) {
@@ -117,6 +135,7 @@ fn draw_image(
       hash,
       state.gs.smooth,
       state.warnings,
+      if source is None { leaf_svg_draw_box(state.gs, x, y, w, h) } else { None },
     ) {
     Some(i) => i
     None => return
