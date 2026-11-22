@@ -1,0 +1,9 @@
+import {
+  "f4ah6o/bdf/core",
+  "f4ah6o/bdf/sign/document",
+  "moonbitlang/core/buffer",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")

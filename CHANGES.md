@@ -4,6 +4,11 @@
 
 ### Added
 
+- Add and verify attached CMS signatures on supported single-file BDF
+  documents through a caller-supplied CMS provider. The library does not
+  bundle a signing backend or decide certificate trust.
+  [BDF signatures](issues/open/20261109-sign.md)
+
 - PDF export includes SVG images made from supported solid rectangles and
   circles. Images with unsupported SVG features still use the previous
   fallback.
