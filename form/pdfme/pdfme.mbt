@@ -429,6 +429,10 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
     self.draw_qr(field, data, x, y_top, width, height)
     self.builder.restore()
   } else if typ == "barcode" {
+    if text_of(json_field(field, "format"), "") == "msi-standard" {
+      self.draw_msi_standard(field_text(field, data), x, y_top, width, height)
+      return
+    }
     let opacity = Double::max(0.0, Double::min(1.0, number_of(json_field(field, "opacity"), 1.0)))
     self.builder.save()
     self.builder.alpha(Float::from_double(opacity))
