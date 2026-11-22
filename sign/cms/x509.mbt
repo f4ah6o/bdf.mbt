@@ -43,6 +43,33 @@ fn check_p256_spki(spki : DerElement, depth : Int32) -> Bytes raise CmsError {
 }
 
 ///|
+fn validate_bit_string_value(
+  value : BytesView,
+  label : String,
+) -> Unit raise CmsError {
+  if value.length() == 0 {
+    raise InvalidCertificate("invalid " + label + " BIT STRING")
+  }
+  let unused = value[0].to_int()
+  if unused > 7 {
+    raise InvalidCertificate("invalid " + label + " BIT STRING")
+  }
+  if value.length() == 1 {
+    if unused != 0 {
+      raise InvalidCertificate("invalid " + label + " BIT STRING")
+    }
+    return
+  }
+  if unused > 0 {
+    let mask = (1 << unused) - 1
+    let last = value[value.length() - 1].to_int()
+    if (last & mask) != 0 {
+      raise InvalidCertificate("invalid " + label + " BIT STRING")
+    }
+  }
+}
+
+///|
 /// Parse a strict DER-encoded X.509 certificate carrying a NIST P-256 public key.
 /// Does not evaluate trust chains, validity timestamps, key usage, or revocation.
 pub fn parse_p256_certificate(
@@ -117,9 +144,7 @@ pub fn parse_p256_certificate(
           "issuerUniqueID is only permitted in X.509 v2 or v3",
         )
       }
-      if tbs[idx].value.length() == 0 || tbs[idx].value[0].to_int() > 7 {
-        raise InvalidCertificate("invalid issuerUniqueID BIT STRING")
-      }
+      validate_bit_string_value(tbs[idx].value, "issuerUniqueID")
       min_opt_tag = 2
     } else if tag == 0x82 && min_opt_tag <= 2 {
       if version < 1 {
@@ -127,9 +152,7 @@ pub fn parse_p256_certificate(
           "subjectUniqueID is only permitted in X.509 v2 or v3",
         )
       }
-      if tbs[idx].value.length() == 0 || tbs[idx].value[0].to_int() > 7 {
-        raise InvalidCertificate("invalid subjectUniqueID BIT STRING")
-      }
+      validate_bit_string_value(tbs[idx].value, "subjectUniqueID")
       min_opt_tag = 3
     } else if tag == 0xa3 && min_opt_tag <= 3 {
       if version < 2 {
@@ -158,9 +181,10 @@ pub fn parse_p256_certificate(
       err => raise InvalidCertificate(cms_error_message(err))
     },
   )
-  if top[2].tag != b'\x03' || top[2].value.length() == 0 {
+  if top[2].tag != b'\x03' {
     raise InvalidCertificate("certificate signatureValue must be BIT STRING")
   }
+  validate_bit_string_value(top[2].value, "certificate signatureValue")
   {
     der: cert_der,
     serial_der: serial_elem.raw.to_owned(),

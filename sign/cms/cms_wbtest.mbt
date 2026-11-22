@@ -355,3 +355,39 @@ test "X.509 parser enforces version-gated TBSCertificate optional fields" {
     })
   }
 }
+
+///|
+test "X.509 parser validates IMPLICIT BIT STRING unused bits on unique IDs" {
+  let cert1 = cms_cert1()
+  let expected_key = parse_p256_certificate(cert1).public_key
+
+  // Valid non-zero unusedBits with zeroed trailing padding bits, and empty 0-unused BIT STRING.
+  let v2_padded = rebuild_cert_with_version(
+    cert1,
+    Some(1),
+    [der_tlv(b'\x81', b"\x03\xa8"), der_tlv(b'\x82', b"\x07\x80")],
+  )
+  let v3_empty_uid = rebuild_cert_with_version(
+    cert1,
+    Some(2),
+    [der_tlv(b'\x81', b"\x00")],
+  )
+  assert_eq(parse_p256_certificate(v2_padded).public_key, expected_key)
+  assert_eq(parse_p256_certificate(v3_empty_uid).public_key, expected_key)
+
+  // Reject non-zero unused padding bits, non-zero unusedBits with no octets, empty value, and unusedBits > 7.
+  for
+    bad_uid in [
+      der_tlv(b'\x81', b"\x03\x01"),
+      der_tlv(b'\x82', b"\x03\x01"),
+      der_tlv(b'\x81', b"\x01"),
+      der_tlv(b'\x82', b"\x01"),
+      der_tlv(b'\x81', b""),
+      der_tlv(b'\x81', b"\x08\x00"),
+    ] {
+    let invalid = rebuild_cert_with_version(cert1, Some(1), [bad_uid])
+    expect_cms_err(() => parse_p256_certificate(invalid), err => {
+      err is InvalidCertificate(_)
+    })
+  }
+}
