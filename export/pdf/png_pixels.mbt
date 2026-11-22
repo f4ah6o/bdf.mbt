@@ -28,6 +28,11 @@ fn png_pixels(data : Bytes) -> Result[PngPixels, String] {
     Ok(p) => p
     Err(e) => return Err(e)
   }
+  png_pixels_from_chunks(png)
+}
+
+///|
+fn png_pixels_from_chunks(png : PngData) -> Result[PngPixels, String] {
   let row = png.width * png.channels
   let expected = (row + 1) * png.height
   let decoded = @png_zlib.decompress(png.compressed[:], max_output=expected) catch {
