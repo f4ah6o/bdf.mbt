@@ -8,6 +8,9 @@ const KeyUsageContentCommitment : Int32 = 2
 const KeyUsageKeyCertSign : Int32 = 32
 
 ///|
+const KeyUsageCrlSign : Int32 = 64
+
+///|
 /// Validated NIST P-256 X.509 certificate metadata preserved in raw DER form.
 #derive(Eq, Debug)
 pub(all) struct P256Certificate {
@@ -35,6 +38,20 @@ priv struct ParsedX509 {
   path_len_constraint : Int32?
   has_key_usage : Bool
   key_usage : Int32
+  has_ext_key_usage : Bool
+  ext_key_usage : Array[Bytes]
+  has_unknown_critical_ext : Bool
+}
+
+///|
+priv struct ParsedX509Extensions {
+  has_basic_constraints : Bool
+  is_ca : Bool
+  path_len_constraint : Int32?
+  has_key_usage : Bool
+  key_usage : Int32
+  has_ext_key_usage : Bool
+  ext_key_usage : Array[Bytes]
   has_unknown_critical_ext : Bool
 }
 
@@ -101,7 +118,7 @@ fn validate_bit_string_value(
 ///|
 fn parse_x509_extensions(
   exts : Array[DerElement],
-) -> (Bool, Bool, Int32?, Bool, Int32, Bool) raise CmsError {
+) -> ParsedX509Extensions raise CmsError {
   if exts.length() > 64 {
     raise InvalidCertificate("too many certificate extensions")
   }
@@ -110,6 +127,8 @@ fn parse_x509_extensions(
   let mut path_len_constraint : Int32? = None
   let mut has_key_usage = false
   let mut key_usage = 0
+  let mut has_ext_key_usage = false
+  let ext_key_usage : Array[Bytes] = []
   let mut has_unknown_critical_ext = false
   let seen_oids : Array[Bytes] = []
   for ext in exts {
@@ -204,18 +223,40 @@ fn parse_x509_extensions(
         }
       }
       key_usage = bits
+    } else if extn_id[:] == oid_ext_key_usage[:] {
+      let eku_root = der_parse_exact(extn_val.to_owned()) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      let oids = der_expect_sequence(eku_root, 1, "ExtKeyUsageSyntax") catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if oids.is_empty() {
+        raise InvalidCertificate("ExtKeyUsage cannot be empty")
+      }
+      if oids.length() > 64 {
+        raise InvalidCertificate("too many ExtKeyUsage OIDs")
+      }
+      for oid_elem in oids {
+        let oid = der_read_oid(oid_elem).to_owned() catch {
+          err => raise InvalidCertificate(cms_error_message(err))
+        }
+        ext_key_usage.push(oid)
+      }
+      has_ext_key_usage = true
     } else if critical {
       has_unknown_critical_ext = true
     }
   }
-  (
+  {
     has_basic_constraints,
     is_ca,
     path_len_constraint,
     has_key_usage,
     key_usage,
+    has_ext_key_usage,
+    ext_key_usage,
     has_unknown_critical_ext,
-  )
+  }
 }
 
 ///|
@@ -294,6 +335,8 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
   let mut path_len_constraint : Int32? = None
   let mut has_key_usage = false
   let mut key_usage = 0
+  let mut has_ext_key_usage = false
+  let mut ext_key_usage : Array[Bytes] = []
   let mut has_unknown_critical_ext = false
   while idx < tbs.length() {
     let tag = tbs[idx].tag.to_int()
@@ -330,12 +373,14 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
         raise InvalidCertificate("certificate extensions cannot be empty")
       }
       let parsed_ext = parse_x509_extensions(exts)
-      has_basic_constraints = parsed_ext.0
-      is_ca = parsed_ext.1
-      path_len_constraint = parsed_ext.2
-      has_key_usage = parsed_ext.3
-      key_usage = parsed_ext.4
-      has_unknown_critical_ext = parsed_ext.5
+      has_basic_constraints = parsed_ext.has_basic_constraints
+      is_ca = parsed_ext.is_ca
+      path_len_constraint = parsed_ext.path_len_constraint
+      has_key_usage = parsed_ext.has_key_usage
+      key_usage = parsed_ext.key_usage
+      has_ext_key_usage = parsed_ext.has_ext_key_usage
+      ext_key_usage = parsed_ext.ext_key_usage
+      has_unknown_critical_ext = parsed_ext.has_unknown_critical_ext
       min_opt_tag = 4
     } else {
       raise InvalidCertificate("unexpected trailing element in tbsCertificate")
@@ -382,6 +427,8 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
     path_len_constraint,
     has_key_usage,
     key_usage,
+    has_ext_key_usage,
+    ext_key_usage,
     has_unknown_critical_ext,
   }
 }

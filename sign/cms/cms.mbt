@@ -131,6 +131,7 @@ const MaxChainVerificationSignatures : Int32 = 64
 priv struct ParsedCmsSignedData {
   payload : Bytes
   embedded_certs_raw : Array[Bytes]
+  embedded_crls_raw : Array[Bytes]
   issuer_der : Bytes
   serial_der : Bytes
   signed_input : Bytes
@@ -204,6 +205,7 @@ fn parse_cms_signed_data(
   }
 
   let embedded_certs_raw : Array[Bytes] = []
+  let embedded_crls_raw : Array[Bytes] = []
   let mut idx = 3
   if idx < sd.length() && sd[idx].tag == b'\xa0' {
     let cert_choices = der_read_children(sd[idx].value, 4) catch {
@@ -222,7 +224,19 @@ fn parse_cms_signed_data(
     idx += 1
   }
   if idx < sd.length() && sd[idx].tag == b'\xa1' {
-    ignore(der_read_children(sd[idx].value, 4))
+    let crl_choices = der_read_children(sd[idx].value, 4) catch {
+      err => raise InvalidCms(cms_error_message(err))
+    }
+    if collect_embedded_certs {
+      if crl_choices.length() > MaxEmbeddedCmsCrls {
+        raise InvalidCms("too many embedded CRLs in SignedData")
+      }
+      for choice in crl_choices {
+        if choice.tag == b'\x30' {
+          embedded_crls_raw.push(choice.raw.to_owned())
+        }
+      }
+    }
     idx += 1
   }
   if idx != sd.length() - 1 {
@@ -282,6 +296,7 @@ fn parse_cms_signed_data(
   {
     payload,
     embedded_certs_raw,
+    embedded_crls_raw,
     issuer_der: sid[0].raw.to_owned(),
     serial_der: sid[1].raw.to_owned(),
     signed_input,
@@ -470,12 +485,39 @@ fn verify_p256_cert_signature(
 }
 
 ///|
+fn narrow_eku(
+  cert : ParsedX509,
+  required_eku : Array[Bytes],
+) -> Array[Bytes]? {
+  if required_eku.is_empty() {
+    return Some([])
+  }
+  if !cert.has_ext_key_usage || cert.ext_key_usage.contains(oid_eku_any) {
+    return Some(required_eku)
+  }
+  let narrowed : Array[Bytes] = []
+  for oid in required_eku {
+    if cert.ext_key_usage.contains(oid) {
+      narrowed.push(oid)
+    }
+  }
+  if narrowed.is_empty() {
+    None
+  } else {
+    Some(narrowed)
+  }
+}
+
+///|
 fn verify_chain_to_anchor(
   leaf : ParsedX509,
   anchors : Array[ParsedX509],
   untrusted_pool : Array[ParsedX509],
+  crls : Array[ParsedCrl],
   now_unix_seconds : Int64?,
   max_chain_depth : Int32,
+  require_crl : Bool,
+  required_eku_oids : Array[Bytes],
 ) -> Unit raise CmsError {
   if leaf.has_unknown_critical_ext {
     raise InvalidChain("unknown critical extension in signer certificate")
@@ -488,6 +530,11 @@ fn verify_chain_to_anchor(
     0 {
     raise InvalidChain("signer certificate keyUsage forbids signing")
   }
+  let leaf_eku = match narrow_eku(leaf, required_eku_oids) {
+    Some(v) => v
+    None =>
+      raise InvalidChain("signer certificate extendedKeyUsage forbids required purpose")
+  }
   for anchor in anchors {
     if anchor.cert.der == leaf.cert.der {
       return
@@ -495,7 +542,8 @@ fn verify_chain_to_anchor(
   }
   let checks_remaining = Ref(MaxChainVerificationSignatures)
   let best_err : Ref[CmsError?] = Ref(None)
-  let record_err = (err : CmsError) => if best_err.val is None {
+  let record_err = (err : CmsError) => if err is CertificateRevoked ||
+    best_err.val is None {
     best_err.val = Some(err)
   }
   let visited : Array[Bytes] = [leaf.cert.der]
@@ -503,6 +551,7 @@ fn verify_chain_to_anchor(
     current : ParsedX509,
     depth : Int32,
     intermediates_seen : Int32,
+    current_eku : Array[Bytes],
   ) -> Bool {
     for anchor in anchors {
       if anchor.cert.subject_der != current.cert.issuer_der ||
@@ -528,6 +577,12 @@ fn verify_chain_to_anchor(
         )
         continue
       }
+      if narrow_eku(anchor, current_eku) is None {
+        record_err(
+          InvalidChain("trust anchor extendedKeyUsage forbids required purpose"),
+        )
+        continue
+      }
       if anchor.path_len_constraint is Some(limit) &&
         intermediates_seen > limit {
         record_err(InvalidChain("pathLenConstraint exceeded"))
@@ -539,6 +594,16 @@ fn verify_chain_to_anchor(
       }
       checks_remaining.val -= 1
       match verify_p256_cert_signature(current, anchor) {
+        Some(err) => {
+          record_err(err)
+          continue
+        }
+        None => ()
+      }
+      match
+        check_revocation_for_link(
+          current, anchor, crls, now_unix_seconds, require_crl, checks_remaining,
+        ) {
         None => return true
         Some(err) => record_err(err)
       }
@@ -570,6 +635,17 @@ fn verify_chain_to_anchor(
         )
         continue
       }
+      let inter_eku = match narrow_eku(inter, current_eku) {
+        Some(v) => v
+        None => {
+          record_err(
+            InvalidChain(
+              "intermediate extendedKeyUsage forbids required purpose",
+            ),
+          )
+          continue
+        }
+      }
       if inter.path_len_constraint is Some(limit) && intermediates_seen > limit {
         record_err(InvalidChain("pathLenConstraint exceeded"))
         continue
@@ -586,13 +662,23 @@ fn verify_chain_to_anchor(
         }
         None => ()
       }
+      match
+        check_revocation_for_link(
+          current, inter, crls, now_unix_seconds, require_crl, checks_remaining,
+        ) {
+        Some(err) => {
+          record_err(err)
+          continue
+        }
+        None => ()
+      }
       visited.push(inter.cert.der)
       let next_intermediates = if inter.cert.subject_der != inter.cert.issuer_der {
         intermediates_seen + 1
       } else {
         intermediates_seen
       }
-      if dfs(inter, depth + 1, next_intermediates) {
+      if dfs(inter, depth + 1, next_intermediates, inter_eku) {
         ignore(visited.pop())
         return true
       }
@@ -601,7 +687,7 @@ fn verify_chain_to_anchor(
     false
   }
 
-  if !dfs(leaf, 0, 0) {
+  if !dfs(leaf, 0, 0, leaf_eku) {
     match best_err.val {
       Some(err) => raise err
       None => raise UntrustedSigner
@@ -611,20 +697,31 @@ fn verify_chain_to_anchor(
 
 ///|
 /// Verify an attached RFC 5652 CMS SignedData DER against X.509 trust anchors,
-/// validating intermediate CA chains, BasicConstraints/KeyUsage, critical
-/// extensions, and optional UTC validity time.
+/// validating intermediate CA chains, BasicConstraints/KeyUsage/ExtendedKeyUsage,
+/// CRL revocation, critical extensions, and optional UTC validity time.
 pub fn verify_p256_attached_with_ca(
   cms_der : Bytes,
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der~ : Array[Bytes] = [],
+  crls_der~ : Array[Bytes] = [],
   now_unix_seconds~ : Int64? = None,
   max_chain_depth~ : Int32 = 4,
+  require_crl~ : Bool = false,
+  required_eku_oids~ : Array[Bytes] = [],
 ) -> Bytes raise CmsError {
   if trust_anchors_der.is_empty() {
     raise UntrustedSigner
   }
   if max_chain_depth < 1 || max_chain_depth > 8 {
     raise InvalidChain("invalid max_chain_depth")
+  }
+  if crls_der.length() > MaxCallerCrls {
+    raise InvalidChain("too many CRLs")
+  }
+  for oid in required_eku_oids {
+    if oid.length() == 0 {
+      raise InvalidChain("invalid required EKU OID")
+    }
   }
   let anchors : Array[ParsedX509] = []
   for cert_der in trust_anchors_der {
@@ -637,6 +734,15 @@ pub fn verify_p256_attached_with_ca(
     if !pool_ders.contains(parsed_cert.cert.der) {
       pool_ders.push(parsed_cert.cert.der)
       untrusted_pool.push(parsed_cert)
+    }
+  }
+  let crls : Array[ParsedCrl] = []
+  let crl_ders : Array[Bytes] = []
+  for crl_der in crls_der {
+    let parsed_crl = parse_x509_crl(crl_der)
+    if !crl_ders.contains(parsed_crl.der) {
+      crl_ders.push(parsed_crl.der)
+      crls.push(parsed_crl)
     }
   }
   let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=true)
@@ -653,6 +759,21 @@ pub fn verify_p256_attached_with_ca(
     if parsed_cert is Some(c) {
       pool_ders.push(c.cert.der)
       untrusted_pool.push(c)
+    }
+  }
+  for crl_der in parsed.embedded_crls_raw {
+    if crl_ders.contains(crl_der) {
+      continue
+    }
+    let parsed_crl = try {
+      Some(parse_x509_crl(crl_der))
+    } catch {
+      UnsupportedAlgorithm(_) => None
+      err => raise err
+    }
+    if parsed_crl is Some(c) {
+      crl_ders.push(c.der)
+      crls.push(c)
     }
   }
   let candidates : Array[ParsedX509] = []
@@ -676,14 +797,18 @@ pub fn verify_p256_attached_with_ca(
   for leaf in candidates {
     let chain_err : CmsError? = try {
       verify_chain_to_anchor(
-        leaf, anchors, untrusted_pool, now_unix_seconds, max_chain_depth,
+        leaf, anchors, untrusted_pool, crls, now_unix_seconds, max_chain_depth,
+        require_crl, required_eku_oids,
       )
       None
     } catch {
       err => Some(err)
     }
     match chain_err {
-      Some(err) => if first_err is None { first_err = Some(err) }
+      Some(err) =>
+        if err is CertificateRevoked || first_err is None {
+          first_err = Some(err)
+        }
       None =>
         if @crypto.p256_ecdsa_verify(
             leaf.cert.public_key,
@@ -721,18 +846,26 @@ pub fn p256_chain_signer(
 pub fn p256_ca_verifier(
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der~ : Array[Bytes] = [],
+  crls_der~ : Array[Bytes] = [],
   now_unix_seconds~ : Int64? = None,
   max_chain_depth~ : Int32 = 4,
+  require_crl~ : Bool = false,
+  required_eku_oids~ : Array[Bytes] = [],
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
   let inters = intermediate_certs_der.copy()
+  let crls = crls_der.copy()
+  let ekus = required_eku_oids.copy()
   der => {
     verify_p256_attached_with_ca(
       der,
       anchors,
       intermediate_certs_der=inters,
+      crls_der=crls,
       now_unix_seconds~,
       max_chain_depth~,
+      require_crl~,
+      required_eku_oids=ekus,
     )
   }
 }

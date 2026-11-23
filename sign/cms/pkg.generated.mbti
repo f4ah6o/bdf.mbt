@@ -6,7 +6,19 @@ import {
 }
 
 // Values
-pub fn p256_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32) -> (Bytes) -> Bytes raise
+pub let oid_eku_client_auth : Bytes
+
+pub let oid_eku_code_signing : Bytes
+
+pub let oid_eku_document_signing : Bytes
+
+pub let oid_eku_email_protection : Bytes
+
+pub let oid_eku_server_auth : Bytes
+
+pub let oid_eku_time_stamping : Bytes
+
+pub fn p256_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, required_eku_oids? : Array[Bytes]) -> (Bytes) -> Bytes raise
 
 pub fn p256_chain_signer(Bytes, Array[Bytes], Bytes) -> (Bytes) -> Bytes raise
 
@@ -22,7 +34,7 @@ pub fn sign_p256_attached_with_chain(Bytes, Bytes, Array[Bytes], Bytes) -> Bytes
 
 pub fn verify_p256_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
 
-pub fn verify_p256_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32) -> Bytes raise CmsError
+pub fn verify_p256_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, required_eku_oids? : Array[Bytes]) -> Bytes raise CmsError
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -31,6 +43,7 @@ pub(all) suberror CmsError {
   InvalidCertificate(String)
   CertificateExpired
   CertificateNotYetValid
+  CertificateRevoked
   InvalidChain(String)
   InvalidPrivateKey
   KeyCertificateMismatch
