@@ -103,3 +103,98 @@ test "Ed25519 verification rejects tampered inputs, malleable S, and non-canonic
   )
   assert_false(ed25519_validate_public_key(neg_zero))
 }
+
+///|
+test "Ed25519 rejects identity, low-order, and mixed-order public keys and small-order R" {
+  // Exact forgery pair reported on PR #290: identity A with R = B, S = 1.
+  let id_pk = ed_test_hex(
+    "0100000000000000000000000000000000000000000000000000000000000000",
+  )
+  let forged_sig = ed_test_hex(
+    "58666666666666666666666666666666666666666666666666666666666666660100000000000000000000000000000000000000000000000000000000000000",
+  )
+  assert_true(ed_point_decode(id_pk[:]) is Some(_))
+  assert_false(ed25519_validate_public_key(id_pk))
+  let forged_msgs : Array[Bytes] = [
+    b"",
+    b"first message",
+    b"second message",
+    b"arbitrary forged payload",
+  ]
+  for msg in forged_msgs {
+    assert_false(ed25519_verify(id_pk, msg, forged_sig))
+  }
+
+  // All 8 canonical small-order torsion points in E[8] (orders 1, 2, 4, 8).
+  let torsion_hexes = [
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000080",
+    "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+    "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+    "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+    "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+  ]
+  let torsion_pts : Array[EdPoint] = []
+  for h in torsion_hexes {
+    let pk = ed_test_hex(h)
+    guard ed_point_decode(pk[:]) is Some(pt) else { abort("expected curve point") }
+    assert_true(ed_point_is_small_order(pt))
+    assert_false(ed25519_validate_public_key(pk))
+    assert_false(ed25519_verify(pk, b"test", forged_sig))
+    torsion_pts.push(pt)
+  }
+
+  // Mixed-order (orders 2L, 4L, 8L): B + T for T in E[2], E[4], E[8].
+  let mixed_indices = [1, 2, 4]
+  for idx in mixed_indices {
+    let mixed_pt = ed_point_add(ed_base_point(), torsion_pts[idx])
+    let mixed_pk = ed_point_encode(mixed_pt)
+    guard ed_point_decode(mixed_pk[:]) is Some(decoded_mixed) else {
+      abort("expected mixed-order curve point")
+    }
+    assert_false(ed_point_is_small_order(decoded_mixed))
+    assert_false(ed25519_validate_public_key(mixed_pk))
+    assert_false(ed25519_verify(mixed_pk, b"test", forged_sig))
+  }
+
+  // Algebraically valid cofactorless equation R' + [k]A' == [S]B for mixed-order A' = [s]B + T_2
+  // (and R' = B + T_2, odd k) must still be rejected.
+  let seed = ed_test_hex(
+    "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  )
+  let (s, _) = ed25519_clamp_scalar_prefix(seed)
+  let t2 = torsion_pts[1]
+  let a_prime = ed_point_add(ed_scalarmult(s, ed_base_point()), t2)
+  let a_prime_bytes = ed_point_encode(a_prime)
+  let r_prime = ed_point_add(ed_base_point(), t2)
+  let r_prime_bytes = ed_point_encode(r_prime)
+  let mut matched_odd_k = false
+  for i in 0..<64 {
+    let msg = Bytes::from_array([b'\x6d', i.to_byte()])
+    let k_hash = sha512_bytes(concat_bytes([r_prime_bytes, a_prime_bytes, msg]))
+    let k = ed_le_to_bigint(k_hash[:]) % ed_l
+    if (k % @bigint.BigInt::from_int(2)).compare_int(1) == 0 {
+      let s_sig = (@bigint.BigInt::from_int(1) + k * s) % ed_l
+      let lhs = ed_scalarmult(s_sig, ed_base_point())
+      let rhs = ed_point_add(r_prime, ed_scalarmult(k, a_prime))
+      assert_true(ed_sub(ed_mul(lhs.x, rhs.z), ed_mul(rhs.x, lhs.z)).is_zero())
+      assert_true(ed_sub(ed_mul(lhs.y, rhs.z), ed_mul(rhs.y, lhs.z)).is_zero())
+      let sig_prime = concat_bytes(
+        [r_prime_bytes, Bytes::from_array(ed_bigint_to_le(s_sig))],
+      )
+      assert_false(ed25519_validate_public_key(a_prime_bytes))
+      assert_false(ed25519_verify(a_prime_bytes, msg, sig_prime))
+      matched_odd_k = true
+      break
+    }
+  }
+  assert_true(matched_odd_k)
+
+  // Small-order R paired with a valid prime-order public key must be rejected.
+  let valid_pk = ed25519_public_key(seed)
+  let zero32 = Bytes::from_array(Array::make(32, b'\x00'))
+  let small_r_sig = concat_bytes([id_pk, zero32])
+  assert_false(ed25519_verify(valid_pk, b"test", small_r_sig))
+}

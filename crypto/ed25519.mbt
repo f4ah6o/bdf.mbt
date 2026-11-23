@@ -217,6 +217,36 @@ fn ed_point_decode(encoded : BytesView) -> EdPoint? {
 }
 
 ///|
+fn ed_point_is_identity(pt : EdPoint) -> Bool {
+  !ed_mod(pt.z).is_zero() &&
+  ed_mod(pt.x).is_zero() &&
+  ed_sub(pt.y, pt.z).is_zero()
+}
+
+///|
+fn ed_point_is_small_order(pt : EdPoint) -> Bool {
+  let p2 = ed_point_add(pt, pt)
+  let p4 = ed_point_add(p2, p2)
+  let p8 = ed_point_add(p4, p4)
+  ed_point_is_identity(p8)
+}
+
+///|
+fn ed_point_is_prime_order(pt : EdPoint) -> Bool {
+  !ed_point_is_identity(pt) && ed_point_is_identity(ed_scalarmult(ed_l, pt))
+}
+
+///|
+fn ed_point_decode_public_key(encoded : BytesView) -> EdPoint? {
+  guard ed_point_decode(encoded) is Some(pt) else { return None }
+  if ed_point_is_prime_order(pt) {
+    Some(pt)
+  } else {
+    None
+  }
+}
+
+///|
 fn ed25519_clamp_scalar_prefix(
   seed : Bytes,
 ) -> (@bigint.BigInt, Bytes) raise {
@@ -243,9 +273,11 @@ pub fn ed25519_public_key(seed : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Return true if `public_key` is a canonically encoded Ed25519 curve point.
+/// Return true if `public_key` is a canonically encoded Ed25519 curve point
+/// in the prime-order-`L` subgroup (excluding identity and low/mixed-order
+/// points).
 pub fn ed25519_validate_public_key(public_key : Bytes) -> Bool {
-  ed_point_decode(public_key[:]) is Some(_)
+  ed_point_decode_public_key(public_key[:]) is Some(_)
 }
 
 ///|
@@ -263,8 +295,8 @@ pub fn ed25519_sign(seed : Bytes, message : Bytes) -> Bytes raise {
 }
 
 ///|
-/// Verify a 64-byte RFC 8032 Ed25519 signature strictly checking canonical A, R,
-/// and `0 <= S < L`.
+/// Verify a 64-byte RFC 8032 Ed25519 signature strictly checking prime-order
+/// canonical public key `A`, canonical non-small-order `R`, and `0 <= S < L`.
 pub fn ed25519_verify(
   public_key : Bytes,
   message : Bytes,
@@ -273,8 +305,13 @@ pub fn ed25519_verify(
   if public_key.length() != 32 || signature.length() != 64 {
     return false
   }
-  guard ed_point_decode(public_key[:]) is Some(a_pt) else { return false }
+  guard ed_point_decode_public_key(public_key[:]) is Some(a_pt) else {
+    return false
+  }
   guard ed_point_decode(signature[:32]) is Some(r_pt) else { return false }
+  if ed_point_is_small_order(r_pt) {
+    return false
+  }
   let s_sig = ed_le_to_bigint(signature[32:64])
   if s_sig.compare(ed_l) >= 0 {
     return false

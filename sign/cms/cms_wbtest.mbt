@@ -2530,3 +2530,53 @@ test "CMS and X.509 strictly separate P-256-only APIs and reject algorithm confu
     err => err is KeyCertificateMismatch,
   )
 }
+
+///|
+test "X.509 Ed25519 SPKI parser rejects identity, small-order, and mixed-order public keys" {
+  let ed_leaf = cms_openssl_mixed_ed_leaf()
+  let orig_pk = match parse_x509_certificate(ed_leaf).public_key {
+    Ed25519(pk) => pk
+    _ => b""
+  }
+  assert_eq(orig_pk.length(), 32)
+  let patch_once = fn(
+    haystack : Bytes,
+    needle : Bytes,
+    replacement : Bytes,
+  ) -> Bytes raise {
+    assert_eq(needle.length(), replacement.length())
+    let out : Array[Byte] = Array::make(haystack.length(), b'\x00')
+    for i in 0..<haystack.length() {
+      out[i] = haystack[i]
+    }
+    let mut hits = 0
+    for i = 0; i + needle.length() <= haystack.length(); i = i + 1 {
+      if haystack[i:i + needle.length()] == needle[:] {
+        hits += 1
+        for j in 0..<replacement.length() {
+          out[i + j] = replacement[j]
+        }
+      }
+    }
+    assert_eq(hits, 1)
+    Bytes::from_array(out)
+  }
+  let bad_pks = [
+    cms_test_hex(
+      "0100000000000000000000000000000000000000000000000000000000000000",
+    ),
+    cms_test_hex(
+      "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    ),
+    cms_test_hex(
+      "9599999999999999999999999999999999999999999999999999999999999999",
+    ),
+  ]
+  for bad_pk in bad_pks {
+    let patched_cert = patch_once(ed_leaf, orig_pk, bad_pk)
+    expect_cms_err(
+      () => ignore(parse_x509_certificate(patched_cert)),
+      err => err is InvalidCertificate(_),
+    )
+  }
+}
