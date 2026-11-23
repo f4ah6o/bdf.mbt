@@ -3,6 +3,7 @@ import {
   "f4ah6o/bdf/sign/jcs",
   "gaato/deflate",
   "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
 }

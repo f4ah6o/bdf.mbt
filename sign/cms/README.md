@@ -76,5 +76,8 @@ primitives in `crypto`. It provides `cms_signer`, `cms_verifier`,
     `id-ct-TSTInfo` `TimeStampToken` (`SignedData` `version = 3` or `5`) and
     `id-aa-signatureTimeStampToken` unsigned attributes.
 - **Not included**: OCSP/TSA HTTP networking fetchers, RSA-PSS, name
-  constraints / certificate policies, delta/indirect/partitioned CRLs, detached
-  CMS signatures, and split or encrypted BDF containers.
+  constraints / certificate policies, delta/indirect/partitioned CRLs, and
+  detached CMS signatures. Combined with [`sign/document`](../document/README.md),
+  supports single-file and split BDF containers across unencrypted and
+  encrypted (password / ECDH) documents with bidirectional upstream Go
+  (`shibukawa/bdf`) interoperability.

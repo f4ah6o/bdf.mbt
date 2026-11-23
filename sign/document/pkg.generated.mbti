@@ -9,7 +9,19 @@ import {
 // Values
 pub fn append_signature(Bytes, sign_cms~ : (Bytes) -> Bytes raise, verify_cms~ : (Bytes) -> Bytes raise, claims? : @json.Json?) -> Bytes raise SignatureError
 
+pub fn append_split_signature(Bytes, load_part~ : (String, Int32) -> Bytes raise, signatures_json? : Bytes?, sign_cms~ : (Bytes) -> Bytes raise, verify_cms~ : (Bytes) -> Bytes raise, claims? : @json.Json?) -> Bytes raise SignatureError
+
+pub fn decode_split_signatures(Bytes) -> Array[Bytes] raise SignatureError
+
+pub fn encode_split_signatures(Array[Bytes]) -> Bytes raise SignatureError
+
+pub fn extract_signatures(Bytes) -> Array[Bytes] raise SignatureError
+
+pub fn frame_single_signatures(Bytes, Array[Bytes]) -> Bytes raise SignatureError
+
 pub fn verify_signatures(Bytes, verify_cms~ : (Bytes) -> Bytes raise) -> Array[VerifiedSignature] raise SignatureError
+
+pub fn verify_split_signatures(Bytes, load_part~ : (String, Int32) -> Bytes raise, Bytes, verify_cms~ : (Bytes) -> Bytes raise) -> Array[VerifiedSignature] raise SignatureError
 
 // Errors
 #derive(Eq, @debug.Debug)

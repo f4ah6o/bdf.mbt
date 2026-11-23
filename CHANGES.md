@@ -4,6 +4,17 @@
 
 ### Added
 
+- Extend `sign/document` and `sign/cms` with split BDF (`signatures.json`,
+  `verify_split_signatures`, `append_split_signature`), lossless
+  single-to/from-split DER transfer (`extract_signatures`,
+  `frame_single_signatures`, `decode_split_signatures`,
+  `encode_split_signatures`), encrypted BDF (`flags == 1` single and split)
+  signing/verification over stored bytes without decryption keys, and direct
+  bidirectional interoperability verification against pinned upstream Go
+  `shibukawa/bdf` fixtures (`demo.bdf`, `demo-encrypted.bdf`, `demo-split`, and
+  password/ECDH sealed BDFs).
+  [BDF signatures](issues/done/20261109-sign.md)
+
 - Extend `sign/cms` with RFC 3161 / RFC 5816 Time Stamp Authority (TSA)
   request building, response/token verification (`VerifiedTimestamp`,
   `build_timestamp_request`, `build_signature_timestamp_request`,
@@ -14,7 +25,7 @@
   RFC 3161 §3.3 historical verification at `genTime`), and integrated CMS
   `id-aa-signatureTimeStampToken` verification on `verify_attached_with_ca`,
   `verify_p256_attached_with_ca`, `cms_ca_verifier`, and `p256_ca_verifier`.
-  [BDF signatures](issues/open/20261109-sign.md)
+  [BDF signatures](issues/done/20261109-sign.md)
 
 - Extend `crypto` (`sha1_bytes`) and `sign/cms` with RFC 6960 OCSP
   revocation verification (`ocsp_responses_der`, CMS v5
@@ -23,21 +34,21 @@
   `max_ocsp_age_seconds`, mandatory `now_unix_seconds` under strict revocation
   flags, direct CA and delegated `id-kp-OCSPSigning` responders with
   `id-pkix-ocsp-nocheck` or CRL fallback, and `oid_eku_ocsp_signing`).
-  [BDF signatures](issues/open/20261109-sign.md)
+  [BDF signatures](issues/done/20261109-sign.md)
 
 - Extend `crypto` and `sign/cms` with RSASSA-PKCS1-v1_5 SHA-256 (2048–4096
   bit) and Ed25519 / SHA-512 primitives, PKCS#1 / PKCS#8 / SEC1 / raw private
   key support, mixed-algorithm X.509 and CRL verification, and generic attached
   CMS APIs (`parse_x509_certificate`, `sign_attached`, `verify_attached`,
   `verify_attached_with_ca`, `cms_signer`, `cms_verifier`, `cms_ca_verifier`).
-  [BDF signatures](issues/open/20261109-sign.md)
+  [BDF signatures](issues/done/20261109-sign.md)
 
 - Extend `sign/cms` with X.509 v1/v2 CRL revocation checking (`crls_der`,
   embedded `SignedData.crls`, `require_crl`, `KeyUsage.cRLSign`, and
   `CertificateRevoked`) and `ExtendedKeyUsage` policy enforcement
   (`required_eku_oids` with public `oid_eku_*` constants) on
   `verify_p256_attached_with_ca` / `p256_ca_verifier`.
-  [BDF signatures](issues/open/20261109-sign.md)
+  [BDF signatures](issues/done/20261109-sign.md)
 
 - Extend `sign/cms` with attached chain embedding
   (`sign_p256_attached_with_chain` / `p256_chain_signer`) and bounded X.509
@@ -45,7 +56,7 @@
   `p256_ca_verifier`), enforcing `BasicConstraints` (`cA` and
   `pathLenConstraint`), `KeyUsage` (`digitalSignature` / `contentCommitment` /
   `keyCertSign`), critical extension rejection, and UTC validity window checks.
-  [BDF signatures](issues/open/20261109-sign.md)
+  [BDF signatures](issues/done/20261109-sign.md)
 
 - Extend `image/formula` with quadratic/cubic Bezier glyph outlines,
   `font_glyph_provider` / `layout_object_with_font` for parsed TrueType and
@@ -75,7 +86,7 @@
 - Add and verify attached CMS signatures on supported single-file BDF
   documents through a caller-supplied CMS provider. The library does not
   bundle a signing backend or decide certificate trust.
-  [BDF signatures](issues/open/20261109-sign.md)
+  [BDF signatures](issues/done/20261109-sign.md)
 
 - PDF export includes SVG images made from supported solid rectangles and
   circles. Images with unsupported SVG features still use the previous
@@ -363,7 +374,7 @@
 
 - Added `sign/jcs` to produce RFC 8785 canonical UTF-8 JSON from raw JSON
   or MoonBit values. The raw entry point rejects duplicate property names.
-  ([issue](issues/open/20261109-sign.md))
+  ([issue](issues/done/20261109-sign.md))
 
 - Separate upstream, fresh-process and browser benchmark groups; add generated Office fixtures and native conversion; the macOS power harness fails closed until sample coverage and domains can be proven.
 
