@@ -49,6 +49,16 @@ priv enum CmsSigAlg {
 }
 
 ///|
+priv enum X509GeneralName {
+  Rfc822Name(Bytes)
+  DnsName(Bytes)
+  DirectoryName(Bytes)
+  Uri(Bytes)
+  IpAddress(Bytes)
+  Other
+}
+
+///|
 priv struct ParsedX509 {
   cert : X509Certificate
   spki_key_bytes : Bytes
@@ -66,7 +76,9 @@ priv struct ParsedX509 {
   has_key_usage : Bool
   key_usage : Int32
   has_ext_key_usage : Bool
+  ext_key_usage_critical : Bool
   ext_key_usage : Array[Bytes]
+  san_entries : Array[X509GeneralName]
   has_ocsp_nocheck : Bool
   has_unknown_critical_ext : Bool
 }
@@ -79,7 +91,9 @@ priv struct ParsedX509Extensions {
   has_key_usage : Bool
   key_usage : Int32
   has_ext_key_usage : Bool
+  ext_key_usage_critical : Bool
   ext_key_usage : Array[Bytes]
+  san_entries : Array[X509GeneralName]
   has_ocsp_nocheck : Bool
   has_unknown_critical_ext : Bool
 }
@@ -259,6 +273,74 @@ fn validate_bit_string_value(
 }
 
 ///|
+fn is_ascii_bytes(bytes : BytesView) -> Bool {
+  if bytes.is_empty() {
+    return false
+  }
+  for b in bytes {
+    if b == b'\x00' || b > b'\x7f' {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn parse_general_name(
+  gn : DerElement,
+  depth : Int32,
+  label : String,
+) -> X509GeneralName raise CmsError {
+  let tag_int = gn.tag.to_int()
+  let gn_choice = tag_int & 0x1f
+  if (tag_int & 0xc0) != 0x80 || gn_choice > 8 {
+    raise InvalidDer("invalid GeneralName in " + label)
+  }
+  match gn.tag {
+    b'\x81' => {
+      if !is_ascii_bytes(gn.value) {
+        raise InvalidDer("invalid rfc822Name in " + label)
+      }
+      Rfc822Name(gn.value.to_owned())
+    }
+    b'\x82' => {
+      if !is_ascii_bytes(gn.value) {
+        raise InvalidDer("invalid dNSName in " + label)
+      }
+      DnsName(gn.value.to_owned())
+    }
+    b'\xa4' => {
+      let wrap = der_read_children(gn.value, depth + 1)
+      if wrap.length() != 1 {
+        raise InvalidDer("invalid directoryName wrapper in " + label)
+      }
+      ignore(der_expect_sequence(wrap[0], depth + 2, label + " Name"))
+      DirectoryName(wrap[0].raw.to_owned())
+    }
+    b'\x86' => {
+      if !is_ascii_bytes(gn.value) {
+        raise InvalidDer("invalid uniformResourceIdentifier in " + label)
+      }
+      Uri(gn.value.to_owned())
+    }
+    b'\x87' => {
+      if gn.value.length() != 4 && gn.value.length() != 16 {
+        raise InvalidDer("invalid iPAddress length in " + label)
+      }
+      IpAddress(gn.value.to_owned())
+    }
+    b'\xa0' | b'\xa3' | b'\xa5' => Other
+    b'\x88' => {
+      if gn.value.length() == 0 {
+        raise InvalidDer("invalid registeredID in " + label)
+      }
+      Other
+    }
+    _ => raise InvalidDer("invalid GeneralName tag in " + label)
+  }
+}
+
+///|
 fn parse_x509_extensions(
   exts : Array[DerElement],
 ) -> ParsedX509Extensions raise CmsError {
@@ -271,7 +353,9 @@ fn parse_x509_extensions(
   let mut has_key_usage = false
   let mut key_usage = 0
   let mut has_ext_key_usage = false
+  let mut ext_key_usage_critical = false
   let ext_key_usage : Array[Bytes] = []
+  let san_entries : Array[X509GeneralName] = []
   let mut has_ocsp_nocheck = false
   let mut has_unknown_critical_ext = false
   let seen_oids : Array[Bytes] = []
@@ -387,6 +471,23 @@ fn parse_x509_extensions(
         ext_key_usage.push(oid)
       }
       has_ext_key_usage = true
+      ext_key_usage_critical = critical
+    } else if extn_id[:] == oid_subject_alt_name[:] {
+      let san_root = der_parse_exact(extn_val.to_owned()) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      let gns = der_expect_sequence(san_root, 1, "SubjectAltName") catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if gns.is_empty() || gns.length() > 64 {
+        raise InvalidCertificate("invalid SubjectAltName count")
+      }
+      for gn in gns {
+        let parsed_gn = parse_general_name(gn, 2, "SubjectAltName") catch {
+          err => raise InvalidCertificate(cms_error_message(err))
+        }
+        san_entries.push(parsed_gn)
+      }
     } else if extn_id[:] == oid_ocsp_nocheck[:] {
       let val = der_parse_exact(extn_val.to_owned()) catch {
         err => raise InvalidCertificate(cms_error_message(err))
@@ -406,7 +507,9 @@ fn parse_x509_extensions(
     has_key_usage,
     key_usage,
     has_ext_key_usage,
+    ext_key_usage_critical,
     ext_key_usage,
+    san_entries,
     has_ocsp_nocheck,
     has_unknown_critical_ext,
   }
@@ -489,7 +592,9 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
   let mut has_key_usage = false
   let mut key_usage = 0
   let mut has_ext_key_usage = false
+  let mut ext_key_usage_critical = false
   let mut ext_key_usage : Array[Bytes] = []
+  let mut san_entries : Array[X509GeneralName] = []
   let mut has_ocsp_nocheck = false
   let mut has_unknown_critical_ext = false
   while idx < tbs.length() {
@@ -533,7 +638,9 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
       has_key_usage = parsed_ext.has_key_usage
       key_usage = parsed_ext.key_usage
       has_ext_key_usage = parsed_ext.has_ext_key_usage
+      ext_key_usage_critical = parsed_ext.ext_key_usage_critical
       ext_key_usage = parsed_ext.ext_key_usage
+      san_entries = parsed_ext.san_entries
       has_ocsp_nocheck = parsed_ext.has_ocsp_nocheck
       has_unknown_critical_ext = parsed_ext.has_unknown_critical_ext
       min_opt_tag = 4
@@ -590,7 +697,9 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
     has_key_usage,
     key_usage,
     has_ext_key_usage,
+    ext_key_usage_critical,
     ext_key_usage,
+    san_entries,
     has_ocsp_nocheck,
     has_unknown_critical_ext,
   }

@@ -6,11 +6,23 @@ import {
 }
 
 // Values
-pub fn cms_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes]) -> (Bytes) -> Bytes raise
+pub fn attach_signature_timestamp(Bytes, Bytes) -> Bytes raise CmsError
+
+pub fn build_signature_timestamp_request(Bytes, hash_alg_oid? : Bytes, policy_oid? : Bytes?, nonce? : Bytes?, cert_req? : Bool) -> Bytes raise CmsError
+
+pub fn build_timestamp_request(Bytes, hash_alg_oid? : Bytes, policy_oid? : Bytes?, nonce? : Bytes?, cert_req? : Bool) -> Bytes raise CmsError
+
+pub fn cms_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes], tsa_trust_anchors_der? : Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], require_timestamp? : Bool, tsa_expected_policy_oid? : Bytes?) -> (Bytes) -> Bytes raise
 
 pub fn cms_signer(Bytes, Bytes, chain_certs_der? : Array[Bytes]) -> (Bytes) -> Bytes raise
 
 pub fn cms_verifier(Array[Bytes]) -> (Bytes) -> Bytes raise
+
+pub fn extract_timestamp_token(Bytes) -> Bytes raise CmsError
+
+pub let oid_digest_sha256 : Bytes
+
+pub let oid_digest_sha512 : Bytes
 
 pub let oid_eku_client_auth : Bytes
 
@@ -26,7 +38,7 @@ pub let oid_eku_server_auth : Bytes
 
 pub let oid_eku_time_stamping : Bytes
 
-pub fn p256_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes]) -> (Bytes) -> Bytes raise
+pub fn p256_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes], tsa_trust_anchors_der? : Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], require_timestamp? : Bool, tsa_expected_policy_oid? : Bytes?) -> (Bytes) -> Bytes raise
 
 pub fn p256_chain_signer(Bytes, Array[Bytes], Bytes) -> (Bytes) -> Bytes raise
 
@@ -46,11 +58,17 @@ pub fn sign_p256_attached_with_chain(Bytes, Bytes, Array[Bytes], Bytes) -> Bytes
 
 pub fn verify_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
 
-pub fn verify_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes]) -> Bytes raise CmsError
+pub fn verify_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes], tsa_trust_anchors_der? : Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], require_timestamp? : Bool, tsa_expected_policy_oid? : Bytes?) -> Bytes raise CmsError
 
 pub fn verify_p256_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
 
-pub fn verify_p256_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes]) -> Bytes raise CmsError
+pub fn verify_p256_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, required_eku_oids? : Array[Bytes], tsa_trust_anchors_der? : Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], require_timestamp? : Bool, tsa_expected_policy_oid? : Bytes?) -> Bytes raise CmsError
+
+pub fn verify_signature_timestamp(Bytes, Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], signer_cert_der? : Bytes?, now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, expected_policy_oid? : Bytes?, expected_hash_alg_oid? : Bytes?, request_der? : Bytes?, allow_sha1_imprint? : Bool) -> VerifiedTimestamp raise CmsError
+
+pub fn verify_timestamp_response(Bytes, Bytes, Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, expected_policy_oid? : Bytes?, expected_nonce? : Bytes?, expected_hash_alg_oid? : Bytes?, request_der? : Bytes?, allow_sha1_imprint? : Bool) -> VerifiedTimestamp raise CmsError
+
+pub fn verify_timestamp_token(Bytes, Bytes, Array[Bytes], tsa_intermediate_certs_der? : Array[Bytes], tsa_crls_der? : Array[Bytes], tsa_ocsp_responses_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, require_ocsp? : Bool, require_revocation? : Bool, max_ocsp_age_seconds? : Int64?, expected_policy_oid? : Bytes?, expected_nonce? : Bytes?, expected_hash_alg_oid? : Bytes?, request_der? : Bytes?, allow_sha1_imprint? : Bool) -> VerifiedTimestamp raise CmsError
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -84,6 +102,22 @@ pub(all) struct P256Certificate {
   issuer_der : Bytes
   subject_der : Bytes
   public_key : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VerifiedTimestamp {
+  policy_oid : Bytes
+  hash_alg_oid : Bytes
+  hashed_message : Bytes
+  serial_der : Bytes
+  gen_time_unix_seconds : Int64
+  gen_time_nanos : Int32
+  accuracy_seconds : Int32?
+  accuracy_millis : Int32?
+  accuracy_micros : Int32?
+  ordering : Bool
+  nonce : Bytes?
+  tsa_cert : X509Certificate
 }
 
 #derive(Eq, @debug.Debug)
