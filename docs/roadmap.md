@@ -47,7 +47,7 @@ Upstream is `shibukawa/bdf` at commit
 | `encoding/htmlro` | 5,278 | `encoding/htmlro` | implemented in `encoding/htmlro` |
 | `text/markdownbdf` | 1,542 | `export/markdown` | `done` (`20261109-text-markdownbdf`); table/image follow-up in `20261121-markdown-export-tables-images` |
 | `image/barcode` | 1,356 | `image/barcode` | implemented (`20261109-image-barcode-rowenc`); `form/pdfme` `msi-standard` opt-in merged in PR #282 |
-| `image/svg` | 937 | `image/svg` | partial: value/element-tree/CSS reader exists; remaining reader parity and rendering boundary tracked in `20261122-image-svg-parity` |
+| `image/svg` | 937 | `image/svg` | `done` (`20261122-image-svg-parity`): bounded value/tree/CSS reader verified against pinned upstream Go 1.27 (`a5e4d7a6`), with documented DTD/encoding/recovery and `convert/image`/`export/pdf` boundaries |
 | `image/rowenc` | 930 | `image/rowenc` | implemented; parity checks in `20261109-image-barcode-rowenc` |
 | `sign` | 736 | `sign/jcs`, `sign/document`, `sign/cms` | `done` (`20261109-sign`): JCS, single/split and unencrypted/encrypted BDF framing, attached CMS (P-256/RSA/Ed25519), X.509/CRL/OCSP/TSA, bidirectional upstream Go verification |
 | `conformance` | 657 | `conformance` | implemented in `conformance` |
@@ -302,7 +302,7 @@ See [the 2026-11-22 triage disposition](issue-triage-20261122.md).
 | M2 A | `20261109-vector-psbdf` | 2,083 | open |
 | M2 B | `20261109-image-barcode-rowenc` | 2,286 | open |
 | M2 B | `20261109-image-svg-formula` | 1,440 | close: superseded by `20261122-image-svg-parity` and `20261122-image-formula-layout` |
-| M2 B | `20261122-image-svg-parity` | 937 | open |
+| M2 B | `20261122-image-svg-parity` | 937 | done: XML/UTF-8 boundary, cross-package limits, and pinned Go 1.27 oracle checks |
 | M2 B | `20261122-image-formula-layout` | 503 | open |
 | M2 B | `20261109-text-markdownbdf` | 1,542 | done: export and pinned-fixture audit |
 | Follow-up | `20261121-markdown-export-view-running` | — | done: view selection and running text |

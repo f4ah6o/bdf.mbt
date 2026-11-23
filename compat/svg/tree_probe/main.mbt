@@ -30,6 +30,10 @@ fn main raise {
       (
         "empty-id", "<svg><g id=\"\"/><g id=\"a\"/><g id=\"a\"/></svg>", 256, 100,
       ),
+      (
+        "xml-decl-utf8", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><svg><rect/></svg>",
+        256, 100,
+      ),
     ] {
     let tree = @svg.parse_tree(
       @utf8.encode(source),

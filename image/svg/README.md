@@ -51,8 +51,9 @@ a root it returns an error. UTF-8 errors, XML declarations other than `version="
 non-UTF-8 `encoding` declarations (checked ASCII case-insensitively on raw XML bytes
 even when an ASCII payload claims `ISO-8859-1`, `Shift_JIS`, `US-ASCII`, or `UTF-16`),
 UTF-16 BOMs, and all inputs containing the literal `<!DOCTYPE` are rejected before or
-at tree construction with `SvgTreeInvalid`, matching Go `encoding/xml`'s default
-UTF-8-only `CharsetReader == nil` contract without DTD or external entity processing.
+at tree construction with `SvgTreeInvalid`, enforcing a strict UTF-8 XML 1.0 subset
+without DTD or external entity processing (intentionally diverging from upstream
+`a5e4d7a6`'s lenient `xmlro` / charset / HTML entity / DOCTYPE reader).
 `href` values are retained as inert strings; they are never fetched or recursively
 expanded (including cyclic `<use href="#a"/>` references).
 
@@ -60,14 +61,14 @@ expanded (including cyclic `<use href="#a"/>` references).
 
 | Feature / Input | Upstream `image/svg` (`a5e4d7a6`) | `image/svg` Decision in `bdf.mbt` |
 |---|---|---|
-| XML `1.0` + UTF-8 / UTF-8 BOM | Supported | Supported (`<?xml version="1.0"?>`, ASCII case-insensitive `utf-8`, BOM stripped) |
-| Non-`1.0` XML version (`1.1`, etc.) | Rejected (`xml.NewDecoder`) | Explicitly rejected with `SvgTreeInvalid("svg: unsupported XML version")` |
-| Non-UTF-8 encoding / UTF-16 BOM (`CharsetReader == nil`) | Rejected by `encoding/xml` | Explicitly rejected (`svg: encoding is not supported` / `svg: input is not UTF-8`) |
-| Predefined XML (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) & numeric (`&#160;`, `&#xA9;`) refs | Decoded | Decoded as text; `&` pre-capped at `MAX_SVG_REFERENCES` (`4096`) |
-| `<!DOCTYPE ...>` / internal or external DTD entities | Supported only in strict XML when declared or via `d.Entity` | Explicitly rejected (`<!DOCTYPE` rejected pre-parse with `SvgTreeInvalid`; DTDless `<!ENTITY` stops with error/warning) |
-| HTML named entities (`&nbsp;`, `&copy;`) & undefined entities | Requires `d.Entity = xml.HTMLEntity` / fails in default strict `xml.NewDecoder` | Not expanded; fails before root or yields partial tree + warning after root |
-| HTML void elements / mismatched end tags (`<svg><rect><g/></svg>`) | Requires `d.Strict = false` / `HTMLAutoClose` | No HTML auto-close; stops with partial tree + warning (`"invalid XML"`) |
-| Trailing elements/markup after `</svg>` | Stops after root `</svg>` | Stops at root boundary with warning; trailing elements are never added |
+| XML `1.0` + UTF-8 / UTF-8 BOM | Supported (`xmlro` via `xmltree.Open`; UTF-8 BOM stripped) | Supported (`<?xml version="1.0"?>`, ASCII case-insensitive `utf-8`, BOM stripped) |
+| Non-`1.0` XML version (`1.1`, etc.) | Accepted by `xmlro` (does not reject `version` attribute in `<?xml ...?>`) | Explicitly rejected with `SvgTreeInvalid("svg: unsupported XML version")` |
+| Non-UTF-8 encoding / UTF-16 BOM | Supported (`xmltree.Open` converts UTF-16 BOMs and uses `CharsetReader: charset.NewReaderLabel`) | Explicitly rejected (`svg: encoding is not supported` / `svg: input is not UTF-8`) |
+| Predefined XML (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) & numeric (`&#160;`, `&#xA9;`) refs | Decoded (`xmlro`) | Decoded as text; `&` pre-capped at `MAX_SVG_REFERENCES` (`4096`) |
+| `<!DOCTYPE ...>` / internal or external DTD entities | `AllowDoctype: true`; internal `<!ENTITY ...>` declarations replaced up to 1 MiB total (`xmltree.BoundEntities`) | Explicitly rejected (`<!DOCTYPE` rejected pre-parse with `SvgTreeInvalid`; DTDless `<!ENTITY` stops with error/warning) |
+| HTML named entities (`&nbsp;`, `&copy;`) & undefined entities | HTML named entities expanded via `Entities: htmlentity.Lookup` (`svg.go`) | Not expanded; fails before root or yields partial tree + warning after root |
+| HTML void elements / mismatched end tags (`<svg><rect><g/></svg>`) | Supported (`Lenient: true`, `AutoClose: htmlentity.AutoClose` in `svg.go`) | No HTML auto-close; stops with partial tree + warning (`"invalid XML"`) |
+| Trailing elements/markup after `</svg>` | First `svg` stays `Doc.Root` while lenient scanner ignores trailing elements for `Doc.Root` | Stops at root boundary with warning; trailing elements are never added |
 
 ### Embedded Stylesheet Limits
 

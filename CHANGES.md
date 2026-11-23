@@ -4,6 +4,13 @@
 
 ### Added
 
+- Complete pinned upstream Go 1.27 (`shibukawa/bdf` `a5e4d7a6`) oracle
+  verification for `image/svg` across `js`, `wasm-gc`, and `native`
+  (`compat/svg/compare_upstream.py`, `compare_tree_upstream.py` including
+  `xml-decl-utf8`, and `compare_css_upstream.py`), align `image/svg/README.md`
+  with upstream's actual `xmlro`/`xmltree` reader configuration, and close
+  [SVG reader parity](issues/done/20261122-image-svg-parity.md).
+
 - Extend `sign/document` and `sign/cms` with split BDF (`signatures.json`,
   `verify_split_signatures`, `append_split_signature`), lossless
   single-to/from-split DER transfer (`extract_signatures`,

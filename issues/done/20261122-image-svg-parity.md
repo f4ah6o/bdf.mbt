@@ -1,9 +1,9 @@
 # image/svg パッケージの上流パリティと描画境界の整理
 
-Status: open
+Status: done
 Model: unknown
 Created: 2026-11-22
-Updated: 2026-11-23
+Updated: 2026-11-24
 Branch: feat/20261122-image-svg-parity
 
 ## 概要
@@ -16,7 +16,7 @@ Branch: feat/20261122-image-svg-parity
 
 ## 受け入れ条件
 
-- [ ] DTD/HTML 名前付き文字実体・非 UTF-8 エンコーディング・寛容な壊れた XML 回復のうち、上流 `image/svg` に合わせる範囲と明示的拒否境界を確定・実装する（ローカル実装・境界テストは完了、固定上流 `a5e4d7a6` チェックアウト + Go 1.27 による `compat/svg/compare_*_upstream.py` 再検証が残課題）
+- [x] DTD/HTML 名前付き文字実体・非 UTF-8 エンコーディング・寛容な壊れた XML 回復のうち、上流 `image/svg` に合わせる範囲と明示的拒否境界を確定・実装する（固定上流 `a5e4d7a6` + Go 1.27.0 による `compat/svg/compare_upstream.py`・`compare_tree_upstream.py`・`compare_css_upstream.py` の `js`/`wasm-gc`/`native` 検証を完了、README マトリクスも実上流 `xmlro`/`xmltree` 設定に合わせて訂正）
 - [x] 属性セレクタ・疑似クラス・プロパティ継承・宣言パーサ境界など残余のスタイルシート機能を上流と照合して実装または文書化する
 - [x] `convert/image` および `export/pdf` の SVG 取り扱いとの責務境界（再帰禁止・外部取得なし）を明記し、互換テストで検証する
 - [x] `moon check` / `moon test` が `js`、`wasm-gc`、`native` の 3 ターゲットで green
@@ -33,4 +33,7 @@ Branch: feat/20261122-image-svg-parity
 - **DTD / HTML 実体 / 回復 / スタイルシート / パッケージ間境界の整理**:
   - [image/svg/README.md](../../image/svg/README.md) に DTD / HTML 名前付き実体 / 非 UTF-8 / 寛容 XML 回復の対応・拒否マトリクス、スタイルシート除外・境界仕様（属性セレクタ・疑似クラス/疑似要素・兄弟結合子・非継承・`!important`・宣言分割/非エスケープ・不活性 URL）、および `image/svg`・`convert/image`・`export/pdf` 間の責務境界（非依存・再帰禁止・外部取得なし）を明記。
   - `image/svg/tree_wbtest.mbt`、`image/svg/stylesheet_wbtest.mbt`、`convert/image/svg_wbtest.mbt`、`export/pdf/leaf_svg_wbtest.mbt` に XML 宣言・実体・void 要素・循環 `<use>`・外部 URL・外部 `SYSTEM` DTD・再帰内部 DTD・CSS/Leaf SVG 境界テストを追加し、`js` / `wasm-gc` / `native` で検証。
-- **未完了（open 維持）**: 固定上流 `a5e4d7a6` チェックアウトと Go 1.27（Unicode 17.0.0）ツールチェーンを用いた `compat/svg/compare_upstream.py` / `compare_tree_upstream.py` / `compare_css_upstream.py` の実オラクル再比較は外部上流チェックアウト不在のため未実施。この比較完了をもって最初の受け入れ条件と本 issue の完了を確認する。
+- **完了（2026-11-24）**:
+  - 固定上流 `shibukawa/bdf`（`a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`）とキャッシュ済み Go 1.27.0（Unicode 17.0.0）オフラインツールチェーンを用いて 3 ターゲット（`js` / `wasm-gc` / `native`）で上流比較オラクルを全実行・全通過した：`compat/svg/compare_upstream.py` 各 **1,573 件**、`compat/svg/compare_tree_upstream.py` 各 **11 件**（`xml-decl-utf8` ケースを追加）、`compat/svg/compare_css_upstream.py` 各 **14 件**、`oracle_support_test.py` **8/8 PASS**。
+  - 上流 `image/svg/svg.go` / `internal/xmltree/open.go` / `xmlro`（`Lenient: true`, `Entities: htmlentity.Lookup`, `AutoClose: htmlentity.AutoClose`, `CharsetReader: charset.NewReaderLabel`, `AllowDoctype: true`）の実装を直接確認し、[image/svg/README.md](../../image/svg/README.md) の DTD/Entity/Encoding/Recovery マトリクス上流列を実上流の仕様に合わせて訂正した。
+  - `moon check image/svg convert/image export/pdf` 通過、`moon test` で `image/svg`・`convert/image`・`export/pdf` が `js` / `wasm-gc` / `native` 各 **224/224 PASS**、retained `moon check`（`js` 146 / `wasm-gc` 109 / `native` 106 パッケージ）および `validate-roadmap.mjs` 全通過。
