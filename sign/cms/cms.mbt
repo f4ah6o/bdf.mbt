@@ -141,6 +141,7 @@ priv struct ParsedCmsSignedData {
 ///|
 fn parse_cms_signed_data(
   cms_der : Bytes,
+  collect_embedded_certs~ : Bool,
 ) -> ParsedCmsSignedData raise CmsError {
   let root = der_parse_exact(cms_der)
   let content_info = der_expect_sequence(root, 1, "ContentInfo") catch {
@@ -208,12 +209,14 @@ fn parse_cms_signed_data(
     let cert_choices = der_read_children(sd[idx].value, 4) catch {
       err => raise InvalidCms(cms_error_message(err))
     }
-    if cert_choices.length() > MaxEmbeddedCmsCerts {
-      raise InvalidCms("too many embedded certificates in SignedData")
-    }
-    for choice in cert_choices {
-      if choice.tag == b'\x30' {
-        embedded_certs_raw.push(choice.raw.to_owned())
+    if collect_embedded_certs {
+      if cert_choices.length() > MaxEmbeddedCmsCerts {
+        raise InvalidCms("too many embedded certificates in SignedData")
+      }
+      for choice in cert_choices {
+        if choice.tag == b'\x30' {
+          embedded_certs_raw.push(choice.raw.to_owned())
+        }
       }
     }
     idx += 1
@@ -299,7 +302,7 @@ pub fn sign_p256_attached_with_chain(
   if chain_certs_der.length() > 7 {
     raise InvalidCms("too many chain certificates")
   }
-  if payload.length() == 0 || payload.length() > DerMaxBytes {
+  if payload.length() == 0 || payload.length() >= DerMaxBytes {
     raise InvalidCms("CMS payload size out of bounds")
   }
   let cert = parse_p256_certificate(cert_der)
@@ -315,6 +318,14 @@ pub fn sign_p256_attached_with_chain(
     if !all_certs.contains(extra.der) {
       all_certs.push(extra.der)
     }
+  }
+  let mut total_cert_bytes = 0
+  for c in all_certs {
+    total_cert_bytes += c.length()
+  }
+  if total_cert_bytes >= DerMaxBytes ||
+    payload.length() >= DerMaxBytes - total_cert_bytes {
+    raise InvalidCms("CMS output exceeds DER size limit")
   }
   let digest = @crypto.sha256_bytes(payload)
   let attr_content_type = der_sequence([
@@ -364,7 +375,14 @@ pub fn sign_p256_attached_with_chain(
     der_tlv(b'\xa0', certs_content),
     der_set_sorted([signer_info]),
   ])
-  der_sequence([der_oid(oid_signed_data), der_tlv(b'\xa0', signed_data)])
+  let cms_der = der_sequence([
+    der_oid(oid_signed_data),
+    der_tlv(b'\xa0', signed_data),
+  ])
+  if cms_der.length() > DerMaxBytes {
+    raise InvalidCms("CMS output exceeds DER size limit")
+  }
+  cms_der
 }
 
 ///|
@@ -391,7 +409,7 @@ pub fn verify_p256_attached(
   for cert_der in trusted_certs_der {
     trusted.push(parse_p256_certificate(cert_der))
   }
-  let parsed = parse_cms_signed_data(cms_der)
+  let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=false)
   let matched = match
     find_trusted_cert(trusted, parsed.issuer_der[:], parsed.serial_der[:]) {
     Some(cert) => cert
@@ -621,7 +639,7 @@ pub fn verify_p256_attached_with_ca(
       untrusted_pool.push(parsed_cert)
     }
   }
-  let parsed = parse_cms_signed_data(cms_der)
+  let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=true)
   for cert_der in parsed.embedded_certs_raw {
     if pool_ders.contains(cert_der) {
       continue

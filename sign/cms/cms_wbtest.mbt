@@ -1050,3 +1050,175 @@ test "X.509 CA chain enforces BasicConstraints, pathlen, KeyUsage, critical exte
     err => err is InvalidCertificate(_),
   )
 }
+
+///|
+fn replace_cms_certificates(
+  cms_der : Bytes,
+  certs_der : Array[Bytes],
+) -> Bytes raise CmsError {
+  let root = der_parse_exact(cms_der)
+  let content_info = der_expect_sequence(root, 1, "ContentInfo")
+  let sd_elems = der_read_children(content_info[1].value, 2)
+  let sd = der_expect_sequence(sd_elems[0], 3, "SignedData")
+  if sd.length() < 4 {
+    raise InvalidCms("incomplete SignedData")
+  }
+  let rebuilt : Array[Bytes] = [
+    sd[0].raw.to_owned(),
+    sd[1].raw.to_owned(),
+    sd[2].raw.to_owned(),
+    der_tlv(b'\xa0', der_set_body_sorted(certs_der)),
+  ]
+  for i in 3..<(sd.length() - 1) {
+    if sd[i].tag == b'\xa1' {
+      rebuilt.push(sd[i].raw.to_owned())
+    }
+  }
+  rebuilt.push(sd[sd.length() - 1].raw.to_owned())
+  der_sequence([der_oid(oid_signed_data), der_tlv(b'\xa0', der_sequence(rebuilt))])
+}
+
+///|
+test "pinned verifier allows >16 embedded certs while CA verifier enforces 16-cert cap" {
+  let root = cms_openssl_chain_root()
+  let inter = cms_openssl_chain_inter()
+  let leaf = cms_openssl_chain_leaf()
+  let leaf_priv = cms_openssl_chain_priv()
+  let valid_now = 1795362950L
+  let extra_priv = test_priv(b'\x44')
+  let extra_pub = @crypto.p256_public_key(extra_priv)
+  let extras : Array[Bytes] = []
+  for i in 0..<15 {
+    extras.push(
+      make_test_x509_cert(
+        "Extra" + i.to_string(),
+        extra_pub,
+        "ExtraCA",
+        extra_priv,
+        100 + i,
+        b'\x17',
+        "260101000000Z",
+        b'\x17',
+        "350101000000Z",
+        [],
+      ),
+    )
+  }
+
+  let base_cms = sign_p256_attached(b"many embedded certs", leaf, leaf_priv)
+  let certs_16 : Array[Bytes] = [leaf, inter]
+  for i in 0..<14 {
+    certs_16.push(extras[i])
+  }
+  let cms_16 = replace_cms_certificates(base_cms, certs_16)
+  assert_eq(verify_p256_attached(cms_16, [leaf]), b"many embedded certs")
+  assert_eq(
+    verify_p256_attached_with_ca(cms_16, [root], now_unix_seconds=Some(valid_now)),
+    b"many embedded certs",
+  )
+
+  let certs_17 : Array[Bytes] = [leaf, inter]
+  for extra in extras {
+    certs_17.push(extra)
+  }
+  let cms_17 = replace_cms_certificates(base_cms, certs_17)
+  assert_eq(verify_p256_attached(cms_17, [leaf]), b"many embedded certs")
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        cms_17,
+        [root],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is InvalidCms(_),
+  )
+}
+
+///|
+test "CMS signing enforces DerMaxBytes on full ContentInfo for sign -> verify round-trip" {
+  let root = cms_openssl_chain_root()
+  let inter = cms_openssl_chain_inter()
+  let leaf = cms_openssl_chain_leaf()
+  let leaf_priv = cms_openssl_chain_priv()
+  let valid_now = 1795362950L
+
+  // Payload > 65535 already triggers 3-byte DER lengths (83 xx yy zz) matching ~1 MiB.
+  let probe = Bytes::make(70_000, b'\x41')
+  let single_overhead = sign_p256_attached(probe, leaf, leaf_priv).length() -
+    70_000
+  let chain_overhead = sign_p256_attached_with_chain(
+      probe,
+      leaf,
+      [inter],
+      leaf_priv,
+    ).length() -
+    70_000
+
+  let single_ok_payload = Bytes::make(DerMaxBytes - single_overhead - 4, b'\x41')
+  let cms_single_ok = sign_p256_attached(single_ok_payload, leaf, leaf_priv)
+  assert_true(cms_single_ok.length() <= DerMaxBytes)
+  assert_eq(verify_p256_attached(cms_single_ok, [leaf]), single_ok_payload)
+  expect_cms_err(
+    () =>
+      sign_p256_attached_with_chain(
+        single_ok_payload,
+        leaf,
+        [inter],
+        leaf_priv,
+      ),
+    err => err is InvalidCms(_),
+  )
+
+  let chain_ok_payload = Bytes::make(DerMaxBytes - chain_overhead - 4, b'\x42')
+  let cms_chain_ok = sign_p256_attached_with_chain(
+    chain_ok_payload,
+    leaf,
+    [inter],
+    leaf_priv,
+  )
+  assert_true(cms_chain_ok.length() <= DerMaxBytes)
+  assert_eq(
+    verify_p256_attached_with_ca(
+      cms_chain_ok,
+      [root],
+      now_unix_seconds=Some(valid_now),
+    ),
+    chain_ok_payload,
+  )
+
+  let chain_over_payload = Bytes::make(DerMaxBytes - chain_overhead + 4, b'\x42')
+  expect_cms_err(
+    () =>
+      sign_p256_attached_with_chain(
+        chain_over_payload,
+        leaf,
+        [inter],
+        leaf_priv,
+      ),
+    err => err is InvalidCms(_),
+  )
+  let single_over_payload = Bytes::make(
+    DerMaxBytes - single_overhead + 4,
+    b'\x41',
+  )
+  expect_cms_err(
+    () => sign_p256_attached(single_over_payload, leaf, leaf_priv),
+    err => err is InvalidCms(_),
+  )
+
+  let near_limit_payload = Bytes::make(DerMaxBytes - 100, b'\x43')
+  expect_cms_err(
+    () => sign_p256_attached(near_limit_payload, leaf, leaf_priv),
+    err => err is InvalidCms(_),
+  )
+  expect_cms_err(
+    () =>
+      sign_p256_attached_with_chain(
+        near_limit_payload,
+        leaf,
+        [inter],
+        leaf_priv,
+      ),
+    err => err is InvalidCms(_),
+  )
+}
