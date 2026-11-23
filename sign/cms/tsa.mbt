@@ -38,7 +38,15 @@ priv struct ParsedTstInfo {
   accuracy_micros : Int32?
   ordering : Bool
   nonce : Bytes?
-  tsa_dir_name : Bytes?
+  tsa_name : X509GeneralName?
+}
+
+///|
+priv struct ParsedTimestampRequest {
+  hash_alg_oid : Bytes
+  hashed_message : Bytes
+  policy_oid : Bytes?
+  nonce : Bytes?
 }
 
 ///|
@@ -151,24 +159,13 @@ fn parse_tst_general_names(
   }
   let dir_names : Array[Bytes] = []
   for gn in items {
-    let tag_int = gn.tag.to_int()
-    let gn_choice = tag_int & 0x1f
-    if (tag_int & 0xc0) != 0x80 || gn_choice > 8 {
-      raise InvalidCms("invalid GeneralName in " + label)
-    }
-    if gn.tag == b'\xa4' {
-      let wrap = der_read_children(gn.value, depth + 1) catch {
+    match (
+      parse_general_name(gn, depth, label) catch {
         err => raise InvalidCms(cms_error_message(err))
       }
-      if wrap.length() != 1 {
-        raise InvalidCms("invalid directoryName in " + label)
-      }
-      ignore(
-        der_expect_sequence(wrap[0], depth + 2, label + " Name") catch {
-          err => raise InvalidCms(cms_error_message(err))
-        },
-      )
-      dir_names.push(wrap[0].raw.to_owned())
+    ) {
+      DirectoryName(dn) => dir_names.push(dn)
+      _ => ()
     }
   }
   dir_names
@@ -232,26 +229,27 @@ fn parse_tst_accuracy(
 fn parse_tst_extensions(
   ext_elem : DerElement,
   depth : Int32,
+  label~ : String = "TSTInfo",
 ) -> Unit raise CmsError {
   let exts = der_read_children(ext_elem.value, depth) catch {
     err => raise InvalidChain(cms_error_message(err))
   }
   if exts.is_empty() || exts.length() > 64 {
-    raise InvalidChain("invalid TSTInfo extensions count")
+    raise InvalidChain("invalid " + label + " extensions count")
   }
   let seen_oids : Array[Bytes] = []
   for ext in exts {
-    let fields = der_expect_sequence(ext, depth + 1, "TSTInfo Extension") catch {
+    let fields = der_expect_sequence(ext, depth + 1, label + " Extension") catch {
       err => raise InvalidChain(cms_error_message(err))
     }
     if fields.length() < 2 || fields.length() > 3 {
-      raise InvalidChain("invalid TSTInfo Extension length")
+      raise InvalidChain("invalid " + label + " Extension length")
     }
     let extn_id = der_read_oid(fields[0]).to_owned() catch {
       err => raise InvalidChain(cms_error_message(err))
     }
     if seen_oids.contains(extn_id) {
-      raise InvalidChain("duplicate TSTInfo extension OID")
+      raise InvalidChain("duplicate " + label + " extension OID")
     }
     seen_oids.push(extn_id)
     let (critical, val_elem) = if fields.length() == 3 {
@@ -259,7 +257,9 @@ fn parse_tst_extensions(
         err => raise InvalidChain(cms_error_message(err))
       }
       if !c {
-        raise InvalidChain("non-minimal TSTInfo Extension.critical DEFAULT FALSE")
+        raise InvalidChain(
+          "non-minimal " + label + " Extension.critical DEFAULT FALSE",
+        )
       }
       (true, fields[2])
     } else {
@@ -271,7 +271,7 @@ fn parse_tst_extensions(
       },
     )
     if critical {
-      raise InvalidChain("unsupported critical TSTInfo extension")
+      raise InvalidChain("unsupported critical " + label + " extension")
     }
   }
 }
@@ -329,7 +329,7 @@ fn parse_tst_info(tst_der : Bytes) -> ParsedTstInfo raise CmsError {
   let mut accuracy_micros : Int32? = None
   let mut ordering = false
   let mut nonce : Bytes? = None
-  let mut tsa_dir_name : Bytes? = None
+  let mut tsa_name : X509GeneralName? = None
 
   if idx < top.length() && top[idx].tag == b'\x30' {
     let (s, ms, us) = parse_tst_accuracy(top[idx], 2)
@@ -365,25 +365,10 @@ fn parse_tst_info(tst_der : Bytes) -> ParsedTstInfo raise CmsError {
     if wrap.length() != 1 {
       raise InvalidChain("invalid TSTInfo tsa GeneralName wrapper")
     }
-    let gn = wrap[0]
-    let tag_int = gn.tag.to_int()
-    if (tag_int & 0xc0) != 0x80 || (tag_int & 0x1f) > 8 {
-      raise InvalidChain("invalid TSTInfo tsa GeneralName")
+    let parsed_gn = parse_general_name(wrap[0], 3, "TSTInfo tsa") catch {
+      err => raise InvalidChain(cms_error_message(err))
     }
-    if gn.tag == b'\xa4' {
-      let dn_wrap = der_read_children(gn.value, 3) catch {
-        err => raise InvalidChain(cms_error_message(err))
-      }
-      if dn_wrap.length() != 1 {
-        raise InvalidChain("invalid TSTInfo tsa directoryName wrapper")
-      }
-      ignore(
-        der_expect_sequence(dn_wrap[0], 4, "TSTInfo tsa directoryName") catch {
-          err => raise InvalidChain(cms_error_message(err))
-        },
-      )
-      tsa_dir_name = Some(dn_wrap[0].raw.to_owned())
-    }
+    tsa_name = Some(parsed_gn)
     idx += 1
   }
   if idx < top.length() && top[idx].tag == b'\xa1' {
@@ -405,8 +390,79 @@ fn parse_tst_info(tst_der : Bytes) -> ParsedTstInfo raise CmsError {
     accuracy_micros,
     ordering,
     nonce,
-    tsa_dir_name,
+    tsa_name,
   }
+}
+
+///|
+fn parse_timestamp_request(req_der : Bytes) -> ParsedTimestampRequest raise CmsError {
+  let root = der_parse_exact(req_der) catch {
+    err => raise InvalidCms(cms_error_message(err))
+  }
+  let top = der_expect_sequence(root, 1, "TimeStampReq") catch {
+    err => raise InvalidCms(cms_error_message(err))
+  }
+  if top.length() < 2 {
+    raise InvalidCms("incomplete TimeStampReq")
+  }
+  let version = der_read_small_int(top[0]) catch {
+    err => raise InvalidCms(cms_error_message(err))
+  }
+  if version != 1 {
+    raise InvalidCms("unsupported TimeStampReq version")
+  }
+  let mi = der_expect_sequence(top[1], 2, "TimeStampReq MessageImprint") catch {
+    err => raise InvalidCms(cms_error_message(err))
+  }
+  if mi.length() != 2 {
+    raise InvalidCms("TimeStampReq MessageImprint must have 2 elements")
+  }
+  let (hash_alg_oid, expected_digest_len) = parse_tsa_digest_alg_ident(
+    mi[0],
+    3,
+    "TimeStampReq hashAlgorithm",
+  )
+  let hashed_message = (der_read_octet_string(mi[1]) catch {
+    err => raise InvalidCms(cms_error_message(err))
+  }).to_owned()
+  if hashed_message.length() != expected_digest_len {
+    raise InvalidCms("TimeStampReq hashedMessage length mismatch")
+  }
+  let mut idx = 2
+  let mut policy_oid : Bytes? = None
+  let mut nonce : Bytes? = None
+  if idx < top.length() && top[idx].tag == b'\x06' {
+    policy_oid = Some(
+      (der_read_oid(top[idx]) catch {
+        err => raise InvalidCms(cms_error_message(err))
+      }).to_owned(),
+    )
+    idx += 1
+  }
+  if idx < top.length() && top[idx].tag == b'\x02' {
+    let raw_nonce = (der_read_nonneg_integer(top[idx]) catch {
+      err => raise InvalidCms(cms_error_message(err))
+    }).to_owned()
+    nonce = Some(normalize_nonce_bytes(raw_nonce))
+    idx += 1
+  }
+  if idx < top.length() && top[idx].tag == b'\x01' {
+    let cert_req = der_read_boolean(top[idx]) catch {
+      err => raise InvalidCms(cms_error_message(err))
+    }
+    if !cert_req {
+      raise InvalidCms("non-minimal TimeStampReq.certReq DEFAULT FALSE")
+    }
+    idx += 1
+  }
+  if idx < top.length() && top[idx].tag == b'\xa0' {
+    parse_tst_extensions(top[idx], 2, label="TimeStampReq")
+    idx += 1
+  }
+  if idx != top.length() {
+    raise InvalidCms("unexpected or out-of-order element in TimeStampReq")
+  }
+  { hash_alg_oid, hashed_message, policy_oid, nonce }
 }
 
 ///|
@@ -886,6 +942,115 @@ fn check_timestamp_within_cert(
 }
 
 ///|
+fn ascii_lower_byte(b : Byte) -> Byte {
+  if b >= b'A' && b <= b'Z' {
+    (b.to_int() + 32).to_byte()
+  } else {
+    b
+  }
+}
+
+///|
+fn bytes_eq_ascii_ignore_case(a : BytesView, b : BytesView) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for i in 0..<a.length() {
+    if ascii_lower_byte(a[i]) != ascii_lower_byte(b[i]) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn rfc822_names_match(a : BytesView, b : BytesView) -> Bool {
+  let mut a_at = -1
+  for i in 0..<a.length() {
+    if a[i] == b'@' {
+      a_at = i
+    }
+  }
+  let mut b_at = -1
+  for i in 0..<b.length() {
+    if b[i] == b'@' {
+      b_at = i
+    }
+  }
+  if a_at <= 0 ||
+    b_at <= 0 ||
+    a_at != b_at ||
+    a_at == a.length() - 1 ||
+    b_at == b.length() - 1 {
+    return a == b
+  }
+  a[:a_at] == b[:b_at] &&
+  bytes_eq_ascii_ignore_case(a[a_at + 1:], b[b_at + 1:])
+}
+
+///|
+fn tsa_name_matches_cert(
+  tsa_name : X509GeneralName,
+  tsa_leaf : ParsedX509,
+) -> CmsError? {
+  match tsa_name {
+    DirectoryName(dn) => {
+      if dn == tsa_leaf.cert.subject_der {
+        return None
+      }
+      for entry in tsa_leaf.san_entries {
+        if entry is DirectoryName(san_dn) && dn == san_dn {
+          return None
+        }
+      }
+      Some(
+        InvalidChain(
+          "TSTInfo tsa directoryName does not match TSA certificate subject or SAN",
+        ),
+      )
+    }
+    DnsName(dns) => {
+      for entry in tsa_leaf.san_entries {
+        if entry is DnsName(san_dns) &&
+          bytes_eq_ascii_ignore_case(dns[:], san_dns[:]) {
+          return None
+        }
+      }
+      Some(InvalidChain("TSTInfo tsa dNSName does not match TSA certificate SAN"))
+    }
+    Rfc822Name(mail) => {
+      for entry in tsa_leaf.san_entries {
+        if entry is Rfc822Name(san_mail) && rfc822_names_match(mail[:], san_mail[:]) {
+          return None
+        }
+      }
+      Some(
+        InvalidChain("TSTInfo tsa rfc822Name does not match TSA certificate SAN"),
+      )
+    }
+    Uri(uri) => {
+      for entry in tsa_leaf.san_entries {
+        if entry is Uri(san_uri) && uri == san_uri {
+          return None
+        }
+      }
+      Some(InvalidChain("TSTInfo tsa URI does not match TSA certificate SAN"))
+    }
+    IpAddress(ip) => {
+      for entry in tsa_leaf.san_entries {
+        if entry is IpAddress(san_ip) && ip == san_ip {
+          return None
+        }
+      }
+      Some(
+        InvalidChain("TSTInfo tsa iPAddress does not match TSA certificate SAN"),
+      )
+    }
+    Other => Some(InvalidChain("unsupported TSTInfo tsa GeneralName type"))
+  }
+}
+
+///|
 fn verify_tsa_cert_profile(
   tsa_leaf : ParsedX509,
   tst : ParsedTstInfo,
@@ -922,16 +1087,16 @@ fn verify_tsa_cert_profile(
       InvalidChain("timestamp genTime falls outside TSA certificate validity"),
     )
   }
-  if now_unix_seconds is Some(now) && tst.gen_time_unix_seconds > now {
+  if now_unix_seconds is Some(now) &&
+    (
+      tst.gen_time_unix_seconds > now ||
+      (tst.gen_time_unix_seconds == now && tst.gen_time_nanos > 0)
+    ) {
     return Some(InvalidChain("timestamp genTime is in the future"))
   }
-  if tst.tsa_dir_name is Some(dir_name) &&
-    dir_name != tsa_leaf.cert.subject_der {
-    return Some(
-      InvalidChain(
-        "TSTInfo tsa directoryName does not match TSA certificate subject",
-      ),
-    )
+  if tst.tsa_name is Some(tsa_name) &&
+    tsa_name_matches_cert(tsa_name, tsa_leaf) is Some(err) {
+    return Some(err)
   }
   None
 }
@@ -1002,6 +1167,8 @@ fn validate_timestamp_verifier_inputs(
   require_revocation : Bool,
   max_ocsp_age_seconds : Int64?,
   expected_policy_oid : Bytes?,
+  expected_hash_alg_oid : Bytes?,
+  allow_sha1_imprint : Bool,
   allow_only_p256 : Bool,
 ) -> ParsedTsaPools raise CmsError {
   if tsa_trust_anchors_der.is_empty() {
@@ -1035,6 +1202,17 @@ fn validate_timestamp_verifier_inputs(
   if expected_policy_oid is Some(oid) && oid.is_empty() {
     raise InvalidChain("invalid expected TSA policy OID")
   }
+  if expected_hash_alg_oid is Some(oid) {
+    if oid.is_empty() {
+      raise InvalidChain("invalid expected hash algorithm OID")
+    }
+    guard tsa_digest_len_for_oid(oid[:]) is Some(_) else {
+      raise UnsupportedAlgorithm("unsupported expected hash algorithm OID")
+    }
+    if oid[:] == oid_sha1[:] && !allow_sha1_imprint {
+      raise UnsupportedAlgorithm("SHA-1 messageImprint is disabled by default")
+    }
+  }
   parse_tsa_pools(
     tsa_trust_anchors_der, tsa_intermediate_certs_der, tsa_crls_der, tsa_ocsp_responses_der,
     allow_only_p256,
@@ -1057,23 +1235,67 @@ fn verify_timestamp_token_inner(
   max_ocsp_age_seconds : Int64?,
   expected_policy_oid : Bytes?,
   expected_nonce : Bytes?,
+  expected_hash_alg_oid : Bytes?,
+  request_der : Bytes?,
   allow_sha1_imprint : Bool,
   allow_only_p256 : Bool,
 ) -> VerifiedTimestamp raise CmsError {
   let pools = validate_timestamp_verifier_inputs(
     tsa_trust_anchors_der, tsa_intermediate_certs_der, tsa_crls_der, tsa_ocsp_responses_der,
     now_unix_seconds, max_chain_depth, require_crl, require_ocsp, require_revocation,
-    max_ocsp_age_seconds, expected_policy_oid, allow_only_p256,
+    max_ocsp_age_seconds, expected_policy_oid, expected_hash_alg_oid, allow_sha1_imprint,
+    allow_only_p256,
   )
   let normalized_expected_nonce = match expected_nonce {
     Some(n) => Some(normalize_nonce_bytes(n))
     None => None
+  }
+  let mut eff_hash_alg_oid = expected_hash_alg_oid
+  let mut eff_policy_oid = expected_policy_oid
+  let mut eff_nonce = normalized_expected_nonce
+  if request_der is Some(req_der) {
+    let req = parse_timestamp_request(req_der)
+    if expected_hash_alg_oid is Some(exp_alg) && exp_alg != req.hash_alg_oid {
+      raise InvalidChain("expected_hash_alg_oid conflicts with TimeStampReq")
+    }
+    if expected_policy_oid is Some(exp_pol) &&
+      req.policy_oid is Some(req_pol) &&
+      exp_pol != req_pol {
+      raise InvalidChain("expected_policy_oid conflicts with TimeStampReq")
+    }
+    if normalized_expected_nonce is Some(exp_n) &&
+      req.nonce is Some(req_n) &&
+      exp_n != req_n {
+      raise InvalidChain("expected_nonce conflicts with TimeStampReq")
+    }
+    if req.hash_alg_oid[:] == oid_sha1[:] && !allow_sha1_imprint {
+      raise UnsupportedAlgorithm("SHA-1 messageImprint is disabled by default")
+    }
+    guard tsa_digest_for_oid(req.hash_alg_oid[:], data) is Some(
+      (_, req_data_hash),
+    ) else {
+      raise UnsupportedAlgorithm("unsupported TimeStampReq hashAlgorithm")
+    }
+    if req_data_hash != req.hashed_message {
+      raise SignatureInvalid
+    }
+    eff_hash_alg_oid = Some(req.hash_alg_oid)
+    if eff_policy_oid is None {
+      eff_policy_oid = req.policy_oid
+    }
+    if eff_nonce is None {
+      eff_nonce = req.nonce
+    }
   }
   let parsed = parse_timestamp_token_signed_data(timestamp_token_der)
   if allow_only_p256 && !(parsed.sig_alg is EcdsaSha256) {
     raise UnsupportedAlgorithm(
       "only ecdsa-with-SHA256 signatureAlgorithm is supported",
     )
+  }
+  if eff_hash_alg_oid is Some(exp_alg) &&
+    parsed.tst.hash_alg_oid != exp_alg {
+    raise InvalidChain("TSTInfo hashAlgorithm OID mismatch")
   }
   if parsed.tst.hash_alg_oid[:] == oid_sha1[:] && !allow_sha1_imprint {
     raise UnsupportedAlgorithm("SHA-1 messageImprint is disabled by default")
@@ -1086,10 +1308,10 @@ fn verify_timestamp_token_inner(
   if expected_hash != parsed.tst.hashed_message {
     raise SignatureInvalid
   }
-  if expected_policy_oid is Some(pol) && parsed.tst.policy_oid != pol {
+  if eff_policy_oid is Some(pol) && parsed.tst.policy_oid != pol {
     raise InvalidChain("TSTInfo policy OID mismatch")
   }
-  if normalized_expected_nonce is Some(exp_nonce) {
+  if eff_nonce is Some(exp_nonce) {
     guard parsed.tst.nonce is Some(tok_nonce) && tok_nonce == exp_nonce else {
       raise InvalidChain("TSTInfo nonce mismatch")
     }
@@ -1205,6 +1427,8 @@ fn verify_timestamp_token_inner(
         pools.untrusted_pool,
         pools.crls,
         pools.ocsps,
+        Some(parsed.tst.gen_time_unix_seconds),
+        parsed.tst.gen_time_nanos,
         now_unix_seconds,
         max_ocsp_age_seconds,
         max_chain_depth,
@@ -1392,6 +1616,8 @@ pub fn verify_timestamp_token(
   max_ocsp_age_seconds~ : Int64? = None,
   expected_policy_oid~ : Bytes? = None,
   expected_nonce~ : Bytes? = None,
+  expected_hash_alg_oid~ : Bytes? = None,
+  request_der~ : Bytes? = None,
   allow_sha1_imprint~ : Bool = false,
 ) -> VerifiedTimestamp raise CmsError {
   verify_timestamp_token_inner(
@@ -1409,6 +1635,8 @@ pub fn verify_timestamp_token(
     max_ocsp_age_seconds,
     expected_policy_oid,
     expected_nonce,
+    expected_hash_alg_oid,
+    request_der,
     allow_sha1_imprint,
     false,
   )
@@ -1432,6 +1660,8 @@ pub fn verify_timestamp_response(
   max_ocsp_age_seconds~ : Int64? = None,
   expected_policy_oid~ : Bytes? = None,
   expected_nonce~ : Bytes? = None,
+  expected_hash_alg_oid~ : Bytes? = None,
+  request_der~ : Bytes? = None,
   allow_sha1_imprint~ : Bool = false,
 ) -> VerifiedTimestamp raise CmsError {
   let token_der = extract_timestamp_token(ts_resp_der)
@@ -1450,6 +1680,8 @@ pub fn verify_timestamp_response(
     max_ocsp_age_seconds,
     expected_policy_oid,
     expected_nonce,
+    expected_hash_alg_oid,
+    request_der,
     allow_sha1_imprint,
     false,
   )
@@ -1557,13 +1789,16 @@ pub fn verify_signature_timestamp(
   require_revocation~ : Bool = false,
   max_ocsp_age_seconds~ : Int64? = None,
   expected_policy_oid~ : Bytes? = None,
+  expected_hash_alg_oid~ : Bytes? = None,
+  request_der~ : Bytes? = None,
   allow_sha1_imprint~ : Bool = false,
 ) -> VerifiedTimestamp raise CmsError {
   ignore(
     validate_timestamp_verifier_inputs(
       tsa_trust_anchors_der, tsa_intermediate_certs_der, tsa_crls_der, tsa_ocsp_responses_der,
       now_unix_seconds, max_chain_depth, require_crl, require_ocsp, require_revocation,
-      max_ocsp_age_seconds, expected_policy_oid, false,
+      max_ocsp_age_seconds, expected_policy_oid, expected_hash_alg_oid, allow_sha1_imprint,
+      false,
     ),
   )
   let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=true)
@@ -1598,6 +1833,8 @@ pub fn verify_signature_timestamp(
       max_ocsp_age_seconds,
       expected_policy_oid,
       None,
+      expected_hash_alg_oid,
+      request_der,
       allow_sha1_imprint,
       false,
     )

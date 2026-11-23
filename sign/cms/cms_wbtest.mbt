@@ -1315,6 +1315,18 @@ fn make_test_ext_eku(
 }
 
 ///|
+fn make_test_ext_san(
+  entries : Array[Bytes],
+  critical~ : Bool = false,
+) -> Bytes {
+  make_test_ext(
+    oid_subject_alt_name,
+    der_sequence(entries),
+    critical~,
+  )
+}
+
+///|
 fn make_test_crl(
   issuer_cn : String,
   issuer_priv : Bytes,
@@ -3934,6 +3946,7 @@ fn make_test_tst_info(
   ordering_raw~ : Bytes? = None,
   nonce~ : Bytes? = None,
   tsa_dir_name_cn~ : String? = None,
+  tsa_raw~ : Bytes? = None,
   extensions_raw~ : Array[Bytes] = [],
 ) -> Bytes {
   let mi = der_sequence([
@@ -3956,7 +3969,9 @@ fn make_test_tst_info(
   if nonce is Some(n) {
     items.push(der_integer_unsigned_bytes(n))
   }
-  if tsa_dir_name_cn is Some(cn) {
+  if tsa_raw is Some(raw) {
+    items.push(der_tlv(b'\xa0', raw))
+  } else if tsa_dir_name_cn is Some(cn) {
     items.push(der_tlv(b'\xa0', der_tlv(b'\xa4', make_test_dn(cn))))
   }
   if !extensions_raw.is_empty() {
@@ -4184,7 +4199,54 @@ test "OpenSSL 4.1.0 RFC 3161 TSA interop, CRL/OCSP revocation, and CMS signature
   assert_eq(verified_rsa.nonce, Some(rsa_nonce))
   assert_eq(verified_rsa.tsa_cert.der, tsa_rsa)
 
-  // 3) Request builders + TimeStampResp rejection + mismatch checks.
+  // 3) Request builders + request binding + TimeStampResp rejection + mismatch checks.
+  // Fractional sub-second future genTime (1795434515.606Z) is rejected at now = 1795434515L and accepted at 1795434516L;
+  // whole-second RSA genTime (1795434515.000Z) is accepted at 1795434515L and rejected at 1795434514L.
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          now_unix_seconds=Some(1795434515L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  assert_eq(
+    verify_timestamp_response(
+      ts_resp_p256,
+      ts_data,
+      [tsa_root],
+      now_unix_seconds=Some(1795434516L),
+    ).tsa_cert.der,
+    tsa_good,
+  )
+  assert_eq(
+    verify_timestamp_token(
+      ts_token_rsa_sha512,
+      ts_data,
+      [tsa_root],
+      tsa_intermediate_certs_der=[tsa_inter],
+      now_unix_seconds=Some(1795434515L),
+    ).tsa_cert.der,
+    tsa_rsa,
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          ts_token_rsa_sha512,
+          ts_data,
+          [tsa_root],
+          tsa_intermediate_certs_der=[tsa_inter],
+          now_unix_seconds=Some(1795434514L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+
   let tsq_256 = build_timestamp_request(
     ts_data,
     policy_oid=Some(p256_policy),
@@ -4204,8 +4266,139 @@ test "OpenSSL 4.1.0 RFC 3161 TSA interop, CRL/OCSP revocation, and CMS signature
     der_expect_sequence(der_parse_exact(tsq_min), 1, "TimeStampReq").length(),
     2,
   )
+  let tsq_p256_match = build_timestamp_request(
+    ts_data,
+    hash_alg_oid=oid_digest_sha256,
+    policy_oid=Some(p256_policy),
+    nonce=Some(p256_nonce),
+  )
+  let tsq_p256_sha512 = build_timestamp_request(
+    ts_data,
+    hash_alg_oid=oid_digest_sha512,
+    policy_oid=Some(p256_policy),
+    nonce=Some(p256_nonce),
+  )
+  assert_eq(
+    verify_timestamp_response(
+      ts_resp_p256,
+      ts_data,
+      [tsa_root],
+      now_unix_seconds=Some(now_unix),
+      expected_hash_alg_oid=Some(oid_digest_sha256),
+      request_der=Some(tsq_p256_match),
+    ),
+    verified_p256,
+  )
+  assert_eq(
+    verify_timestamp_token(
+      ts_token_rsa_sha512,
+      ts_data,
+      [tsa_root],
+      tsa_intermediate_certs_der=[tsa_inter],
+      now_unix_seconds=Some(now_unix),
+      expected_hash_alg_oid=Some(oid_digest_sha512),
+    ),
+    verified_rsa,
+  )
+  // RFC 3161 §2.2 hash algorithm OID mismatch (either explicit or via TimeStampReq) fails closed.
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          expected_hash_alg_oid=Some(oid_digest_sha512),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          request_der=Some(tsq_p256_sha512),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          ts_token_rsa_sha512,
+          ts_data,
+          [tsa_root],
+          tsa_intermediate_certs_der=[tsa_inter],
+          expected_hash_alg_oid=Some(oid_digest_sha256),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          expected_hash_alg_oid=Some(oid_sha1),
+        ),
+      ),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          expected_hash_alg_oid=Some(b""),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          expected_hash_alg_oid=Some(oid_digest_sha512),
+          request_der=Some(tsq_p256_match),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_response(
+          ts_resp_p256,
+          ts_data,
+          [tsa_root],
+          request_der=Some(
+            build_timestamp_request(
+              test_ascii_bytes("other data"),
+              policy_oid=Some(p256_policy),
+              nonce=Some(p256_nonce),
+            ),
+          ),
+        ),
+      ),
+    err => err is SignatureInvalid,
+  )
   let sig_req = build_signature_timestamp_request(doc_cms)
   assert_true(sig_req.length() > 40)
+  let sig_req_sha512 = build_signature_timestamp_request(
+    doc_cms,
+    hash_alg_oid=oid_digest_sha512,
+  )
   expect_cms_err(
     () => ignore(build_timestamp_request(ts_data, hash_alg_oid=oid_sha1)),
     err => err is UnsupportedAlgorithm(_),
@@ -4396,9 +4589,35 @@ test "OpenSSL 4.1.0 RFC 3161 TSA interop, CRL/OCSP revocation, and CMS signature
     now_unix_seconds=Some(now_unix),
     require_ocsp=true,
     expected_policy_oid=Some(p256_policy),
+    expected_hash_alg_oid=Some(oid_digest_sha256),
+    request_der=Some(sig_req),
   )
   assert_eq(verified_sig_ts.tsa_cert.der, tsa_good)
   assert_eq(verified_sig_ts.gen_time_unix_seconds, 1795434515L)
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_signature_timestamp(
+          stamped_cms,
+          [tsa_root],
+          expected_hash_alg_oid=Some(oid_digest_sha512),
+          now_unix_seconds=Some(now_unix),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_signature_timestamp(
+          stamped_cms,
+          [tsa_root],
+          request_der=Some(sig_req_sha512),
+          now_unix_seconds=Some(now_unix),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
   expect_cms_err(
     () =>
       ignore(
@@ -5051,4 +5270,617 @@ test "RFC 3161 TSA security boundaries, ESSCertID binding, strict DER, and time 
     _ => ()
   }
   assert_true(tsa_doc_rejected)
+}
+
+///|
+test "RFC 3161 historical verification after signer and TSA expiry and TSTInfo SAN matching" {
+  let root_priv = test_priv(b'\x41')
+  let root_pub = @crypto.p256_public_key(root_priv)
+  let tsa_inter_priv = test_priv(b'\x42')
+  let tsa_inter_pub = @crypto.p256_public_key(tsa_inter_priv)
+  let doc_inter_priv = test_priv(b'\x43')
+  let doc_inter_pub = @crypto.p256_public_key(doc_inter_priv)
+  let tsa_priv = test_priv(b'\x44')
+  let tsa_pub = @crypto.p256_public_key(tsa_priv)
+  let doc_priv = test_priv(b'\x45')
+  let doc_pub = @crypto.p256_public_key(doc_priv)
+  let san_tsa_priv = test_priv(b'\x46')
+  let san_tsa_pub = @crypto.p256_public_key(san_tsa_priv)
+
+  let ca_ku = make_test_ext(
+    oid_key_usage,
+    der_tlv(b'\x03', b"\x01\x06"),
+    critical=true,
+  ) // keyCertSign | cRLSign
+  let hist_root = make_test_x509_cert(
+    "Hist TSA Root",
+    root_pub,
+    "Hist TSA Root",
+    root_priv,
+    1,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "400101000000Z",
+    [make_test_ext_bc(true, None), ca_ku],
+  )
+  // Valid intermediates (2020..2040) + post-genTime expiring intermediate (2020..2027-06) + pre-genTime expired intermediate (2020..2026-10)
+  let tsa_inter = make_test_x509_cert(
+    "Hist TSA Inter",
+    tsa_inter_pub,
+    "Hist TSA Root",
+    root_priv,
+    2,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "400101000000Z",
+    [make_test_ext_bc(true, Some(0)), ca_ku],
+  )
+  let tsa_inter_exp2027 = make_test_x509_cert(
+    "Hist TSA Inter",
+    tsa_inter_pub,
+    "Hist TSA Root",
+    root_priv,
+    20,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "270601000000Z",
+    [make_test_ext_bc(true, Some(0)), ca_ku],
+  )
+  let tsa_inter_before_gen = make_test_x509_cert(
+    "Hist TSA Inter",
+    tsa_inter_pub,
+    "Hist TSA Root",
+    root_priv,
+    21,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "261001000000Z",
+    [make_test_ext_bc(true, Some(0)), ca_ku],
+  )
+  let doc_inter = make_test_x509_cert(
+    "Hist Doc Inter",
+    doc_inter_pub,
+    "Hist TSA Root",
+    root_priv,
+    3,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "400101000000Z",
+    [make_test_ext_bc(true, Some(0)), ca_ku],
+  )
+  let doc_inter_exp2027 = make_test_x509_cert(
+    "Hist Doc Inter",
+    doc_inter_pub,
+    "Hist TSA Root",
+    root_priv,
+    30,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "270601000000Z",
+    [make_test_ext_bc(true, Some(0)), ca_ku],
+  )
+  let doc_inter_before_gen = make_test_x509_cert(
+    "Hist Doc Inter",
+    doc_inter_pub,
+    "Hist TSA Root",
+    root_priv,
+    31,
+    b'\x17',
+    "200101000000Z",
+    b'\x17',
+    "261001000000Z",
+    [make_test_ext_bc(true, Some(0)), ca_ku],
+  )
+  // Leaves valid in late 2026, expired well before 2028-06-15!
+  let hist_tsa_leaf = make_test_x509_cert(
+    "Hist TSA Signer",
+    tsa_pub,
+    "Hist TSA Inter",
+    tsa_inter_priv,
+    100,
+    b'\x17',
+    "250101000000Z",
+    b'\x17',
+    "270101000000Z",
+    [
+      make_test_ext_bc(false, None),
+      make_test_ext_ku(true, false, false),
+      make_test_ext_eku([oid_eku_time_stamping], critical=true),
+    ],
+  )
+  let hist_doc_leaf = make_test_x509_cert(
+    "Hist Doc Signer",
+    doc_pub,
+    "Hist Doc Inter",
+    doc_inter_priv,
+    200,
+    b'\x17',
+    "260601000000Z",
+    b'\x17',
+    "261201000000Z",
+    [
+      make_test_ext_bc(false, None),
+      make_test_ext_ku(true, false, false),
+      make_test_ext_eku([oid_eku_document_signing]),
+    ],
+  )
+
+  let payload = test_ascii_bytes("historical LTV CMS payload")
+  let hist_cms = sign_attached(
+    payload,
+    hist_doc_leaf,
+    doc_priv,
+    chain_certs_der=[doc_inter],
+  )
+  let parsed_hist_cms = parse_cms_signed_data(hist_cms, collect_embedded_certs=false)
+  let sig_hash = @crypto.sha256_bytes(parsed_hist_cms.sig_bytes)
+  let p_hist_tsa = parse_x509_detailed(hist_tsa_leaf)
+  let hist_tst = make_test_tst_info(
+    oid_digest_sha256,
+    sig_hash,
+    gen_time_str="20261123114835Z",
+  )
+  let hist_tok = make_test_timestamp_token(
+    p_hist_tsa,
+    tsa_priv,
+    hist_tst,
+    embed_certs=[hist_tsa_leaf, tsa_inter],
+  )
+  let hist_stamped_cms = attach_signature_timestamp(hist_cms, hist_tok)
+
+  // Standalone historical timestamp (2026-11-23 genTime) verified in 2028 after TSA cert + inter expired.
+  let now_2028 = civil_to_unix_utc(2028, 6, 15, 0, 0, 0)
+  let standalone_tst = make_test_tst_info(
+    oid_digest_sha256,
+    @crypto.sha256_bytes(payload),
+    gen_time_str="20261123114835Z",
+  )
+  let standalone_tok = make_test_timestamp_token(
+    p_hist_tsa,
+    tsa_priv,
+    standalone_tst,
+    embed_certs=[hist_tsa_leaf],
+  )
+  assert_eq(
+    verify_timestamp_token(
+      standalone_tok,
+      payload,
+      [hist_root],
+      tsa_intermediate_certs_der=[tsa_inter_exp2027],
+      now_unix_seconds=Some(now_2028),
+    ).tsa_cert.der,
+    hist_tsa_leaf,
+  )
+
+  // Fresh 2028 CRLs and OCSP responses evaluated at `now_2028`.
+  let root_crl_2028 = make_test_crl(
+    "Hist TSA Root",
+    root_priv,
+    b'\x17',
+    "280601000000Z",
+    next_update=Some((b'\x17', "280701000000Z")),
+  )
+  let tsa_inter_crl_2028_clean = make_test_crl(
+    "Hist TSA Inter",
+    tsa_inter_priv,
+    b'\x17',
+    "280601000000Z",
+    next_update=Some((b'\x17', "280701000000Z")),
+  )
+  let tsa_inter_crl_2028_rev = make_test_crl(
+    "Hist TSA Inter",
+    tsa_inter_priv,
+    b'\x17',
+    "280601000000Z",
+    next_update=Some((b'\x17', "280701000000Z")),
+    revoked=Some([(100, b'\x17', "270601000000Z", [])]),
+  )
+  let doc_inter_crl_2028_clean = make_test_crl(
+    "Hist Doc Inter",
+    doc_inter_priv,
+    b'\x17',
+    "280601000000Z",
+    next_update=Some((b'\x17', "280701000000Z")),
+  )
+  let doc_inter_crl_2028_rev = make_test_crl(
+    "Hist Doc Inter",
+    doc_inter_priv,
+    b'\x17',
+    "280601000000Z",
+    next_update=Some((b'\x17', "280701000000Z")),
+    revoked=Some([(200, b'\x17', "261125000000Z", [])]),
+  )
+
+  let p_root = parse_x509_detailed(hist_root)
+  let p_tsa_inter = parse_x509_detailed(tsa_inter)
+  let p_doc_inter = parse_x509_detailed(doc_inter)
+  let p_doc_leaf = parse_x509_detailed(hist_doc_leaf)
+
+  let ocsp_root_tsa_inter_2028 = make_test_ocsp_response(
+    p_root,
+    root_priv,
+    [
+      make_test_single_ocsp_entry(
+        p_root,
+        p_tsa_inter.cert.serial_der,
+        this_update_str="20280601000000Z",
+        next_update_str=Some("20280701000000Z"),
+      ),
+      make_test_single_ocsp_entry(
+        p_root,
+        p_doc_inter.cert.serial_der,
+        this_update_str="20280601000000Z",
+        next_update_str=Some("20280701000000Z"),
+      ),
+    ],
+    produced_at_str="20280601000000Z",
+  )
+  let ocsp_tsa_2028_good = make_test_ocsp_response(
+    p_tsa_inter,
+    tsa_inter_priv,
+    [
+      make_test_single_ocsp_entry(
+        p_tsa_inter,
+        p_hist_tsa.cert.serial_der,
+        this_update_str="20280601000000Z",
+        next_update_str=Some("20280701000000Z"),
+      ),
+    ],
+    produced_at_str="20280601000000Z",
+  )
+  let ocsp_tsa_2028_rev = make_test_ocsp_response(
+    p_tsa_inter,
+    tsa_inter_priv,
+    [
+      make_test_single_ocsp_entry(
+        p_tsa_inter,
+        p_hist_tsa.cert.serial_der,
+        status_tag=b'\xa1',
+        this_update_str="20280601000000Z",
+        next_update_str=Some("20280701000000Z"),
+      ),
+    ],
+    produced_at_str="20280601000000Z",
+  )
+  let ocsp_doc_2028_good = make_test_ocsp_response(
+    p_doc_inter,
+    doc_inter_priv,
+    [
+      make_test_single_ocsp_entry(
+        p_doc_inter,
+        p_doc_leaf.cert.serial_der,
+        this_update_str="20280601000000Z",
+        next_update_str=Some("20280701000000Z"),
+      ),
+    ],
+    produced_at_str="20280601000000Z",
+  )
+
+  // Historical verification in 2028 with BOTH CRL and OCSP freshness succeeds!
+  assert_eq(
+    verify_timestamp_token(
+      standalone_tok,
+      payload,
+      [hist_root],
+      tsa_intermediate_certs_der=[tsa_inter],
+      tsa_crls_der=[root_crl_2028, tsa_inter_crl_2028_clean],
+      tsa_ocsp_responses_der=[ocsp_root_tsa_inter_2028, ocsp_tsa_2028_good],
+      now_unix_seconds=Some(now_2028),
+      require_crl=true,
+      require_ocsp=true,
+    ).tsa_cert.der,
+    hist_tsa_leaf,
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      hist_stamped_cms,
+      [hist_root],
+      crls_der=[root_crl_2028, doc_inter_crl_2028_clean],
+      ocsp_responses_der=[ocsp_root_tsa_inter_2028, ocsp_doc_2028_good],
+      now_unix_seconds=Some(now_2028),
+      require_crl=true,
+      require_ocsp=true,
+      required_eku_oids=[oid_eku_document_signing],
+      tsa_trust_anchors_der=[hist_root],
+      tsa_crls_der=[root_crl_2028, tsa_inter_crl_2028_clean],
+      tsa_ocsp_responses_der=[ocsp_root_tsa_inter_2028, ocsp_tsa_2028_good],
+      require_timestamp=true,
+    ),
+    payload,
+  )
+  assert_eq(
+    verify_signature_timestamp(
+      hist_stamped_cms,
+      [hist_root],
+      signer_cert_der=Some(hist_doc_leaf),
+      now_unix_seconds=Some(now_2028),
+    ).tsa_cert.der,
+    hist_tsa_leaf,
+  )
+  // Both signer and intermediate expired in 2027 (after genTime 2026-11) still passes in 2028 with TSA.
+  let cms_exp2027_inter = attach_signature_timestamp(
+    sign_attached(payload, hist_doc_leaf, doc_priv),
+    make_test_timestamp_token(
+      p_hist_tsa,
+      tsa_priv,
+      make_test_tst_info(
+        oid_digest_sha256,
+        @crypto.sha256_bytes(
+          parse_cms_signed_data(
+            sign_attached(payload, hist_doc_leaf, doc_priv),
+            collect_embedded_certs=false,
+          ).sig_bytes,
+        ),
+        gen_time_str="20261123114835Z",
+      ),
+      embed_certs=[hist_tsa_leaf],
+    ),
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      cms_exp2027_inter,
+      [hist_root],
+      intermediate_certs_der=[doc_inter_exp2027],
+      tsa_trust_anchors_der=[hist_root],
+      tsa_intermediate_certs_der=[tsa_inter_exp2027],
+      require_timestamp=true,
+      now_unix_seconds=Some(now_2028),
+    ),
+    payload,
+  )
+
+  // Negative historical verification boundaries:
+  // a) Without TSA trust enabled, expired CMS signer fails with CertificateExpired at now_2028.
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          hist_stamped_cms,
+          [hist_root],
+          now_unix_seconds=Some(now_2028),
+        ),
+      ),
+    err => err is CertificateExpired,
+  )
+  // b) Revoked signer or TSA cert in 2028 CRL/OCSP still fails with CertificateRevoked.
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          hist_stamped_cms,
+          [hist_root],
+          crls_der=[root_crl_2028, doc_inter_crl_2028_rev],
+          now_unix_seconds=Some(now_2028),
+          require_crl=true,
+          tsa_trust_anchors_der=[hist_root],
+          tsa_crls_der=[root_crl_2028, tsa_inter_crl_2028_clean],
+          require_timestamp=true,
+        ),
+      ),
+    err => err is CertificateRevoked,
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          hist_stamped_cms,
+          [hist_root],
+          crls_der=[root_crl_2028, doc_inter_crl_2028_clean],
+          now_unix_seconds=Some(now_2028),
+          require_crl=true,
+          tsa_trust_anchors_der=[hist_root],
+          tsa_crls_der=[root_crl_2028, tsa_inter_crl_2028_rev],
+          require_timestamp=true,
+        ),
+      ),
+    err => err is CertificateRevoked,
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          standalone_tok,
+          payload,
+          [hist_root],
+          tsa_intermediate_certs_der=[tsa_inter],
+          tsa_ocsp_responses_der=[ocsp_root_tsa_inter_2028, ocsp_tsa_2028_rev],
+          now_unix_seconds=Some(now_2028),
+          require_ocsp=true,
+        ),
+      ),
+    err => err is CertificateRevoked,
+  )
+  // c) Intermediate CA expired BEFORE genTime (2026-10-01 < 2026-11-23) fails even with now_unix_seconds=None.
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          standalone_tok,
+          payload,
+          [hist_root],
+          tsa_intermediate_certs_der=[tsa_inter_before_gen],
+        ),
+      ),
+    err => err is CertificateExpired,
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          cms_exp2027_inter,
+          [hist_root],
+          intermediate_certs_der=[doc_inter_before_gen],
+          tsa_trust_anchors_der=[hist_root],
+          tsa_intermediate_certs_der=[tsa_inter],
+          require_timestamp=true,
+          now_unix_seconds=Some(now_2028),
+        ),
+      ),
+    err => err is CertificateExpired,
+  )
+
+  // RFC 3161 §2.4.2 TSTInfo.tsa GeneralName matching across subject + SubjectAltName.
+  let san_ext = make_test_ext_san(
+    [
+      der_tlv(b'\x82', test_ascii_bytes("tsa.example.com")),
+      der_tlv(b'\x86', test_ascii_bytes("https://tsa.example.com/ts")),
+      der_tlv(b'\x81', test_ascii_bytes("Timestamp@TSA.Example.COM")),
+      der_tlv(b'\x87', b"\xc0\x00\x02\x0a"), // 192.0.2.10
+      der_tlv(b'\xa4', make_test_dn("Alt TSA SAN DN")),
+    ],
+    critical=true,
+  )
+  let san_tsa = make_test_x509_cert(
+    "Hist TSA SAN Signer",
+    san_tsa_pub,
+    "Hist TSA Root",
+    root_priv,
+    105,
+    b'\x17',
+    "250101000000Z",
+    b'\x17',
+    "270101000000Z",
+    [
+      make_test_ext_bc(false, None),
+      make_test_ext_ku(true, false, false),
+      make_test_ext_eku([oid_eku_time_stamping], critical=true),
+      san_ext,
+    ],
+  )
+  let p_san_tsa = parse_x509_detailed(san_tsa)
+  let san_hash = @crypto.sha256_bytes(payload)
+  let ok_tsa_gns = [
+    der_tlv(b'\x82', test_ascii_bytes("TSA.EXAMPLE.COM")),
+    der_tlv(b'\x86', test_ascii_bytes("https://tsa.example.com/ts")),
+    der_tlv(b'\x81', test_ascii_bytes("Timestamp@tsa.example.com")),
+    der_tlv(b'\x87', b"\xc0\x00\x02\x0a"),
+    der_tlv(b'\xa4', make_test_dn("Alt TSA SAN DN")),
+    der_tlv(b'\xa4', make_test_dn("Hist TSA SAN Signer")),
+  ]
+  for gn_raw in ok_tsa_gns {
+    let tst = make_test_tst_info(
+      oid_digest_sha256,
+      san_hash,
+      tsa_raw=Some(gn_raw),
+    )
+    let tok = make_test_timestamp_token(
+      p_san_tsa,
+      san_tsa_priv,
+      tst,
+      embed_certs=[san_tsa],
+    )
+    assert_eq(
+      verify_timestamp_token(tok, payload, [hist_root]).tsa_cert.der,
+      san_tsa,
+    )
+  }
+
+  let bad_tsa_gns = [
+    der_tlv(b'\x82', test_ascii_bytes("evil.example.com")),
+    der_tlv(b'\x86', test_ascii_bytes("https://evil.example.com/ts")),
+    der_tlv(b'\x81', test_ascii_bytes("timestamp@tsa.example.com")), // local-part case differs
+    der_tlv(b'\x87', b"\xc0\x00\x02\x0b"),
+    der_tlv(b'\xa4', make_test_dn("Wrong SAN DN")),
+    der_tlv(b'\x88', b"\x2a\x03\x04\x09"), // unsupported registeredID
+    der_tlv(
+      b'\xa0',
+      der_oid(b"\x2a\x03\x04\x09") +
+      der_tlv(b'\xa0', der_octet_string(b"x")),
+    ), // unsupported otherName
+  ]
+  for bad_gn in bad_tsa_gns {
+    let tst = make_test_tst_info(
+      oid_digest_sha256,
+      san_hash,
+      tsa_raw=Some(bad_gn),
+    )
+    let tok = make_test_timestamp_token(
+      p_san_tsa,
+      san_tsa_priv,
+      tst,
+      embed_certs=[san_tsa],
+    )
+    expect_cms_err(
+      () => ignore(verify_timestamp_token(tok, payload, [hist_root])),
+      err => err is InvalidChain(_),
+    )
+  }
+  // dNSName TSTInfo.tsa against a TSA cert with NO SAN must fail closed.
+  let dns_against_no_san = make_test_timestamp_token(
+    p_hist_tsa,
+    tsa_priv,
+    make_test_tst_info(
+      oid_digest_sha256,
+      san_hash,
+      tsa_raw=Some(der_tlv(b'\x82', test_ascii_bytes("tsa.example.com"))),
+    ),
+    embed_certs=[hist_tsa_leaf],
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          dns_against_no_san,
+          payload,
+          [hist_root],
+          tsa_intermediate_certs_der=[tsa_inter],
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+
+  // Strict TimeStampReq validation when request_der is provided.
+  let valid_req_tok = make_test_timestamp_token(
+    p_san_tsa,
+    san_tsa_priv,
+    make_test_tst_info(
+      oid_digest_sha256,
+      san_hash,
+      nonce=Some(b"\x01\x02\x03\x04"),
+    ),
+    embed_certs=[san_tsa],
+  )
+  let bad_req_wrong_policy = build_timestamp_request(
+    payload,
+    policy_oid=Some(b"\x2a\x03\x04\x09"),
+    nonce=Some(b"\x01\x02\x03\x04"),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          valid_req_tok,
+          payload,
+          [hist_root],
+          request_der=Some(bad_req_wrong_policy),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  let bad_req_nonmin_cert_req = der_sequence([
+    der_integer_uint(1),
+    der_sequence([
+      der_sequence([der_oid(oid_digest_sha256), der_tlv(b'\x05', b"")]),
+      der_octet_string(san_hash),
+    ]),
+    der_tlv(b'\x01', b"\x00"),
+  ])
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_timestamp_token(
+          valid_req_tok,
+          payload,
+          [hist_root],
+          request_der=Some(bad_req_nonmin_cert_req),
+        ),
+      ),
+    err => err is InvalidCms(_),
+  )
 }

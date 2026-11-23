@@ -51,12 +51,18 @@ primitives in `crypto`. It provides `cms_signer`, `cms_verifier`,
     `require_timestamp`, and `tsa_expected_policy_oid` options on
     `verify_attached_with_ca` / `verify_p256_attached_with_ca` /
     `cms_ca_verifier` / `p256_ca_verifier`). Enforces strict `TSTInfo` DER
-    (whole-second and fractional UTC `GeneralizedTime`), required
+    (whole-second and fractional UTC `GeneralizedTime`, with exact-second
+    `now_unix_seconds` `.000000000Z` future comparison), required
     `SigningCertificate` / `SigningCertificateV2` (`ESSCertID` /
     `ESSCertIDv2`), critical exclusive `id-kp-timeStamping` EKU per RFC 3161
-    §2.3, `genTime` bounds against TSA and CMS signer certificates, full CA +
-    CRL/OCSP revocation verification (including CMS v5 embedded OCSP), and
-    opt-in SHA-1 imprint tolerance (`allow_sha1_imprint`).
+    §2.3, `TSTInfo.tsa` `directoryName` / `subjectAltName` (`dNSName`,
+    `rfc822Name`, `URI`, `iPAddress`, `directoryName`) matching with
+    fail-closed rejection for unsupported `GeneralName` choices, RFC 3161 §2.2
+    request-binding (`expected_hash_alg_oid` / `request_der`), RFC 3161 §3.3
+    historical verification (TSA and CMS signer CA chain validity evaluated at
+    `genTime`, CRL/OCSP revocation freshness evaluated at `now_unix_seconds`),
+    full CA + CRL/OCSP revocation verification (including CMS v5 embedded
+    OCSP), and opt-in SHA-1 imprint tolerance (`allow_sha1_imprint`).
 - **Supported cryptographic profile**:
   - NIST P-256 (`prime256v1`) ECDSA with SHA-256 (raw scalar, SEC1, PKCS#8 keys)
   - RSASSA-PKCS1-v1_5 SHA-256 with 2048–4096-bit RSA keys (PKCS#1, PKCS#8 keys)

@@ -88,6 +88,9 @@ let oid_ecdsa_sha256 : Bytes = b"\x2a\x86\x48\xce\x3d\x04\x03\x02"
 let oid_basic_constraints : Bytes = b"\x55\x1d\x13"
 
 ///|
+let oid_subject_alt_name : Bytes = b"\x55\x1d\x11"
+
+///|
 let oid_key_usage : Bytes = b"\x55\x1d\x0f"
 
 ///|

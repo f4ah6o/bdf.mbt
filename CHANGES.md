@@ -9,7 +9,9 @@
   `build_timestamp_request`, `build_signature_timestamp_request`,
   `extract_timestamp_token`, `verify_timestamp_token`,
   `verify_timestamp_response`, `attach_signature_timestamp`,
-  `verify_signature_timestamp`), and integrated CMS
+  `verify_signature_timestamp`, `expected_hash_alg_oid` / `request_der`
+  binding, `TSTInfo.tsa` subject/SAN matching, sub-second `genTime` bounds, and
+  RFC 3161 §3.3 historical verification at `genTime`), and integrated CMS
   `id-aa-signatureTimeStampToken` verification on `verify_attached_with_ca`,
   `verify_p256_attached_with_ca`, `cms_ca_verifier`, and `p256_ca_verifier`.
   [BDF signatures](issues/open/20261109-sign.md)
