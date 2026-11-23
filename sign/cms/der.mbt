@@ -46,6 +46,9 @@ let oid_signed_data : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02"
 let oid_data : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01"
 
 ///|
+let oid_sha1 : Bytes = b"\x2b\x0e\x03\x02\x1a"
+
+///|
 let oid_sha256 : Bytes = b"\x60\x86\x48\x01\x65\x03\x04\x02\x01"
 
 ///|
@@ -109,6 +112,24 @@ let oid_certificate_issuer : Bytes = b"\x55\x1d\x1d"
 let oid_authority_key_identifier : Bytes = b"\x55\x1d\x23"
 
 ///|
+let oid_ocsp_basic : Bytes = b"\x2b\x06\x01\x05\x05\x07\x30\x01\x01"
+
+///|
+let oid_ocsp_nonce : Bytes = b"\x2b\x06\x01\x05\x05\x07\x30\x01\x02"
+
+///|
+let oid_ocsp_nocheck : Bytes = b"\x2b\x06\x01\x05\x05\x07\x30\x01\x05"
+
+///|
+let oid_ocsp_archive_cutoff : Bytes = b"\x2b\x06\x01\x05\x05\x07\x30\x01\x06"
+
+///|
+let oid_ocsp_extended_revoke : Bytes = b"\x2b\x06\x01\x05\x05\x07\x30\x01\x09"
+
+///|
+let oid_ri_ocsp_response : Bytes = b"\x2b\x06\x01\x05\x05\x07\x10\x02"
+
+///|
 pub let oid_eku_server_auth : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x01"
 
 ///|
@@ -122,6 +143,9 @@ pub let oid_eku_email_protection : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x04"
 
 ///|
 pub let oid_eku_time_stamping : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x08"
+
+///|
+pub let oid_eku_ocsp_signing : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x09"
 
 ///|
 pub let oid_eku_document_signing : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x24"
@@ -252,17 +276,21 @@ fn der_expect_set(
 }
 
 ///|
-fn der_read_nonneg_integer(elem : DerElement) -> BytesView raise CmsError {
-  if elem.tag != b'\x02' || elem.value.length() == 0 {
-    raise InvalidDer("expected DER INTEGER")
+fn der_read_nonneg_mag(
+  elem : DerElement,
+  expected_tag : Byte,
+  label : String,
+) -> BytesView raise CmsError {
+  if elem.tag != expected_tag || elem.value.length() == 0 {
+    raise InvalidDer("expected DER " + label)
   }
   let first = elem.value[0].to_int()
   if (first & 0x80) != 0 {
-    raise InvalidDer("expected non-negative INTEGER")
+    raise InvalidDer("expected non-negative " + label)
   }
   if elem.value.length() > 1 && first == 0 {
     if (elem.value[1].to_int() & 0x80) == 0 {
-      raise InvalidDer("non-minimal DER INTEGER")
+      raise InvalidDer("non-minimal DER " + label)
     }
     return elem.value[1:]
   }
@@ -270,16 +298,33 @@ fn der_read_nonneg_integer(elem : DerElement) -> BytesView raise CmsError {
 }
 
 ///|
-fn der_read_small_int(elem : DerElement) -> Int32 raise CmsError {
-  let mag = der_read_nonneg_integer(elem)
+fn der_mag_to_small_int(mag : BytesView, label : String) -> Int32 raise CmsError {
   if mag.length() > 3 {
-    raise InvalidDer("DER INTEGER exceeds small int range")
+    raise InvalidDer("DER " + label + " exceeds small int range")
   }
   let mut value = 0
   for b in mag {
     value = (value << 8) | b.to_int()
   }
   value
+}
+
+///|
+fn der_read_nonneg_integer(elem : DerElement) -> BytesView raise CmsError {
+  der_read_nonneg_mag(elem, b'\x02', "INTEGER")
+}
+
+///|
+fn der_read_small_int(elem : DerElement) -> Int32 raise CmsError {
+  der_mag_to_small_int(der_read_nonneg_integer(elem), "INTEGER")
+}
+
+///|
+fn der_read_enumerated(elem : DerElement) -> Int32 raise CmsError {
+  der_mag_to_small_int(
+    der_read_nonneg_mag(elem, b'\x0a', "ENUMERATED"),
+    "ENUMERATED",
+  )
 }
 
 ///|
@@ -417,6 +462,16 @@ fn der_read_x509_time_utc(elem : DerElement) -> Int64 raise CmsError {
     raise InvalidCertificate("out-of-range X.509 certificate validity time")
   }
   civil_to_unix_utc(year, month, day, hour, minute, second)
+}
+
+///|
+fn der_read_generalized_time_utc(elem : DerElement) -> Int64 raise CmsError {
+  if elem.tag != b'\x18' {
+    raise InvalidChain("expected GeneralizedTime")
+  }
+  der_read_x509_time_utc(elem) catch {
+    err => raise InvalidChain(cms_error_message(err))
+  }
 }
 
 ///|

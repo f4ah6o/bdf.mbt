@@ -40,6 +40,8 @@ pub fn rsa_pkcs1v15_sha256_verify(Bytes, Bytes, Bytes, Bytes) -> Bool
 
 pub fn rsa_validate_public_key(Bytes, Bytes) -> Bool
 
+pub fn sha1_bytes(Bytes) -> Bytes
+
 pub fn sha256_bytes(Bytes) -> Bytes
 
 pub fn sha512_bytes(Bytes) -> Bytes

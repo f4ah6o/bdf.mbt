@@ -281,14 +281,21 @@ fn verify_crl_signature(crl : ParsedCrl, issuer : ParsedX509) -> CmsError? {
 }
 
 ///|
-fn check_revocation_for_link(
+priv struct CrlCheckResult {
+  matched_issuer : Bool
+  valid_crl_found : Bool
+  revoked : Bool
+  first_err : CmsError?
+}
+
+///|
+fn evaluate_crl_for_link(
   child : ParsedX509,
   issuer : ParsedX509,
   crls : Array[ParsedCrl],
   now_unix_seconds : Int64?,
-  require_crl : Bool,
   checks_remaining : Ref[Int32],
-) -> CmsError? {
+) -> CrlCheckResult {
   let mut matched_issuer = false
   let mut valid_crl_found = false
   let mut first_err : CmsError? = None
@@ -304,7 +311,12 @@ fn check_revocation_for_link(
       continue
     }
     if checks_remaining.val <= 0 {
-      return Some(InvalidChain("certificate chain check budget exceeded"))
+      return {
+        matched_issuer: true,
+        valid_crl_found: false,
+        revoked: false,
+        first_err: Some(InvalidChain("certificate chain check budget exceeded")),
+      }
     }
     checks_remaining.val -= 1
     match verify_crl_signature(crl, issuer) {
@@ -332,16 +344,13 @@ fn check_revocation_for_link(
     }
     valid_crl_found = true
     if crl.revoked_serials.contains(child.cert.serial_der) {
-      return Some(CertificateRevoked)
+      return {
+        matched_issuer: true,
+        valid_crl_found: true,
+        revoked: true,
+        first_err: None,
+      }
     }
   }
-  if valid_crl_found {
-    None
-  } else if matched_issuer {
-    first_err
-  } else if require_crl {
-    Some(InvalidChain("missing valid CRL for issuer"))
-  } else {
-    None
-  }
+  { matched_issuer, valid_crl_found, revoked: false, first_err }
 }
