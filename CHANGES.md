@@ -4,6 +4,13 @@
 
 ### Added
 
+- Extend `crypto` and `sign/cms` with RSASSA-PKCS1-v1_5 SHA-256 (2048–4096
+  bit) and Ed25519 / SHA-512 primitives, PKCS#1 / PKCS#8 / SEC1 / raw private
+  key support, mixed-algorithm X.509 and CRL verification, and generic attached
+  CMS APIs (`parse_x509_certificate`, `sign_attached`, `verify_attached`,
+  `verify_attached_with_ca`, `cms_signer`, `cms_verifier`, `cms_ca_verifier`).
+  [BDF signatures](issues/open/20261109-sign.md)
+
 - Extend `sign/cms` with X.509 v1/v2 CRL revocation checking (`crls_der`,
   embedded `SignedData.crls`, `require_crl`, `KeyUsage.cRLSign`, and
   `CertificateRevoked`) and `ExtendedKeyUsage` policy enforcement

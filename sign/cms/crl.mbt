@@ -15,6 +15,7 @@ priv struct ParsedCrl {
   this_update : Int64
   next_update : Int64?
   revoked_serials : Map[Bytes, Bool]
+  sig_alg : CmsSigAlg
   signature_value : Bytes
 }
 
@@ -55,7 +56,10 @@ fn parse_crl_extension_fields(
 }
 
 ///|
-fn parse_x509_crl(crl_der : Bytes) -> ParsedCrl raise CmsError {
+fn parse_x509_crl(
+  crl_der : Bytes,
+  allow_only_p256~ : Bool = false,
+) -> ParsedCrl raise CmsError {
   let root = der_parse_exact(crl_der)
   let top = der_expect_sequence(root, 1, "CertificateList") catch {
     err => raise InvalidChain(cms_error_message(err))
@@ -229,21 +233,11 @@ fn parse_x509_crl(crl_der : Bytes) -> ParsedCrl raise CmsError {
   if top[1].raw.to_owned() != tbs_sig_alg_raw {
     raise InvalidChain("CRL signatureAlgorithm mismatch")
   }
-  let outer_sig_alg_parts = der_expect_sequence(
-    top[1],
-    2,
-    "CRL signatureAlgorithm",
-  ) catch {
+  let sig_alg = parse_sig_alg_ident(top[1], 2, "CRL signatureAlgorithm") catch {
+    UnsupportedAlgorithm(msg) => raise UnsupportedAlgorithm(msg)
     err => raise InvalidChain(cms_error_message(err))
   }
-  if outer_sig_alg_parts.is_empty() || outer_sig_alg_parts.length() > 2 {
-    raise InvalidChain("invalid CRL signatureAlgorithm")
-  }
-  let outer_sig_alg_oid = der_read_oid(outer_sig_alg_parts[0]) catch {
-    err => raise InvalidChain(cms_error_message(err))
-  }
-  if outer_sig_alg_oid != oid_ecdsa_sha256[:] ||
-    outer_sig_alg_parts.length() > 1 {
+  if allow_only_p256 && !(sig_alg is EcdsaSha256) {
     raise UnsupportedAlgorithm("CRL must be signed with ecdsa-with-SHA256")
   }
   if top[2].tag != b'\x03' {
@@ -262,20 +256,25 @@ fn parse_x509_crl(crl_der : Bytes) -> ParsedCrl raise CmsError {
     this_update,
     next_update,
     revoked_serials,
+    sig_alg,
     signature_value: top[2].value.to_owned(),
   }
 }
 
 ///|
-fn verify_p256_crl_signature(
-  crl : ParsedCrl,
-  issuer : ParsedX509,
-) -> CmsError? {
-  let sig_der = crl.signature_value[1:].to_owned()
-  let (r, s) = decode_ecdsa_sig_value(sig_der) catch {
-    _ => return Some(InvalidChain("CRL signature verification failed"))
+fn verify_crl_signature(crl : ParsedCrl, issuer : ParsedX509) -> CmsError? {
+  if !key_matches_sig_alg(issuer.cert.public_key, crl.sig_alg) {
+    return Some(
+      InvalidChain("CRL signatureAlgorithm does not match issuer key"),
+    )
   }
-  if !@crypto.p256_ecdsa_verify(issuer.cert.public_key, crl.tbs_raw, r, s) {
+  let sig_bytes = crl.signature_value[1:].to_owned()
+  if !verify_signature_for_key(
+      issuer.cert.public_key,
+      crl.sig_alg,
+      crl.tbs_raw,
+      sig_bytes,
+    ) {
     return Some(InvalidChain("CRL signature verification failed"))
   }
   None
@@ -308,7 +307,7 @@ fn check_revocation_for_link(
       return Some(InvalidChain("certificate chain check budget exceeded"))
     }
     checks_remaining.val -= 1
-    match verify_p256_crl_signature(crl, issuer) {
+    match verify_crl_signature(crl, issuer) {
       Some(err) => {
         if first_err is None {
           first_err = Some(err)
