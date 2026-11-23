@@ -4,6 +4,14 @@
 
 ### Added
 
+- Extend `crypto` (`sha1_bytes`) and `sign/cms` with RFC 6960 OCSP
+  revocation verification (`ocsp_responses_der`, CMS v5
+  `[1] OtherRevocationInfoFormat` for `id-ri-ocsp-response` and
+  `id-pkix-ocsp-basic`, `require_ocsp`, `require_revocation`, direct CA and
+  delegated `id-kp-OCSPSigning` responders with `id-pkix-ocsp-nocheck` or
+  CRL fallback, and `oid_eku_ocsp_signing`).
+  [BDF signatures](issues/open/20261109-sign.md)
+
 - Extend `crypto` and `sign/cms` with RSASSA-PKCS1-v1_5 SHA-256 (2048–4096
   bit) and Ed25519 / SHA-512 primitives, PKCS#1 / PKCS#8 / SEC1 / raw private
   key support, mixed-algorithm X.509 and CRL verification, and generic attached

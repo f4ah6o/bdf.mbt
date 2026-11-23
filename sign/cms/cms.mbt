@@ -176,6 +176,7 @@ priv struct ParsedCmsSignedData {
   payload : Bytes
   embedded_certs_raw : Array[Bytes]
   embedded_crls_raw : Array[Bytes]
+  embedded_ocsp_raw : Array[(Bytes, Bool)]
   issuer_der : Bytes
   serial_der : Bytes
   signed_input : Bytes
@@ -212,8 +213,8 @@ fn parse_cms_signed_data(
   let sd_version = der_read_small_int(sd[0]) catch {
     err => raise InvalidCms(cms_error_message(err))
   }
-  if sd_version != 1 {
-    raise InvalidCms("only CMS SignedData v1 is supported")
+  if sd_version != 1 && sd_version != 5 {
+    raise InvalidCms("only CMS SignedData v1 and v5 are supported")
   }
   let digest_algs = der_expect_set(sd[1], 4, "digestAlgorithms") catch {
     err => raise InvalidCms(cms_error_message(err))
@@ -246,6 +247,8 @@ fn parse_cms_signed_data(
 
   let embedded_certs_raw : Array[Bytes] = []
   let embedded_crls_raw : Array[Bytes] = []
+  let embedded_ocsp_raw : Array[(Bytes, Bool)] = []
+  let mut has_other_rev_info = false
   let mut idx = 3
   if idx < sd.length() && sd[idx].tag == b'\xa0' {
     let cert_choices = der_read_children(sd[idx].value, 4) catch {
@@ -267,17 +270,53 @@ fn parse_cms_signed_data(
     let crl_choices = der_read_children(sd[idx].value, 4) catch {
       err => raise InvalidCms(cms_error_message(err))
     }
-    if collect_embedded_certs {
-      if crl_choices.length() > MaxEmbeddedCmsCrls {
-        raise InvalidCms("too many embedded CRLs in SignedData")
-      }
-      for choice in crl_choices {
-        if choice.tag == b'\x30' {
+    for choice in crl_choices {
+      if choice.tag == b'\x30' {
+        if collect_embedded_certs {
+          if embedded_crls_raw.length() >= MaxEmbeddedCmsCrls {
+            raise InvalidCms("too many embedded CRLs in SignedData")
+          }
           embedded_crls_raw.push(choice.raw.to_owned())
         }
+      } else if choice.tag == b'\xa1' {
+        has_other_rev_info = true
+        let ori_parts = der_read_children(choice.value, 5) catch {
+          err => raise InvalidCms(cms_error_message(err))
+        }
+        if ori_parts.length() != 2 {
+          raise InvalidCms("invalid OtherRevocationInfoFormat")
+        }
+        let ori_oid = der_read_oid(ori_parts[0]) catch {
+          err => raise InvalidCms(cms_error_message(err))
+        }
+        if collect_embedded_certs {
+          if ori_oid == oid_ri_ocsp_response[:] {
+            if embedded_ocsp_raw.length() >= MaxEmbeddedCmsOcspResponses {
+              raise InvalidCms("too many embedded OCSP responses in SignedData")
+            }
+            embedded_ocsp_raw.push((ori_parts[1].raw.to_owned(), true))
+          } else if ori_oid == oid_ocsp_basic[:] {
+            if embedded_ocsp_raw.length() >= MaxEmbeddedCmsOcspResponses {
+              raise InvalidCms("too many embedded OCSP responses in SignedData")
+            }
+            embedded_ocsp_raw.push((ori_parts[1].raw.to_owned(), false))
+          }
+        }
+      } else {
+        raise InvalidCms("unsupported RevocationInfoChoice in SignedData")
       }
     }
     idx += 1
+  }
+  if has_other_rev_info && sd_version != 5 {
+    raise InvalidCms(
+      "SignedData with OtherRevocationInfoFormat requires version 5",
+    )
+  }
+  if !has_other_rev_info && sd_version != 1 {
+    raise InvalidCms(
+      "only CMS SignedData v1 is supported without OtherRevocationInfoFormat",
+    )
   }
   if idx != sd.length() - 1 {
     raise InvalidCms("unexpected elements in SignedData")
@@ -348,6 +387,7 @@ fn parse_cms_signed_data(
     payload,
     embedded_certs_raw,
     embedded_crls_raw,
+    embedded_ocsp_raw,
     issuer_der: sid[0].raw.to_owned(),
     serial_der: sid[1].raw.to_owned(),
     signed_input,
@@ -655,14 +695,68 @@ fn narrow_eku(
 }
 
 ///|
+fn check_revocation_for_link(
+  child : ParsedX509,
+  issuer : ParsedX509,
+  anchors : Array[ParsedX509],
+  untrusted_pool : Array[ParsedX509],
+  crls : Array[ParsedCrl],
+  ocsps : Array[ParsedOcspResponse],
+  now_unix_seconds : Int64?,
+  require_crl : Bool,
+  require_ocsp : Bool,
+  require_revocation : Bool,
+  checks_remaining : Ref[Int32],
+) -> CmsError? {
+  let crl_res = evaluate_crl_for_link(
+    child, issuer, crls, now_unix_seconds, checks_remaining,
+  )
+  let ocsp_res = evaluate_ocsp_for_link(
+    child,
+    issuer,
+    ocsps,
+    anchors,
+    untrusted_pool,
+    crls,
+    now_unix_seconds,
+    require_crl || require_ocsp || require_revocation,
+    checks_remaining,
+  )
+  if crl_res.revoked || ocsp_res.revoked {
+    return Some(CertificateRevoked)
+  }
+  if crl_res.matched_issuer && !crl_res.valid_crl_found {
+    return crl_res.first_err
+  }
+  if ocsp_res.matched_cert && !ocsp_res.valid_good_found {
+    return ocsp_res.first_err
+  }
+  if require_crl && !crl_res.valid_crl_found {
+    return Some(InvalidChain("missing valid CRL for issuer"))
+  }
+  if require_ocsp && !ocsp_res.valid_good_found {
+    return Some(InvalidChain("missing valid OCSP response for certificate"))
+  }
+  if require_revocation &&
+    !crl_res.valid_crl_found &&
+    !ocsp_res.valid_good_found {
+    return Some(InvalidChain("missing valid CRL or OCSP revocation proof"))
+  }
+  None
+}
+
+///|
 fn verify_chain_to_anchor(
   leaf : ParsedX509,
   anchors : Array[ParsedX509],
   untrusted_pool : Array[ParsedX509],
   crls : Array[ParsedCrl],
+  ocsps : Array[ParsedOcspResponse],
   now_unix_seconds : Int64?,
   max_chain_depth : Int32,
   require_crl : Bool,
+  require_ocsp : Bool,
+  require_revocation : Bool,
   required_eku_oids : Array[Bytes],
 ) -> Unit raise CmsError {
   if leaf.has_unknown_critical_ext {
@@ -748,7 +842,8 @@ fn verify_chain_to_anchor(
       }
       match
         check_revocation_for_link(
-          current, anchor, crls, now_unix_seconds, require_crl, checks_remaining,
+          current, anchor, anchors, untrusted_pool, crls, ocsps, now_unix_seconds,
+          require_crl, require_ocsp, require_revocation, checks_remaining,
         ) {
         None => return true
         Some(err) => record_err(err)
@@ -810,7 +905,8 @@ fn verify_chain_to_anchor(
       }
       match
         check_revocation_for_link(
-          current, inter, crls, now_unix_seconds, require_crl, checks_remaining,
+          current, inter, anchors, untrusted_pool, crls, ocsps, now_unix_seconds,
+          require_crl, require_ocsp, require_revocation, checks_remaining,
         ) {
         Some(err) => {
           record_err(err)
@@ -847,9 +943,12 @@ fn verify_attached_with_ca_inner(
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der : Array[Bytes],
   crls_der : Array[Bytes],
+  ocsp_responses_der : Array[Bytes],
   now_unix_seconds : Int64?,
   max_chain_depth : Int32,
   require_crl : Bool,
+  require_ocsp : Bool,
+  require_revocation : Bool,
   required_eku_oids : Array[Bytes],
   allow_only_p256 : Bool,
 ) -> Bytes raise CmsError {
@@ -861,6 +960,9 @@ fn verify_attached_with_ca_inner(
   }
   if crls_der.length() > MaxCallerCrls {
     raise InvalidChain("too many CRLs")
+  }
+  if ocsp_responses_der.length() > MaxCallerOcspResponses {
+    raise InvalidChain("too many OCSP responses")
   }
   for oid in required_eku_oids {
     if oid.length() == 0 {
@@ -898,6 +1000,15 @@ fn verify_attached_with_ca_inner(
     if !crl_ders.contains(parsed_crl.der) {
       crl_ders.push(parsed_crl.der)
       crls.push(parsed_crl)
+    }
+  }
+  let ocsps : Array[ParsedOcspResponse] = []
+  let ocsp_ders : Array[Bytes] = []
+  for ocsp_der in ocsp_responses_der {
+    let parsed_ocsp = parse_ocsp_response(ocsp_der, allow_only_p256~)
+    if !ocsp_ders.contains(parsed_ocsp.der) {
+      ocsp_ders.push(parsed_ocsp.der)
+      ocsps.push(parsed_ocsp)
     }
   }
   let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=true)
@@ -941,6 +1052,28 @@ fn verify_attached_with_ca_inner(
       crls.push(c)
     }
   }
+  for entry in parsed.embedded_ocsp_raw {
+    let (raw_der, is_full_resp) = entry
+    if ocsp_ders.contains(raw_der) {
+      continue
+    }
+    let parsed_ocsp = try {
+      Some(
+        if is_full_resp {
+          parse_ocsp_response(raw_der, allow_only_p256~)
+        } else {
+          parse_basic_ocsp_response(raw_der, allow_only_p256~)
+        },
+      )
+    } catch {
+      UnsupportedAlgorithm(_) => None
+      err => raise err
+    }
+    if parsed_ocsp is Some(r) {
+      ocsp_ders.push(r.der)
+      ocsps.push(r)
+    }
+  }
   let candidates : Array[ParsedX509] = []
   for anchor in anchors {
     if anchor.cert.issuer_der[:] == parsed.issuer_der[:] &&
@@ -962,8 +1095,9 @@ fn verify_attached_with_ca_inner(
   for leaf in candidates {
     let chain_err : CmsError? = try {
       verify_chain_to_anchor(
-        leaf, anchors, untrusted_pool, crls, now_unix_seconds, max_chain_depth,
-        require_crl, required_eku_oids,
+        leaf, anchors, untrusted_pool, crls, ocsps, now_unix_seconds,
+        max_chain_depth, require_crl, require_ocsp, require_revocation,
+        required_eku_oids,
       )
       None
     } catch {
@@ -997,16 +1131,19 @@ fn verify_attached_with_ca_inner(
 ///|
 /// Verify an attached RFC 5652 CMS SignedData DER against X.509 trust anchors
 /// (P-256, RSA-2048..4096, and Ed25519), validating intermediate CA chains,
-/// BasicConstraints/KeyUsage/ExtendedKeyUsage, CRL revocation, critical
-/// extensions, and optional UTC validity time.
+/// BasicConstraints/KeyUsage/ExtendedKeyUsage, CRL and RFC 6960 OCSP
+/// revocation, critical extensions, and optional UTC validity time.
 pub fn verify_attached_with_ca(
   cms_der : Bytes,
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der~ : Array[Bytes] = [],
   crls_der~ : Array[Bytes] = [],
+  ocsp_responses_der~ : Array[Bytes] = [],
   now_unix_seconds~ : Int64? = None,
   max_chain_depth~ : Int32 = 4,
   require_crl~ : Bool = false,
+  require_ocsp~ : Bool = false,
+  require_revocation~ : Bool = false,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> Bytes raise CmsError {
   verify_attached_with_ca_inner(
@@ -1014,9 +1151,12 @@ pub fn verify_attached_with_ca(
     trust_anchors_der,
     intermediate_certs_der,
     crls_der,
+    ocsp_responses_der,
     now_unix_seconds,
     max_chain_depth,
     require_crl,
+    require_ocsp,
+    require_revocation,
     required_eku_oids,
     false,
   )
@@ -1025,15 +1165,19 @@ pub fn verify_attached_with_ca(
 ///|
 /// Verify an attached RFC 5652 CMS SignedData DER against NIST P-256 X.509 trust
 /// anchors, validating intermediate CA chains, BasicConstraints/KeyUsage/EKU,
-/// CRL revocation, critical extensions, and optional UTC validity time.
+/// CRL and RFC 6960 OCSP revocation, critical extensions, and optional UTC
+/// validity time.
 pub fn verify_p256_attached_with_ca(
   cms_der : Bytes,
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der~ : Array[Bytes] = [],
   crls_der~ : Array[Bytes] = [],
+  ocsp_responses_der~ : Array[Bytes] = [],
   now_unix_seconds~ : Int64? = None,
   max_chain_depth~ : Int32 = 4,
   require_crl~ : Bool = false,
+  require_ocsp~ : Bool = false,
+  require_revocation~ : Bool = false,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> Bytes raise CmsError {
   verify_attached_with_ca_inner(
@@ -1041,9 +1185,12 @@ pub fn verify_p256_attached_with_ca(
     trust_anchors_der,
     intermediate_certs_der,
     crls_der,
+    ocsp_responses_der,
     now_unix_seconds,
     max_chain_depth,
     require_crl,
+    require_ocsp,
+    require_revocation,
     required_eku_oids,
     true,
   )
@@ -1078,14 +1225,18 @@ pub fn cms_ca_verifier(
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der~ : Array[Bytes] = [],
   crls_der~ : Array[Bytes] = [],
+  ocsp_responses_der~ : Array[Bytes] = [],
   now_unix_seconds~ : Int64? = None,
   max_chain_depth~ : Int32 = 4,
   require_crl~ : Bool = false,
+  require_ocsp~ : Bool = false,
+  require_revocation~ : Bool = false,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
   let inters = intermediate_certs_der.copy()
   let crls = crls_der.copy()
+  let ocsps = ocsp_responses_der.copy()
   let ekus = required_eku_oids.copy()
   der => {
     verify_attached_with_ca(
@@ -1093,9 +1244,12 @@ pub fn cms_ca_verifier(
       anchors,
       intermediate_certs_der=inters,
       crls_der=crls,
+      ocsp_responses_der=ocsps,
       now_unix_seconds~,
       max_chain_depth~,
       require_crl~,
+      require_ocsp~,
+      require_revocation~,
       required_eku_oids=ekus,
     )
   }
@@ -1120,14 +1274,18 @@ pub fn p256_ca_verifier(
   trust_anchors_der : Array[Bytes],
   intermediate_certs_der~ : Array[Bytes] = [],
   crls_der~ : Array[Bytes] = [],
+  ocsp_responses_der~ : Array[Bytes] = [],
   now_unix_seconds~ : Int64? = None,
   max_chain_depth~ : Int32 = 4,
   require_crl~ : Bool = false,
+  require_ocsp~ : Bool = false,
+  require_revocation~ : Bool = false,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
   let inters = intermediate_certs_der.copy()
   let crls = crls_der.copy()
+  let ocsps = ocsp_responses_der.copy()
   let ekus = required_eku_oids.copy()
   der => {
     verify_p256_attached_with_ca(
@@ -1135,9 +1293,12 @@ pub fn p256_ca_verifier(
       anchors,
       intermediate_certs_der=inters,
       crls_der=crls,
+      ocsp_responses_der=ocsps,
       now_unix_seconds~,
       max_chain_depth~,
       require_crl~,
+      require_ocsp~,
+      require_revocation~,
       required_eku_oids=ekus,
     )
   }

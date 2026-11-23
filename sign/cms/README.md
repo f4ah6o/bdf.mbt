@@ -26,18 +26,26 @@ primitives in `crypto`. It provides `cms_signer`, `cms_verifier`,
     `pathLenConstraint`), `KeyUsage` (`digitalSignature`/`contentCommitment` on
     leaves, `keyCertSign` on CAs, `cRLSign` when verifying CRLs), X.509 v3
     `ExtendedKeyUsage` chain intersection (`required_eku_oids`, with absent EKU
-    unconstrained per RFC 5280 §4.2.1.12 and `anyExtendedKeyUsage` honored),
-    X.509 v1/v2 CRL revocation checking across caller `crls_der` and embedded
+    unconstrained per RFC 5280 §4.2.1.12 and `anyExtendedKeyUsage` honored;
+    `oid_eku_ocsp_signing` exported for delegated OCSP responders), X.509
+    v1/v2 CRL revocation checking across caller `crls_der` and embedded
     `SignedData.crls` (`require_crl` fail-closed option; rejects delta CRLs,
     `issuingDistributionPoint`, and indirect `certificateIssuer` CRLs),
-    rejection of unrecognized critical extensions, optional UTC validity
-    checking (`now_unix_seconds`), and bounded chain depth (`max_chain_depth`).
+    RFC 6960 `BasicOCSPResponse` revocation checking across caller
+    `ocsp_responses_der` and CMS v5 `[1] OtherRevocationInfoFormat`
+    (`id-ri-ocsp-response` / `id-pkix-ocsp-basic`, SHA-1/SHA-256 `CertID`,
+    `byName`/`byKey` responders, direct CA or `id-kp-OCSPSigning` delegated
+    responders with `id-pkix-ocsp-nocheck` or CRL fallback, `require_ocsp`,
+    and `require_revocation` for combined CRL/OCSP coverage), rejection of
+    unrecognized critical extensions, optional UTC validity checking
+    (`now_unix_seconds`), and bounded chain depth (`max_chain_depth`).
 - **Supported cryptographic profile**:
   - NIST P-256 (`prime256v1`) ECDSA with SHA-256 (raw scalar, SEC1, PKCS#8 keys)
   - RSASSA-PKCS1-v1_5 SHA-256 with 2048–4096-bit RSA keys (PKCS#1, PKCS#8 keys)
   - Pure Ed25519 with SHA-512 per RFC 8410 / RFC 8419 (raw seed, PKCS#8 keys)
-  - Attached `id-data` content (`version = 1`) and `IssuerAndSerialNumber`
-    `SignerInfo` (`version = 1`).
-- **Not included**: OCSP revocation, RSA-PSS, name constraints / certificate
-  policies, delta/indirect/partitioned CRLs, detached CMS signatures, split or
-  encrypted BDF containers, and RFC 3161 timestamps.
+  - Attached `id-data` content (`SignedData` `version = 1`, or `version = 5`
+    when `[1] crls` carries `OtherRevocationInfoFormat`) and
+    `IssuerAndSerialNumber` `SignerInfo` (`version = 1`).
+- **Not included**: OCSP HTTP/networking fetchers, RSA-PSS, name constraints /
+  certificate policies, delta/indirect/partitioned CRLs, detached CMS
+  signatures, split or encrypted BDF containers, and RFC 3161 timestamps.

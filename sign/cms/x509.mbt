@@ -51,6 +51,7 @@ priv enum CmsSigAlg {
 ///|
 priv struct ParsedX509 {
   cert : X509Certificate
+  spki_key_bytes : Bytes
   version : Int32
   tbs_raw : Bytes
   tbs_sig_alg_raw : Bytes
@@ -66,6 +67,7 @@ priv struct ParsedX509 {
   key_usage : Int32
   has_ext_key_usage : Bool
   ext_key_usage : Array[Bytes]
+  has_ocsp_nocheck : Bool
   has_unknown_critical_ext : Bool
 }
 
@@ -78,6 +80,7 @@ priv struct ParsedX509Extensions {
   key_usage : Int32
   has_ext_key_usage : Bool
   ext_key_usage : Array[Bytes]
+  has_ocsp_nocheck : Bool
   has_unknown_critical_ext : Bool
 }
 
@@ -148,7 +151,10 @@ fn verify_signature_for_key(
 }
 
 ///|
-fn parse_x509_spki(spki : DerElement, depth : Int32) -> CmsPublicKey raise CmsError {
+fn parse_x509_spki(
+  spki : DerElement,
+  depth : Int32,
+) -> (CmsPublicKey, Bytes) raise CmsError {
   let parts = der_expect_sequence(spki, depth, "subjectPublicKeyInfo") catch {
     err => raise InvalidCertificate(cms_error_message(err))
   }
@@ -180,7 +186,7 @@ fn parse_x509_spki(spki : DerElement, depth : Int32) -> CmsPublicKey raise CmsEr
     if !@crypto.p256_validate_public_key(key) {
       raise InvalidCertificate("invalid NIST P-256 public key in certificate")
     }
-    P256(key)
+    (P256(key), key)
   } else if alg_oid == oid_rsa_encryption[:] {
     if alg.length() != 2 ||
       alg[1].tag != b'\x05' ||
@@ -208,7 +214,7 @@ fn parse_x509_spki(spki : DerElement, depth : Int32) -> CmsPublicKey raise CmsEr
     if !@crypto.rsa_validate_public_key(n, e) {
       raise InvalidCertificate("invalid RSA public key in certificate")
     }
-    Rsa(n, e)
+    (Rsa(n, e), rsa_der)
   } else if alg_oid == oid_ed25519[:] {
     if alg.length() != 1 {
       raise UnsupportedAlgorithm("unexpected parameters on Ed25519 SPKI")
@@ -219,7 +225,7 @@ fn parse_x509_spki(spki : DerElement, depth : Int32) -> CmsPublicKey raise CmsEr
     if key.length() != 32 || !@crypto.ed25519_validate_public_key(key) {
       raise InvalidCertificate("invalid Ed25519 public key in certificate")
     }
-    Ed25519(key)
+    (Ed25519(key), key)
   } else {
     raise UnsupportedAlgorithm("unsupported certificate public key algorithm")
   }
@@ -266,6 +272,7 @@ fn parse_x509_extensions(
   let mut key_usage = 0
   let mut has_ext_key_usage = false
   let ext_key_usage : Array[Bytes] = []
+  let mut has_ocsp_nocheck = false
   let mut has_unknown_critical_ext = false
   let seen_oids : Array[Bytes] = []
   for ext in exts {
@@ -380,6 +387,14 @@ fn parse_x509_extensions(
         ext_key_usage.push(oid)
       }
       has_ext_key_usage = true
+    } else if extn_id[:] == oid_ocsp_nocheck[:] {
+      let val = der_parse_exact(extn_val.to_owned()) catch {
+        err => raise InvalidCertificate(cms_error_message(err))
+      }
+      if val.tag != b'\x05' || val.value.length() != 0 {
+        raise InvalidCertificate("invalid id-pkix-ocsp-nocheck extension")
+      }
+      has_ocsp_nocheck = true
     } else if critical {
       has_unknown_critical_ext = true
     }
@@ -392,6 +407,7 @@ fn parse_x509_extensions(
     key_usage,
     has_ext_key_usage,
     ext_key_usage,
+    has_ocsp_nocheck,
     has_unknown_critical_ext,
   }
 }
@@ -464,7 +480,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
       err => raise InvalidCertificate(cms_error_message(err))
     },
   )
-  let public_key = parse_x509_spki(tbs[idx + 5], 3)
+  let (public_key, spki_key_bytes) = parse_x509_spki(tbs[idx + 5], 3)
   idx += 6
   let mut min_opt_tag = 1
   let mut has_basic_constraints = false
@@ -474,6 +490,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
   let mut key_usage = 0
   let mut has_ext_key_usage = false
   let mut ext_key_usage : Array[Bytes] = []
+  let mut has_ocsp_nocheck = false
   let mut has_unknown_critical_ext = false
   while idx < tbs.length() {
     let tag = tbs[idx].tag.to_int()
@@ -517,6 +534,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
       key_usage = parsed_ext.key_usage
       has_ext_key_usage = parsed_ext.has_ext_key_usage
       ext_key_usage = parsed_ext.ext_key_usage
+      has_ocsp_nocheck = parsed_ext.has_ocsp_nocheck
       has_unknown_critical_ext = parsed_ext.has_unknown_critical_ext
       min_opt_tag = 4
     } else {
@@ -557,6 +575,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
       subject_der: subject_elem.raw.to_owned(),
       public_key,
     },
+    spki_key_bytes,
     version,
     tbs_raw: top[0].raw.to_owned(),
     tbs_sig_alg_raw,
@@ -572,6 +591,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
     key_usage,
     has_ext_key_usage,
     ext_key_usage,
+    has_ocsp_nocheck,
     has_unknown_critical_ext,
   }
 }
