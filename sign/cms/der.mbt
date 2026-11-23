@@ -3,6 +3,9 @@
 pub(all) suberror CmsError {
   InvalidDer(String)
   InvalidCertificate(String)
+  CertificateExpired
+  CertificateNotYetValid
+  InvalidChain(String)
   InvalidPrivateKey
   KeyCertificateMismatch
   InvalidCms(String)
@@ -16,8 +19,11 @@ fn cms_error_message(err : CmsError) -> String {
   match err {
     InvalidDer(msg)
     | InvalidCertificate(msg)
+    | InvalidChain(msg)
     | InvalidCms(msg)
     | UnsupportedAlgorithm(msg) => msg
+    CertificateExpired => "certificate expired"
+    CertificateNotYetValid => "certificate is not yet valid"
     InvalidPrivateKey => "invalid private key"
     KeyCertificateMismatch => "private key does not match certificate"
     UntrustedSigner => "untrusted signer"
@@ -54,6 +60,12 @@ let oid_prime256v1 : Bytes = b"\x2a\x86\x48\xce\x3d\x03\x01\x07"
 
 ///|
 let oid_ecdsa_sha256 : Bytes = b"\x2a\x86\x48\xce\x3d\x04\x03\x02"
+
+///|
+let oid_basic_constraints : Bytes = b"\x55\x1d\x13"
+
+///|
+let oid_key_usage : Bytes = b"\x55\x1d\x0f"
 
 ///|
 priv struct DerElement {
@@ -235,6 +247,117 @@ fn der_read_bit_string_zero_unused(
     raise InvalidDer("expected DER BIT STRING with zero unused bits")
   }
   elem.value[1:]
+}
+
+///|
+fn der_read_boolean(elem : DerElement) -> Bool raise CmsError {
+  if elem.tag != b'\x01' || elem.value.length() != 1 {
+    raise InvalidDer("expected DER BOOLEAN")
+  }
+  match elem.value[0] {
+    b'\x00' => false
+    b'\xff' => true
+    _ => raise InvalidDer("non-canonical DER BOOLEAN")
+  }
+}
+
+///|
+fn parse_ascii_digits(
+  bytes : BytesView,
+  start : Int32,
+  count : Int32,
+) -> Int32? {
+  let mut acc = 0
+  for i in 0..<count {
+    let b = bytes[start + i].to_int()
+    if b < 48 || b > 57 {
+      return None
+    }
+    acc = acc * 10 + (b - 48)
+  }
+  Some(acc)
+}
+
+///|
+fn days_in_gregorian_month(year : Int32, month : Int32) -> Int32 {
+  match month {
+    1 | 3 | 5 | 7 | 8 | 10 | 12 => 31
+    4 | 6 | 9 | 11 => 30
+    2 =>
+      if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+        29
+      } else {
+        28
+      }
+    _ => 0
+  }
+}
+
+///|
+fn civil_to_unix_utc(
+  year : Int32,
+  month : Int32,
+  day : Int32,
+  hour : Int32,
+  minute : Int32,
+  second : Int32,
+) -> Int64 {
+  let y = (if month <= 2 { year - 1 } else { year }).to_int64()
+  let m = month.to_int64()
+  let d = day.to_int64()
+  let era = (if y >= 0L { y } else { y - 399L }) / 400L
+  let yoe = y - era * 400L
+  let doy = (153L * (if m > 2L { m - 3L } else { m + 9L }) + 2L) / 5L + d - 1L
+  let doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
+  let days = era * 146097L + doe - 719468L
+  days * 86400L +
+  hour.to_int64() * 3600L +
+  minute.to_int64() * 60L +
+  second.to_int64()
+}
+
+///|
+fn der_read_x509_time_utc(elem : DerElement) -> Int64 raise CmsError {
+  let (year, offset) = if elem.tag == b'\x17' {
+    if elem.value.length() != 13 || elem.value[12] != b'Z' {
+      raise InvalidCertificate("invalid X.509 UTCTime validity")
+    }
+    guard parse_ascii_digits(elem.value, 0, 2) is Some(yy) else {
+      raise InvalidCertificate("invalid X.509 UTCTime year")
+    }
+    let full_year = if yy >= 50 { 1900 + yy } else { 2000 + yy }
+    (full_year, 2)
+  } else if elem.tag == b'\x18' {
+    if elem.value.length() != 15 || elem.value[14] != b'Z' {
+      raise InvalidCertificate("invalid X.509 GeneralizedTime validity")
+    }
+    guard parse_ascii_digits(elem.value, 0, 4) is Some(yyyy) else {
+      raise InvalidCertificate("invalid X.509 GeneralizedTime year")
+    }
+    (yyyy, 4)
+  } else {
+    raise InvalidCertificate("expected UTCTime or GeneralizedTime in validity")
+  }
+  guard parse_ascii_digits(elem.value, offset, 2) is Some(month) &&
+    parse_ascii_digits(elem.value, offset + 2, 2) is Some(day) &&
+    parse_ascii_digits(elem.value, offset + 4, 2) is Some(hour) &&
+    parse_ascii_digits(elem.value, offset + 6, 2) is Some(minute) &&
+    parse_ascii_digits(elem.value, offset + 8, 2) is Some(second) else {
+    raise InvalidCertificate("non-digit characters in X.509 certificate time")
+  }
+  let max_day = days_in_gregorian_month(year, month)
+  if max_day == 0 ||
+    day < 1 ||
+    day > max_day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59 {
+    raise InvalidCertificate("out-of-range X.509 certificate validity time")
+  }
+  civil_to_unix_utc(year, month, day, hour, minute, second)
 }
 
 ///|

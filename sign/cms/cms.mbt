@@ -122,82 +122,27 @@ fn find_trusted_cert(
 }
 
 ///|
-/// Sign `payload` into an attached RFC 5652 CMS SignedData DER using P-256 / SHA-256.
-pub fn sign_p256_attached(
-  payload : Bytes,
-  cert_der : Bytes,
-  private_key : Bytes,
-) -> Bytes raise CmsError {
-  if payload.length() == 0 || payload.length() > DerMaxBytes {
-    raise InvalidCms("CMS payload size out of bounds")
-  }
-  let cert = parse_p256_certificate(cert_der)
-  let public_key = @crypto.p256_public_key(private_key) catch {
-    _ => raise InvalidPrivateKey
-  }
-  if public_key != cert.public_key {
-    raise KeyCertificateMismatch
-  }
-  let digest = @crypto.sha256_bytes(payload)
-  let attr_content_type = der_sequence([
-    der_oid(oid_content_type),
-    der_set_sorted([der_oid(oid_data)]),
-  ])
-  let attr_message_digest = der_sequence([
-    der_oid(oid_message_digest),
-    der_set_sorted([der_octet_string(digest)]),
-  ])
-  let sorted_attrs_body = der_set_body_sorted([
-    attr_content_type,
-    attr_message_digest,
-  ])
-  let signed_input = der_tlv(b'\x31', sorted_attrs_body)
-  let (r, s) = @crypto.p256_ecdsa_sign(private_key, signed_input) catch {
-    _ => raise InvalidPrivateKey
-  }
-  let sig_der = der_sequence([
-    der_integer_unsigned_bytes(r),
-    der_integer_unsigned_bytes(s),
-  ])
-  let sha256_alg = der_sequence([der_oid(oid_sha256)])
-  let ecdsa_alg = der_sequence([der_oid(oid_ecdsa_sha256)])
-  let sid = der_sequence([cert.issuer_der, cert.serial_der])
-  let signer_info = der_sequence([
-    der_integer_uint(1),
-    sid,
-    sha256_alg,
-    der_tlv(b'\xa0', sorted_attrs_body),
-    ecdsa_alg,
-    der_octet_string(sig_der),
-  ])
-  let encap = der_sequence([
-    der_oid(oid_data),
-    der_tlv(b'\xa0', der_octet_string(payload)),
-  ])
-  let signed_data = der_sequence([
-    der_integer_uint(1),
-    der_set_sorted([sha256_alg]),
-    encap,
-    der_tlv(b'\xa0', cert.der),
-    der_set_sorted([signer_info]),
-  ])
-  der_sequence([der_oid(oid_signed_data), der_tlv(b'\xa0', signed_data)])
+const MaxEmbeddedCmsCerts : Int32 = 16
+
+///|
+const MaxChainVerificationSignatures : Int32 = 64
+
+///|
+priv struct ParsedCmsSignedData {
+  payload : Bytes
+  embedded_certs_raw : Array[Bytes]
+  issuer_der : Bytes
+  serial_der : Bytes
+  signed_input : Bytes
+  r : Bytes
+  s : Bytes
 }
 
 ///|
-/// Verify an attached RFC 5652 CMS SignedData DER against an explicit set of trusted
-/// NIST P-256 certificates, requiring a single signer and returning the authenticated payload.
-pub fn verify_p256_attached(
+fn parse_cms_signed_data(
   cms_der : Bytes,
-  trusted_certs_der : Array[Bytes],
-) -> Bytes raise CmsError {
-  if trusted_certs_der.is_empty() {
-    raise UntrustedSigner
-  }
-  let trusted : Array[P256Certificate] = []
-  for cert_der in trusted_certs_der {
-    trusted.push(parse_p256_certificate(cert_der))
-  }
+  collect_embedded_certs~ : Bool,
+) -> ParsedCmsSignedData raise CmsError {
   let root = der_parse_exact(cms_der)
   let content_info = der_expect_sequence(root, 1, "ContentInfo") catch {
     err => raise InvalidCms(cms_error_message(err))
@@ -258,9 +203,22 @@ pub fn verify_p256_attached(
     raise InvalidCms("CMS attached payload cannot be empty")
   }
 
+  let embedded_certs_raw : Array[Bytes] = []
   let mut idx = 3
   if idx < sd.length() && sd[idx].tag == b'\xa0' {
-    ignore(der_read_children(sd[idx].value, 4))
+    let cert_choices = der_read_children(sd[idx].value, 4) catch {
+      err => raise InvalidCms(cms_error_message(err))
+    }
+    if collect_embedded_certs {
+      if cert_choices.length() > MaxEmbeddedCmsCerts {
+        raise InvalidCms("too many embedded certificates in SignedData")
+      }
+      for choice in cert_choices {
+        if choice.tag == b'\x30' {
+          embedded_certs_raw.push(choice.raw.to_owned())
+        }
+      }
+    }
     idx += 1
   }
   if idx < sd.length() && sd[idx].tag == b'\xa1' {
@@ -296,10 +254,6 @@ pub fn verify_p256_attached(
   }
   ignore(der_expect_sequence(sid[0], 7, "SignerInfo issuer"))
   ignore(der_read_nonneg_integer(sid[1]))
-  let matched = match find_trusted_cert(trusted, sid[0].raw, sid[1].raw) {
-    Some(cert) => cert
-    None => raise UntrustedSigner
-  }
   check_sha256_alg(si[2], 6)
 
   let mut si_idx = 3
@@ -325,10 +279,462 @@ pub fn verify_p256_attached(
     }
   }
   let (r, s) = decode_ecdsa_sig_value(sig_bytes)
-  if !@crypto.p256_ecdsa_verify(matched.public_key, signed_input, r, s) {
+  {
+    payload,
+    embedded_certs_raw,
+    issuer_der: sid[0].raw.to_owned(),
+    serial_der: sid[1].raw.to_owned(),
+    signed_input,
+    r,
+    s,
+  }
+}
+
+///|
+/// Sign `payload` into an attached RFC 5652 CMS SignedData DER using P-256 / SHA-256
+/// and embed `chain_certs_der` alongside the signer certificate.
+pub fn sign_p256_attached_with_chain(
+  payload : Bytes,
+  cert_der : Bytes,
+  chain_certs_der : Array[Bytes],
+  private_key : Bytes,
+) -> Bytes raise CmsError {
+  if chain_certs_der.length() > 7 {
+    raise InvalidCms("too many chain certificates")
+  }
+  if payload.length() == 0 || payload.length() >= DerMaxBytes {
+    raise InvalidCms("CMS payload size out of bounds")
+  }
+  let cert = parse_p256_certificate(cert_der)
+  let public_key = @crypto.p256_public_key(private_key) catch {
+    _ => raise InvalidPrivateKey
+  }
+  if public_key != cert.public_key {
+    raise KeyCertificateMismatch
+  }
+  let all_certs : Array[Bytes] = [cert.der]
+  for extra_der in chain_certs_der {
+    let extra = parse_p256_certificate(extra_der)
+    if !all_certs.contains(extra.der) {
+      all_certs.push(extra.der)
+    }
+  }
+  let mut total_cert_bytes = 0
+  for c in all_certs {
+    total_cert_bytes += c.length()
+  }
+  if total_cert_bytes >= DerMaxBytes ||
+    payload.length() >= DerMaxBytes - total_cert_bytes {
+    raise InvalidCms("CMS output exceeds DER size limit")
+  }
+  let digest = @crypto.sha256_bytes(payload)
+  let attr_content_type = der_sequence([
+    der_oid(oid_content_type),
+    der_set_sorted([der_oid(oid_data)]),
+  ])
+  let attr_message_digest = der_sequence([
+    der_oid(oid_message_digest),
+    der_set_sorted([der_octet_string(digest)]),
+  ])
+  let sorted_attrs_body = der_set_body_sorted([
+    attr_content_type,
+    attr_message_digest,
+  ])
+  let signed_input = der_tlv(b'\x31', sorted_attrs_body)
+  let (r, s) = @crypto.p256_ecdsa_sign(private_key, signed_input) catch {
+    _ => raise InvalidPrivateKey
+  }
+  let sig_der = der_sequence([
+    der_integer_unsigned_bytes(r),
+    der_integer_unsigned_bytes(s),
+  ])
+  let sha256_alg = der_sequence([der_oid(oid_sha256)])
+  let ecdsa_alg = der_sequence([der_oid(oid_ecdsa_sha256)])
+  let sid = der_sequence([cert.issuer_der, cert.serial_der])
+  let signer_info = der_sequence([
+    der_integer_uint(1),
+    sid,
+    sha256_alg,
+    der_tlv(b'\xa0', sorted_attrs_body),
+    ecdsa_alg,
+    der_octet_string(sig_der),
+  ])
+  let encap = der_sequence([
+    der_oid(oid_data),
+    der_tlv(b'\xa0', der_octet_string(payload)),
+  ])
+  let certs_content = if all_certs.length() == 1 {
+    cert.der
+  } else {
+    der_set_body_sorted(all_certs)
+  }
+  let signed_data = der_sequence([
+    der_integer_uint(1),
+    der_set_sorted([sha256_alg]),
+    encap,
+    der_tlv(b'\xa0', certs_content),
+    der_set_sorted([signer_info]),
+  ])
+  let cms_der = der_sequence([
+    der_oid(oid_signed_data),
+    der_tlv(b'\xa0', signed_data),
+  ])
+  if cms_der.length() > DerMaxBytes {
+    raise InvalidCms("CMS output exceeds DER size limit")
+  }
+  cms_der
+}
+
+///|
+/// Sign `payload` into an attached RFC 5652 CMS SignedData DER using P-256 / SHA-256.
+pub fn sign_p256_attached(
+  payload : Bytes,
+  cert_der : Bytes,
+  private_key : Bytes,
+) -> Bytes raise CmsError {
+  sign_p256_attached_with_chain(payload, cert_der, [], private_key)
+}
+
+///|
+/// Verify an attached RFC 5652 CMS SignedData DER against an explicit set of trusted
+/// NIST P-256 certificates, requiring a single signer and returning the authenticated payload.
+pub fn verify_p256_attached(
+  cms_der : Bytes,
+  trusted_certs_der : Array[Bytes],
+) -> Bytes raise CmsError {
+  if trusted_certs_der.is_empty() {
+    raise UntrustedSigner
+  }
+  let trusted : Array[P256Certificate] = []
+  for cert_der in trusted_certs_der {
+    trusted.push(parse_p256_certificate(cert_der))
+  }
+  let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=false)
+  let matched = match
+    find_trusted_cert(trusted, parsed.issuer_der[:], parsed.serial_der[:]) {
+    Some(cert) => cert
+    None => raise UntrustedSigner
+  }
+  if !@crypto.p256_ecdsa_verify(
+      matched.public_key,
+      parsed.signed_input,
+      parsed.r,
+      parsed.s,
+    ) {
     raise SignatureInvalid
   }
-  payload
+  parsed.payload
+}
+
+///|
+fn check_cert_time(
+  cert : ParsedX509,
+  now_unix_seconds : Int64?,
+) -> CmsError? {
+  match now_unix_seconds {
+    None => None
+    Some(now) =>
+      if now < cert.not_before {
+        Some(CertificateNotYetValid)
+      } else if now > cert.not_after {
+        Some(CertificateExpired)
+      } else {
+        None
+      }
+  }
+}
+
+///|
+fn verify_p256_cert_signature(
+  child : ParsedX509,
+  issuer : ParsedX509,
+) -> CmsError? {
+  if child.tbs_sig_alg_raw != child.outer_sig_alg_raw {
+    return Some(InvalidChain("certificate signatureAlgorithm mismatch"))
+  }
+  if child.outer_sig_alg_oid[:] != oid_ecdsa_sha256[:] ||
+    child.outer_sig_alg_has_params {
+    return Some(
+      UnsupportedAlgorithm("certificate must be signed with ecdsa-with-SHA256"),
+    )
+  }
+  if child.signature_value.length() < 2 || child.signature_value[0] != b'\x00' {
+    return Some(InvalidCertificate("invalid certificate signature BIT STRING"))
+  }
+  let sig_der = child.signature_value[1:].to_owned()
+  let (r, s) = decode_ecdsa_sig_value(sig_der) catch { err => return Some(err) }
+  if !@crypto.p256_ecdsa_verify(issuer.cert.public_key, child.tbs_raw, r, s) {
+    return Some(InvalidChain("certificate signature verification failed"))
+  }
+  None
+}
+
+///|
+fn verify_chain_to_anchor(
+  leaf : ParsedX509,
+  anchors : Array[ParsedX509],
+  untrusted_pool : Array[ParsedX509],
+  now_unix_seconds : Int64?,
+  max_chain_depth : Int32,
+) -> Unit raise CmsError {
+  if leaf.has_unknown_critical_ext {
+    raise InvalidChain("unknown critical extension in signer certificate")
+  }
+  if check_cert_time(leaf, now_unix_seconds) is Some(err) {
+    raise err
+  }
+  if leaf.has_key_usage &&
+    (leaf.key_usage & (KeyUsageDigitalSignature | KeyUsageContentCommitment)) ==
+    0 {
+    raise InvalidChain("signer certificate keyUsage forbids signing")
+  }
+  for anchor in anchors {
+    if anchor.cert.der == leaf.cert.der {
+      return
+    }
+  }
+  let checks_remaining = Ref(MaxChainVerificationSignatures)
+  let best_err : Ref[CmsError?] = Ref(None)
+  let record_err = (err : CmsError) => if best_err.val is None {
+    best_err.val = Some(err)
+  }
+  let visited : Array[Bytes] = [leaf.cert.der]
+  fn dfs(
+    current : ParsedX509,
+    depth : Int32,
+    intermediates_seen : Int32,
+  ) -> Bool {
+    for anchor in anchors {
+      if anchor.cert.subject_der != current.cert.issuer_der ||
+        visited.contains(anchor.cert.der) {
+        continue
+      }
+      if anchor.has_unknown_critical_ext {
+        record_err(InvalidChain("unknown critical extension in trust anchor"))
+        continue
+      }
+      if check_cert_time(anchor, now_unix_seconds) is Some(err) {
+        record_err(err)
+        continue
+      }
+      if anchor.version >= 2 &&
+        (!anchor.has_basic_constraints || !anchor.is_ca) {
+        record_err(InvalidChain("trust anchor is not a CA"))
+        continue
+      }
+      if anchor.has_key_usage && (anchor.key_usage & KeyUsageKeyCertSign) == 0 {
+        record_err(
+          InvalidChain("trust anchor keyUsage forbids certificate signing"),
+        )
+        continue
+      }
+      if anchor.path_len_constraint is Some(limit) &&
+        intermediates_seen > limit {
+        record_err(InvalidChain("pathLenConstraint exceeded"))
+        continue
+      }
+      if checks_remaining.val <= 0 {
+        record_err(InvalidChain("certificate chain check budget exceeded"))
+        return false
+      }
+      checks_remaining.val -= 1
+      match verify_p256_cert_signature(current, anchor) {
+        None => return true
+        Some(err) => record_err(err)
+      }
+    }
+    for inter in untrusted_pool {
+      if inter.cert.subject_der != current.cert.issuer_der ||
+        visited.contains(inter.cert.der) {
+        continue
+      }
+      if depth + 1 >= max_chain_depth {
+        record_err(InvalidChain("certificate chain exceeds maximum depth"))
+        continue
+      }
+      if inter.has_unknown_critical_ext {
+        record_err(InvalidChain("unknown critical extension in intermediate CA"))
+        continue
+      }
+      if check_cert_time(inter, now_unix_seconds) is Some(err) {
+        record_err(err)
+        continue
+      }
+      if !inter.has_basic_constraints || !inter.is_ca {
+        record_err(InvalidChain("intermediate certificate is not a CA"))
+        continue
+      }
+      if inter.has_key_usage && (inter.key_usage & KeyUsageKeyCertSign) == 0 {
+        record_err(
+          InvalidChain("intermediate keyUsage forbids certificate signing"),
+        )
+        continue
+      }
+      if inter.path_len_constraint is Some(limit) && intermediates_seen > limit {
+        record_err(InvalidChain("pathLenConstraint exceeded"))
+        continue
+      }
+      if checks_remaining.val <= 0 {
+        record_err(InvalidChain("certificate chain check budget exceeded"))
+        return false
+      }
+      checks_remaining.val -= 1
+      match verify_p256_cert_signature(current, inter) {
+        Some(err) => {
+          record_err(err)
+          continue
+        }
+        None => ()
+      }
+      visited.push(inter.cert.der)
+      let next_intermediates = if inter.cert.subject_der != inter.cert.issuer_der {
+        intermediates_seen + 1
+      } else {
+        intermediates_seen
+      }
+      if dfs(inter, depth + 1, next_intermediates) {
+        ignore(visited.pop())
+        return true
+      }
+      ignore(visited.pop())
+    }
+    false
+  }
+
+  if !dfs(leaf, 0, 0) {
+    match best_err.val {
+      Some(err) => raise err
+      None => raise UntrustedSigner
+    }
+  }
+}
+
+///|
+/// Verify an attached RFC 5652 CMS SignedData DER against X.509 trust anchors,
+/// validating intermediate CA chains, BasicConstraints/KeyUsage, critical
+/// extensions, and optional UTC validity time.
+pub fn verify_p256_attached_with_ca(
+  cms_der : Bytes,
+  trust_anchors_der : Array[Bytes],
+  intermediate_certs_der~ : Array[Bytes] = [],
+  now_unix_seconds~ : Int64? = None,
+  max_chain_depth~ : Int32 = 4,
+) -> Bytes raise CmsError {
+  if trust_anchors_der.is_empty() {
+    raise UntrustedSigner
+  }
+  if max_chain_depth < 1 || max_chain_depth > 8 {
+    raise InvalidChain("invalid max_chain_depth")
+  }
+  let anchors : Array[ParsedX509] = []
+  for cert_der in trust_anchors_der {
+    anchors.push(parse_x509_detailed(cert_der))
+  }
+  let untrusted_pool : Array[ParsedX509] = []
+  let pool_ders : Array[Bytes] = []
+  for cert_der in intermediate_certs_der {
+    let parsed_cert = parse_x509_detailed(cert_der)
+    if !pool_ders.contains(parsed_cert.cert.der) {
+      pool_ders.push(parsed_cert.cert.der)
+      untrusted_pool.push(parsed_cert)
+    }
+  }
+  let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=true)
+  for cert_der in parsed.embedded_certs_raw {
+    if pool_ders.contains(cert_der) {
+      continue
+    }
+    let parsed_cert = try {
+      Some(parse_x509_detailed(cert_der))
+    } catch {
+      UnsupportedAlgorithm(_) => None
+      err => raise err
+    }
+    if parsed_cert is Some(c) {
+      pool_ders.push(c.cert.der)
+      untrusted_pool.push(c)
+    }
+  }
+  let candidates : Array[ParsedX509] = []
+  for anchor in anchors {
+    if anchor.cert.issuer_der[:] == parsed.issuer_der[:] &&
+      anchor.cert.serial_der[:] == parsed.serial_der[:] {
+      candidates.push(anchor)
+    }
+  }
+  for cert in untrusted_pool {
+    if cert.cert.issuer_der[:] == parsed.issuer_der[:] &&
+      cert.cert.serial_der[:] == parsed.serial_der[:] &&
+      !candidates.iter().any(existing => existing.cert.der == cert.cert.der) {
+      candidates.push(cert)
+    }
+  }
+  if candidates.is_empty() {
+    raise UntrustedSigner
+  }
+  let mut first_err : CmsError? = None
+  for leaf in candidates {
+    let chain_err : CmsError? = try {
+      verify_chain_to_anchor(
+        leaf, anchors, untrusted_pool, now_unix_seconds, max_chain_depth,
+      )
+      None
+    } catch {
+      err => Some(err)
+    }
+    match chain_err {
+      Some(err) => if first_err is None { first_err = Some(err) }
+      None =>
+        if @crypto.p256_ecdsa_verify(
+            leaf.cert.public_key,
+            parsed.signed_input,
+            parsed.r,
+            parsed.s,
+          ) {
+          return parsed.payload
+        } else if first_err is None {
+          first_err = Some(SignatureInvalid)
+        }
+    }
+  }
+  match first_err {
+    Some(err) => raise err
+    None => raise UntrustedSigner
+  }
+}
+
+///|
+/// Return a synchronous `sign_cms` callback embedding intermediate chain certs
+/// alongside the signer certificate for `f4ah6o/bdf/sign/document`.
+pub fn p256_chain_signer(
+  cert_der : Bytes,
+  chain_certs_der : Array[Bytes],
+  private_key : Bytes,
+) -> (Bytes) -> Bytes raise {
+  let chain = chain_certs_der.copy()
+  payload => sign_p256_attached_with_chain(payload, cert_der, chain, private_key)
+}
+
+///|
+/// Return a synchronous `verify_cms` callback verifying signer CA chains up to
+/// `trust_anchors_der` for `f4ah6o/bdf/sign/document`.
+pub fn p256_ca_verifier(
+  trust_anchors_der : Array[Bytes],
+  intermediate_certs_der~ : Array[Bytes] = [],
+  now_unix_seconds~ : Int64? = None,
+  max_chain_depth~ : Int32 = 4,
+) -> (Bytes) -> Bytes raise {
+  let anchors = trust_anchors_der.copy()
+  let inters = intermediate_certs_der.copy()
+  der => {
+    verify_p256_attached_with_ca(
+      der,
+      anchors,
+      intermediate_certs_der=inters,
+      now_unix_seconds~,
+      max_chain_depth~,
+    )
+  }
 }
 
 ///|

@@ -6,6 +6,10 @@ import {
 }
 
 // Values
+pub fn p256_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32) -> (Bytes) -> Bytes raise
+
+pub fn p256_chain_signer(Bytes, Array[Bytes], Bytes) -> (Bytes) -> Bytes raise
+
 pub fn p256_signer(Bytes, Bytes) -> (Bytes) -> Bytes raise
 
 pub fn p256_verifier(Array[Bytes]) -> (Bytes) -> Bytes raise
@@ -14,13 +18,20 @@ pub fn parse_p256_certificate(Bytes) -> P256Certificate raise CmsError
 
 pub fn sign_p256_attached(Bytes, Bytes, Bytes) -> Bytes raise CmsError
 
+pub fn sign_p256_attached_with_chain(Bytes, Bytes, Array[Bytes], Bytes) -> Bytes raise CmsError
+
 pub fn verify_p256_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
+
+pub fn verify_p256_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32) -> Bytes raise CmsError
 
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror CmsError {
   InvalidDer(String)
   InvalidCertificate(String)
+  CertificateExpired
+  CertificateNotYetValid
+  InvalidChain(String)
   InvalidPrivateKey
   KeyCertificateMismatch
   InvalidCms(String)

@@ -391,3 +391,834 @@ test "X.509 parser validates IMPLICIT BIT STRING unused bits on unique IDs" {
     })
   }
 }
+
+///|
+fn cms_openssl_chain_root() -> Bytes {
+  cms_test_hex(
+    "308201773082011da00302010202144edd77bb5900085f831ee64cd48d26aace8b5524300a06082a8648ce3d04030230183116301406035504030c0d42444654657374526f6f744341301e170d3236313132323135353435385a170d3237313132323135353435385a30183116301406035504030c0d42444654657374526f6f7443413059301306072a8648ce3d020106082a8648ce3d0301070342000490d2d27e7bb7debcb45bb60cf8d25627460d4fb717bdc7f799c87b44b5ee29efce780ea942e52e5de3b5edc243270e179b9ac81897ccd67c53151928ce84a5f2a345304330120603551d130101ff040830060101ff020101300e0603551d0f0101ff040403020106301d0603551d0e0416041495e7449ba2aa2fd5f09996ce5dd32b8caefd7001300a06082a8648ce3d0403020348003045022100b2d52e6fba3dc940181f98a4b6f177370e934103d149b3b634c3a18412c3b8ce022028d08c351942d070ac6591ec3aa4c27e382e41d19a330c452bb8516a3ef1fafe",
+  )
+}
+
+///|
+fn cms_openssl_chain_inter() -> Bytes {
+  cms_test_hex(
+    "308201773082011ea00302010202145df32b02d831207824a5e298f6c8a55c0f81d1c5300a06082a8648ce3d04030230183116301406035504030c0d42444654657374526f6f744341301e170d3236313132323135353435385a170d3237313132323135353435385a30193117301506035504030c0e42444654657374496e74657243413059301306072a8648ce3d020106082a8648ce3d03010703420004aacddc446e5aeed32399281be4bf932475990ba7a7880238894afc0babefa8ccbca49efef890c87f213466c5c86b728d1650bb55291a4b9f9d7656fefc3dfa2aa345304330120603551d130101ff040830060101ff020100300e0603551d0f0101ff040403020106301d0603551d0e04160414a4f4d0fca023504377b6dfd02aa91dd27d4abda9300a06082a8648ce3d040302034700304402202791fcd7d247e82c682a35cd5d687296341f3adf67ae3d825e9ac5983f8a8f6f02201568001bb3c7b9aef02faa9713224b8904e474f66797c785a27b683f8da1f101",
+  )
+}
+
+///|
+fn cms_openssl_chain_leaf() -> Bytes {
+  cms_test_hex(
+    "308201743082011aa00302010202146988d09fb64368b5ed14cc378861a2e77c727948300a06082a8648ce3d04030230193117301506035504030c0e42444654657374496e7465724341301e170d3236313132323135353435385a170d3237313132323135353435385a301d311b301906035504030c1242444654657374436861696e5369676e65723059301306072a8648ce3d020106082a8648ce3d0301070342000404d4c2573178d03f58ed0d6447f9d53dc240f43622a7bc9330b8f70364c227903e0eed6a0e8e23041a069d7d87e69382676bed6a2e4e382f96c664db07afedd0a33c303a30090603551d1304023000300e0603551d0f0101ff040403020780301d0603551d0e0416041459d2a4729a5c4bf1b892be52a1d3c6a548d42039300a06082a8648ce3d0403020348003045022100a0e01d19c9a2e0721ed6bd337046fee2a51c1b923042e7de7a3dff122dc826bb02204338a0bea72cfd19e1952b3f0ca780610e0977072496fae1280c4f9665282bd2",
+  )
+}
+
+///|
+fn cms_openssl_chain_priv() -> Bytes {
+  cms_test_hex(
+    "a6ae6615c95b17ebb884ee5d4eec3765e8955c4fddafee71df4e875b04a3e192",
+  )
+}
+
+///|
+fn cms_openssl_chain_msg() -> Bytes {
+  cms_test_hex(
+    "3082048d06092a864886f70d010702a082047e3082047a020101310d300b0609608648016503040201301e06092a864886f70d010701a011040f68656c6c6f2062646620636861696ea08202f3308201743082011aa00302010202146988d09fb64368b5ed14cc378861a2e77c727948300a06082a8648ce3d04030230193117301506035504030c0e42444654657374496e7465724341301e170d3236313132323135353435385a170d3237313132323135353435385a301d311b301906035504030c1242444654657374436861696e5369676e65723059301306072a8648ce3d020106082a8648ce3d0301070342000404d4c2573178d03f58ed0d6447f9d53dc240f43622a7bc9330b8f70364c227903e0eed6a0e8e23041a069d7d87e69382676bed6a2e4e382f96c664db07afedd0a33c303a30090603551d1304023000300e0603551d0f0101ff040403020780301d0603551d0e0416041459d2a4729a5c4bf1b892be52a1d3c6a548d42039300a06082a8648ce3d0403020348003045022100a0e01d19c9a2e0721ed6bd337046fee2a51c1b923042e7de7a3dff122dc826bb02204338a0bea72cfd19e1952b3f0ca780610e0977072496fae1280c4f9665282bd2308201773082011ea00302010202145df32b02d831207824a5e298f6c8a55c0f81d1c5300a06082a8648ce3d04030230183116301406035504030c0d42444654657374526f6f744341301e170d3236313132323135353435385a170d3237313132323135353435385a30193117301506035504030c0e42444654657374496e74657243413059301306072a8648ce3d020106082a8648ce3d03010703420004aacddc446e5aeed32399281be4bf932475990ba7a7880238894afc0babefa8ccbca49efef890c87f213466c5c86b728d1650bb55291a4b9f9d7656fefc3dfa2aa345304330120603551d130101ff040830060101ff020100300e0603551d0f0101ff040403020106301d0603551d0e04160414a4f4d0fca023504377b6dfd02aa91dd27d4abda9300a06082a8648ce3d040302034700304402202791fcd7d247e82c682a35cd5d687296341f3adf67ae3d825e9ac5983f8a8f6f02201568001bb3c7b9aef02faa9713224b8904e474f66797c785a27b683f8da1f1013182014d30820149020101303130193117301506035504030c0e42444654657374496e746572434102146988d09fb64368b5ed14cc378861a2e77c727948300b0609608648016503040201a081ad301806092a864886f70d010903310b06092a864886f70d010701301c06092a864886f70d010905310f170d3236313132323135353435385a302f06092a864886f70d01090431220420e9b406032882fe8eccf9239dc4b8f7fa71470781fe8bfb0e6b5906569e260ad9304206092a864886f70d01090f31353033300b060960864801650304012a300b0609608648016503040116300b0609608648016503040102300a06082a864886f70d0307300a06082a8648ce3d04030204483046022100e33ef74d8b9a039d4b3c0d18548ee673cd81cb12b3f91d13069e6c9efc60124e022100c68409dc552a7828a78b747f77315ec8336c659f53d4944da76869b867566e15",
+  )
+}
+
+///|
+fn test_ascii_bytes(s : String) -> Bytes {
+  Bytes::from_array(s.to_array().map(c => c.to_int().to_byte()))
+}
+
+///|
+fn make_test_dn(cn : String) -> Bytes {
+  der_sequence([
+    der_set_sorted([
+      der_sequence([
+        der_oid(b"\x55\x04\x03"),
+        der_tlv(b'\x0c', test_ascii_bytes(cn)),
+      ]),
+    ]),
+  ])
+}
+
+///|
+fn make_test_ext(
+  oid : Bytes,
+  value : Bytes,
+  critical~ : Bool = false,
+) -> Bytes {
+  let items : Array[Bytes] = [der_oid(oid)]
+  if critical {
+    items.push(der_tlv(b'\x01', b"\xff"))
+  }
+  items.push(der_octet_string(value))
+  der_sequence(items)
+}
+
+///|
+fn make_test_ext_bc(
+  ca : Bool,
+  pathlen : Int32?,
+  critical~ : Bool = true,
+) -> Bytes {
+  let bc_items : Array[Bytes] = []
+  if ca {
+    bc_items.push(der_tlv(b'\x01', b"\xff"))
+    if pathlen is Some(limit) {
+      bc_items.push(der_integer_uint(limit))
+    }
+  }
+  make_test_ext(oid_basic_constraints, der_sequence(bc_items), critical~)
+}
+
+///|
+fn make_test_ext_ku(
+  dig_sig : Bool,
+  content_commit : Bool,
+  cert_sign : Bool,
+  critical~ : Bool = true,
+) -> Bytes {
+  let byte = (if dig_sig { 0x80 } else { 0 }) |
+    (if content_commit { 0x40 } else { 0 }) |
+    (if cert_sign { 0x04 } else { 0 })
+  let mut unused = 0
+  if byte != 0 {
+    while unused < 8 && ((byte >> unused) & 1) == 0 {
+      unused += 1
+    }
+  } else {
+    unused = 0
+  }
+  let bit_string = der_tlv(
+    b'\x03',
+    Bytes::from_array([unused.to_byte(), byte.to_byte()]),
+  )
+  make_test_ext(oid_key_usage, bit_string, critical~)
+}
+
+///|
+fn make_test_x509_cert(
+  subject_cn : String,
+  subject_pub : Bytes,
+  issuer_cn : String,
+  issuer_priv : Bytes,
+  serial : Int32,
+  not_before_tag : Byte,
+  not_before_str : String,
+  not_after_tag : Byte,
+  not_after_str : String,
+  extensions : Array[Bytes],
+) -> Bytes raise {
+  let alg = der_sequence([der_oid(oid_ecdsa_sha256)])
+  let spki = der_sequence([
+    der_sequence([der_oid(oid_ec_public_key), der_oid(oid_prime256v1)]),
+    der_tlv(b'\x03', b"\x00" + subject_pub),
+  ])
+  let validity = der_sequence([
+    der_tlv(not_before_tag, test_ascii_bytes(not_before_str)),
+    der_tlv(not_after_tag, test_ascii_bytes(not_after_str)),
+  ])
+  let tbs_items : Array[Bytes] = [
+    der_tlv(b'\xa0', der_integer_uint(2)),
+    der_integer_uint(serial),
+    alg,
+    make_test_dn(issuer_cn),
+    validity,
+    make_test_dn(subject_cn),
+    spki,
+  ]
+  if !extensions.is_empty() {
+    tbs_items.push(der_tlv(b'\xa3', der_sequence(extensions)))
+  }
+  let tbs = der_sequence(tbs_items)
+  let (r, s) = @crypto.p256_ecdsa_sign(issuer_priv, tbs)
+  let sig_der = der_sequence([
+    der_integer_unsigned_bytes(r),
+    der_integer_unsigned_bytes(s),
+  ])
+  der_sequence([tbs, alg, der_tlv(b'\x03', b"\x00" + sig_der)])
+}
+
+///|
+fn test_priv(tag : Byte) -> Bytes {
+  let arr = Array::make(32, b'\x00')
+  arr[31] = tag
+  Bytes::from_array(arr)
+}
+
+///|
+test "OpenSSL 4.1.0 3-tier P-256 CA chain CMS verifies and encodes embedded chains" {
+  let root = cms_openssl_chain_root()
+  let inter = cms_openssl_chain_inter()
+  let leaf = cms_openssl_chain_leaf()
+  let leaf_priv = cms_openssl_chain_priv()
+  let openssl_cms = cms_openssl_chain_msg()
+  let now = 1795362950L
+
+  assert_eq(
+    verify_p256_attached_with_ca(openssl_cms, [root], now_unix_seconds=Some(now)),
+    b"hello bdf chain",
+  )
+  // Negative checks against the same OpenSSL chain fixture.
+  expect_cms_err(
+    () => verify_p256_attached_with_ca(openssl_cms, [cms_cert1()]),
+    err => err is UntrustedSigner,
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        openssl_cms,
+        [root],
+        now_unix_seconds=Some(1795362897L),
+      ),
+    err => err is CertificateNotYetValid,
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        openssl_cms,
+        [root],
+        now_unix_seconds=Some(1795362898L + 31536000L + 1L),
+      ),
+    err => err is CertificateExpired,
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        openssl_cms,
+        [root],
+        now_unix_seconds=Some(now),
+        max_chain_depth=1,
+      ),
+    err => err is InvalidChain(_),
+  )
+
+  // MoonBit chain-embedding signing matches the same trust anchor verification.
+  let moon_cms = sign_p256_attached_with_chain(
+    b"hello bdf chain",
+    leaf,
+    [inter],
+    leaf_priv,
+  )
+  assert_eq(
+    verify_p256_attached_with_ca(moon_cms, [root], now_unix_seconds=Some(now)),
+    b"hello bdf chain",
+  )
+}
+
+///|
+test "sign/cms CA verifier integrates with sign/document and caller-supplied intermediates" {
+  let root_priv = test_priv(b'\x11')
+  let inter_priv = test_priv(b'\x22')
+  let leaf_priv = test_priv(b'\x33')
+  let root_pub = @crypto.p256_public_key(root_priv)
+  let inter_pub = @crypto.p256_public_key(inter_priv)
+  let leaf_pub = @crypto.p256_public_key(leaf_priv)
+
+  let root = make_test_x509_cert(
+    "SynthRoot",
+    root_pub,
+    "SynthRoot",
+    root_priv,
+    1,
+    b'\x17',
+    "260101000000Z",
+    b'\x18',
+    "20550101000000Z",
+    [make_test_ext_bc(true, Some(1)), make_test_ext_ku(false, false, true)],
+  )
+  let inter = make_test_x509_cert(
+    "SynthInter",
+    inter_pub,
+    "SynthRoot",
+    root_priv,
+    2,
+    b'\x17',
+    "260101000000Z",
+    b'\x18',
+    "20550101000000Z",
+    [make_test_ext_bc(true, Some(0)), make_test_ext_ku(false, false, true)],
+  )
+  let leaf = make_test_x509_cert(
+    "SynthLeaf",
+    leaf_pub,
+    "SynthInter",
+    inter_priv,
+    3,
+    b'\x17',
+    "260101000000Z",
+    b'\x18',
+    "20550101000000Z",
+    [make_test_ext_bc(false, None), make_test_ext_ku(true, false, false)],
+  )
+
+  let writer = @core.DocumentWriter::new(
+    meta=Json::object({ "title": Json::string("CA Chain BDF") }),
+  )
+  ignore(writer.add_part("data", b"chain body"))
+  writer.add_view(
+    Json::object({
+      "id": Json::string("plain"),
+      "kind": Json::string("fixed"),
+      "pages": Json::array([]),
+    }),
+  )
+  let bdf = writer.write_single()
+
+  // GeneralizedTime 2055-01-01T00:00:00Z = 2682374400L; test near end of 2054 and 1s past 2055.
+  let near_end = 2682374399L
+  let signed = @document.append_signature(
+    bdf,
+    sign_cms=p256_chain_signer(leaf, [inter], leaf_priv),
+    verify_cms=p256_ca_verifier([root], now_unix_seconds=Some(near_end)),
+    claims=Some(Json::object({ "scope": Json::string("chain") })),
+  )
+  let verified = @document.verify_signatures(
+    signed,
+    verify_cms=p256_ca_verifier([root], now_unix_seconds=Some(near_end)),
+  )
+  assert_eq(verified.length(), 1)
+  assert_eq(
+    verified[0].claims,
+    Some(Json::object({ "scope": Json::string("chain") })),
+  )
+
+  let expired_doc = try {
+    ignore(
+      @document.verify_signatures(
+        signed,
+        verify_cms=p256_ca_verifier([root], now_unix_seconds=Some(2682374401L)),
+      ),
+    )
+    false
+  } catch {
+    @document.VerificationProviderRejected(0) => true
+    _ => false
+  }
+  assert_true(expired_doc)
+
+  // Caller-supplied intermediate when CMS does not embed intermediate cert.
+  let no_embed_cms = sign_p256_attached(b"no embed", leaf, leaf_priv)
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        no_embed_cms,
+        [root],
+        now_unix_seconds=Some(near_end),
+      ),
+    err => err is UntrustedSigner,
+  )
+  assert_eq(
+    verify_p256_attached_with_ca(
+      no_embed_cms,
+      [root],
+      intermediate_certs_der=[inter],
+      now_unix_seconds=Some(near_end),
+    ),
+    b"no embed",
+  )
+}
+
+///|
+test "X.509 CA chain enforces BasicConstraints, pathlen, KeyUsage, critical extensions, and signatures" {
+  let root_priv = test_priv(b'\x11')
+  let inter_priv = test_priv(b'\x22')
+  let leaf_priv = test_priv(b'\x33')
+  let root_pub = @crypto.p256_public_key(root_priv)
+  let inter_pub = @crypto.p256_public_key(inter_priv)
+  let leaf_pub = @crypto.p256_public_key(leaf_priv)
+  let valid_now = 1795362950L
+  let nb = "260101000000Z"
+  let na = "350101000000Z"
+
+  let root_ok = make_test_x509_cert(
+    "R1",
+    root_pub,
+    "R1",
+    root_priv,
+    1,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(true, Some(1)), make_test_ext_ku(false, false, true)],
+  )
+  let root_pathlen0 = make_test_x509_cert(
+    "R1",
+    root_pub,
+    "R1",
+    root_priv,
+    1,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(true, Some(0)), make_test_ext_ku(false, false, true)],
+  )
+  let inter_ok = make_test_x509_cert(
+    "I1",
+    inter_pub,
+    "R1",
+    root_priv,
+    2,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(true, Some(0)), make_test_ext_ku(false, false, true)],
+  )
+  let inter_expired = make_test_x509_cert(
+    "I1",
+    inter_pub,
+    "R1",
+    root_priv,
+    2,
+    b'\x17',
+    "250101000000Z",
+    b'\x17',
+    "251231235959Z",
+    [make_test_ext_bc(true, Some(0)), make_test_ext_ku(false, false, true)],
+  )
+  let inter_non_ca = make_test_x509_cert(
+    "I1",
+    inter_pub,
+    "R1",
+    root_priv,
+    2,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(false, None), make_test_ext_ku(false, false, true)],
+  )
+  let inter_no_cert_sign_ku = make_test_x509_cert(
+    "I1",
+    inter_pub,
+    "R1",
+    root_priv,
+    2,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(true, Some(0)), make_test_ext_ku(true, false, false)],
+  )
+  let unknown_crit_ext = make_test_ext(
+    b"\x2a\x03\x04\x05",
+    b"\x05\x00",
+    critical=true,
+  )
+  let unknown_noncrit_ext = make_test_ext(
+    b"\x2a\x03\x04\x05",
+    b"\x05\x00",
+    critical=false,
+  )
+  let inter_crit_unknown = make_test_x509_cert(
+    "I1",
+    inter_pub,
+    "R1",
+    root_priv,
+    2,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [
+      make_test_ext_bc(true, Some(0)),
+      make_test_ext_ku(false, false, true),
+      unknown_crit_ext,
+    ],
+  )
+  let leaf_ok = make_test_x509_cert(
+    "L1",
+    leaf_pub,
+    "I1",
+    inter_priv,
+    3,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(false, None), make_test_ext_ku(false, true, false)],
+  )
+  let leaf_direct = make_test_x509_cert(
+    "L1D",
+    leaf_pub,
+    "R1",
+    root_priv,
+    4,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [
+      make_test_ext_bc(false, None),
+      make_test_ext_ku(true, false, false),
+      unknown_noncrit_ext,
+    ],
+  )
+  let leaf_bad_ku = make_test_x509_cert(
+    "L1",
+    leaf_pub,
+    "I1",
+    inter_priv,
+    5,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(false, None), make_test_ext_ku(false, false, true)],
+  )
+  let leaf_crit_unknown = make_test_x509_cert(
+    "L1",
+    leaf_pub,
+    "I1",
+    inter_priv,
+    6,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [
+      make_test_ext_bc(false, None),
+      make_test_ext_ku(true, false, false),
+      unknown_crit_ext,
+    ],
+  )
+
+  let cms_ok = sign_p256_attached_with_chain(
+    b"policy test",
+    leaf_ok,
+    [inter_ok],
+    leaf_priv,
+  )
+  assert_eq(
+    verify_p256_attached_with_ca(
+      cms_ok,
+      [root_ok],
+      now_unix_seconds=Some(valid_now),
+    ),
+    b"policy test",
+  )
+
+  // pathLenConstraint=0 rejects 3-tier chain, accepts 2-tier direct leaf.
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        cms_ok,
+        [root_pathlen0],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is InvalidChain(_),
+  )
+  let cms_direct = sign_p256_attached(b"direct", leaf_direct, leaf_priv)
+  assert_eq(
+    verify_p256_attached_with_ca(
+      cms_direct,
+      [root_pathlen0],
+      now_unix_seconds=Some(valid_now),
+    ),
+    b"direct",
+  )
+
+  // Expired / non-CA / KeyUsage / critical-ext intermediate checks.
+  for
+    pair in [
+      (inter_expired, "expired"),
+      (inter_non_ca, "non-ca"),
+      (inter_no_cert_sign_ku, "bad-ku"),
+      (inter_crit_unknown, "crit"),
+    ] {
+    let cms_bad_inter = sign_p256_attached_with_chain(
+      b"policy test",
+      leaf_ok,
+      [pair.0],
+      leaf_priv,
+    )
+    expect_cms_err(
+      () =>
+        verify_p256_attached_with_ca(
+          cms_bad_inter,
+          [root_ok],
+          now_unix_seconds=Some(valid_now),
+        ),
+      err =>
+        if pair.1 == "expired" {
+          err is CertificateExpired
+        } else {
+          err is InvalidChain(_)
+        },
+    )
+  }
+
+  // Leaf KeyUsage & critical unknown extension checks.
+  let cms_bad_leaf_ku = sign_p256_attached_with_chain(
+    b"policy test",
+    leaf_bad_ku,
+    [inter_ok],
+    leaf_priv,
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        cms_bad_leaf_ku,
+        [root_ok],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is InvalidChain(_),
+  )
+  let cms_crit_leaf = sign_p256_attached_with_chain(
+    b"policy test",
+    leaf_crit_unknown,
+    [inter_ok],
+    leaf_priv,
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        cms_crit_leaf,
+        [root_ok],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is InvalidChain(_),
+  )
+
+  // Tampered intermediate signature byte fails verification.
+  let inter_tampered = inter_ok.to_array()
+  let last = inter_tampered.length() - 1
+  inter_tampered[last] = (inter_tampered[last].to_int() ^ 1).to_byte()
+  let cms_forged_inter = sign_p256_attached_with_chain(
+    b"policy test",
+    leaf_ok,
+    [Bytes::from_array(inter_tampered)],
+    leaf_priv,
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        cms_forged_inter,
+        [root_ok],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is InvalidChain(_),
+  )
+
+  // Direct trust-anchor leaf succeeds without requiring BasicConstraints cA=TRUE on self-signed leaf.
+  assert_eq(
+    verify_p256_attached_with_ca(
+      cms_direct,
+      [leaf_direct],
+      now_unix_seconds=Some(valid_now),
+    ),
+    b"direct",
+  )
+
+  // Duplicate/non-canonical critical=FALSE and out-of-range dates reject cleanly.
+  let bad_date_cert = make_test_x509_cert(
+    "BadDate",
+    leaf_pub,
+    "BadDate",
+    leaf_priv,
+    7,
+    b'\x17',
+    "260230000000Z",
+    b'\x17',
+    "270101000000Z",
+    [],
+  )
+  expect_cms_err(
+    () => ignore(parse_p256_certificate(bad_date_cert)),
+    err => err is InvalidCertificate(_),
+  )
+  let dup_ext_cert = make_test_x509_cert(
+    "DupExt",
+    leaf_pub,
+    "DupExt",
+    leaf_priv,
+    8,
+    b'\x17',
+    nb,
+    b'\x17',
+    na,
+    [make_test_ext_bc(false, None), make_test_ext_bc(false, None)],
+  )
+  expect_cms_err(
+    () => ignore(parse_p256_certificate(dup_ext_cert)),
+    err => err is InvalidCertificate(_),
+  )
+}
+
+///|
+fn replace_cms_certificates(
+  cms_der : Bytes,
+  certs_der : Array[Bytes],
+) -> Bytes raise CmsError {
+  let root = der_parse_exact(cms_der)
+  let content_info = der_expect_sequence(root, 1, "ContentInfo")
+  let sd_elems = der_read_children(content_info[1].value, 2)
+  let sd = der_expect_sequence(sd_elems[0], 3, "SignedData")
+  if sd.length() < 4 {
+    raise InvalidCms("incomplete SignedData")
+  }
+  let rebuilt : Array[Bytes] = [
+    sd[0].raw.to_owned(),
+    sd[1].raw.to_owned(),
+    sd[2].raw.to_owned(),
+    der_tlv(b'\xa0', der_set_body_sorted(certs_der)),
+  ]
+  for i in 3..<(sd.length() - 1) {
+    if sd[i].tag == b'\xa1' {
+      rebuilt.push(sd[i].raw.to_owned())
+    }
+  }
+  rebuilt.push(sd[sd.length() - 1].raw.to_owned())
+  der_sequence([der_oid(oid_signed_data), der_tlv(b'\xa0', der_sequence(rebuilt))])
+}
+
+///|
+test "pinned verifier allows >16 embedded certs while CA verifier enforces 16-cert cap" {
+  let root = cms_openssl_chain_root()
+  let inter = cms_openssl_chain_inter()
+  let leaf = cms_openssl_chain_leaf()
+  let leaf_priv = cms_openssl_chain_priv()
+  let valid_now = 1795362950L
+  let extra_priv = test_priv(b'\x44')
+  let extra_pub = @crypto.p256_public_key(extra_priv)
+  let extras : Array[Bytes] = []
+  for i in 0..<15 {
+    extras.push(
+      make_test_x509_cert(
+        "Extra" + i.to_string(),
+        extra_pub,
+        "ExtraCA",
+        extra_priv,
+        100 + i,
+        b'\x17',
+        "260101000000Z",
+        b'\x17',
+        "350101000000Z",
+        [],
+      ),
+    )
+  }
+
+  let base_cms = sign_p256_attached(b"many embedded certs", leaf, leaf_priv)
+  let certs_16 : Array[Bytes] = [leaf, inter]
+  for i in 0..<14 {
+    certs_16.push(extras[i])
+  }
+  let cms_16 = replace_cms_certificates(base_cms, certs_16)
+  assert_eq(verify_p256_attached(cms_16, [leaf]), b"many embedded certs")
+  assert_eq(
+    verify_p256_attached_with_ca(cms_16, [root], now_unix_seconds=Some(valid_now)),
+    b"many embedded certs",
+  )
+
+  let certs_17 : Array[Bytes] = [leaf, inter]
+  for extra in extras {
+    certs_17.push(extra)
+  }
+  let cms_17 = replace_cms_certificates(base_cms, certs_17)
+  assert_eq(verify_p256_attached(cms_17, [leaf]), b"many embedded certs")
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        cms_17,
+        [root],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is InvalidCms(_),
+  )
+}
+
+///|
+test "CMS signing enforces DerMaxBytes on full ContentInfo for sign -> verify round-trip" {
+  let root = cms_openssl_chain_root()
+  let inter = cms_openssl_chain_inter()
+  let leaf = cms_openssl_chain_leaf()
+  let leaf_priv = cms_openssl_chain_priv()
+  let valid_now = 1795362950L
+
+  // Payload > 65535 already triggers 3-byte DER lengths (83 xx yy zz) matching ~1 MiB.
+  let probe = Bytes::make(70_000, b'\x41')
+  let single_overhead = sign_p256_attached(probe, leaf, leaf_priv).length() -
+    70_000
+  let chain_overhead = sign_p256_attached_with_chain(
+      probe,
+      leaf,
+      [inter],
+      leaf_priv,
+    ).length() -
+    70_000
+
+  let single_ok_payload = Bytes::make(DerMaxBytes - single_overhead - 4, b'\x41')
+  let cms_single_ok = sign_p256_attached(single_ok_payload, leaf, leaf_priv)
+  assert_true(cms_single_ok.length() <= DerMaxBytes)
+  assert_eq(verify_p256_attached(cms_single_ok, [leaf]), single_ok_payload)
+  expect_cms_err(
+    () =>
+      sign_p256_attached_with_chain(
+        single_ok_payload,
+        leaf,
+        [inter],
+        leaf_priv,
+      ),
+    err => err is InvalidCms(_),
+  )
+
+  let chain_ok_payload = Bytes::make(DerMaxBytes - chain_overhead - 4, b'\x42')
+  let cms_chain_ok = sign_p256_attached_with_chain(
+    chain_ok_payload,
+    leaf,
+    [inter],
+    leaf_priv,
+  )
+  assert_true(cms_chain_ok.length() <= DerMaxBytes)
+  assert_eq(
+    verify_p256_attached_with_ca(
+      cms_chain_ok,
+      [root],
+      now_unix_seconds=Some(valid_now),
+    ),
+    chain_ok_payload,
+  )
+
+  let chain_over_payload = Bytes::make(DerMaxBytes - chain_overhead + 4, b'\x42')
+  expect_cms_err(
+    () =>
+      sign_p256_attached_with_chain(
+        chain_over_payload,
+        leaf,
+        [inter],
+        leaf_priv,
+      ),
+    err => err is InvalidCms(_),
+  )
+  let single_over_payload = Bytes::make(
+    DerMaxBytes - single_overhead + 4,
+    b'\x41',
+  )
+  expect_cms_err(
+    () => sign_p256_attached(single_over_payload, leaf, leaf_priv),
+    err => err is InvalidCms(_),
+  )
+
+  let near_limit_payload = Bytes::make(DerMaxBytes - 100, b'\x43')
+  expect_cms_err(
+    () => sign_p256_attached(near_limit_payload, leaf, leaf_priv),
+    err => err is InvalidCms(_),
+  )
+  expect_cms_err(
+    () =>
+      sign_p256_attached_with_chain(
+        near_limit_payload,
+        leaf,
+        [inter],
+        leaf_priv,
+      ),
+    err => err is InvalidCms(_),
+  )
+}
