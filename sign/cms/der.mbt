@@ -5,6 +5,7 @@ pub(all) suberror CmsError {
   InvalidCertificate(String)
   CertificateExpired
   CertificateNotYetValid
+  CertificateRevoked
   InvalidChain(String)
   InvalidPrivateKey
   KeyCertificateMismatch
@@ -24,6 +25,7 @@ fn cms_error_message(err : CmsError) -> String {
     | UnsupportedAlgorithm(msg) => msg
     CertificateExpired => "certificate expired"
     CertificateNotYetValid => "certificate is not yet valid"
+    CertificateRevoked => "certificate revoked"
     InvalidPrivateKey => "invalid private key"
     KeyCertificateMismatch => "private key does not match certificate"
     UntrustedSigner => "untrusted signer"
@@ -66,6 +68,51 @@ let oid_basic_constraints : Bytes = b"\x55\x1d\x13"
 
 ///|
 let oid_key_usage : Bytes = b"\x55\x1d\x0f"
+
+///|
+let oid_ext_key_usage : Bytes = b"\x55\x1d\x25"
+
+///|
+let oid_eku_any : Bytes = b"\x55\x1d\x25\x00"
+
+///|
+let oid_crl_number : Bytes = b"\x55\x1d\x14"
+
+///|
+let oid_crl_reason : Bytes = b"\x55\x1d\x15"
+
+///|
+let oid_invalidity_date : Bytes = b"\x55\x1d\x18"
+
+///|
+let oid_delta_crl_indicator : Bytes = b"\x55\x1d\x1b"
+
+///|
+let oid_issuing_distribution_point : Bytes = b"\x55\x1d\x1c"
+
+///|
+let oid_certificate_issuer : Bytes = b"\x55\x1d\x1d"
+
+///|
+let oid_authority_key_identifier : Bytes = b"\x55\x1d\x23"
+
+///|
+pub let oid_eku_server_auth : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x01"
+
+///|
+pub let oid_eku_client_auth : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x02"
+
+///|
+pub let oid_eku_code_signing : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x03"
+
+///|
+pub let oid_eku_email_protection : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x04"
+
+///|
+pub let oid_eku_time_stamping : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x08"
+
+///|
+pub let oid_eku_document_signing : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x24"
 
 ///|
 priv struct DerElement {

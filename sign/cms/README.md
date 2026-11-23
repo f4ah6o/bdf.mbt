@@ -21,12 +21,17 @@ for [`sign/document`](../document/README.md).
     or caller-supplied intermediates up to explicit `trust_anchors_der`,
     enforcing X.509 `BasicConstraints` (`cA` and `pathLenConstraint`),
     `KeyUsage` (`digitalSignature`/`contentCommitment` on leaves,
-    `keyCertSign` on CAs), rejection of unrecognized critical extensions, optional
-    UTC validity checking (`now_unix_seconds`), and bounded chain depth
-    (`max_chain_depth`).
+    `keyCertSign` on CAs, `cRLSign` when verifying CRLs), X.509 v3
+    `ExtendedKeyUsage` chain intersection (`required_eku_oids`, with absent
+    EKU unconstrained per RFC 5280 §4.2.1.12 and `anyExtendedKeyUsage` honored),
+    X.509 v1/v2 CRL revocation checking across caller `crls_der` and embedded
+    `SignedData.crls` (`require_crl` fail-closed option; rejects delta CRLs,
+    `issuingDistributionPoint`, and indirect `certificateIssuer` CRLs),
+    rejection of unrecognized critical extensions, optional UTC validity
+    checking (`now_unix_seconds`), and bounded chain depth (`max_chain_depth`).
 - **Supported cryptographic profile**: NIST P-256 (`prime256v1`) ECDSA with
   SHA-256, attached `id-data` content (`version = 1`), and `IssuerAndSerialNumber`
   `SignerInfo` (`version = 1`).
-- **Not included**: CRLs/OCSP revocation, ExtendedKeyUsage / name constraints /
-  certificate policies, RSA/Ed25519 algorithms, detached CMS signatures, split or
-  encrypted BDF containers, and RFC 3161 timestamps.
+- **Not included**: OCSP revocation, name constraints / certificate policies,
+  delta/indirect/partitioned CRLs, RSA/Ed25519 algorithms, detached CMS
+  signatures, split or encrypted BDF containers, and RFC 3161 timestamps.

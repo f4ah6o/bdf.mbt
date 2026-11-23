@@ -4,6 +4,13 @@
 
 ### Added
 
+- Extend `sign/cms` with X.509 v1/v2 CRL revocation checking (`crls_der`,
+  embedded `SignedData.crls`, `require_crl`, `KeyUsage.cRLSign`, and
+  `CertificateRevoked`) and `ExtendedKeyUsage` policy enforcement
+  (`required_eku_oids` with public `oid_eku_*` constants) on
+  `verify_p256_attached_with_ca` / `p256_ca_verifier`.
+  [BDF signatures](issues/open/20261109-sign.md)
+
 - Extend `sign/cms` with attached chain embedding
   (`sign_p256_attached_with_chain` / `p256_chain_signer`) and bounded X.509
   P-256 CA path verification (`verify_p256_attached_with_ca` /
