@@ -5883,4 +5883,161 @@ test "RFC 3161 historical verification after signer and TSA expiry and TSTInfo S
       ),
     err => err is InvalidCms(_),
   )
+
+  // Multiple signature timestamps (PR #292 review): adding a later valid TSA token (past
+  // signer notAfter) or a second non-matching-policy token must NOT invalidate an already
+  // valid earlier timestamp proving existence within signer cert/chain validity.
+  let hist_tok_later = make_test_timestamp_token(
+    p_hist_tsa,
+    tsa_priv,
+    make_test_tst_info(
+      oid_digest_sha256,
+      sig_hash,
+      gen_time_str="20261215000000Z", // valid for hist_tsa_leaf (2025..2027), past hist_doc_leaf (2026-12-01)
+    ),
+    embed_certs=[hist_tsa_leaf, tsa_inter],
+  )
+  let hist_multi_later_cms = attach_signature_timestamp(
+    hist_stamped_cms,
+    hist_tok_later,
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      hist_multi_later_cms,
+      [hist_root],
+      crls_der=[root_crl_2028, doc_inter_crl_2028_clean],
+      ocsp_responses_der=[ocsp_root_tsa_inter_2028, ocsp_doc_2028_good],
+      now_unix_seconds=Some(now_2028),
+      require_crl=true,
+      require_ocsp=true,
+      required_eku_oids=[oid_eku_document_signing],
+      tsa_trust_anchors_der=[hist_root],
+      tsa_crls_der=[root_crl_2028, tsa_inter_crl_2028_clean],
+      tsa_ocsp_responses_der=[ocsp_root_tsa_inter_2028, ocsp_tsa_2028_good],
+      require_timestamp=true,
+    ),
+    payload,
+  )
+  assert_eq(
+    verify_signature_timestamp(
+      hist_multi_later_cms,
+      [hist_root],
+      signer_cert_der=Some(hist_doc_leaf),
+      now_unix_seconds=Some(now_2028),
+    ).gen_time_unix_seconds,
+    civil_to_unix_utc(2026, 11, 23, 11, 48, 35),
+  )
+  assert_eq(
+    verify_signature_timestamp(
+      hist_multi_later_cms,
+      [hist_root],
+      now_unix_seconds=Some(now_2028),
+    ).gen_time_unix_seconds,
+    civil_to_unix_utc(2026, 11, 23, 11, 48, 35),
+  )
+  // Order-independence: attaching the later token first and valid earlier token second still passes.
+  let hist_multi_rev_order = attach_signature_timestamp(
+    attach_signature_timestamp(hist_cms, hist_tok_later),
+    hist_tok,
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      hist_multi_rev_order,
+      [hist_root],
+      tsa_trust_anchors_der=[hist_root],
+      require_timestamp=true,
+      now_unix_seconds=Some(now_2028),
+    ),
+    payload,
+  )
+  assert_eq(
+    verify_signature_timestamp(
+      hist_multi_rev_order,
+      [hist_root],
+      signer_cert_der=Some(hist_doc_leaf),
+      now_unix_seconds=Some(now_2028),
+    ).gen_time_unix_seconds,
+    civil_to_unix_utc(2026, 11, 23, 11, 48, 35),
+  )
+  // Revoked signer in 2028 CRL still fails closed on multi-timestamp CMS.
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          hist_multi_later_cms,
+          [hist_root],
+          crls_der=[root_crl_2028, doc_inter_crl_2028_rev],
+          now_unix_seconds=Some(now_2028),
+          require_crl=true,
+          tsa_trust_anchors_der=[hist_root],
+          tsa_crls_der=[root_crl_2028, tsa_inter_crl_2028_clean],
+          require_timestamp=true,
+        ),
+      ),
+    err => err is CertificateRevoked,
+  )
+  // Adding a second token with a non-matching policy still passes when the earlier token qualifies.
+  let hist_tok_other_policy = make_test_timestamp_token(
+    p_hist_tsa,
+    tsa_priv,
+    make_test_tst_info(
+      oid_digest_sha256,
+      sig_hash,
+      policy_oid=b"\x2a\x03\x04\x09",
+      gen_time_str="20261123120000Z",
+    ),
+    embed_certs=[hist_tsa_leaf, tsa_inter],
+  )
+  let hist_multi_other_pol = attach_signature_timestamp(
+    hist_stamped_cms,
+    hist_tok_other_policy,
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      hist_multi_other_pol,
+      [hist_root],
+      tsa_trust_anchors_der=[hist_root],
+      tsa_expected_policy_oid=Some(b"\x2a\x03\x04\x01"),
+      require_timestamp=true,
+      now_unix_seconds=Some(now_2028),
+    ),
+    payload,
+  )
+  assert_eq(
+    verify_signature_timestamp(
+      hist_multi_other_pol,
+      [hist_root],
+      signer_cert_der=Some(hist_doc_leaf),
+      expected_policy_oid=Some(b"\x2a\x03\x04\x01"),
+      now_unix_seconds=Some(now_2028),
+    ).gen_time_unix_seconds,
+    civil_to_unix_utc(2026, 11, 23, 11, 48, 35),
+  )
+  // Having ONLY the post-signer-expiry timestamp must still fail closed.
+  let hist_only_later_cms = attach_signature_timestamp(hist_cms, hist_tok_later)
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          hist_only_later_cms,
+          [hist_root],
+          tsa_trust_anchors_der=[hist_root],
+          require_timestamp=true,
+          now_unix_seconds=Some(now_2028),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_signature_timestamp(
+          hist_only_later_cms,
+          [hist_root],
+          signer_cert_der=Some(hist_doc_leaf),
+          now_unix_seconds=Some(now_2028),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
 }

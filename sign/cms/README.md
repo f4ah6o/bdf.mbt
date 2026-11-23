@@ -59,9 +59,12 @@ primitives in `crypto`. It provides `cms_signer`, `cms_verifier`,
     `rfc822Name`, `URI`, `iPAddress`, `directoryName`) matching with
     fail-closed rejection for unsupported `GeneralName` choices, RFC 3161 §2.2
     request-binding (`expected_hash_alg_oid` / `request_der`), RFC 3161 §3.3
-    historical verification (TSA and CMS signer CA chain validity evaluated at
-    `genTime`, CRL/OCSP revocation freshness evaluated at `now_unix_seconds`),
-    full CA + CRL/OCSP revocation verification (including CMS v5 embedded
+    historical verification (accepting multi-token
+    `id-aa-signatureTimeStampToken` sets when at least one verified timestamp
+    proves the signature existed while the signer certificate and CA chain were
+    valid, evaluating TSA/signer CA chains at `genTime` and CRL/OCSP revocation
+    freshness at `now_unix_seconds`, and returning the earliest qualifying
+    timestamp in `verify_signature_timestamp`), full CA + CRL/OCSP revocation verification (including CMS v5 embedded
     OCSP), and opt-in SHA-1 imprint tolerance (`allow_sha1_imprint`).
 - **Supported cryptographic profile**:
   - NIST P-256 (`prime256v1`) ECDSA with SHA-256 (raw scalar, SEC1, PKCS#8 keys)

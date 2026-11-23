@@ -1773,8 +1773,19 @@ pub fn attach_signature_timestamp(
 }
 
 ///|
-/// Verify every `id-aa-signatureTimeStampToken` unsigned attribute embedded in
-/// an attached CMS SignedData DER against trusted TSA anchors.
+fn timestamp_is_earlier(a : VerifiedTimestamp, b : VerifiedTimestamp) -> Bool {
+  a.gen_time_unix_seconds < b.gen_time_unix_seconds ||
+  (
+    a.gen_time_unix_seconds == b.gen_time_unix_seconds &&
+    a.gen_time_nanos < b.gen_time_nanos
+  )
+}
+
+///|
+/// Verify an embedded `id-aa-signatureTimeStampToken` unsigned attribute in an
+/// attached CMS SignedData DER against trusted TSA anchors (returning the
+/// earliest qualifying `VerifiedTimestamp`, constrained within
+/// `signer_cert_der` validity when supplied).
 pub fn verify_signature_timestamp(
   cms_der : Bytes,
   tsa_trust_anchors_der : Array[Bytes],
@@ -1816,38 +1827,61 @@ pub fn verify_signature_timestamp(
     }
     None => None
   }
-  let mut first_verified : VerifiedTimestamp? = None
+  let mut best_verified : VerifiedTimestamp? = None
+  let mut first_err : CmsError? = None
+  let record_err = (err : CmsError) => if err is CertificateRevoked ||
+    first_err is None {
+    first_err = Some(err)
+  }
   for tok_der in parsed.signature_timestamp_tokens_raw {
-    let ts = verify_timestamp_token_inner(
-      tok_der,
-      parsed.sig_bytes,
-      tsa_trust_anchors_der,
-      tsa_intermediate_certs_der,
-      tsa_crls_der,
-      tsa_ocsp_responses_der,
-      now_unix_seconds,
-      max_chain_depth,
-      require_crl,
-      require_ocsp,
-      require_revocation,
-      max_ocsp_age_seconds,
-      expected_policy_oid,
-      None,
-      expected_hash_alg_oid,
-      request_der,
-      allow_sha1_imprint,
-      false,
-    )
-    if signer_cert is Some(sc) &&
-      check_timestamp_within_cert(ts, sc) is Some(err) {
-      raise err
+    let ts_res : VerifiedTimestamp? = try {
+      Some(
+        verify_timestamp_token_inner(
+          tok_der,
+          parsed.sig_bytes,
+          tsa_trust_anchors_der,
+          tsa_intermediate_certs_der,
+          tsa_crls_der,
+          tsa_ocsp_responses_der,
+          now_unix_seconds,
+          max_chain_depth,
+          require_crl,
+          require_ocsp,
+          require_revocation,
+          max_ocsp_age_seconds,
+          expected_policy_oid,
+          None,
+          expected_hash_alg_oid,
+          request_der,
+          allow_sha1_imprint,
+          false,
+        ),
+      )
+    } catch {
+      err => {
+        record_err(err)
+        None
+      }
     }
-    if first_verified is None {
-      first_verified = Some(ts)
+    guard ts_res is Some(ts) else { continue }
+    if signer_cert is Some(sc) && check_timestamp_within_cert(ts, sc) is Some(err) {
+      record_err(err)
+      continue
+    }
+    match best_verified {
+      None => best_verified = Some(ts)
+      Some(prev) =>
+        if timestamp_is_earlier(ts, prev) {
+          best_verified = Some(ts)
+        }
     }
   }
-  guard first_verified is Some(v) else {
-    raise InvalidChain("missing signature timestamp token")
+  match best_verified {
+    Some(v) => v
+    None =>
+      match first_err {
+        Some(err) => raise err
+        None => raise InvalidChain("missing signature timestamp token")
+      }
   }
-  v
 }

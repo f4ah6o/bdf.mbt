@@ -1203,68 +1203,104 @@ fn verify_attached_with_ca_inner(
     raise UntrustedSigner
   }
   let verified_timestamps : Array[VerifiedTimestamp] = []
-  let ts_eval_times : Array[(Int64, Int32)] = []
+  let mut first_tsa_err : CmsError? = None
   if verify_tsa && !parsed.signature_timestamp_tokens_raw.is_empty() {
     for tok_der in parsed.signature_timestamp_tokens_raw {
-      let verified_ts = verify_timestamp_token_inner(
-        tok_der,
-        parsed.sig_bytes,
-        tsa_trust_anchors_der,
-        tsa_intermediate_certs_der,
-        tsa_crls_der,
-        tsa_ocsp_responses_der,
-        now_unix_seconds,
-        max_chain_depth,
-        require_crl,
-        require_ocsp,
-        require_revocation,
-        max_ocsp_age_seconds,
-        tsa_expected_policy_oid,
-        None,
-        None,
-        None,
-        false,
-        allow_only_p256,
-      )
-      verified_timestamps.push(verified_ts)
-      let t = (verified_ts.gen_time_unix_seconds, verified_ts.gen_time_nanos)
-      if !ts_eval_times.contains(t) {
-        ts_eval_times.push(t)
+      let ts_res : VerifiedTimestamp? = try {
+        Some(
+          verify_timestamp_token_inner(
+            tok_der,
+            parsed.sig_bytes,
+            tsa_trust_anchors_der,
+            tsa_intermediate_certs_der,
+            tsa_crls_der,
+            tsa_ocsp_responses_der,
+            now_unix_seconds,
+            max_chain_depth,
+            require_crl,
+            require_ocsp,
+            require_revocation,
+            max_ocsp_age_seconds,
+            tsa_expected_policy_oid,
+            None,
+            None,
+            None,
+            false,
+            allow_only_p256,
+          ),
+        )
+      } catch {
+        err => {
+          if err is CertificateRevoked || first_tsa_err is None {
+            first_tsa_err = Some(err)
+          }
+          None
+        }
+      }
+      if ts_res is Some(verified_ts) {
+        let mut already_seen = false
+        for existing in verified_timestamps {
+          if existing.gen_time_unix_seconds == verified_ts.gen_time_unix_seconds &&
+            existing.gen_time_nanos == verified_ts.gen_time_nanos {
+            already_seen = true
+            break
+          }
+        }
+        if !already_seen {
+          verified_timestamps.push(verified_ts)
+          let mut i = verified_timestamps.length() - 1
+          while i > 0 &&
+            timestamp_is_earlier(
+              verified_timestamps[i],
+              verified_timestamps[i - 1],
+            ) {
+            let tmp = verified_timestamps[i - 1]
+            verified_timestamps[i - 1] = verified_timestamps[i]
+            verified_timestamps[i] = tmp
+            i -= 1
+          }
+        }
+      }
+    }
+    if verified_timestamps.is_empty() {
+      match first_tsa_err {
+        Some(err) => raise err
+        None => raise InvalidChain("missing signature timestamp token")
       }
     }
   }
   let mut first_err : CmsError? = None
   for leaf in candidates {
-    let mut ts_bound_err : CmsError? = None
-    for verified_ts in verified_timestamps {
-      if check_timestamp_within_cert(verified_ts, leaf) is Some(err) {
-        ts_bound_err = Some(err)
-        break
-      }
-    }
-    if ts_bound_err is Some(err) {
-      if first_err is None {
-        first_err = Some(err)
-      }
-      continue
-    }
-    let chain_err : CmsError? = try {
-      if ts_eval_times.is_empty() {
+    let chain_err : CmsError? = if verified_timestamps.is_empty() {
+      try {
         verify_chain_to_anchor(
           leaf, anchors, untrusted_pool, crls, ocsps, now_unix_seconds, 0,
           now_unix_seconds, max_ocsp_age_seconds, max_chain_depth, require_crl,
           require_ocsp, require_revocation, required_eku_oids,
         )
-      } else {
-        for eval_time in ts_eval_times {
+        None
+      } catch {
+        err => Some(err)
+      }
+    } else {
+      let mut leaf_ts_err : CmsError? = None
+      let mut matched_ts = false
+      for verified_ts in verified_timestamps {
+        if check_timestamp_within_cert(verified_ts, leaf) is Some(err) {
+          if leaf_ts_err is None {
+            leaf_ts_err = Some(err)
+          }
+          continue
+        }
+        let res : CmsError? = try {
           verify_chain_to_anchor(
             leaf,
             anchors,
             untrusted_pool,
             crls,
             ocsps,
-            Some(eval_time.0),
-            eval_time.1,
+            Some(verified_ts.gen_time_unix_seconds),
+            verified_ts.gen_time_nanos,
             now_unix_seconds,
             max_ocsp_age_seconds,
             max_chain_depth,
@@ -1273,11 +1309,26 @@ fn verify_attached_with_ca_inner(
             require_revocation,
             required_eku_oids,
           )
+          None
+        } catch {
+          err => Some(err)
+        }
+        match res {
+          None => {
+            matched_ts = true
+            break
+          }
+          Some(err) =>
+            if err is CertificateRevoked || leaf_ts_err is None {
+              leaf_ts_err = Some(err)
+            }
         }
       }
-      None
-    } catch {
-      err => Some(err)
+      if matched_ts {
+        None
+      } else {
+        leaf_ts_err
+      }
     }
     match chain_err {
       Some(err) =>
