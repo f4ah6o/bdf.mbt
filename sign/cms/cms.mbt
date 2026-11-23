@@ -703,6 +703,7 @@ fn check_revocation_for_link(
   crls : Array[ParsedCrl],
   ocsps : Array[ParsedOcspResponse],
   now_unix_seconds : Int64?,
+  max_ocsp_age_seconds : Int64?,
   require_crl : Bool,
   require_ocsp : Bool,
   require_revocation : Bool,
@@ -719,6 +720,7 @@ fn check_revocation_for_link(
     untrusted_pool,
     crls,
     now_unix_seconds,
+    max_ocsp_age_seconds,
     require_crl || require_ocsp || require_revocation,
     checks_remaining,
   )
@@ -753,6 +755,7 @@ fn verify_chain_to_anchor(
   crls : Array[ParsedCrl],
   ocsps : Array[ParsedOcspResponse],
   now_unix_seconds : Int64?,
+  max_ocsp_age_seconds : Int64?,
   max_chain_depth : Int32,
   require_crl : Bool,
   require_ocsp : Bool,
@@ -843,7 +846,8 @@ fn verify_chain_to_anchor(
       match
         check_revocation_for_link(
           current, anchor, anchors, untrusted_pool, crls, ocsps, now_unix_seconds,
-          require_crl, require_ocsp, require_revocation, checks_remaining,
+          max_ocsp_age_seconds, require_crl, require_ocsp, require_revocation,
+          checks_remaining,
         ) {
         None => return true
         Some(err) => record_err(err)
@@ -906,7 +910,8 @@ fn verify_chain_to_anchor(
       match
         check_revocation_for_link(
           current, inter, anchors, untrusted_pool, crls, ocsps, now_unix_seconds,
-          require_crl, require_ocsp, require_revocation, checks_remaining,
+          max_ocsp_age_seconds, require_crl, require_ocsp, require_revocation,
+          checks_remaining,
         ) {
         Some(err) => {
           record_err(err)
@@ -945,6 +950,7 @@ fn verify_attached_with_ca_inner(
   crls_der : Array[Bytes],
   ocsp_responses_der : Array[Bytes],
   now_unix_seconds : Int64?,
+  max_ocsp_age_seconds : Int64?,
   max_chain_depth : Int32,
   require_crl : Bool,
   require_ocsp : Bool,
@@ -963,6 +969,22 @@ fn verify_attached_with_ca_inner(
   }
   if ocsp_responses_der.length() > MaxCallerOcspResponses {
     raise InvalidChain("too many OCSP responses")
+  }
+  if (require_crl || require_ocsp || require_revocation) &&
+    now_unix_seconds is None {
+    raise InvalidChain(
+      "now_unix_seconds is required when strict revocation checking is enabled",
+    )
+  }
+  if max_ocsp_age_seconds is Some(max_age) {
+    if max_age < 0L {
+      raise InvalidChain("invalid max_ocsp_age_seconds")
+    }
+    if now_unix_seconds is None {
+      raise InvalidChain(
+        "now_unix_seconds is required when max_ocsp_age_seconds is set",
+      )
+    }
   }
   for oid in required_eku_oids {
     if oid.length() == 0 {
@@ -1096,8 +1118,8 @@ fn verify_attached_with_ca_inner(
     let chain_err : CmsError? = try {
       verify_chain_to_anchor(
         leaf, anchors, untrusted_pool, crls, ocsps, now_unix_seconds,
-        max_chain_depth, require_crl, require_ocsp, require_revocation,
-        required_eku_oids,
+        max_ocsp_age_seconds, max_chain_depth, require_crl, require_ocsp,
+        require_revocation, required_eku_oids,
       )
       None
     } catch {
@@ -1144,6 +1166,7 @@ pub fn verify_attached_with_ca(
   require_crl~ : Bool = false,
   require_ocsp~ : Bool = false,
   require_revocation~ : Bool = false,
+  max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> Bytes raise CmsError {
   verify_attached_with_ca_inner(
@@ -1153,6 +1176,7 @@ pub fn verify_attached_with_ca(
     crls_der,
     ocsp_responses_der,
     now_unix_seconds,
+    max_ocsp_age_seconds,
     max_chain_depth,
     require_crl,
     require_ocsp,
@@ -1178,6 +1202,7 @@ pub fn verify_p256_attached_with_ca(
   require_crl~ : Bool = false,
   require_ocsp~ : Bool = false,
   require_revocation~ : Bool = false,
+  max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> Bytes raise CmsError {
   verify_attached_with_ca_inner(
@@ -1187,6 +1212,7 @@ pub fn verify_p256_attached_with_ca(
     crls_der,
     ocsp_responses_der,
     now_unix_seconds,
+    max_ocsp_age_seconds,
     max_chain_depth,
     require_crl,
     require_ocsp,
@@ -1231,6 +1257,7 @@ pub fn cms_ca_verifier(
   require_crl~ : Bool = false,
   require_ocsp~ : Bool = false,
   require_revocation~ : Bool = false,
+  max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
@@ -1250,6 +1277,7 @@ pub fn cms_ca_verifier(
       require_crl~,
       require_ocsp~,
       require_revocation~,
+      max_ocsp_age_seconds~,
       required_eku_oids=ekus,
     )
   }
@@ -1280,6 +1308,7 @@ pub fn p256_ca_verifier(
   require_crl~ : Bool = false,
   require_ocsp~ : Bool = false,
   require_revocation~ : Bool = false,
+  max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
@@ -1299,6 +1328,7 @@ pub fn p256_ca_verifier(
       require_crl~,
       require_ocsp~,
       require_revocation~,
+      max_ocsp_age_seconds~,
       required_eku_oids=ekus,
     )
   }

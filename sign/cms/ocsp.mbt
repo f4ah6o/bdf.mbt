@@ -686,6 +686,19 @@ fn authorize_ocsp_responder(
 }
 
 ///|
+fn ocsp_exceeds_max_age(
+  now : Int64,
+  this_update : Int64,
+  max_age : Int64,
+) -> Bool {
+  if this_update < 0L && now > 9223372036854775807L + this_update {
+    true
+  } else {
+    now - this_update > max_age
+  }
+}
+
+///|
 fn evaluate_ocsp_for_link(
   child : ParsedX509,
   issuer : ParsedX509,
@@ -694,6 +707,7 @@ fn evaluate_ocsp_for_link(
   untrusted_pool : Array[ParsedX509],
   crls : Array[ParsedCrl],
   now_unix_seconds : Int64?,
+  max_ocsp_age_seconds : Int64?,
   require_crl_for_delegated : Bool,
   checks_remaining : Ref[Int32],
 ) -> OcspCheckResult {
@@ -746,9 +760,16 @@ fn evaluate_ocsp_for_link(
           resp_has_invalid_match = true
           record_err(InvalidChain("OCSP response is not yet valid"))
           continue
-        } else if sr.next_update is Some(next) && now > next {
+        }
+        if sr.next_update is Some(next) && now > next {
           resp_has_invalid_match = true
           record_err(InvalidChain("OCSP response expired"))
+          continue
+        }
+        if max_ocsp_age_seconds is Some(max_age) &&
+          ocsp_exceeds_max_age(now, sr.this_update, max_age) {
+          resp_has_invalid_match = true
+          record_err(InvalidChain("OCSP response exceeds max_ocsp_age_seconds"))
           continue
         }
       }
@@ -764,7 +785,19 @@ fn evaluate_ocsp_for_link(
           resp_has_invalid_match = true
           record_err(InvalidChain("OCSP certificate status is unknown"))
         }
-        OcspGood => resp_has_good_match = true
+        OcspGood =>
+          if now_unix_seconds is Some(_) &&
+            sr.next_update is None &&
+            max_ocsp_age_seconds is None {
+            resp_has_invalid_match = true
+            record_err(
+              InvalidChain(
+                "OCSP good response without nextUpdate requires max_ocsp_age_seconds",
+              ),
+            )
+          } else {
+            resp_has_good_match = true
+          }
       }
     }
     if resp_has_good_match && !resp_has_invalid_match {

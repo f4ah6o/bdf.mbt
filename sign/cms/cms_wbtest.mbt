@@ -3376,6 +3376,312 @@ test "CMS v5 embedded OCSP, delegated responders, strict RFC 6960 rules, and sig
     err => err is InvalidChain(_),
   )
 
+  // Strict revocation flags require explicit now_unix_seconds (never skip freshness).
+  let syn_ocsp_expired = make_test_ocsp_response(
+    p_resp,
+    resp_priv,
+    [
+      make_test_single_ocsp_entry(
+        p_root,
+        p_leaf.cert.serial_der,
+        this_update_str="20261101000000Z",
+        next_update_str=Some("20261110000000Z"),
+      ),
+    ],
+    embed_certs=[syn_resp],
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_ok],
+          require_ocsp=true,
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_expired],
+          require_ocsp=true,
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_expired],
+          require_revocation=true,
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(syn_cms, [syn_root], require_crl=true),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_p256_attached_with_ca(
+          sign_p256_attached(b"ocsp checks", syn_leaf, leaf_priv),
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_ok],
+          require_ocsp=true,
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_ok],
+          max_ocsp_age_seconds=Some(3600L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_ok],
+          now_unix_seconds=Some(syn_now),
+          max_ocsp_age_seconds=Some(-1L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+
+  // OCSP good without nextUpdate must not persist indefinitely; requires max_ocsp_age_seconds.
+  let no_next_sr = make_test_single_ocsp_entry(
+    p_root,
+    p_leaf.cert.serial_der,
+    next_update_str=None,
+  )
+  let syn_ocsp_no_next = make_test_ocsp_response(
+    p_root,
+    root_priv,
+    [no_next_sr],
+  )
+  let years_later = syn_now + 3L * 365L * 86400L // 2029, inside root/leaf 2020..2040 validity
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_no_next],
+          now_unix_seconds=Some(years_later),
+          require_ocsp=true,
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_no_next],
+          now_unix_seconds=Some(syn_now),
+          require_ocsp=true,
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_no_next],
+          now_unix_seconds=Some(syn_now),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      syn_cms,
+      [syn_root],
+      ocsp_responses_der=[syn_ocsp_no_next],
+      now_unix_seconds=Some(syn_now),
+      require_ocsp=true,
+      max_ocsp_age_seconds=Some(3600L),
+    ),
+    b"ocsp checks",
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      syn_cms,
+      [syn_root],
+      ocsp_responses_der=[syn_ocsp_no_next],
+      now_unix_seconds=Some(syn_now + 3600L),
+      require_ocsp=true,
+      max_ocsp_age_seconds=Some(3600L),
+    ),
+    b"ocsp checks",
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_no_next],
+          now_unix_seconds=Some(syn_now + 3601L),
+          require_ocsp=true,
+          max_ocsp_age_seconds=Some(3600L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_no_next],
+          now_unix_seconds=Some(years_later),
+          require_ocsp=true,
+          max_ocsp_age_seconds=Some(3600L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  // max_ocsp_age_seconds tightens nextUpdate and never extends past it.
+  assert_eq(
+    verify_attached_with_ca(
+      syn_cms,
+      [syn_root],
+      ocsp_responses_der=[syn_ocsp_ok],
+      now_unix_seconds=Some(syn_now + 3600L),
+      require_ocsp=true,
+      max_ocsp_age_seconds=Some(3600L),
+    ),
+    b"ocsp checks",
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_ok],
+          now_unix_seconds=Some(syn_now + 3601L),
+          require_ocsp=true,
+          max_ocsp_age_seconds=Some(3600L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_ok],
+          now_unix_seconds=Some(syn_next_update + 1L),
+          require_ocsp=true,
+          max_ocsp_age_seconds=Some(60L * 86400L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  // OcspRevoked without nextUpdate still revokes within age bounds, and fails closed past max age.
+  let no_next_rev_sr = make_test_single_ocsp_entry(
+    p_root,
+    p_leaf.cert.serial_der,
+    status_tag=b'\xa1',
+    next_update_str=None,
+  )
+  let syn_ocsp_rev_no_next = make_test_ocsp_response(
+    p_root,
+    root_priv,
+    [no_next_rev_sr],
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_rev_no_next],
+          now_unix_seconds=Some(syn_now),
+        ),
+      ),
+    err => err is CertificateRevoked,
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_rev_no_next],
+          now_unix_seconds=Some(syn_now + 3601L),
+          max_ocsp_age_seconds=Some(3600L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  // Verifier adapters forward max_ocsp_age_seconds.
+  let v_age_ok = cms_ca_verifier(
+    [syn_root],
+    ocsp_responses_der=[syn_ocsp_no_next],
+    now_unix_seconds=Some(syn_now + 3600L),
+    require_ocsp=true,
+    max_ocsp_age_seconds=Some(3600L),
+  )
+  assert_eq(v_age_ok(syn_cms), b"ocsp checks")
+  let p256_v_age_ok = p256_ca_verifier(
+    [syn_root],
+    ocsp_responses_der=[syn_ocsp_no_next],
+    now_unix_seconds=Some(syn_now + 3600L),
+    require_ocsp=true,
+    max_ocsp_age_seconds=Some(3600L),
+  )
+  let syn_p256_cms = sign_p256_attached(b"ocsp checks", syn_leaf, leaf_priv)
+  assert_eq(p256_v_age_ok(syn_p256_cms), b"ocsp checks")
+  let v_age_stale = cms_ca_verifier(
+    [syn_root],
+    ocsp_responses_der=[syn_ocsp_no_next],
+    now_unix_seconds=Some(syn_now + 3601L),
+    require_ocsp=true,
+    max_ocsp_age_seconds=Some(3600L),
+  )
+  let mut adapter_rejected = false
+  try {
+    ignore(v_age_stale(syn_cms))
+  } catch {
+    InvalidChain(_) => adapter_rejected = true
+    _ => ()
+  }
+  assert_true(adapter_rejected)
+
   // anyExtendedKeyUsage alone must not authorize an OCSP responder.
   let ocsp_any_eku = make_test_ocsp_response(
     p_any_resp,

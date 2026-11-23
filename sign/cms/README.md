@@ -36,9 +36,13 @@ primitives in `crypto`. It provides `cms_signer`, `cms_verifier`,
     (`id-ri-ocsp-response` / `id-pkix-ocsp-basic`, SHA-1/SHA-256 `CertID`,
     `byName`/`byKey` responders, direct CA or `id-kp-OCSPSigning` delegated
     responders with `id-pkix-ocsp-nocheck` or CRL fallback, `require_ocsp`,
-    and `require_revocation` for combined CRL/OCSP coverage), rejection of
-    unrecognized critical extensions, optional UTC validity checking
-    (`now_unix_seconds`), and bounded chain depth (`max_chain_depth`).
+    `require_revocation` for combined CRL/OCSP coverage, and
+    `max_ocsp_age_seconds` to bound `thisUpdate` freshness and require bounded
+    age when `nextUpdate` is omitted), rejection of unrecognized critical
+    extensions, optional UTC validity checking (`now_unix_seconds`; required
+    whenever `require_crl`, `require_ocsp`, `require_revocation`, or
+    `max_ocsp_age_seconds` is enabled), and bounded chain depth
+    (`max_chain_depth`).
 - **Supported cryptographic profile**:
   - NIST P-256 (`prime256v1`) ECDSA with SHA-256 (raw scalar, SEC1, PKCS#8 keys)
   - RSASSA-PKCS1-v1_5 SHA-256 with 2048–4096-bit RSA keys (PKCS#1, PKCS#8 keys)

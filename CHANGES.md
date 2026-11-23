@@ -7,9 +7,10 @@
 - Extend `crypto` (`sha1_bytes`) and `sign/cms` with RFC 6960 OCSP
   revocation verification (`ocsp_responses_der`, CMS v5
   `[1] OtherRevocationInfoFormat` for `id-ri-ocsp-response` and
-  `id-pkix-ocsp-basic`, `require_ocsp`, `require_revocation`, direct CA and
-  delegated `id-kp-OCSPSigning` responders with `id-pkix-ocsp-nocheck` or
-  CRL fallback, and `oid_eku_ocsp_signing`).
+  `id-pkix-ocsp-basic`, `require_ocsp`, `require_revocation`,
+  `max_ocsp_age_seconds`, mandatory `now_unix_seconds` under strict revocation
+  flags, direct CA and delegated `id-kp-OCSPSigning` responders with
+  `id-pkix-ocsp-nocheck` or CRL fallback, and `oid_eku_ocsp_signing`).
   [BDF signatures](issues/open/20261109-sign.md)
 
 - Extend `crypto` and `sign/cms` with RSASSA-PKCS1-v1_5 SHA-256 (2048–4096
