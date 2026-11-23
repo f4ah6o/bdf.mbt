@@ -49,10 +49,16 @@ let oid_data : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01"
 let oid_sha1 : Bytes = b"\x2b\x0e\x03\x02\x1a"
 
 ///|
-let oid_sha256 : Bytes = b"\x60\x86\x48\x01\x65\x03\x04\x02\x01"
+pub let oid_digest_sha256 : Bytes = b"\x60\x86\x48\x01\x65\x03\x04\x02\x01"
 
 ///|
-let oid_sha512 : Bytes = b"\x60\x86\x48\x01\x65\x03\x04\x02\x03"
+pub let oid_digest_sha512 : Bytes = b"\x60\x86\x48\x01\x65\x03\x04\x02\x03"
+
+///|
+let oid_sha256 : Bytes = oid_digest_sha256
+
+///|
+let oid_sha512 : Bytes = oid_digest_sha512
 
 ///|
 let oid_rsa_encryption : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01"
@@ -128,6 +134,18 @@ let oid_ocsp_extended_revoke : Bytes = b"\x2b\x06\x01\x05\x05\x07\x30\x01\x09"
 
 ///|
 let oid_ri_ocsp_response : Bytes = b"\x2b\x06\x01\x05\x05\x07\x10\x02"
+
+///|
+let oid_ct_tst_info : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x10\x01\x04"
+
+///|
+let oid_aa_signing_certificate : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x10\x02\x0c"
+
+///|
+let oid_aa_signature_timestamp_token : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x10\x02\x0e"
+
+///|
+let oid_aa_signing_certificate_v2 : Bytes = b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x10\x02\x2f"
 
 ///|
 pub let oid_eku_server_auth : Bytes = b"\x2b\x06\x01\x05\x05\x07\x03\x01"
@@ -421,6 +439,34 @@ fn civil_to_unix_utc(
 }
 
 ///|
+fn parse_utc_calendar_unix(
+  bytes : BytesView,
+  year : Int32,
+  offset : Int32,
+) -> Int64 raise CmsError {
+  guard parse_ascii_digits(bytes, offset, 2) is Some(month) &&
+    parse_ascii_digits(bytes, offset + 2, 2) is Some(day) &&
+    parse_ascii_digits(bytes, offset + 4, 2) is Some(hour) &&
+    parse_ascii_digits(bytes, offset + 6, 2) is Some(minute) &&
+    parse_ascii_digits(bytes, offset + 8, 2) is Some(second) else {
+    raise InvalidCertificate("non-digit characters in X.509 certificate time")
+  }
+  let max_day = days_in_gregorian_month(year, month)
+  if max_day == 0 ||
+    day < 1 ||
+    day > max_day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59 {
+    raise InvalidCertificate("out-of-range X.509 certificate validity time")
+  }
+  civil_to_unix_utc(year, month, day, hour, minute, second)
+}
+
+///|
 fn der_read_x509_time_utc(elem : DerElement) -> Int64 raise CmsError {
   let (year, offset) = if elem.tag == b'\x17' {
     if elem.value.length() != 13 || elem.value[12] != b'Z' {
@@ -442,26 +488,7 @@ fn der_read_x509_time_utc(elem : DerElement) -> Int64 raise CmsError {
   } else {
     raise InvalidCertificate("expected UTCTime or GeneralizedTime in validity")
   }
-  guard parse_ascii_digits(elem.value, offset, 2) is Some(month) &&
-    parse_ascii_digits(elem.value, offset + 2, 2) is Some(day) &&
-    parse_ascii_digits(elem.value, offset + 4, 2) is Some(hour) &&
-    parse_ascii_digits(elem.value, offset + 6, 2) is Some(minute) &&
-    parse_ascii_digits(elem.value, offset + 8, 2) is Some(second) else {
-    raise InvalidCertificate("non-digit characters in X.509 certificate time")
-  }
-  let max_day = days_in_gregorian_month(year, month)
-  if max_day == 0 ||
-    day < 1 ||
-    day > max_day ||
-    hour < 0 ||
-    hour > 23 ||
-    minute < 0 ||
-    minute > 59 ||
-    second < 0 ||
-    second > 59 {
-    raise InvalidCertificate("out-of-range X.509 certificate validity time")
-  }
-  civil_to_unix_utc(year, month, day, hour, minute, second)
+  parse_utc_calendar_unix(elem.value, year, offset)
 }
 
 ///|
@@ -472,6 +499,47 @@ fn der_read_generalized_time_utc(elem : DerElement) -> Int64 raise CmsError {
   der_read_x509_time_utc(elem) catch {
     err => raise InvalidChain(cms_error_message(err))
   }
+}
+
+///|
+fn der_read_tst_generalized_time_utc(
+  elem : DerElement,
+) -> (Int64, Int32) raise CmsError {
+  if elem.tag != b'\x18' ||
+    elem.value.length() < 15 ||
+    elem.value[elem.value.length() - 1] != b'Z' {
+    raise InvalidChain("invalid TSTInfo GeneralizedTime")
+  }
+  guard parse_ascii_digits(elem.value, 0, 4) is Some(year) else {
+    raise InvalidChain("invalid TSTInfo GeneralizedTime year")
+  }
+  let unix_secs = parse_utc_calendar_unix(elem.value, year, 4) catch {
+    err => raise InvalidChain(cms_error_message(err))
+  }
+  if elem.value.length() == 15 {
+    return (unix_secs, 0)
+  }
+  if elem.value[14] != b'.' {
+    raise InvalidChain("invalid TSTInfo GeneralizedTime fractional separator")
+  }
+  let frac = elem.value[15:elem.value.length() - 1]
+  if frac.is_empty() || frac.length() > 9 {
+    raise InvalidChain("invalid TSTInfo GeneralizedTime fractional digits")
+  }
+  if frac[frac.length() - 1] == b'0' {
+    raise InvalidChain("non-minimal DER GeneralizedTime trailing zero")
+  }
+  let mut nanos = 0
+  let mut scale = 100_000_000
+  for b in frac {
+    let d = b.to_int()
+    if d < 48 || d > 57 {
+      raise InvalidChain("non-digit in TSTInfo GeneralizedTime fraction")
+    }
+    nanos += (d - 48) * scale
+    scale /= 10
+  }
+  (unix_secs, nanos)
 }
 
 ///|

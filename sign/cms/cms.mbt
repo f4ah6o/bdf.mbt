@@ -177,6 +177,7 @@ priv struct ParsedCmsSignedData {
   embedded_certs_raw : Array[Bytes]
   embedded_crls_raw : Array[Bytes]
   embedded_ocsp_raw : Array[(Bytes, Bool)]
+  signature_timestamp_tokens_raw : Array[Bytes]
   issuer_der : Bytes
   serial_der : Bytes
   signed_input : Bytes
@@ -371,9 +372,55 @@ fn parse_cms_signed_data(
   } else {
     payload
   }
+  let signature_timestamp_tokens_raw : Array[Bytes] = []
   if si_idx < si.length() {
     if si_idx == si.length() - 1 && si[si_idx].tag == b'\xa1' {
-      ignore(der_read_children(si[si_idx].value, 6))
+      let uattrs = der_read_children(si[si_idx].value, 6) catch {
+        err => raise InvalidCms(cms_error_message(err))
+      }
+      if uattrs.is_empty() {
+        raise InvalidCms("unsignedAttrs cannot be empty")
+      }
+      if uattrs.length() > MaxUnsignedCmsAttrs {
+        raise InvalidCms("too many unsigned attributes in SignerInfo")
+      }
+      let seen_uattr_oids : Array[Bytes] = []
+      for uattr in uattrs {
+        let pair = der_expect_sequence(uattr, 7, "UnsignedAttribute") catch {
+          err => raise InvalidCms(cms_error_message(err))
+        }
+        if pair.length() != 2 {
+          raise InvalidCms("UnsignedAttribute must contain type and values")
+        }
+        let attr_oid = der_read_oid(pair[0]).to_owned() catch {
+          err => raise InvalidCms(cms_error_message(err))
+        }
+        if seen_uattr_oids.contains(attr_oid) {
+          raise InvalidCms("duplicate unsigned attribute OID in SignerInfo")
+        }
+        seen_uattr_oids.push(attr_oid)
+        let values = der_expect_set(pair[1], 8, "UnsignedAttribute values") catch {
+          err => raise InvalidCms(cms_error_message(err))
+        }
+        if values.is_empty() {
+          raise InvalidCms("UnsignedAttribute values SET cannot be empty")
+        }
+        if collect_embedded_certs &&
+          attr_oid[:] == oid_aa_signature_timestamp_token[:] {
+          for tok_elem in values {
+            if signature_timestamp_tokens_raw.length() >=
+              MaxSignatureTimestampTokens {
+              raise InvalidCms("too many signatureTimeStampToken values")
+            }
+            if tok_elem.tag != b'\x30' {
+              raise InvalidCms(
+                "signatureTimeStampToken must be ContentInfo SEQUENCE",
+              )
+            }
+            signature_timestamp_tokens_raw.push(tok_elem.raw.to_owned())
+          }
+        }
+      }
     } else {
       raise InvalidCms("unexpected trailing element in SignerInfo")
     }
@@ -388,6 +435,7 @@ fn parse_cms_signed_data(
     embedded_certs_raw,
     embedded_crls_raw,
     embedded_ocsp_raw,
+    signature_timestamp_tokens_raw,
     issuer_der: sid[0].raw.to_owned(),
     serial_der: sid[1].raw.to_owned(),
     signed_input,
@@ -956,6 +1004,12 @@ fn verify_attached_with_ca_inner(
   require_ocsp : Bool,
   require_revocation : Bool,
   required_eku_oids : Array[Bytes],
+  tsa_trust_anchors_der : Array[Bytes],
+  tsa_intermediate_certs_der : Array[Bytes],
+  tsa_crls_der : Array[Bytes],
+  tsa_ocsp_responses_der : Array[Bytes],
+  require_timestamp : Bool,
+  tsa_expected_policy_oid : Bytes?,
   allow_only_p256 : Bool,
 ) -> Bytes raise CmsError {
   if trust_anchors_der.is_empty() {
@@ -990,6 +1044,26 @@ fn verify_attached_with_ca_inner(
     if oid.length() == 0 {
       raise InvalidChain("invalid required EKU OID")
     }
+  }
+  let verify_tsa = require_timestamp || !tsa_trust_anchors_der.is_empty()
+  if (require_timestamp ||
+    tsa_expected_policy_oid is Some(_) ||
+    !tsa_intermediate_certs_der.is_empty() ||
+    !tsa_crls_der.is_empty() ||
+    !tsa_ocsp_responses_der.is_empty()) &&
+    tsa_trust_anchors_der.is_empty() {
+    raise InvalidChain(
+      "tsa_trust_anchors_der is required when timestamp verification is enabled",
+    )
+  }
+  if verify_tsa {
+    ignore(
+      validate_timestamp_verifier_inputs(
+        tsa_trust_anchors_der, tsa_intermediate_certs_der, tsa_crls_der, tsa_ocsp_responses_der,
+        now_unix_seconds, max_chain_depth, require_crl, require_ocsp, require_revocation,
+        max_ocsp_age_seconds, tsa_expected_policy_oid, allow_only_p256,
+      ),
+    )
   }
   let anchors : Array[ParsedX509] = []
   for cert_der in trust_anchors_der {
@@ -1138,6 +1212,52 @@ fn verify_attached_with_ca_inner(
             parsed.signed_input,
             parsed.sig_bytes,
           ) {
+          if verify_tsa {
+            if parsed.signature_timestamp_tokens_raw.is_empty() {
+              if require_timestamp {
+                let err = InvalidChain("missing signature timestamp token")
+                if first_err is None {
+                  first_err = Some(err)
+                }
+                continue
+              }
+            } else {
+              let ts_err : CmsError? = try {
+                for tok_der in parsed.signature_timestamp_tokens_raw {
+                  let verified_ts = verify_timestamp_token_inner(
+                    tok_der,
+                    parsed.sig_bytes,
+                    tsa_trust_anchors_der,
+                    tsa_intermediate_certs_der,
+                    tsa_crls_der,
+                    tsa_ocsp_responses_der,
+                    now_unix_seconds,
+                    max_chain_depth,
+                    require_crl,
+                    require_ocsp,
+                    require_revocation,
+                    max_ocsp_age_seconds,
+                    tsa_expected_policy_oid,
+                    None,
+                    false,
+                    allow_only_p256,
+                  )
+                  if check_timestamp_within_cert(verified_ts, leaf) is Some(err) {
+                    raise err
+                  }
+                }
+                None
+              } catch {
+                err => Some(err)
+              }
+              if ts_err is Some(err) {
+                if err is CertificateRevoked || first_err is None {
+                  first_err = Some(err)
+                }
+                continue
+              }
+            }
+          }
           return parsed.payload
         } else if first_err is None {
           first_err = Some(SignatureInvalid)
@@ -1154,7 +1274,8 @@ fn verify_attached_with_ca_inner(
 /// Verify an attached RFC 5652 CMS SignedData DER against X.509 trust anchors
 /// (P-256, RSA-2048..4096, and Ed25519), validating intermediate CA chains,
 /// BasicConstraints/KeyUsage/ExtendedKeyUsage, CRL and RFC 6960 OCSP
-/// revocation, critical extensions, and optional UTC validity time.
+/// revocation, critical extensions, optional UTC validity time, and optional
+/// RFC 3161 signature timestamps.
 pub fn verify_attached_with_ca(
   cms_der : Bytes,
   trust_anchors_der : Array[Bytes],
@@ -1168,6 +1289,12 @@ pub fn verify_attached_with_ca(
   require_revocation~ : Bool = false,
   max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
+  tsa_trust_anchors_der~ : Array[Bytes] = [],
+  tsa_intermediate_certs_der~ : Array[Bytes] = [],
+  tsa_crls_der~ : Array[Bytes] = [],
+  tsa_ocsp_responses_der~ : Array[Bytes] = [],
+  require_timestamp~ : Bool = false,
+  tsa_expected_policy_oid~ : Bytes? = None,
 ) -> Bytes raise CmsError {
   verify_attached_with_ca_inner(
     cms_der,
@@ -1182,6 +1309,12 @@ pub fn verify_attached_with_ca(
     require_ocsp,
     require_revocation,
     required_eku_oids,
+    tsa_trust_anchors_der,
+    tsa_intermediate_certs_der,
+    tsa_crls_der,
+    tsa_ocsp_responses_der,
+    require_timestamp,
+    tsa_expected_policy_oid,
     false,
   )
 }
@@ -1189,8 +1322,8 @@ pub fn verify_attached_with_ca(
 ///|
 /// Verify an attached RFC 5652 CMS SignedData DER against NIST P-256 X.509 trust
 /// anchors, validating intermediate CA chains, BasicConstraints/KeyUsage/EKU,
-/// CRL and RFC 6960 OCSP revocation, critical extensions, and optional UTC
-/// validity time.
+/// CRL and RFC 6960 OCSP revocation, critical extensions, optional UTC
+/// validity time, and optional RFC 3161 signature timestamps.
 pub fn verify_p256_attached_with_ca(
   cms_der : Bytes,
   trust_anchors_der : Array[Bytes],
@@ -1204,6 +1337,12 @@ pub fn verify_p256_attached_with_ca(
   require_revocation~ : Bool = false,
   max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
+  tsa_trust_anchors_der~ : Array[Bytes] = [],
+  tsa_intermediate_certs_der~ : Array[Bytes] = [],
+  tsa_crls_der~ : Array[Bytes] = [],
+  tsa_ocsp_responses_der~ : Array[Bytes] = [],
+  require_timestamp~ : Bool = false,
+  tsa_expected_policy_oid~ : Bytes? = None,
 ) -> Bytes raise CmsError {
   verify_attached_with_ca_inner(
     cms_der,
@@ -1218,6 +1357,12 @@ pub fn verify_p256_attached_with_ca(
     require_ocsp,
     require_revocation,
     required_eku_oids,
+    tsa_trust_anchors_der,
+    tsa_intermediate_certs_der,
+    tsa_crls_der,
+    tsa_ocsp_responses_der,
+    require_timestamp,
+    tsa_expected_policy_oid,
     true,
   )
 }
@@ -1259,12 +1404,22 @@ pub fn cms_ca_verifier(
   require_revocation~ : Bool = false,
   max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
+  tsa_trust_anchors_der~ : Array[Bytes] = [],
+  tsa_intermediate_certs_der~ : Array[Bytes] = [],
+  tsa_crls_der~ : Array[Bytes] = [],
+  tsa_ocsp_responses_der~ : Array[Bytes] = [],
+  require_timestamp~ : Bool = false,
+  tsa_expected_policy_oid~ : Bytes? = None,
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
   let inters = intermediate_certs_der.copy()
   let crls = crls_der.copy()
   let ocsps = ocsp_responses_der.copy()
   let ekus = required_eku_oids.copy()
+  let tsa_anchors = tsa_trust_anchors_der.copy()
+  let tsa_inters = tsa_intermediate_certs_der.copy()
+  let tsa_crls = tsa_crls_der.copy()
+  let tsa_ocsps = tsa_ocsp_responses_der.copy()
   der => {
     verify_attached_with_ca(
       der,
@@ -1279,6 +1434,12 @@ pub fn cms_ca_verifier(
       require_revocation~,
       max_ocsp_age_seconds~,
       required_eku_oids=ekus,
+      tsa_trust_anchors_der=tsa_anchors,
+      tsa_intermediate_certs_der=tsa_inters,
+      tsa_crls_der=tsa_crls,
+      tsa_ocsp_responses_der=tsa_ocsps,
+      require_timestamp~,
+      tsa_expected_policy_oid~,
     )
   }
 }
@@ -1310,12 +1471,22 @@ pub fn p256_ca_verifier(
   require_revocation~ : Bool = false,
   max_ocsp_age_seconds~ : Int64? = None,
   required_eku_oids~ : Array[Bytes] = [],
+  tsa_trust_anchors_der~ : Array[Bytes] = [],
+  tsa_intermediate_certs_der~ : Array[Bytes] = [],
+  tsa_crls_der~ : Array[Bytes] = [],
+  tsa_ocsp_responses_der~ : Array[Bytes] = [],
+  require_timestamp~ : Bool = false,
+  tsa_expected_policy_oid~ : Bytes? = None,
 ) -> (Bytes) -> Bytes raise {
   let anchors = trust_anchors_der.copy()
   let inters = intermediate_certs_der.copy()
   let crls = crls_der.copy()
   let ocsps = ocsp_responses_der.copy()
   let ekus = required_eku_oids.copy()
+  let tsa_anchors = tsa_trust_anchors_der.copy()
+  let tsa_inters = tsa_intermediate_certs_der.copy()
+  let tsa_crls = tsa_crls_der.copy()
+  let tsa_ocsps = tsa_ocsp_responses_der.copy()
   der => {
     verify_p256_attached_with_ca(
       der,
@@ -1330,6 +1501,12 @@ pub fn p256_ca_verifier(
       require_revocation~,
       max_ocsp_age_seconds~,
       required_eku_oids=ekus,
+      tsa_trust_anchors_der=tsa_anchors,
+      tsa_intermediate_certs_der=tsa_inters,
+      tsa_crls_der=tsa_crls,
+      tsa_ocsp_responses_der=tsa_ocsps,
+      require_timestamp~,
+      tsa_expected_policy_oid~,
     )
   }
 }

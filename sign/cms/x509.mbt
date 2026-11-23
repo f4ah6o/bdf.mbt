@@ -66,6 +66,7 @@ priv struct ParsedX509 {
   has_key_usage : Bool
   key_usage : Int32
   has_ext_key_usage : Bool
+  ext_key_usage_critical : Bool
   ext_key_usage : Array[Bytes]
   has_ocsp_nocheck : Bool
   has_unknown_critical_ext : Bool
@@ -79,6 +80,7 @@ priv struct ParsedX509Extensions {
   has_key_usage : Bool
   key_usage : Int32
   has_ext_key_usage : Bool
+  ext_key_usage_critical : Bool
   ext_key_usage : Array[Bytes]
   has_ocsp_nocheck : Bool
   has_unknown_critical_ext : Bool
@@ -271,6 +273,7 @@ fn parse_x509_extensions(
   let mut has_key_usage = false
   let mut key_usage = 0
   let mut has_ext_key_usage = false
+  let mut ext_key_usage_critical = false
   let ext_key_usage : Array[Bytes] = []
   let mut has_ocsp_nocheck = false
   let mut has_unknown_critical_ext = false
@@ -387,6 +390,7 @@ fn parse_x509_extensions(
         ext_key_usage.push(oid)
       }
       has_ext_key_usage = true
+      ext_key_usage_critical = critical
     } else if extn_id[:] == oid_ocsp_nocheck[:] {
       let val = der_parse_exact(extn_val.to_owned()) catch {
         err => raise InvalidCertificate(cms_error_message(err))
@@ -406,6 +410,7 @@ fn parse_x509_extensions(
     has_key_usage,
     key_usage,
     has_ext_key_usage,
+    ext_key_usage_critical,
     ext_key_usage,
     has_ocsp_nocheck,
     has_unknown_critical_ext,
@@ -489,6 +494,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
   let mut has_key_usage = false
   let mut key_usage = 0
   let mut has_ext_key_usage = false
+  let mut ext_key_usage_critical = false
   let mut ext_key_usage : Array[Bytes] = []
   let mut has_ocsp_nocheck = false
   let mut has_unknown_critical_ext = false
@@ -533,6 +539,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
       has_key_usage = parsed_ext.has_key_usage
       key_usage = parsed_ext.key_usage
       has_ext_key_usage = parsed_ext.has_ext_key_usage
+      ext_key_usage_critical = parsed_ext.ext_key_usage_critical
       ext_key_usage = parsed_ext.ext_key_usage
       has_ocsp_nocheck = parsed_ext.has_ocsp_nocheck
       has_unknown_critical_ext = parsed_ext.has_unknown_critical_ext
@@ -590,6 +597,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
     has_key_usage,
     key_usage,
     has_ext_key_usage,
+    ext_key_usage_critical,
     ext_key_usage,
     has_ocsp_nocheck,
     has_unknown_critical_ext,
