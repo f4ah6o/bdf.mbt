@@ -34,6 +34,7 @@ func main() {
  {"style", `<svg><style>rect { fill: red }</style><rect id="r"/></svg>`,256,100},
  {"nonstandard-namespace", `<svg xmlns="urn:other"><g/></svg>`,256,100},
  {"empty-id", `<svg><g id=""/><g id="a"/><g id="a"/></svg>`,256,100},
+ {"xml-decl-utf8", `<?xml version="1.0" encoding="UTF-8"?><svg><rect/></svg>`,256,100},
  }
  out:=map[string]tree{};for _,c:=range cases {d,e:=svg.Parse([]byte(c.source),&svg.Options{MaxDepth:c.depth,MaxNodes:c.limit});if e!=nil{fmt.Fprintln(os.Stderr,c.name,e);os.Exit(1)};out[c.name]=serialize(d)}
  b,e:=json.Marshal(out);if e!=nil{panic(e)};fmt.Println(string(b))
