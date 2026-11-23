@@ -3202,8 +3202,9 @@ test "CMS v5 embedded OCSP, delegated responders, strict RFC 6960 rules, and sig
       make_test_ext(
         oid_ocsp_nonce,
         der_octet_string(b"\x01\x02\x03\x04"),
-        critical=true,
+        critical=false,
       ),
+      make_test_ext(oid_ocsp_extended_revoke, der_tlv(b'\x05', b"")),
     ],
     embed_certs=[syn_resp],
   )
@@ -3326,6 +3327,55 @@ test "CMS v5 embedded OCSP, delegated responders, strict RFC 6960 rules, and sig
     err => err is InvalidChain(_),
   )
 
+  // Revoked SingleResponse enforces time bounds before reporting CertificateRevoked.
+  let revoked_sr = make_test_single_ocsp_entry(
+    p_root,
+    p_leaf.cert.serial_der,
+    status_tag=b'\xa1',
+  )
+  let syn_ocsp_rev = make_test_ocsp_response(
+    p_resp,
+    resp_priv,
+    [revoked_sr],
+    embed_certs=[syn_resp],
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_rev],
+          now_unix_seconds=Some(syn_now),
+        ),
+      ),
+    err => err is CertificateRevoked,
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_rev],
+          now_unix_seconds=Some(syn_now - 1L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+  expect_cms_err(
+    () =>
+      ignore(
+        verify_attached_with_ca(
+          syn_cms,
+          [syn_root],
+          ocsp_responses_der=[syn_ocsp_rev],
+          now_unix_seconds=Some(syn_next_update + 1L),
+        ),
+      ),
+    err => err is InvalidChain(_),
+  )
+
   // anyExtendedKeyUsage alone must not authorize an OCSP responder.
   let ocsp_any_eku = make_test_ocsp_response(
     p_any_resp,
@@ -3424,6 +3474,30 @@ test "CMS v5 embedded OCSP, delegated responders, strict RFC 6960 rules, and sig
       [valid_sr],
       resp_exts=[
         make_test_ext(b"\x2a\x03\x04\x05", der_tlv(b'\x05', b""), critical=true),
+      ],
+    ),
+    make_test_ocsp_response(
+      p_resp,
+      resp_priv,
+      [valid_sr],
+      resp_exts=[
+        make_test_ext(
+          oid_ocsp_nonce,
+          der_octet_string(b"\x01\x02\x03\x04"),
+          critical=true,
+        ),
+      ],
+    ),
+    make_test_ocsp_response(
+      p_resp,
+      resp_priv,
+      [valid_sr],
+      resp_exts=[
+        make_test_ext(
+          oid_ocsp_extended_revoke,
+          der_tlv(b'\x05', b""),
+          critical=true,
+        ),
       ],
     ),
     make_test_ocsp_response(

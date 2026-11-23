@@ -151,7 +151,7 @@ fn parse_ocsp_extensions(
     )
     if critical {
       if !allow_critical_known || !allowed_oids.contains(extn_id) {
-        raise InvalidChain("unknown critical " + label + " extension")
+        raise InvalidChain("unsupported critical " + label + " extension")
       }
     }
   }
@@ -374,7 +374,7 @@ fn parse_basic_ocsp_response_inner(
       3,
       "responseExtensions",
       [oid_ocsp_nonce, oid_ocsp_extended_revoke],
-      true,
+      false,
     )
     idx += 1
   }
@@ -741,6 +741,17 @@ fn evaluate_ocsp_for_link(
     let mut resp_has_good_match = false
     let mut resp_has_invalid_match = false
     for sr in matches {
+      if now_unix_seconds is Some(now) {
+        if now < sr.this_update {
+          resp_has_invalid_match = true
+          record_err(InvalidChain("OCSP response is not yet valid"))
+          continue
+        } else if sr.next_update is Some(next) && now > next {
+          resp_has_invalid_match = true
+          record_err(InvalidChain("OCSP response expired"))
+          continue
+        }
+      }
       match sr.status {
         OcspRevoked =>
           return {
@@ -753,20 +764,7 @@ fn evaluate_ocsp_for_link(
           resp_has_invalid_match = true
           record_err(InvalidChain("OCSP certificate status is unknown"))
         }
-        OcspGood =>
-          if now_unix_seconds is Some(now) {
-            if now < sr.this_update {
-              resp_has_invalid_match = true
-              record_err(InvalidChain("OCSP response is not yet valid"))
-            } else if sr.next_update is Some(next) && now > next {
-              resp_has_invalid_match = true
-              record_err(InvalidChain("OCSP response expired"))
-            } else {
-              resp_has_good_match = true
-            }
-          } else {
-            resp_has_good_match = true
-          }
+        OcspGood => resp_has_good_match = true
       }
     }
     if resp_has_good_match && !resp_has_invalid_match {
