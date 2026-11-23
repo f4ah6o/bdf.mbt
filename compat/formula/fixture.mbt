@@ -69,3 +69,88 @@ pub fn formula_fixture() -> Bytes {
     writer.write_single()
   })
 }
+
+///|
+fn extended_glyph(ch : Char) -> @formula.Glyph? {
+  let (advance, x0, y0, x1, y1) = match ch {
+    '+' | '-' | '=' | '\u2264' => (0.65, 0.05, -0.45, 0.55, -0.15)
+    '(' | ')' | '[' | ']' | '|' | '\u2211' | '\u220f' | '\u222b' =>
+      (0.70, 0.05, -0.75, 0.60, 0.20)
+    'a'
+    | 'b'
+    | 'c'
+    | 'd'
+    | 'i'
+    | 'n'
+    | 'x'
+    | 'y'
+    | '0'
+    | '1'
+    | '3'
+    | 'α'
+    | 'β' => (0.625, 0.05, -0.60, 0.55, 0.0)
+    _ => return None
+  }
+  Some({
+    advance,
+    outline: {
+      verbs: b"\x00\x01\x01\x01\x04",
+      coordinates: [x0, y0, x1, y0, x1, y1, x0, y1],
+    },
+  })
+}
+
+///|
+fn extended_page_of(hash : String) -> Json {
+  Json::object({
+    "w": Json::number(220.0),
+    "h": Json::number(140.0),
+    "layers": Json::array([
+      Json::object({ "role": Json::string("body"), "obj": Json::string(hash) }),
+    ]),
+  })
+}
+
+///|
+#export_name("formula_extended_fixture")
+pub fn formula_extended_fixture() -> Bytes {
+  try! ({
+    let expressions = [
+      ("\\frac{a+b}{c-d}", 32.0),
+      ("\\sqrt[3]{x+1}", 32.0),
+      ("\\sum_{i=1}^{n} i", 32.0),
+      ("\\int_0^1 x", 32.0),
+      ("\\left(\\frac{x}{y}\\right)", 32.0),
+      ("-\\alpha \\le \\beta", 32.0),
+      ("\\frac{a+b}{c-d}", 64.0),
+      ("(x)", 32.0),
+    ]
+    let writer = @core.DocumentWriter::new()
+    let pages : Array[Json] = []
+    let raw_pages : Array[Json] = []
+    for idx, spec in expressions {
+      let (tex, size) = spec
+      let formula = @formula.layout_object(tex, size, extended_glyph)
+      let hash = writer.add_part("obj", formula.bytes)
+      raw_pages.push(extended_page_of(hash))
+      if idx < 6 {
+        let (x, y, w, h) = @core.decode_object(formula.bytes).bbox
+        let page = @core.ObjectBuilder::new()
+        let child = page.add_object(
+          hash,
+          (
+            Float::from_double(x),
+            Float::from_double(y),
+            Float::from_double(w),
+            Float::from_double(h),
+          ),
+        )
+        page.use_object_at(child, 20.0F, 76.0F)
+        pages.push(extended_page_of(writer.add_part("obj", page.encode())))
+      }
+    }
+    writer.add_view(view_of("pages", pages))
+    writer.add_view(view_of("raw", raw_pages))
+    writer.write_single()
+  })
+}

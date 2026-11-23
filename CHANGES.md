@@ -4,6 +4,14 @@
 
 ### Added
 
+- Extend `compat/formula` (`formula_extended_fixture`, `readback.go`,
+  `viewer-test.mjs`) to verify fractions, indexed radicals, display `\sum`
+  limits, `\int` side scripts, stretchy `\left(\frac{x}{y}\right)`
+  delimiters, unary `-`/Greek/relational layout, and 2× scaling against pinned
+  upstream Go 1.27.0 (`shibukawa/bdf` `a5e4d7a6`) `imagebdf` readback and
+  Playwright Chromium Viewer, and close
+  [Formula layout parity](issues/done/20261122-image-formula-layout.md).
+
 - Complete pinned upstream Go 1.27 (`shibukawa/bdf` `a5e4d7a6`) oracle
   verification for `image/svg` across `js`, `wasm-gc`, and `native`
   (`compat/svg/compare_upstream.py`, `compare_tree_upstream.py` including
@@ -73,7 +81,7 @@
   `\int`), Greek/relational TeX commands, and optional path-only formula object
   embedding for fenced ```` ```math ```` blocks in `convert/markdown`
   (`formula_font` / `formula_glyph`) with automatic linear-text fallback.
-  [Formula layout parity](issues/open/20261122-image-formula-layout.md)
+  [Formula layout parity](issues/done/20261122-image-formula-layout.md)
 
 - PDFMe barcode fields can opt into checksum-free MSI with
   `format: "msi-standard"`. This draws standard patterns for 8 and 9

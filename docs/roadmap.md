@@ -51,7 +51,7 @@ Upstream is `shibukawa/bdf` at commit
 | `image/rowenc` | 930 | `image/rowenc` | implemented; parity checks in `20261109-image-barcode-rowenc` |
 | `sign` | 736 | `sign/jcs`, `sign/document`, `sign/cms` | `done` (`20261109-sign`): JCS, single/split and unencrypted/encrypted BDF framing, attached CMS (P-256/RSA/Ed25519), X.509/CRL/OCSP/TSA, bidirectional upstream Go verification |
 | `conformance` | 657 | `conformance` | implemented in `conformance` |
-| `image/formula` | 503 | `image/formula` | partial: V1 native vector `obj` layout exists; extended formula layout, font metrics, and converter wiring tracked in `20261122-image-formula-layout` |
+| `image/formula` | 503 | `image/formula` | `done` (`20261122-image-formula-layout`): native vector `obj` layout (fractions, radicals, large ops, stretchy delimiters, SFNT outlines, Markdown `math` embedding), verified against pinned Go 1.27 (`a5e4d7a6`) and Chromium Viewer |
 | `fixture` | 416 | `fixture` | implemented in `fixture` |
 | `thumbnail` | 357 | `thumbnail`, `browser` | `done` (`20261109-thumbnail-segment`): thumbnail layout, PNG, and Canvas rendering |
 | `segment` | 180 | `segment` | `done` (`20261109-thumbnail-segment`): page range selection and host-backed ECDH sealing |
@@ -303,7 +303,7 @@ See [the 2026-11-22 triage disposition](issue-triage-20261122.md).
 | M2 B | `20261109-image-barcode-rowenc` | 2,286 | open |
 | M2 B | `20261109-image-svg-formula` | 1,440 | close: superseded by `20261122-image-svg-parity` and `20261122-image-formula-layout` |
 | M2 B | `20261122-image-svg-parity` | 937 | done: XML/UTF-8 boundary, cross-package limits, and pinned Go 1.27 oracle checks |
-| M2 B | `20261122-image-formula-layout` | 503 | open |
+| M2 B | `20261122-image-formula-layout` | 503 | done: extended TeX layout, SFNT outlines, Markdown embedding, pinned Go 1.27 readback and Chromium Viewer |
 | M2 B | `20261109-text-markdownbdf` | 1,542 | done: export and pinned-fixture audit |
 | Follow-up | `20261121-markdown-export-view-running` | — | done: view selection and running text |
 | Follow-up | `20261121-markdown-export-text-structure` | — | done |
