@@ -49,7 +49,7 @@ Upstream is `shibukawa/bdf` at commit
 | `image/barcode` | 1,356 | `image/barcode` | implemented (`20261109-image-barcode-rowenc`); `form/pdfme` `msi-standard` opt-in merged in PR #282 |
 | `image/svg` | 937 | `image/svg` | partial: value/element-tree/CSS reader exists; remaining reader parity and rendering boundary tracked in `20261122-image-svg-parity` |
 | `image/rowenc` | 930 | `image/rowenc` | implemented; parity checks in `20261109-image-barcode-rowenc` |
-| `sign` | 736 | `sign/jcs`, `sign/document` | partial: JCS and document signing helpers exist; full parity tracked in `20261109-sign` |
+| `sign` | 736 | `sign/jcs`, `sign/document`, `sign/cms` | `done` (`20261109-sign`): JCS, single/split and unencrypted/encrypted BDF framing, attached CMS (P-256/RSA/Ed25519), X.509/CRL/OCSP/TSA, bidirectional upstream Go verification |
 | `conformance` | 657 | `conformance` | implemented in `conformance` |
 | `image/formula` | 503 | `image/formula` | partial: V1 native vector `obj` layout exists; extended formula layout, font metrics, and converter wiring tracked in `20261122-image-formula-layout` |
 | `fixture` | 416 | `fixture` | implemented in `fixture` |
@@ -309,7 +309,7 @@ See [the 2026-11-22 triage disposition](issue-triage-20261122.md).
 | Follow-up | `20261121-markdown-export-text-structure` | — | done |
 | Follow-up | `20261121-markdown-export-tables-images` | — | open |
 | M2 C | `20261109-thumbnail-segment` | 537 | done |
-| M2 C | `20261109-sign` | 736 | open |
+| M2 C | `20261109-sign` | 736 | done: JCS, single/split/encrypted BDF, CMS/X.509/CRL/OCSP/TSA, upstream Go interop |
 | M2 C | `20261109-encoding-htmlro` | 5,278 | done |
 | M2 C | `20261109-conformance-fixture` | 1,073 | done: suite artifacts/demo/3-target tests; 13 core differences tracked separately |
 | Follow-up | `20261118-core-reference-conformance-differences` | — | done: 13 policies investigated; 42 controls; original 235/13 unchanged |
@@ -386,8 +386,11 @@ See [the 2026-11-22 triage disposition](issue-triage-20261122.md).
   filters) as pictures through `raster/imagebdf`. `raster` is out of scope, so
   the port must either bring a minimal rasterizer or accept that those regions
   degrade to vectors.
-- **`sign` needs CMS and X.509.** `core` and `crypto` have the primitives but
-  no ASN.1 encoder. That is new surface, not a port of existing code.
+- **`sign` CMS and X.509 surface is integrated (`issues/done/20261109-sign.md`).**
+  `sign/jcs`, `sign/document`, and `sign/cms` cover JCS, single/split and
+  unencrypted/encrypted BDF framing, P-256/RSA-SHA256/Ed25519 CMS SignedData,
+  X.509 CA chains, CRL/OCSP revocation, RFC 3161 TSA, and bidirectional
+  verification against upstream Go.
 - **PR #6 does not move the parity baseline, measured.** The harness covers 52
   cases (pdf 15, docx 12, pptx 8, xlsx 11, markdown 6). Running it on #8 alone
   and on #8 + #6 gave the same 12 pass / 40 diff, and no case changed status,

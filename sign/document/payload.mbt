@@ -60,9 +60,47 @@ fn canonical_payload(value : Json) -> Bytes raise SignatureError {
 }
 
 ///|
+fn declared_parts_array(
+  fields : Map[String, Json],
+) -> Array[Json] raise SignatureError {
+  let declared = match fields.get("parts") {
+    Some(Array(parts)) => parts
+    // Go encodes a nil Parts slice as JSON null. Do not rewrite it: the
+    // original null, rather than an array, is covered by the manifest digest.
+    Some(Null) | None => []
+    _ => raise InvalidDocument
+  }
+  if declared.length() > PartLimit {
+    raise LimitExceeded("manifest part count")
+  }
+  declared
+}
+
+///|
+fn strip_offsets_and_hash_manifest(
+  value : Json,
+  declared : Array[Json],
+) -> String raise SignatureError {
+  for entry_json in declared {
+    guard entry_json is Object(entry) else { raise InvalidDocument }
+    entry.remove("off")
+  }
+  // Keep the original manifest structure except the documented offsets.
+  // Stringification preserves untouched raw number representations.
+  let raw_no_offsets = @utf8.encode(value.stringify())
+  let canonical = @jcs.canonical(raw_no_offsets[:]) catch {
+    _ => raise InvalidDocument
+  }
+  if canonical.length() > ManifestLimit {
+    raise LimitExceeded("canonical manifest bytes")
+  }
+  @core.sha256_hex(canonical)
+}
+
+///|
 fn document_fingerprints(body : Bytes) -> Fingerprints raise SignatureError {
   let header = @core.parse_header(body) catch { _ => raise InvalidDocument }
-  if header.flags != 0 {
+  if header.flags != 0 && header.flags != 1 {
     raise InvalidDocument
   }
   if header.manifest_length > ManifestLimit {
@@ -77,30 +115,32 @@ fn document_fingerprints(body : Bytes) -> Fingerprints raise SignatureError {
   }
   let value = strict_json(expanded) catch { _ => raise InvalidDocument }
   guard value is Object(fields) else { raise InvalidDocument }
-  // The trusted core reader still validates the ordinary BDF structure.
+  // The trusted core reader still validates the ordinary or encrypted BDF structure.
   // Its inputs have already passed the tighter decode and JSON bounds.
-  let declared = match fields.get("parts") {
-    Some(Array(parts)) => parts
-    // Go encodes a nil Parts slice as JSON null. Do not rewrite it: the
-    // original null, rather than an array, is covered by the manifest digest.
-    Some(Null) | None => []
-    _ => raise InvalidDocument
+  let declared = declared_parts_array(fields)
+  let manifest_parts = if header.flags == 0 {
+    match fields.get("encryption") {
+      None | Some(Null) => ()
+      Some(_) => raise InvalidDocument
+    }
+    let doc = @core.open_single(body) catch { _ => raise InvalidDocument }
+    doc.manifest.parts
+  } else {
+    let enc = @core.open_encrypted_single(body) catch {
+      _ => raise InvalidDocument
+    }
+    enc.metadata.outer.parts
   }
-  if declared.length() > PartLimit {
-    raise LimitExceeded("manifest part count")
-  }
-  let doc = @core.open_single(body) catch { _ => raise InvalidDocument }
-  if doc.manifest.parts.length() != declared.length() {
+  if manifest_parts.length() != declared.length() {
     raise InvalidDocument
   }
   let ranges : Array[(Int32, Int32)] = []
   let hashes : Map[String, Bool] = Map([])
-  for part in doc.manifest.parts {
+  for part in manifest_parts {
     if hashes.contains(part.hash) {
       raise InvalidDocument
     }
     hashes[part.hash] = true
-    // open_single has already validated each range against the unsigned body.
     if part.length > 0 {
       ranges.push((part.offset, part.offset + part.length))
     }
@@ -114,22 +154,74 @@ fn document_fingerprints(body : Bytes) -> Fingerprints raise SignatureError {
     last = hi
   }
   let spans : Array[String] = []
-  for i, part in doc.manifest.parts {
-    guard declared[i] is Object(entry) else { raise InvalidDocument }
-    entry.remove("off")
+  for part in manifest_parts {
     let lo = part_start + part.offset
     spans.push(@core.sha256_hex(body[lo:lo + part.length].to_owned()))
   }
-  // Keep the original manifest structure except the documented offsets.
-  // Stringification preserves untouched raw number representations.
-  let raw_no_offsets = @utf8.encode(value.stringify())
-  let canonical = @jcs.canonical(raw_no_offsets[:]) catch {
+  let manifest = strip_offsets_and_hash_manifest(value, declared)
+  { manifest, parts: spans, }
+}
+
+///|
+fn split_fingerprints(
+  manifest_json : Bytes,
+  load_part : (String, Int32) -> Bytes raise,
+) -> Fingerprints raise SignatureError {
+  if manifest_json.length() == 0 {
+    raise InvalidDocument
+  }
+  if manifest_json.length() > ManifestLimit {
+    raise LimitExceeded("stored manifest bytes")
+  }
+  let value = strict_json(manifest_json) catch { _ => raise InvalidDocument }
+  guard value is Object(fields) else { raise InvalidDocument }
+  let declared = declared_parts_array(fields)
+  let text = @utf8.decode(manifest_json[:]) catch {
     _ => raise InvalidDocument
   }
-  if canonical.length() > ManifestLimit {
-    raise LimitExceeded("canonical manifest bytes")
+  let is_encrypted = match fields.get("encryption") {
+    None | Some(Null) => false
+    Some(_) => true
   }
-  { manifest: @core.sha256_hex(canonical), parts: spans, }
+  let manifest_parts = if is_encrypted {
+    let enc = @core.parse_encrypted_manifest(text) catch {
+      _ => raise InvalidDocument
+    }
+    enc.outer.parts
+  } else {
+    let manifest = @core.parse_manifest(text) catch {
+      _ => raise InvalidDocument
+    }
+    manifest.parts
+  }
+  if manifest_parts.length() != declared.length() {
+    raise InvalidDocument
+  }
+  let hashes : Map[String, Bool] = Map([])
+  let mut total_part_bytes = 0
+  for i, part in manifest_parts {
+    guard declared[i] is Object(_) else { raise InvalidDocument }
+    if hashes.contains(part.hash) || part.length < 0 {
+      raise InvalidDocument
+    }
+    hashes[part.hash] = true
+    if part.length > FileLimit - total_part_bytes {
+      raise LimitExceeded("signed document bytes")
+    }
+    total_part_bytes += part.length
+  }
+  let spans : Array[String] = []
+  for part in manifest_parts {
+    let stored = load_part(part.hash, part.length) catch {
+      _ => raise InvalidDocument
+    }
+    if stored.length() != part.length {
+      raise InvalidDocument
+    }
+    spans.push(@core.sha256_hex(stored))
+  }
+  let manifest = strip_offsets_and_hash_manifest(value, declared)
+  { manifest, parts: spans, }
 }
 
 ///|

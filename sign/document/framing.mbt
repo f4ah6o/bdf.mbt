@@ -20,6 +20,12 @@ const DerLimit : Int32 = 1024 * 1024
 const BlockLimit : Int32 = 8 * 1024 * 1024
 
 ///|
+const SplitSignaturesJsonLimit : Int32 = 12 * 1024 * 1024
+
+///|
+const MaxEncodedDerChars : Int32 = 1398104
+
+///|
 const PayloadLimit : Int32 = 1024 * 1024
 
 ///|
@@ -136,26 +142,175 @@ fn check_append_room(
 }
 
 ///|
+fn encode_trailer(
+  body : Bytes,
+  signatures : Array[Bytes],
+  block_length : Int32,
+) -> Bytes {
+  let output = @buffer.Buffer(
+    capacity=body.length() + block_length + FooterLength,
+  )
+  output.write_bytes(body)
+  for entry in signatures {
+    output.write_uint_le(entry.length().reinterpret_as_uint())
+    output.write_bytes(entry)
+  }
+  output.write_bytes(b"bdfs")
+  output.write_uint16_le(1)
+  output.write_uint16_le(signatures.length().to_uint16())
+  output.write_uint_le(block_length.reinterpret_as_uint())
+  output.write_uint_le(0)
+  output.to_bytes()
+}
+
+///|
 fn encode_appended(
   parsed : SignedInput,
   der : Bytes,
 ) -> Bytes raise SignatureError {
   check_append_room(parsed, der.length())
   let new_block = parsed.block_length + 4 + der.length()
-  let output = @buffer.Buffer(
-    capacity=parsed.body.length() + new_block + FooterLength,
-  )
-  output.write_bytes(parsed.body)
+  let all : Array[Bytes] = []
   for entry in parsed.signatures {
-    output.write_uint_le(entry.length().reinterpret_as_uint())
-    output.write_bytes(entry)
+    all.push(entry)
   }
-  output.write_uint_le(der.length().reinterpret_as_uint())
-  output.write_bytes(der)
-  output.write_bytes(b"bdfs")
-  output.write_uint16_le(1)
-  output.write_uint16_le((parsed.signatures.length() + 1).to_uint16())
-  output.write_uint_le(new_block.reinterpret_as_uint())
-  output.write_uint_le(0)
-  output.to_bytes()
+  all.push(der)
+  encode_trailer(parsed.body, all, new_block)
+}
+
+///|
+fn validate_signature_list(
+  signatures : Array[Bytes],
+) -> Int32 raise SignatureError {
+  if signatures.is_empty() {
+    raise UnsignedDocument
+  }
+  if signatures.length() > SignatureLimit {
+    raise LimitExceeded("signature count")
+  }
+  let mut block_length = 0
+  for der in signatures {
+    if der.length() == 0 {
+      raise InvalidTrailer
+    }
+    if der.length() > DerLimit {
+      raise LimitExceeded("one CMS DER output")
+    }
+    if 4 + der.length() > BlockLimit - block_length {
+      raise LimitExceeded("signature block bytes")
+    }
+    block_length += 4 + der.length()
+  }
+  block_length
+}
+
+///|
+/// Extract attached CMS signature DER records from a single-file BDF trailer,
+/// returning an empty array when unsigned.
+pub fn extract_signatures(input : Bytes) -> Array[Bytes] raise SignatureError {
+  parse_signature_trailer(input).signatures
+}
+
+///|
+/// Frame `signatures` onto an unsigned single-file BDF body (unencrypted or
+/// encrypted) using the `bdfs` v1 trailer without re-signing.
+pub fn frame_single_signatures(
+  single_bdf : Bytes,
+  signatures : Array[Bytes],
+) -> Bytes raise SignatureError {
+  let parsed = parse_signature_trailer(single_bdf)
+  if !parsed.signatures.is_empty() {
+    raise InvalidTrailer
+  }
+  let header = @core.parse_header(single_bdf) catch {
+    _ => raise InvalidDocument
+  }
+  if header.flags != 0 && header.flags != 1 {
+    raise InvalidDocument
+  }
+  let block_length = validate_signature_list(signatures)
+  if single_bdf.length() > FileLimit - FooterLength - block_length {
+    raise LimitExceeded("signed document bytes")
+  }
+  encode_trailer(single_bdf, signatures, block_length)
+}
+
+///|
+/// Decode an upstream `signatures.json` split-BDF signature envelope into raw
+/// CMS DER byte records.
+pub fn decode_split_signatures(
+  signatures_json : Bytes,
+) -> Array[Bytes] raise SignatureError {
+  if signatures_json.length() > SplitSignaturesJsonLimit {
+    raise LimitExceeded("split signatures JSON bytes")
+  }
+  let value = strict_json(signatures_json) catch { _ => raise InvalidTrailer }
+  guard value is Object(fields) else { raise InvalidTrailer }
+  for key, _ in fields {
+    if key != "version" && key != "signatures" {
+      raise InvalidTrailer
+    }
+  }
+  match fields.get("version") {
+    Some(Number(1.0, repr=Some("1") | None)) => ()
+    _ => raise InvalidTrailer
+  }
+  match fields.get("signatures") {
+    Some(Null) => []
+    Some(Array(items)) => {
+      if items.length() > SignatureLimit {
+        raise LimitExceeded("signature count")
+      }
+      let out : Array[Bytes] = []
+      let mut block_length = 0
+      for item in items {
+        guard item is String(b64) else { raise InvalidTrailer }
+        if b64.length() > MaxEncodedDerChars {
+          raise LimitExceeded("one CMS DER input")
+        }
+        let der = @base64.decode(b64[:], ignore_whitespace=false) catch {
+          _ => raise InvalidTrailer
+        }
+        if der.length() == 0 {
+          raise InvalidTrailer
+        }
+        if der.length() > DerLimit {
+          raise LimitExceeded("one CMS DER input")
+        }
+        if 4 + der.length() > BlockLimit - block_length {
+          raise LimitExceeded("signature block bytes")
+        }
+        block_length += 4 + der.length()
+        out.push(der)
+      }
+      out
+    }
+    _ => raise InvalidTrailer
+  }
+}
+
+///|
+/// Encode validated CMS DER signature records into an upstream `signatures.json`
+/// UTF-8 document.
+pub fn encode_split_signatures(
+  signatures : Array[Bytes],
+) -> Bytes raise SignatureError {
+  ignore(validate_signature_list(signatures))
+  let sb = StringBuilder()
+  sb.write_string("{\n \"signatures\": [\n")
+  for i, der in signatures {
+    sb.write_string("  \"")
+    sb.write_string(@base64.encode(der[:]))
+    sb.write_char('"')
+    if i + 1 < signatures.length() {
+      sb.write_char(',')
+    }
+    sb.write_char('\n')
+  }
+  sb.write_string(" ],\n \"version\": 1\n}\n")
+  let out = @utf8.encode(sb.to_string())
+  if out.length() > SplitSignaturesJsonLimit {
+    raise LimitExceeded("split signatures JSON bytes")
+  }
+  out
 }

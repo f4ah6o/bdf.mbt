@@ -1,9 +1,9 @@
-# Single-file BDF document signatures
+# BDF document signatures
 
-`sign/document` adds and verifies attached CMS SignedData on unencrypted
-single-file BDF. CMS and its trust policy come from an explicit application
-provider; this package does not manage signing keys, parse X.509, or ship a
-default signer or verifier.
+`sign/document` adds and verifies attached CMS SignedData on single-file and
+split BDF documents (both unencrypted and encrypted). CMS and its trust policy
+come from an explicit application provider; this package does not manage
+signing keys, parse X.509, or ship a default signer or verifier.
 
 - `append_signature(input, sign_cms~, verify_cms~, claims~)` calls the
   signer with canonical BDF payload bytes. It keeps every original BDF byte
@@ -12,6 +12,14 @@ default signer or verifier.
 - `verify_signatures(input, verify_cms~)` requires at least one signature
   and returns claims, indexes, and DER fingerprints only if all signatures match.
   It never returns a partially successful chain.
+- `append_split_signature(manifest_json, load_part~, signatures_json~, sign_cms~, verify_cms~, claims~)`
+  and `verify_split_signatures(manifest_json, load_part~, signatures_json, verify_cms~)`
+  operate on upstream `signatures.json` envelopes alongside `manifest.json` and
+  stored part bytes (`parts/<hash>`).
+- `extract_signatures(input)`, `frame_single_signatures(single_bdf, signatures)`,
+  `decode_split_signatures(signatures_json)`, and `encode_split_signatures(signatures)`
+  transfer raw CMS DER records losslessly between single-file `bdfs` v1 trailers
+  and split `signatures.json` envelopes without re-signing.
 - `sign_cms` and `verify_cms` are synchronous required callbacks returning
   bytes or raising. The signer returns attached CMS SignedData. The verifier
   must cryptographically validate the attached id-data, have one signer,
@@ -31,22 +39,24 @@ test-only host provider, not a default application configuration.
 
 ## What is covered
 
-The format follows pinned upstream BDF signature v1: canonical stored
-manifest JSON excluding the top-level `off` field of each listed part,
-SHA-256 of each stored part's bytes in order, and SHA-256 of each earlier
-CMS record in order. Part offsets, padding outside the listed parts,
-certificate identity and signing time outside authenticated provider policy
-are not independently attested. A valid earlier prefix remains valid:
-removing a final suffix of signatures can leave an older valid document,
-while removing an earlier signature from a still-present later record
-breaks its previous-record check. If a particular number, latest DER
-fingerprint, or signer sequence matters, track and enforce that expectation
-outside the document. Removing every signature returns UnsignedDocument,
-not success. A document opened for viewing without this verification must
-not be assumed signed.
+The format follows pinned upstream BDF signature v1 across single-file and split
+containers (`manifest.json` + stored parts + `signatures.json`) for both
+unencrypted (`flags = 0`) and encrypted (`flags = 1` / split `encryption`)
+documents without requiring decryption keys or passwords: canonical stored outer
+manifest JSON excluding the top-level `off` field of each listed part, SHA-256 of
+each stored part's bytes in order, and SHA-256 of each earlier CMS record in
+order. Part offsets, padding outside the listed parts, certificate identity and
+signing time outside authenticated provider policy are not independently
+attested. A valid earlier prefix remains valid: removing a final suffix of
+signatures can leave an older valid document, while removing an earlier
+signature from a still-present later record breaks its previous-record check.
+If a particular number, latest DER fingerprint, or signer sequence matters, track
+and enforce that expectation outside the document. Removing every signature
+returns UnsignedDocument, not success. A document opened for viewing without this
+verification must not be assumed signed.
 
-The package accepts a single file with identity or standard raw-DEFLATE
-manifest, under these caps:
+The package accepts single-file (identity or standard raw-DEFLATE manifest) and
+split BDF inputs under these caps:
 
 | Item | Limit |
 | --- | ---: |
@@ -55,6 +65,8 @@ manifest, under these caps:
 | Manifest parts | 4,096 |
 | Signatures in a file | 16 |
 | One DER record; signature block | 1 MiB; 8 MiB |
+| Split `signatures.json` | 12 MiB |
+| Base64-encoded split CMS DER | 1,398,104 chars |
 | Authenticated or generated JSON payload | 1 MiB |
 | Canonical claims | 64 KiB |
 | JSON container depth | 128 |
@@ -62,9 +74,12 @@ manifest, under these caps:
 Trailing data in the compressed manifest member, duplicate JSON keys
 and duplicate part hashes, overlapping nonempty stored part spans, malformed
 framing or unsupported versions fail closed. Stored part bytes are hashed
-without expanding them. Encrypted and split BDF and timestamp authorities
-are outside this package. Treat test keys and any private application keys
-as separate concerns; the package accepts and returns only CMS bytes.
+without expanding or decrypting them. Split signatures follow upstream
+`signatures.json` (`{"version":1,"signatures":[...]}`). Timestamp authority
+(RFC 3161) verification and CMS cryptographic validation are handled by caller
+providers (such as [`sign/cms`](../cms/README.md)). Treat test keys and any
+private application keys as separate concerns; the package accepts and returns
+only CMS bytes.
 
 ## Reproduce the real interoperability checks
 
