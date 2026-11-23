@@ -2082,3 +2082,451 @@ test "X.509 CRL fail-closed security, time/signature/cRLSign, unsupported extens
     err => err is InvalidCms(_),
   )
 }
+
+///|
+fn cms_openssl_mixed_root() -> Bytes {
+  cms_test_hex(
+    "3082032b30820213a00302010202147e449586799360bfe9012ac5f804efb801a7ac2c300d06092a864886f70d01010b0500301d311b301906035504030c12424446204d6978656420526f6f7420525341301e170d3236313132333035343131305a170d3336313132303035343131305a301d311b301906035504030c12424446204d6978656420526f6f742052534130820122300d06092a864886f70d01010105000382010f003082010a0282010100dbf18e9c49bc888f783255fe703d4e90a0434aa371c5632fcb502df07ad06a35287da576f9cec5141d8c68a184f0f33b2daef6ab890b3288a5031c3244261f45752ca77e6b6e3be4e138e0e01bd00d915a63b112010b7be35c664839c4b018e1882b4021b1216e32c9cc7e703efb1a7e69604bb4c9d0d716b0918bf1c9688fa354242379d8b884410b5afa6dafbf2e74aaee4c1f670850c7087551d82c2e9f3829054f89bd486735b593cf506178e4965c1d3ae7186948251df08bf56feda620c148121e0346acd1a8c48a6a13dc5844fa73b0c31814b6c61db789b52f55dff53ab69b46c19fb3b26a33f7fb1556d5e76622239cbfc253b2e736cfaf50d67ae10203010001a3633061300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106301d0603551d0e041604141c764cbbce7450828482d148aa42ce4141ae1807301f0603551d230418301680141c764cbbce7450828482d148aa42ce4141ae1807300d06092a864886f70d01010b0500038201010016d6eac8eb7cb150818c3393e23375fd62aa71df4eab7a0cbf82157d28eb72b41efebe623c3faa588bf1c51afca351c3d214a2a8a300753b62cc5e6452dd093128f02dd072361e54724576612dda906a52be1d433a55c2a59946cbee9d0f71fdca4453208ef83745cf89c778b263d2a95d3344b2a92be5fd1cd8e0bdc6ff98fe766f81c26845ae9eb128430f634b544a2704681332af6c1920b36ca716d34bb67a76f2ac3d7753e4fbba24b1685a31270540e11c8237af2a4956e514d3ca3f9153615aa2d77d48e2c43bfe0b41bf1c2d6ae72732ea5f72e58b5bc2c107d804664b952fec5a9b998866fd180f6ec349cb70d12e8b66acc2b59e989e0e755e39d1",
+  )
+}
+
+///|
+fn cms_openssl_mixed_inter() -> Bytes {
+  cms_test_hex(
+    "308202523082013aa003020102020101300d06092a864886f70d01010b0500301d311b301906035504030c12424446204d6978656420526f6f7420525341301e170d3236313132333035343131305a170d3331313132323035343131305a301f311d301b06035504030c14424446204d6978656420496e74657220503235363059301306072a8648ce3d020106082a8648ce3d03010703420004b173e7ac3de9b68cac036ca978f26859a39f657e9e3ed75ce3b43eede0a1157aea5bb27d114f8192b5502679dcf3542800f0273216acdeb8fed74d15bbdd5f4ca366306430120603551d130101ff040830060101ff020100300e0603551d0f0101ff040403020106301d0603551d0e041604146acf659f9b0fb85984b3420f11ea8b38330d94b0301f0603551d230418301680141c764cbbce7450828482d148aa42ce4141ae1807300d06092a864886f70d01010b05000382010100bcdce2f34eae01b8533a14d12fcb438379682c742b15698aca53b11953588c6b619dc9b24b6bbe2d20f761359025fc58adaa361f141e20d6869be1fdc71ee2f6e9342edc1db504afa66c6540d6b68753ada0ed442b7d916a4da81b952edf078220089d6e87fc94ed746e4fdc968c2c27765e28f002ea8432ec0d418800c4b203f6e803a9730484ce75266a281196ec55dcbe4860b70a7a921570290de7bba5adfbd12792014dbb84d5b46fc261abebe0f4a9f08ec16a97513fc24aca95b54f669ca2aab699815466659359e87809cd6cc2874259b2bc2bbb38e8dc30a95bf998d1e495bd36727970c44573889774a833aa1a87df268e039ded326b4344a74236",
+  )
+}
+
+///|
+fn cms_openssl_mixed_inter_pk8() -> Bytes {
+  cms_test_hex(
+    "308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b020101042026cd22b60520938d54fcd2980bd0a99fe17417eabde8e91acee42afd8d97f343a14403420004b173e7ac3de9b68cac036ca978f26859a39f657e9e3ed75ce3b43eede0a1157aea5bb27d114f8192b5502679dcf3542800f0273216acdeb8fed74d15bbdd5f4c",
+  )
+}
+
+///|
+fn cms_openssl_mixed_ed_leaf() -> Bytes {
+  cms_test_hex(
+    "3082017030820115a003020102020101300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536301e170d3236313132333035343131305a170d3237313132333035343131305a301b3119301706035504030c10424446204c6561662045643235353139302a300506032b6570032100eb502391b514a2cf5cec3458a7ac6770222615c41a43d1630c7a8abbde53a82ea3753073300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070304301d0603551d0e041604146b8dc073ff6e59d3affb25bd35c4c8313a86ac88301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a06082a8648ce3d0403020349003046022100c3dcc98912829e7cc09942d0e44e25d331bd4c6984e0a405015f9d3616dd3fee022100d303273cb0c3b7e486d30d41eb2387a3f0b9e4494be738fc44a409edaa0ad082",
+  )
+}
+
+///|
+fn cms_openssl_mixed_ed_pk8() -> Bytes {
+  cms_test_hex(
+    "302e020100300506032b6570042204202660ba0b04205a27919f7918de5167d41625778661c1ad8ef9a7e1649339b3db",
+  )
+}
+
+///|
+fn cms_openssl_mixed_ed_seed() -> Bytes {
+  cms_test_hex(
+    "2660ba0b04205a27919f7918de5167d41625778661c1ad8ef9a7e1649339b3db",
+  )
+}
+
+///|
+fn cms_openssl_mixed_rsa_leaf() -> Bytes {
+  cms_test_hex(
+    "308202663082020ba003020102020102300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536301e170d3236313132333035343131305a170d3237313132333035343131305a30173115301306035504030c0c424446204c6561662052534130820122300d06092a864886f70d01010105000382010f003082010a0282010100a8b29cbef30a2a214f00fbd40a7d7d7cfbc30b018fcd0a665ff5673b1776acb714b856531ca426b09c73d7d7b38249df6f94210cdf03958d3d61d375fd793304a74ce08715de8be60bf1bcc4b65af5a35dd12cd59c2556c224001a2b3c3501118e7092e3fbd82224a10df0a992ed0c644a8247fe7a77b439096b7fc33ffe5eaad82cb21e4d405ac20c5ed52ada9f424ce21e70a0e4256b964846ea4e307434cd82f53bd6f3c4eb1a725595c2de9411ddfe7bda7de7fff6bfb679c067b37efe7e0f20102ccabc0dc346734319f08cc8171a7e939fb2d921fc53b9e82a1ab23277d2c78f47d94944d88014c48f7db8d725957beacc47c344a335485062e800f7b30203010001a3753073300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070304301d0603551d0e04160414ac933a93af79e994e910f076dd389c0ccbeb9ec7301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a06082a8648ce3d0403020349003046022100c3ff1de2784cd9496af79a232e8f8cec833857827397ac08e1f20de456843aa5022100a1fbf9aec938f0d3553270621966d90d7891f07fc54ea2768f7c71363a2b3724",
+  )
+}
+
+///|
+fn cms_openssl_mixed_rsa_pk8() -> Bytes {
+  cms_test_hex(
+    "308204bd020100300d06092a864886f70d0101010500048204a7308204a30201000282010100a8b29cbef30a2a214f00fbd40a7d7d7cfbc30b018fcd0a665ff5673b1776acb714b856531ca426b09c73d7d7b38249df6f94210cdf03958d3d61d375fd793304a74ce08715de8be60bf1bcc4b65af5a35dd12cd59c2556c224001a2b3c3501118e7092e3fbd82224a10df0a992ed0c644a8247fe7a77b439096b7fc33ffe5eaad82cb21e4d405ac20c5ed52ada9f424ce21e70a0e4256b964846ea4e307434cd82f53bd6f3c4eb1a725595c2de9411ddfe7bda7de7fff6bfb679c067b37efe7e0f20102ccabc0dc346734319f08cc8171a7e939fb2d921fc53b9e82a1ab23277d2c78f47d94944d88014c48f7db8d725957beacc47c344a335485062e800f7b30203010001028201000b4ed5b4f303a6694f2b68b600f2027c633fe2b7fb14aa72cc51ddd6972f0c4ac567c9d98e5cee7efe2dc1b522c24403672e4dbcd8221c5f38531b6298580c746e6677d27643d1aadcf81a4831550d8c22d8c7a195f2e6cae2b0e3102cdbfcb35991f036ba05f5dbf0b3c78306673f6265a030053dde5245547d51361c4f07b75e0cd0c9284463c48c792e40f71083150a4de1bde74c29f30d8afefacc547be35100dbae3f609c5a203358d894cc16678f07014436794b0fbe4e9f91353849b40801f6b761cc705ba1828ff4e8e7288fc29a55ff7ac16f4317d37dfab77f1248b42d2285e9d01b3fb43271871533732b8c1d1f7494b6d26ae89f1afb8325b38102818100e140d5a1c19ab67c608c257e240cee10fca4cf82626ed435e736fd8a2c24ad35abbdd7f90daa9cd449e308d667f210de2a78904c8c5bbeea5237526553ff5bab2f83d37e05b285eab164fdd232377fb65f49e595858517fd7498eca365fc30e8473ca1d17807ca42d9ea88c4e65eea30c34a4d8ab53acaf2415dba741e1161c102818100bfb9858ae0c11642be4fd14a62afceb1e139c1ff9e704c3f7bceaf6a23b4460bc14b83631c6c41692616c3f0637ad4e7f7fe60ac90c223d7e03f0e9fab1c2a77dd922bf010bf0bf34798febd952ff5bfd3625501ccc5bb4b52984825206a253ce28e5334f9ef13377392f80bb31dff6df50faa53af96afc9226b29907e398e73028180705c39f46531ba839259763e54d74a4d98e8d145f5b9d90b4659ace126a1e8f0d3c9701920d31145e7d16350282b9c7465f51bedc339e4a2d7fe1690caf49f12663238e62d0b5f37b1e371a54f3d55ec6fddd9b2db1687dffb3069221cb64ee31eddc4ce4b347f951744a192ae637c2874d1f49a134acf7f4651edb70c6499410281802deeaf7cbf2de33c6845cd196a1d3e82c537c62f8c70d103a090badbcde401a80d4e1f131e9b1ceca910692eed565f2d97ef5c8fdb3a77c5df569c154ab43bc46dd3f82cd28642c1ad148d6b3413c2678ba8123f952486239c8d1933b3d95a4484ee9e26a1fe51f745fc1eeb06a5982d6ab9af0fcf90655ae5a110db2a3275db02818100b3cc5f726297bcafe9dfa323c05a1bc0904f94dcd140e89d9f1163520e545c1bc84b6a521487f1b31b2b3a0a1ae958c837fc6d7a0d70b3d33ad6d9160371e525e4ab3165080cd32bf01cb8ec989e820bf857ebf34c5d27e302932c2b03ad210bdb741e5f4e80539109ecf1424372bad35712848b88dbd522458e0cebc1bd652d",
+  )
+}
+
+///|
+fn cms_openssl_mixed_ed_cms() -> Bytes {
+  cms_test_hex(
+    "3082052c06092a864886f70d010702a082051d30820519020101310d300b0609608648016503040203302406092a864886f70d010701a017041568656c6c6f20626466207273612065643235353139a08203ca3082017030820115a003020102020101300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536301e170d3236313132333035343131305a170d3237313132333035343131305a301b3119301706035504030c10424446204c6561662045643235353139302a300506032b6570032100eb502391b514a2cf5cec3458a7ac6770222615c41a43d1630c7a8abbde53a82ea3753073300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070304301d0603551d0e041604146b8dc073ff6e59d3affb25bd35c4c8313a86ac88301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a06082a8648ce3d0403020349003046022100c3dcc98912829e7cc09942d0e44e25d331bd4c6984e0a405015f9d3616dd3fee022100d303273cb0c3b7e486d30d41eb2387a3f0b9e4494be738fc44a409edaa0ad082308202523082013aa003020102020101300d06092a864886f70d01010b0500301d311b301906035504030c12424446204d6978656420526f6f7420525341301e170d3236313132333035343131305a170d3331313132323035343131305a301f311d301b06035504030c14424446204d6978656420496e74657220503235363059301306072a8648ce3d020106082a8648ce3d03010703420004b173e7ac3de9b68cac036ca978f26859a39f657e9e3ed75ce3b43eede0a1157aea5bb27d114f8192b5502679dcf3542800f0273216acdeb8fed74d15bbdd5f4ca366306430120603551d130101ff040830060101ff020100300e0603551d0f0101ff040403020106301d0603551d0e041604146acf659f9b0fb85984b3420f11ea8b38330d94b0301f0603551d230418301680141c764cbbce7450828482d148aa42ce4141ae1807300d06092a864886f70d01010b05000382010100bcdce2f34eae01b8533a14d12fcb438379682c742b15698aca53b11953588c6b619dc9b24b6bbe2d20f761359025fc58adaa361f141e20d6869be1fdc71ee2f6e9342edc1db504afa66c6540d6b68753ada0ed442b7d916a4da81b952edf078220089d6e87fc94ed746e4fdc968c2c27765e28f002ea8432ec0d418800c4b203f6e803a9730484ce75266a281196ec55dcbe4860b70a7a921570290de7bba5adfbd12792014dbb84d5b46fc261abebe0f4a9f08ec16a97513fc24aca95b54f669ca2aab699815466659359e87809cd6cc2874259b2bc2bbb38e8dc30a95bf998d1e495bd36727970c44573889774a833aa1a87df268e039ded326b4344a742363182010f3082010b0201013024301f311d301b06035504030c14424446204d6978656420496e7465722050323536020101300b0609608648016503040203a08189301806092a864886f70d010903310b06092a864886f70d010701301c06092a864886f70d010905310f170d3236313132333035343131305a304f06092a864886f70d01090431420440cb8e8508cd835d6b3112e3b77658293391e01484c2ac50229ae969d37b98509e376ee8ff1321ba44cbb9502c6dcef8d02a6c2d6c7c76b6e18784e89655c33bab300506032b65700440941e47c7f938c2003a94dfbb3c540e8dcba5967e6aad6bb3e93652be509fe6d8541364e644c4c6788ed16cc3268718187de92d9e16998e32948ba519c6283f0d",
+  )
+}
+
+///|
+fn cms_openssl_mixed_rsa_cms() -> Bytes {
+  cms_test_hex(
+    "308206cb06092a864886f70d010702a08206bc308206b8020101310d300b0609608648016503040201302406092a864886f70d010701a017041568656c6c6f20626466207273612065643235353139a08204c0308202523082013aa003020102020101300d06092a864886f70d01010b0500301d311b301906035504030c12424446204d6978656420526f6f7420525341301e170d3236313132333035343131305a170d3331313132323035343131305a301f311d301b06035504030c14424446204d6978656420496e74657220503235363059301306072a8648ce3d020106082a8648ce3d03010703420004b173e7ac3de9b68cac036ca978f26859a39f657e9e3ed75ce3b43eede0a1157aea5bb27d114f8192b5502679dcf3542800f0273216acdeb8fed74d15bbdd5f4ca366306430120603551d130101ff040830060101ff020100300e0603551d0f0101ff040403020106301d0603551d0e041604146acf659f9b0fb85984b3420f11ea8b38330d94b0301f0603551d230418301680141c764cbbce7450828482d148aa42ce4141ae1807300d06092a864886f70d01010b05000382010100bcdce2f34eae01b8533a14d12fcb438379682c742b15698aca53b11953588c6b619dc9b24b6bbe2d20f761359025fc58adaa361f141e20d6869be1fdc71ee2f6e9342edc1db504afa66c6540d6b68753ada0ed442b7d916a4da81b952edf078220089d6e87fc94ed746e4fdc968c2c27765e28f002ea8432ec0d418800c4b203f6e803a9730484ce75266a281196ec55dcbe4860b70a7a921570290de7bba5adfbd12792014dbb84d5b46fc261abebe0f4a9f08ec16a97513fc24aca95b54f669ca2aab699815466659359e87809cd6cc2874259b2bc2bbb38e8dc30a95bf998d1e495bd36727970c44573889774a833aa1a87df268e039ded326b4344a74236308202663082020ba003020102020102300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536301e170d3236313132333035343131305a170d3237313132333035343131305a30173115301306035504030c0c424446204c6561662052534130820122300d06092a864886f70d01010105000382010f003082010a0282010100a8b29cbef30a2a214f00fbd40a7d7d7cfbc30b018fcd0a665ff5673b1776acb714b856531ca426b09c73d7d7b38249df6f94210cdf03958d3d61d375fd793304a74ce08715de8be60bf1bcc4b65af5a35dd12cd59c2556c224001a2b3c3501118e7092e3fbd82224a10df0a992ed0c644a8247fe7a77b439096b7fc33ffe5eaad82cb21e4d405ac20c5ed52ada9f424ce21e70a0e4256b964846ea4e307434cd82f53bd6f3c4eb1a725595c2de9411ddfe7bda7de7fff6bfb679c067b37efe7e0f20102ccabc0dc346734319f08cc8171a7e939fb2d921fc53b9e82a1ab23277d2c78f47d94944d88014c48f7db8d725957beacc47c344a335485062e800f7b30203010001a3753073300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070304301d0603551d0e04160414ac933a93af79e994e910f076dd389c0ccbeb9ec7301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a06082a8648ce3d0403020349003046022100c3ff1de2784cd9496af79a232e8f8cec833857827397ac08e1f20de456843aa5022100a1fbf9aec938f0d3553270621966d90d7891f07fc54ea2768f7c71363a2b3724318201b8308201b40201013024301f311d301b06035504030c14424446204d6978656420496e7465722050323536020102300b0609608648016503040201a069301806092a864886f70d010903310b06092a864886f70d010701301c06092a864886f70d010905310f170d3236313132333035343131305a302f06092a864886f70d010904312204205ccc0df78d19892c291f0c2ffd953776c15c32821964a5aac2a6d44e036c99fd300d06092a864886f70d01010105000482010081a100a98f0a57952b967248a6f3d861ee73e04d39078e69d0b227a97a88c594ef94d4c0641b06e9ff5c8730d666e54736455c1a2c547e6bc7541c0360a8d509ac029ac690a079a1c60e97cebfa24d300e95d9b057382dc3107539e87b5f2abe32bf45ba41e6c2573a2e916f6ca1447f6ba2ce7517150d17246c52bc78394fcd608596ebe782a52a7dbc248af51c64f3d3bd21a1c75c10e7db88a5ddd73e44e32f3ea20a147dba032b28b36147c7d3db3091b07f64a7890391afa3bbe1f276c31f0db2617dd1757e8f536baab5f93a60028961f1536ccf81c0c31ead33691f08105809554b718ebd13ec54cb51da88b2ccfc3b465315fcf3e97062c8fc633b0a",
+  )
+}
+
+///|
+fn cms_openssl_mixed_root_crl_clean() -> Bytes {
+  cms_test_hex(
+    "30820197308180020101300d06092a864886f70d01010b0500301d311b301906035504030c12424446204d6978656420526f6f7420525341170d3236313132333035343131305a170d3237313132333035343131305aa02f302d301f0603551d230418301680141c764cbbce7450828482d148aa42ce4141ae1807300a0603551d140403020101300d06092a864886f70d01010b050003820101005c054c79a9fe9b2013cd8c3f6b65b1d439e9a3074b65d3f834d22dd1b5af5a66e41edcd9c23675bfeb7d7a35f22ef39ef78c46f328489b4520ae885c58b53eb138f711bf1c4b5dc068d3da5e1bf3acfab8b9396e89bd2a15d0d54aa6cd75778c1dfcb24e6b1173cd2f47a20c9aa8b413d3bff7cb5a3e226e878a5f0be64481bc8a809ef07088d21fa4d1528663d669a0cf1c6c8a34e6e8b6837e23dd624f4c7f447bb6080cab7a1cba5cda29e59083b6070b961cf189a9ac5663f36e1b82675ad893c136a4faed9f783bde42affeffa87c8370f8d74c222b84c6098ee09e6d1ed7c64f7bf6d4d016498fe32f448ef34e670eacc6801cc07f2762c7ff471aeaa9",
+  )
+}
+
+///|
+fn cms_openssl_mixed_root_crl_rev_inter() -> Bytes {
+  cms_test_hex(
+    "308201ad308196020101300d06092a864886f70d01010b0500301d311b301906035504030c12424446204d6978656420526f6f7420525341170d3236313132333035343131315a170d3237313132333035343131315a30143012020101170d3236313132333035343131315aa02f302d301f0603551d230418301680141c764cbbce7450828482d148aa42ce4141ae1807300a0603551d140403020102300d06092a864886f70d01010b0500038201010046c89645bec265d5db8fa9e6d406a1be91bdd3eadce28d572481a594293f4e08945d2f9621040912b875e2c9c9d561b8f35fbb5c291797c95dd5d4478640984c140b8297de156a98d544ac8eeb8f01038abdbf31a340a288567f771828b620dcd0c0e3ef5f616f45252a47af9ec89fa8aaec5dcf058afdefb18ee975800173d2d3240442065445f236aa7f753e94473ff17a0a54f16101ab61d447bf11f101d0b807327f9716c07f3ac37e2b09e34144559c883c86ac6753fa98f633323745d540b9e81c12047998724e43b74efa1d4a0e2abb478013872371326e00432d402ab16b6f7b28b02534b9b80ed07aadf160993b1da5666e260ef3e06f7bf87e95a0",
+  )
+}
+
+///|
+fn cms_openssl_mixed_inter_crl_clean() -> Bytes {
+  cms_test_hex(
+    "3081d6307f020101300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536170d3236313132333035343131305a170d3237313132333035343131305aa02f302d301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a0603551d140403020101300a06082a8648ce3d040302034700304402201d1e2134acfc45213abcf6bba0f437dd3f8b0dd921764b13adaedc73058f555102204fd83aa2dcfe03a30c2d46908d3639ceecdf3654f3d51c62589e4c22cf429fa3",
+  )
+}
+
+///|
+fn cms_openssl_mixed_inter_crl_rev_ed() -> Bytes {
+  cms_test_hex(
+    "3081ee308195020101300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536170d3236313132333035343131305a170d3237313132333035343131305a30143012020101170d3236313132333035343131305aa02f302d301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a0603551d140403020102300a06082a8648ce3d0403020348003045022100e652bb0b54171211e6cce8a75c588b47ff09eb3c4a7a768d98c48022a71fc9a50220730e33aeed4f22badd1fc78cba286af05e78e0f91c83267bb0f958d50368b9cc",
+  )
+}
+
+///|
+fn cms_openssl_mixed_inter_crl_rev_both() -> Bytes {
+  cms_test_hex(
+    "308201023081a9020101300a06082a8648ce3d040302301f311d301b06035504030c14424446204d6978656420496e7465722050323536170d3236313132333035343131305a170d3237313132333035343131305a30283012020101170d3236313132333035343131305a3012020102170d3236313132333035343131305aa02f302d301f0603551d230418301680146acf659f9b0fb85984b3420f11ea8b38330d94b0300a0603551d140403020103300a06082a8648ce3d040302034800304502200dca89c0ed6969c36570f16b3d43e8047e3add10bc092452c5673d950bf7ca17022100b091b7989ea90c2dcdbcc2234af252696fea66d2fca6539f27134de57aa1db07",
+  )
+}
+
+///|
+fn replace_cms_digest_alg(
+  cms_der : Bytes,
+  new_digest_alg : Bytes,
+) -> Bytes raise CmsError {
+  let ci = der_expect_sequence(der_parse_exact(cms_der), 1, "ContentInfo")
+  let sd_wrap = der_read_children(ci[1].value, 2)
+  let sd = der_expect_sequence(sd_wrap[0], 3, "SignedData")
+  let signer_infos = der_expect_set(sd[sd.length() - 1], 4, "signerInfos")
+  let si = der_expect_sequence(signer_infos[0], 5, "SignerInfo")
+  let new_si_items : Array[Bytes] = [
+    si[0].raw.to_owned(),
+    si[1].raw.to_owned(),
+    new_digest_alg,
+  ]
+  for i in 3..<si.length() {
+    new_si_items.push(si[i].raw.to_owned())
+  }
+  let sd_items : Array[Bytes] = [
+    sd[0].raw.to_owned(),
+    der_set_sorted([new_digest_alg]),
+  ]
+  for i in 2..<(sd.length() - 1) {
+    sd_items.push(sd[i].raw.to_owned())
+  }
+  sd_items.push(der_set_sorted([der_sequence(new_si_items)]))
+  der_sequence([ci[0].raw.to_owned(), der_tlv(b'\xa0', der_sequence(sd_items))])
+}
+
+///|
+test "OpenSSL 4.1.0 mixed-algorithm RSA/P-256/Ed25519 chains, CRLs, and sign/document integration" {
+  let root = cms_openssl_mixed_root()
+  let inter = cms_openssl_mixed_inter()
+  let ed_leaf = cms_openssl_mixed_ed_leaf()
+  let ed_pk8 = cms_openssl_mixed_ed_pk8()
+  let rsa_leaf = cms_openssl_mixed_rsa_leaf()
+  let rsa_pk8 = cms_openssl_mixed_rsa_pk8()
+  let ed_cms = cms_openssl_mixed_ed_cms()
+  let rsa_cms = cms_openssl_mixed_rsa_cms()
+  let root_crl_clean = cms_openssl_mixed_root_crl_clean()
+  let root_crl_rev_inter = cms_openssl_mixed_root_crl_rev_inter()
+  let inter_crl_clean = cms_openssl_mixed_inter_crl_clean()
+  let inter_crl_rev_ed = cms_openssl_mixed_inter_crl_rev_ed()
+  let inter_crl_rev_both = cms_openssl_mixed_inter_crl_rev_both()
+  let valid_now = 1795412486L
+
+  assert_true(parse_x509_certificate(root).public_key is Rsa(_, _))
+  assert_true(parse_x509_certificate(inter).public_key is P256(_))
+  assert_true(parse_x509_certificate(ed_leaf).public_key is Ed25519(_))
+  assert_true(parse_x509_certificate(rsa_leaf).public_key is Rsa(_, _))
+
+  assert_eq(verify_attached(ed_cms, [ed_leaf]), b"hello bdf rsa ed25519")
+  assert_eq(verify_attached(rsa_cms, [rsa_leaf]), b"hello bdf rsa ed25519")
+
+  for cms_msg in [ed_cms, rsa_cms] {
+    assert_eq(
+      verify_attached_with_ca(
+        cms_msg,
+        [root],
+        crls_der=[root_crl_clean, inter_crl_clean],
+        now_unix_seconds=Some(valid_now),
+        require_crl=true,
+        required_eku_oids=[oid_eku_email_protection],
+      ),
+      b"hello bdf rsa ed25519",
+    )
+    expect_cms_err(
+      () =>
+        verify_attached_with_ca(
+          cms_msg,
+          [root],
+          crls_der=[root_crl_clean, inter_crl_clean],
+          now_unix_seconds=Some(valid_now),
+          required_eku_oids=[oid_eku_code_signing],
+        ),
+      err => err is InvalidChain(_),
+    )
+    expect_cms_err(
+      () =>
+        verify_attached_with_ca(
+          cms_msg,
+          [root],
+          crls_der=[root_crl_rev_inter, inter_crl_clean],
+          now_unix_seconds=Some(valid_now),
+        ),
+      err => err is CertificateRevoked,
+    )
+    expect_cms_err(
+      () =>
+        verify_attached_with_ca(
+          cms_msg,
+          [root],
+          crls_der=[root_crl_clean, inter_crl_rev_both],
+          now_unix_seconds=Some(valid_now),
+        ),
+      err => err is CertificateRevoked,
+    )
+  }
+
+  // Serial-targeted CRL revokes Ed25519 leaf (serial 1) while sparing RSA leaf (serial 2).
+  expect_cms_err(
+    () =>
+      verify_attached_with_ca(
+        ed_cms,
+        [root],
+        crls_der=[root_crl_clean, inter_crl_rev_ed],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is CertificateRevoked,
+  )
+  assert_eq(
+    verify_attached_with_ca(
+      rsa_cms,
+      [root],
+      crls_der=[root_crl_clean, inter_crl_rev_ed],
+      now_unix_seconds=Some(valid_now),
+      require_crl=true,
+    ),
+    b"hello bdf rsa ed25519",
+  )
+
+  // End-to-end sign/document multi-signature chain mixing Ed25519 + RSA-2048 under RSA-2048 Root -> P-256 Inter.
+  let writer = @core.DocumentWriter::new(
+    meta=Json::object({ "title": Json::string("Mixed Alg Signed BDF") }),
+  )
+  ignore(writer.add_part("data", b"mixed alg payload"))
+  writer.add_view(
+    Json::object({
+      "id": Json::string("plain"),
+      "kind": Json::string("fixed"),
+      "pages": Json::array([]),
+    }),
+  )
+  let bdf_doc = writer.write_single()
+  let ca_v = cms_ca_verifier(
+    [root],
+    crls_der=[root_crl_clean, inter_crl_clean],
+    now_unix_seconds=Some(valid_now),
+    require_crl=true,
+    required_eku_oids=[oid_eku_email_protection],
+  )
+  let signed_ed = @document.append_signature(
+    bdf_doc,
+    sign_cms=cms_signer(ed_leaf, ed_pk8, chain_certs_der=[inter]),
+    verify_cms=ca_v,
+  )
+  let signed_both = @document.append_signature(
+    signed_ed,
+    sign_cms=cms_signer(rsa_leaf, rsa_pk8, chain_certs_der=[inter]),
+    verify_cms=ca_v,
+  )
+  let verified_ca = @document.verify_signatures(signed_both, verify_cms=ca_v)
+  assert_eq(verified_ca.length(), 2)
+  let verified_pinned = @document.verify_signatures(
+    signed_both,
+    verify_cms=cms_verifier([ed_leaf, rsa_leaf]),
+  )
+  assert_eq(verified_pinned.length(), 2)
+}
+
+///|
+test "MoonBit sign_attached round-trips across RSA PKCS#8/PKCS#1, Ed25519 PKCS#8/seed, and P-256 PKCS#8" {
+  let root = cms_openssl_mixed_root()
+  let inter = cms_openssl_mixed_inter()
+  let inter_pk8 = cms_openssl_mixed_inter_pk8()
+  let ed_leaf = cms_openssl_mixed_ed_leaf()
+  let ed_pk8 = cms_openssl_mixed_ed_pk8()
+  let ed_seed = cms_openssl_mixed_ed_seed()
+  let rsa_leaf = cms_openssl_mixed_rsa_leaf()
+  let rsa_pk8 = cms_openssl_mixed_rsa_pk8()
+  // Extract raw PKCS#1 RSAPrivateKey DER payload inside PKCS#8 PrivateKeyInfo.
+  let rsa_pk1 = rsa_pk8[26:].to_owned()
+  let root_crl = cms_openssl_mixed_root_crl_clean()
+  let inter_crl = cms_openssl_mixed_inter_crl_clean()
+  let valid_now = 1795412486L
+
+  for pair in [(rsa_leaf, rsa_pk8), (rsa_leaf, rsa_pk1)] {
+    let signed = sign_attached(
+      b"moonbit rsa cms",
+      pair.0,
+      pair.1,
+      chain_certs_der=[inter],
+    )
+    assert_eq(verify_attached(signed, [pair.0]), b"moonbit rsa cms")
+    assert_eq(
+      verify_attached_with_ca(
+        signed,
+        [root],
+        crls_der=[root_crl, inter_crl],
+        now_unix_seconds=Some(valid_now),
+        require_crl=true,
+        required_eku_oids=[oid_eku_email_protection],
+      ),
+      b"moonbit rsa cms",
+    )
+  }
+
+  for pair in [(ed_leaf, ed_pk8), (ed_leaf, ed_seed)] {
+    let signed = sign_attached(
+      b"moonbit ed25519 cms",
+      pair.0,
+      pair.1,
+      chain_certs_der=[inter],
+    )
+    assert_eq(verify_attached(signed, [pair.0]), b"moonbit ed25519 cms")
+    assert_eq(
+      verify_attached_with_ca(
+        signed,
+        [root],
+        crls_der=[root_crl, inter_crl],
+        now_unix_seconds=Some(valid_now),
+        require_crl=true,
+        required_eku_oids=[oid_eku_email_protection],
+      ),
+      b"moonbit ed25519 cms",
+    )
+  }
+
+  // P-256 PKCS#8 private key also signs cleanly.
+  let inter_signed = sign_attached(b"moonbit p256 pk8", inter, inter_pk8)
+  assert_eq(verify_attached(inter_signed, [inter]), b"moonbit p256 pk8")
+}
+
+///|
+test "CMS and X.509 strictly separate P-256-only APIs and reject algorithm confusion" {
+  let root = cms_openssl_mixed_root()
+  let inter = cms_openssl_mixed_inter()
+  let ed_leaf = cms_openssl_mixed_ed_leaf()
+  let ed_pk8 = cms_openssl_mixed_ed_pk8()
+  let rsa_leaf = cms_openssl_mixed_rsa_leaf()
+  let rsa_pk8 = cms_openssl_mixed_rsa_pk8()
+  let ed_cms = cms_openssl_mixed_ed_cms()
+  let rsa_cms = cms_openssl_mixed_rsa_cms()
+  let root_crl = cms_openssl_mixed_root_crl_clean()
+  let valid_now = 1795412486L
+
+  // sha256WithRSAEncryption is accepted with SHA-256 in SignerInfo.
+  let rsa_cms_sha256_alg = replace_cms_sig_alg(
+    rsa_cms,
+    der_sequence([der_oid(oid_sha256_with_rsa), der_tlv(b'\x05', b"")]),
+  )
+  assert_eq(
+    verify_attached(rsa_cms_sha256_alg, [rsa_leaf]),
+    b"hello bdf rsa ed25519",
+  )
+
+  // Missing or mismatched NULL parameters on RSA signatureAlgorithm reject.
+  let rsa_cms_no_null = replace_cms_sig_alg(
+    rsa_cms,
+    der_sequence([der_oid(oid_rsa_encryption)]),
+  )
+  expect_cms_err(
+    () => verify_attached(rsa_cms_no_null, [rsa_leaf]),
+    err => err is UnsupportedAlgorithm(_),
+  )
+
+  // Mismatched digestAlgorithm vs signatureAlgorithm pairs reject with UnsupportedAlgorithm.
+  let ed_with_sha256 = replace_cms_digest_alg(
+    ed_cms,
+    der_sequence([der_oid(oid_sha256)]),
+  )
+  expect_cms_err(
+    () => verify_attached(ed_with_sha256, [ed_leaf]),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  let rsa_with_sha512 = replace_cms_digest_alg(
+    rsa_cms,
+    der_sequence([der_oid(oid_sha512)]),
+  )
+  expect_cms_err(
+    () => verify_attached(rsa_with_sha512, [rsa_leaf]),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  let p256_signed = sign_p256_attached(b"hello", cms_cert1(), cms_priv1())
+  let p256_with_sha512 = replace_cms_digest_alg(
+    p256_signed,
+    der_sequence([der_oid(oid_sha512)]),
+  )
+  expect_cms_err(
+    () => verify_attached(p256_with_sha512, [cms_cert1()]),
+    err => err is UnsupportedAlgorithm(_),
+  )
+
+  // P-256-only public APIs remain strictly scoped to P-256 certificates/CMS/CRLs.
+  expect_cms_err(
+    () => ignore(parse_p256_certificate(rsa_leaf)),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () => ignore(parse_p256_certificate(ed_leaf)),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () => verify_p256_attached(rsa_cms, [cms_cert1()]),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () => verify_p256_attached(ed_cms, [cms_cert1()]),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        p256_signed,
+        [root],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () =>
+      verify_p256_attached_with_ca(
+        p256_signed,
+        [cms_openssl_chain_root()],
+        crls_der=[root_crl],
+        now_unix_seconds=Some(valid_now),
+      ),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () => sign_p256_attached(b"hello", rsa_leaf, rsa_pk8),
+    err => err is UnsupportedAlgorithm(_),
+  )
+  expect_cms_err(
+    () => sign_p256_attached_with_chain(b"hello", inter, [root], cms_openssl_mixed_inter_pk8()),
+    err => err is UnsupportedAlgorithm(_),
+  )
+
+  // Mismatched private key algorithms or wrong keys reject cleanly with KeyCertificateMismatch.
+  expect_cms_err(
+    () => sign_attached(b"hello", rsa_leaf, ed_pk8),
+    err => err is KeyCertificateMismatch,
+  )
+  expect_cms_err(
+    () => sign_attached(b"hello", ed_leaf, rsa_pk8),
+    err => err is KeyCertificateMismatch,
+  )
+  expect_cms_err(
+    () => sign_attached(b"hello", cms_cert1(), cms_openssl_mixed_inter_pk8()),
+    err => err is KeyCertificateMismatch,
+  )
+}

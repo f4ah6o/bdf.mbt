@@ -1,21 +1,40 @@
 ///|
-fn check_sha256_alg(elem : DerElement, depth : Int32) -> Unit raise CmsError {
+#derive(Eq)
+priv enum CmsDigestAlg {
+  Sha256
+  Sha512
+}
+
+///|
+fn parse_digest_alg(
+  elem : DerElement,
+  depth : Int32,
+) -> CmsDigestAlg raise CmsError {
   let parts = der_expect_sequence(elem, depth, "digestAlgorithm") catch {
     err => raise InvalidCms(cms_error_message(err))
   }
   if parts.length() == 0 || parts.length() > 2 {
     raise InvalidCms("invalid digestAlgorithm length")
   }
-  if der_read_oid(parts[0]) != oid_sha256[:] {
-    raise UnsupportedAlgorithm("only SHA-256 digestAlgorithm is supported")
-  }
   if parts.length() == 2 && (parts[1].tag != b'\x05' || parts[1].value.length() != 0) {
-    raise InvalidCms("expected NULL parameters on SHA-256 algorithm")
+    raise InvalidCms("expected NULL parameters on digestAlgorithm")
+  }
+  let oid = der_read_oid(parts[0])
+  if oid == oid_sha256[:] {
+    Sha256
+  } else if oid == oid_sha512[:] {
+    Sha512
+  } else {
+    raise UnsupportedAlgorithm("unsupported digestAlgorithm")
   }
 }
 
 ///|
-fn check_ecdsa_sig_alg(elem : DerElement, depth : Int32) -> Unit raise CmsError {
+fn parse_signer_sig_alg(
+  elem : DerElement,
+  depth : Int32,
+  digest_alg : CmsDigestAlg,
+) -> CmsSigAlg raise CmsError {
   let parts = der_expect_sequence(elem, depth, "signatureAlgorithm") catch {
     err => raise InvalidCms(cms_error_message(err))
   }
@@ -23,13 +42,38 @@ fn check_ecdsa_sig_alg(elem : DerElement, depth : Int32) -> Unit raise CmsError 
     raise InvalidCms("invalid signatureAlgorithm length")
   }
   let oid = der_read_oid(parts[0])
-  if oid != oid_ecdsa_sha256[:] {
-    raise UnsupportedAlgorithm(
-      "only ecdsa-with-SHA256 signatureAlgorithm is supported",
-    )
-  }
-  if parts.length() != 1 {
-    raise UnsupportedAlgorithm("unexpected parameters on ecdsa-with-SHA256")
+  match digest_alg {
+    Sha256 =>
+      if oid == oid_ecdsa_sha256[:] {
+        if parts.length() != 1 {
+          raise UnsupportedAlgorithm("unexpected parameters on ecdsa-with-SHA256")
+        }
+        EcdsaSha256
+      } else if oid == oid_rsa_encryption[:] || oid == oid_sha256_with_rsa[:] {
+        if parts.length() != 2 ||
+          parts[1].tag != b'\x05' ||
+          parts[1].value.length() != 0 {
+          raise UnsupportedAlgorithm(
+            "expected NULL parameters on RSA signatureAlgorithm",
+          )
+        }
+        RsaSha256
+      } else {
+        raise UnsupportedAlgorithm(
+          "unsupported or mismatched SHA-256 signatureAlgorithm",
+        )
+      }
+    Sha512 =>
+      if oid == oid_ed25519[:] {
+        if parts.length() != 1 {
+          raise UnsupportedAlgorithm("unexpected parameters on Ed25519 signatureAlgorithm")
+        }
+        Ed25519
+      } else {
+        raise UnsupportedAlgorithm(
+          "unsupported or mismatched SHA-512 signatureAlgorithm",
+        )
+      }
   }
 }
 
@@ -108,11 +152,11 @@ fn decode_ecdsa_sig_value(sig_der : Bytes) -> (Bytes, Bytes) raise CmsError {
 }
 
 ///|
-fn find_trusted_cert(
-  trusted : Array[P256Certificate],
+fn find_trusted_x509(
+  trusted : Array[X509Certificate],
   issuer_der : BytesView,
   serial_der : BytesView,
-) -> P256Certificate? {
+) -> X509Certificate? {
   for cert in trusted {
     if cert.issuer_der[:] == issuer_der && cert.serial_der[:] == serial_der {
       return Some(cert)
@@ -135,8 +179,8 @@ priv struct ParsedCmsSignedData {
   issuer_der : Bytes
   serial_der : Bytes
   signed_input : Bytes
-  r : Bytes
-  s : Bytes
+  sig_alg : CmsSigAlg
+  sig_bytes : Bytes
 }
 
 ///|
@@ -177,13 +221,9 @@ fn parse_cms_signed_data(
   if digest_algs.is_empty() {
     raise InvalidCms("digestAlgorithms cannot be empty")
   }
-  let mut has_sha256 = false
+  let sd_digest_algs : Array[CmsDigestAlg] = []
   for alg in digest_algs {
-    check_sha256_alg(alg, 5)
-    has_sha256 = true
-  }
-  if !has_sha256 {
-    raise UnsupportedAlgorithm("missing SHA-256 in digestAlgorithms")
+    sd_digest_algs.push(parse_digest_alg(alg, 5))
   }
   let encap = der_expect_sequence(sd[2], 4, "encapContentInfo") catch {
     err => raise InvalidCms(cms_error_message(err))
@@ -268,23 +308,30 @@ fn parse_cms_signed_data(
   }
   ignore(der_expect_sequence(sid[0], 7, "SignerInfo issuer"))
   ignore(der_read_nonneg_integer(sid[1]))
-  check_sha256_alg(si[2], 6)
+  let si_digest_alg = parse_digest_alg(si[2], 6)
+  if !sd_digest_algs.contains(si_digest_alg) {
+    raise UnsupportedAlgorithm(
+      "SignerInfo digestAlgorithm missing from SignedData digestAlgorithms",
+    )
+  }
 
-  let mut si_idx = 3
-  let signed_input = if si_idx < si.length() && si[si_idx].tag == b'\xa0' {
-    let payload_digest = @crypto.sha256_bytes(payload)
-    let input = verify_signed_attrs(si[si_idx], payload_digest, 6)
-    si_idx += 1
-    input
+  let has_signed_attrs = 3 < si.length() && si[3].tag == b'\xa0'
+  let sig_alg_idx = if has_signed_attrs { 4 } else { 3 }
+  if sig_alg_idx + 2 > si.length() {
+    raise InvalidCms("missing signatureAlgorithm or signature in SignerInfo")
+  }
+  let sig_alg = parse_signer_sig_alg(si[sig_alg_idx], 6, si_digest_alg)
+  let sig_bytes = der_read_octet_string(si[sig_alg_idx + 1]).to_owned()
+  let si_idx = sig_alg_idx + 2
+  let signed_input = if has_signed_attrs {
+    let payload_digest = match si_digest_alg {
+      Sha256 => @crypto.sha256_bytes(payload)
+      Sha512 => @crypto.sha512_bytes(payload)
+    }
+    verify_signed_attrs(si[3], payload_digest, 6)
   } else {
     payload
   }
-  if si_idx + 2 > si.length() {
-    raise InvalidCms("missing signatureAlgorithm or signature in SignerInfo")
-  }
-  check_ecdsa_sig_alg(si[si_idx], 6)
-  let sig_bytes = der_read_octet_string(si[si_idx + 1]).to_owned()
-  si_idx += 2
   if si_idx < si.length() {
     if si_idx == si.length() - 1 && si[si_idx].tag == b'\xa1' {
       ignore(der_read_children(si[si_idx].value, 6))
@@ -292,7 +339,11 @@ fn parse_cms_signed_data(
       raise InvalidCms("unexpected trailing element in SignerInfo")
     }
   }
-  let (r, s) = decode_ecdsa_sig_value(sig_bytes)
+  if sig_alg is EcdsaSha256 {
+    ignore(decode_ecdsa_sig_value(sig_bytes))
+  } else if sig_alg is Ed25519 && sig_bytes.length() != 64 {
+    raise SignatureInvalid
+  }
   {
     payload,
     embedded_certs_raw,
@@ -300,19 +351,18 @@ fn parse_cms_signed_data(
     issuer_der: sid[0].raw.to_owned(),
     serial_der: sid[1].raw.to_owned(),
     signed_input,
-    r,
-    s,
+    sig_alg,
+    sig_bytes,
   }
 }
 
 ///|
-/// Sign `payload` into an attached RFC 5652 CMS SignedData DER using P-256 / SHA-256
-/// and embed `chain_certs_der` alongside the signer certificate.
-pub fn sign_p256_attached_with_chain(
+fn sign_attached_inner(
   payload : Bytes,
   cert_der : Bytes,
   chain_certs_der : Array[Bytes],
   private_key : Bytes,
+  allow_only_p256 : Bool,
 ) -> Bytes raise CmsError {
   if chain_certs_der.length() > 7 {
     raise InvalidCms("too many chain certificates")
@@ -320,16 +370,19 @@ pub fn sign_p256_attached_with_chain(
   if payload.length() == 0 || payload.length() >= DerMaxBytes {
     raise InvalidCms("CMS payload size out of bounds")
   }
-  let cert = parse_p256_certificate(cert_der)
-  let public_key = @crypto.p256_public_key(private_key) catch {
-    _ => raise InvalidPrivateKey
+  let cert = parse_x509_certificate(cert_der)
+  if allow_only_p256 && !(cert.public_key is P256(_)) {
+    raise UnsupportedAlgorithm("only id-ecPublicKey with prime256v1 is supported")
   }
-  if public_key != cert.public_key {
-    raise KeyCertificateMismatch
-  }
+  let priv_key = parse_private_key_for_cert(private_key, cert)
   let all_certs : Array[Bytes] = [cert.der]
   for extra_der in chain_certs_der {
-    let extra = parse_p256_certificate(extra_der)
+    let extra = parse_x509_certificate(extra_der)
+    if allow_only_p256 && !(extra.public_key is P256(_)) {
+      raise UnsupportedAlgorithm(
+        "only id-ecPublicKey with prime256v1 is supported",
+      )
+    }
     if !all_certs.contains(extra.der) {
       all_certs.push(extra.der)
     }
@@ -342,7 +395,10 @@ pub fn sign_p256_attached_with_chain(
     payload.length() >= DerMaxBytes - total_cert_bytes {
     raise InvalidCms("CMS output exceeds DER size limit")
   }
-  let digest = @crypto.sha256_bytes(payload)
+  let digest = match priv_key {
+    Ed25519Priv(_) => @crypto.sha512_bytes(payload)
+    _ => @crypto.sha256_bytes(payload)
+  }
   let attr_content_type = der_sequence([
     der_oid(oid_content_type),
     der_set_sorted([der_oid(oid_data)]),
@@ -356,23 +412,52 @@ pub fn sign_p256_attached_with_chain(
     attr_message_digest,
   ])
   let signed_input = der_tlv(b'\x31', sorted_attrs_body)
-  let (r, s) = @crypto.p256_ecdsa_sign(private_key, signed_input) catch {
-    _ => raise InvalidPrivateKey
+  let (digest_alg_der, sig_alg_der, sig_bytes) = match priv_key {
+    P256Priv(d) => {
+      let (r, s) = @crypto.p256_ecdsa_sign(d, signed_input) catch {
+        _ => raise InvalidPrivateKey
+      }
+      let sig_der = der_sequence([
+        der_integer_unsigned_bytes(r),
+        der_integer_unsigned_bytes(s),
+      ])
+      (
+        der_sequence([der_oid(oid_sha256)]),
+        der_sequence([der_oid(oid_ecdsa_sha256)]),
+        sig_der,
+      )
+    }
+    RsaPriv(n, e, p, q, dp, dq, qinv) => {
+      let sig_raw = @crypto.rsa_pkcs1v15_sha256_sign_crt(
+        n, e, p, q, dp, dq, qinv, signed_input,
+      ) catch {
+        _ => raise InvalidPrivateKey
+      }
+      (
+        der_sequence([der_oid(oid_sha256)]),
+        der_sequence([der_oid(oid_rsa_encryption), der_tlv(b'\x05', b"")]),
+        sig_raw,
+      )
+    }
+    Ed25519Priv(seed) => {
+      let sig_raw = @crypto.ed25519_sign(seed, signed_input) catch {
+        _ => raise InvalidPrivateKey
+      }
+      (
+        der_sequence([der_oid(oid_sha512)]),
+        der_sequence([der_oid(oid_ed25519)]),
+        sig_raw,
+      )
+    }
   }
-  let sig_der = der_sequence([
-    der_integer_unsigned_bytes(r),
-    der_integer_unsigned_bytes(s),
-  ])
-  let sha256_alg = der_sequence([der_oid(oid_sha256)])
-  let ecdsa_alg = der_sequence([der_oid(oid_ecdsa_sha256)])
   let sid = der_sequence([cert.issuer_der, cert.serial_der])
   let signer_info = der_sequence([
     der_integer_uint(1),
     sid,
-    sha256_alg,
+    digest_alg_der,
     der_tlv(b'\xa0', sorted_attrs_body),
-    ecdsa_alg,
-    der_octet_string(sig_der),
+    sig_alg_der,
+    der_octet_string(sig_bytes),
   ])
   let encap = der_sequence([
     der_oid(oid_data),
@@ -385,7 +470,7 @@ pub fn sign_p256_attached_with_chain(
   }
   let signed_data = der_sequence([
     der_integer_uint(1),
-    der_set_sorted([sha256_alg]),
+    der_set_sorted([digest_alg_der]),
     encap,
     der_tlv(b'\xa0', certs_content),
     der_set_sorted([signer_info]),
@@ -401,6 +486,31 @@ pub fn sign_p256_attached_with_chain(
 }
 
 ///|
+/// Sign `payload` into an attached RFC 5652 CMS SignedData DER using the
+/// certificate's key algorithm (P-256/SHA-256, RSA-2048..4096/SHA-256, or
+/// Ed25519/SHA-512), optionally embedding `chain_certs_der`.
+pub fn sign_attached(
+  payload : Bytes,
+  cert_der : Bytes,
+  private_key : Bytes,
+  chain_certs_der~ : Array[Bytes] = [],
+) -> Bytes raise CmsError {
+  sign_attached_inner(payload, cert_der, chain_certs_der, private_key, false)
+}
+
+///|
+/// Sign `payload` into an attached RFC 5652 CMS SignedData DER using P-256 / SHA-256
+/// and embed `chain_certs_der` alongside the signer certificate.
+pub fn sign_p256_attached_with_chain(
+  payload : Bytes,
+  cert_der : Bytes,
+  chain_certs_der : Array[Bytes],
+  private_key : Bytes,
+) -> Bytes raise CmsError {
+  sign_attached_inner(payload, cert_der, chain_certs_der, private_key, true)
+}
+
+///|
 /// Sign `payload` into an attached RFC 5652 CMS SignedData DER using P-256 / SHA-256.
 pub fn sign_p256_attached(
   payload : Bytes,
@@ -411,34 +521,65 @@ pub fn sign_p256_attached(
 }
 
 ///|
+fn verify_attached_inner(
+  cms_der : Bytes,
+  trusted_certs_der : Array[Bytes],
+  allow_only_p256 : Bool,
+) -> Bytes raise CmsError {
+  if trusted_certs_der.is_empty() {
+    raise UntrustedSigner
+  }
+  let trusted : Array[X509Certificate] = []
+  for cert_der in trusted_certs_der {
+    let cert = parse_x509_certificate(cert_der)
+    if allow_only_p256 && !(cert.public_key is P256(_)) {
+      raise UnsupportedAlgorithm(
+        "only id-ecPublicKey with prime256v1 is supported",
+      )
+    }
+    trusted.push(cert)
+  }
+  let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=false)
+  if allow_only_p256 && !(parsed.sig_alg is EcdsaSha256) {
+    raise UnsupportedAlgorithm(
+      "only ecdsa-with-SHA256 signatureAlgorithm is supported",
+    )
+  }
+  let matched = match
+    find_trusted_x509(trusted, parsed.issuer_der[:], parsed.serial_der[:]) {
+    Some(cert) => cert
+    None => raise UntrustedSigner
+  }
+  if !key_matches_sig_alg(matched.public_key, parsed.sig_alg) ||
+    !verify_signature_for_key(
+      matched.public_key,
+      parsed.sig_alg,
+      parsed.signed_input,
+      parsed.sig_bytes,
+    ) {
+    raise SignatureInvalid
+  }
+  parsed.payload
+}
+
+///|
+/// Verify an attached RFC 5652 CMS SignedData DER against an explicit set of
+/// trusted P-256, RSA, or Ed25519 certificates, returning the authenticated payload.
+pub fn verify_attached(
+  cms_der : Bytes,
+  trusted_certs_der : Array[Bytes],
+) -> Bytes raise CmsError {
+  verify_attached_inner(cms_der, trusted_certs_der, false)
+}
+
+///|
 /// Verify an attached RFC 5652 CMS SignedData DER against an explicit set of trusted
 /// NIST P-256 certificates, requiring a single signer and returning the authenticated payload.
 pub fn verify_p256_attached(
   cms_der : Bytes,
   trusted_certs_der : Array[Bytes],
 ) -> Bytes raise CmsError {
-  if trusted_certs_der.is_empty() {
-    raise UntrustedSigner
-  }
-  let trusted : Array[P256Certificate] = []
-  for cert_der in trusted_certs_der {
-    trusted.push(parse_p256_certificate(cert_der))
-  }
-  let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=false)
-  let matched = match
-    find_trusted_cert(trusted, parsed.issuer_der[:], parsed.serial_der[:]) {
-    Some(cert) => cert
-    None => raise UntrustedSigner
-  }
-  if !@crypto.p256_ecdsa_verify(
-      matched.public_key,
-      parsed.signed_input,
-      parsed.r,
-      parsed.s,
-    ) {
-    raise SignatureInvalid
-  }
-  parsed.payload
+  verify_attached_inner(cms_der, trusted_certs_der, true)
 }
 
 ///|
@@ -460,25 +601,30 @@ fn check_cert_time(
 }
 
 ///|
-fn verify_p256_cert_signature(
-  child : ParsedX509,
-  issuer : ParsedX509,
-) -> CmsError? {
+fn verify_cert_signature(child : ParsedX509, issuer : ParsedX509) -> CmsError? {
   if child.tbs_sig_alg_raw != child.outer_sig_alg_raw {
     return Some(InvalidChain("certificate signatureAlgorithm mismatch"))
   }
-  if child.outer_sig_alg_oid[:] != oid_ecdsa_sha256[:] ||
-    child.outer_sig_alg_has_params {
+  guard child.outer_sig_alg is Some(sig_alg) else {
     return Some(
-      UnsupportedAlgorithm("certificate must be signed with ecdsa-with-SHA256"),
+      UnsupportedAlgorithm("unsupported certificate signatureAlgorithm"),
+    )
+  }
+  if !key_matches_sig_alg(issuer.cert.public_key, sig_alg) {
+    return Some(
+      InvalidChain("certificate signatureAlgorithm does not match issuer key"),
     )
   }
   if child.signature_value.length() < 2 || child.signature_value[0] != b'\x00' {
     return Some(InvalidCertificate("invalid certificate signature BIT STRING"))
   }
-  let sig_der = child.signature_value[1:].to_owned()
-  let (r, s) = decode_ecdsa_sig_value(sig_der) catch { err => return Some(err) }
-  if !@crypto.p256_ecdsa_verify(issuer.cert.public_key, child.tbs_raw, r, s) {
+  let sig_bytes = child.signature_value[1:].to_owned()
+  if !verify_signature_for_key(
+      issuer.cert.public_key,
+      sig_alg,
+      child.tbs_raw,
+      sig_bytes,
+    ) {
     return Some(InvalidChain("certificate signature verification failed"))
   }
   None
@@ -593,7 +739,7 @@ fn verify_chain_to_anchor(
         return false
       }
       checks_remaining.val -= 1
-      match verify_p256_cert_signature(current, anchor) {
+      match verify_cert_signature(current, anchor) {
         Some(err) => {
           record_err(err)
           continue
@@ -655,7 +801,7 @@ fn verify_chain_to_anchor(
         return false
       }
       checks_remaining.val -= 1
-      match verify_p256_cert_signature(current, inter) {
+      match verify_cert_signature(current, inter) {
         Some(err) => {
           record_err(err)
           continue
@@ -696,18 +842,16 @@ fn verify_chain_to_anchor(
 }
 
 ///|
-/// Verify an attached RFC 5652 CMS SignedData DER against X.509 trust anchors,
-/// validating intermediate CA chains, BasicConstraints/KeyUsage/ExtendedKeyUsage,
-/// CRL revocation, critical extensions, and optional UTC validity time.
-pub fn verify_p256_attached_with_ca(
+fn verify_attached_with_ca_inner(
   cms_der : Bytes,
   trust_anchors_der : Array[Bytes],
-  intermediate_certs_der~ : Array[Bytes] = [],
-  crls_der~ : Array[Bytes] = [],
-  now_unix_seconds~ : Int64? = None,
-  max_chain_depth~ : Int32 = 4,
-  require_crl~ : Bool = false,
-  required_eku_oids~ : Array[Bytes] = [],
+  intermediate_certs_der : Array[Bytes],
+  crls_der : Array[Bytes],
+  now_unix_seconds : Int64?,
+  max_chain_depth : Int32,
+  require_crl : Bool,
+  required_eku_oids : Array[Bytes],
+  allow_only_p256 : Bool,
 ) -> Bytes raise CmsError {
   if trust_anchors_der.is_empty() {
     raise UntrustedSigner
@@ -725,12 +869,23 @@ pub fn verify_p256_attached_with_ca(
   }
   let anchors : Array[ParsedX509] = []
   for cert_der in trust_anchors_der {
-    anchors.push(parse_x509_detailed(cert_der))
+    let parsed_cert = parse_x509_detailed(cert_der)
+    if allow_only_p256 && !(parsed_cert.cert.public_key is P256(_)) {
+      raise UnsupportedAlgorithm(
+        "only id-ecPublicKey with prime256v1 is supported",
+      )
+    }
+    anchors.push(parsed_cert)
   }
   let untrusted_pool : Array[ParsedX509] = []
   let pool_ders : Array[Bytes] = []
   for cert_der in intermediate_certs_der {
     let parsed_cert = parse_x509_detailed(cert_der)
+    if allow_only_p256 && !(parsed_cert.cert.public_key is P256(_)) {
+      raise UnsupportedAlgorithm(
+        "only id-ecPublicKey with prime256v1 is supported",
+      )
+    }
     if !pool_ders.contains(parsed_cert.cert.der) {
       pool_ders.push(parsed_cert.cert.der)
       untrusted_pool.push(parsed_cert)
@@ -739,19 +894,29 @@ pub fn verify_p256_attached_with_ca(
   let crls : Array[ParsedCrl] = []
   let crl_ders : Array[Bytes] = []
   for crl_der in crls_der {
-    let parsed_crl = parse_x509_crl(crl_der)
+    let parsed_crl = parse_x509_crl(crl_der, allow_only_p256~)
     if !crl_ders.contains(parsed_crl.der) {
       crl_ders.push(parsed_crl.der)
       crls.push(parsed_crl)
     }
   }
   let parsed = parse_cms_signed_data(cms_der, collect_embedded_certs=true)
+  if allow_only_p256 && !(parsed.sig_alg is EcdsaSha256) {
+    raise UnsupportedAlgorithm(
+      "only ecdsa-with-SHA256 signatureAlgorithm is supported",
+    )
+  }
   for cert_der in parsed.embedded_certs_raw {
     if pool_ders.contains(cert_der) {
       continue
     }
     let parsed_cert = try {
-      Some(parse_x509_detailed(cert_der))
+      let c = parse_x509_detailed(cert_der)
+      if allow_only_p256 && !(c.cert.public_key is P256(_)) {
+        None
+      } else {
+        Some(c)
+      }
     } catch {
       UnsupportedAlgorithm(_) => None
       err => raise err
@@ -766,7 +931,7 @@ pub fn verify_p256_attached_with_ca(
       continue
     }
     let parsed_crl = try {
-      Some(parse_x509_crl(crl_der))
+      Some(parse_x509_crl(crl_der, allow_only_p256~))
     } catch {
       UnsupportedAlgorithm(_) => None
       err => raise err
@@ -810,11 +975,12 @@ pub fn verify_p256_attached_with_ca(
           first_err = Some(err)
         }
       None =>
-        if @crypto.p256_ecdsa_verify(
+        if key_matches_sig_alg(leaf.cert.public_key, parsed.sig_alg) &&
+          verify_signature_for_key(
             leaf.cert.public_key,
+            parsed.sig_alg,
             parsed.signed_input,
-            parsed.r,
-            parsed.s,
+            parsed.sig_bytes,
           ) {
           return parsed.payload
         } else if first_err is None {
@@ -825,6 +991,113 @@ pub fn verify_p256_attached_with_ca(
   match first_err {
     Some(err) => raise err
     None => raise UntrustedSigner
+  }
+}
+
+///|
+/// Verify an attached RFC 5652 CMS SignedData DER against X.509 trust anchors
+/// (P-256, RSA-2048..4096, and Ed25519), validating intermediate CA chains,
+/// BasicConstraints/KeyUsage/ExtendedKeyUsage, CRL revocation, critical
+/// extensions, and optional UTC validity time.
+pub fn verify_attached_with_ca(
+  cms_der : Bytes,
+  trust_anchors_der : Array[Bytes],
+  intermediate_certs_der~ : Array[Bytes] = [],
+  crls_der~ : Array[Bytes] = [],
+  now_unix_seconds~ : Int64? = None,
+  max_chain_depth~ : Int32 = 4,
+  require_crl~ : Bool = false,
+  required_eku_oids~ : Array[Bytes] = [],
+) -> Bytes raise CmsError {
+  verify_attached_with_ca_inner(
+    cms_der,
+    trust_anchors_der,
+    intermediate_certs_der,
+    crls_der,
+    now_unix_seconds,
+    max_chain_depth,
+    require_crl,
+    required_eku_oids,
+    false,
+  )
+}
+
+///|
+/// Verify an attached RFC 5652 CMS SignedData DER against NIST P-256 X.509 trust
+/// anchors, validating intermediate CA chains, BasicConstraints/KeyUsage/EKU,
+/// CRL revocation, critical extensions, and optional UTC validity time.
+pub fn verify_p256_attached_with_ca(
+  cms_der : Bytes,
+  trust_anchors_der : Array[Bytes],
+  intermediate_certs_der~ : Array[Bytes] = [],
+  crls_der~ : Array[Bytes] = [],
+  now_unix_seconds~ : Int64? = None,
+  max_chain_depth~ : Int32 = 4,
+  require_crl~ : Bool = false,
+  required_eku_oids~ : Array[Bytes] = [],
+) -> Bytes raise CmsError {
+  verify_attached_with_ca_inner(
+    cms_der,
+    trust_anchors_der,
+    intermediate_certs_der,
+    crls_der,
+    now_unix_seconds,
+    max_chain_depth,
+    require_crl,
+    required_eku_oids,
+    true,
+  )
+}
+
+///|
+/// Return a synchronous `sign_cms` callback for `f4ah6o/bdf/sign/document`
+/// supporting P-256, RSA, and Ed25519 keys with optional intermediate chain certs.
+pub fn cms_signer(
+  cert_der : Bytes,
+  private_key : Bytes,
+  chain_certs_der~ : Array[Bytes] = [],
+) -> (Bytes) -> Bytes raise {
+  let chain = chain_certs_der.copy()
+  payload => sign_attached(payload, cert_der, private_key, chain_certs_der=chain)
+}
+
+///|
+/// Return a synchronous `verify_cms` callback for `f4ah6o/bdf/sign/document`
+/// authenticating against explicit trusted P-256, RSA, or Ed25519 certificates.
+pub fn cms_verifier(
+  trusted_certs_der : Array[Bytes],
+) -> (Bytes) -> Bytes raise {
+  let trusted = trusted_certs_der.copy()
+  der => verify_attached(der, trusted)
+}
+
+///|
+/// Return a synchronous `verify_cms` callback for `f4ah6o/bdf/sign/document`
+/// verifying CA chains up to `trust_anchors_der` across P-256, RSA, and Ed25519.
+pub fn cms_ca_verifier(
+  trust_anchors_der : Array[Bytes],
+  intermediate_certs_der~ : Array[Bytes] = [],
+  crls_der~ : Array[Bytes] = [],
+  now_unix_seconds~ : Int64? = None,
+  max_chain_depth~ : Int32 = 4,
+  require_crl~ : Bool = false,
+  required_eku_oids~ : Array[Bytes] = [],
+) -> (Bytes) -> Bytes raise {
+  let anchors = trust_anchors_der.copy()
+  let inters = intermediate_certs_der.copy()
+  let crls = crls_der.copy()
+  let ekus = required_eku_oids.copy()
+  der => {
+    verify_attached_with_ca(
+      der,
+      anchors,
+      intermediate_certs_der=inters,
+      crls_der=crls,
+      now_unix_seconds~,
+      max_chain_depth~,
+      require_crl~,
+      required_eku_oids=ekus,
+    )
   }
 }
 

@@ -11,6 +11,26 @@ const KeyUsageKeyCertSign : Int32 = 32
 const KeyUsageCrlSign : Int32 = 64
 
 ///|
+/// Public key extracted from a strict DER-encoded X.509 certificate.
+#derive(Eq, Debug)
+pub(all) enum CmsPublicKey {
+  P256(Bytes)
+  Rsa(Bytes, Bytes)
+  Ed25519(Bytes)
+}
+
+///|
+/// Validated X.509 certificate metadata preserved in raw DER form.
+#derive(Eq, Debug)
+pub(all) struct X509Certificate {
+  der : Bytes
+  serial_der : Bytes
+  issuer_der : Bytes
+  subject_der : Bytes
+  public_key : CmsPublicKey
+}
+
+///|
 /// Validated NIST P-256 X.509 certificate metadata preserved in raw DER form.
 #derive(Eq, Debug)
 pub(all) struct P256Certificate {
@@ -22,14 +42,20 @@ pub(all) struct P256Certificate {
 }
 
 ///|
+priv enum CmsSigAlg {
+  EcdsaSha256
+  RsaSha256
+  Ed25519
+}
+
+///|
 priv struct ParsedX509 {
-  cert : P256Certificate
+  cert : X509Certificate
   version : Int32
   tbs_raw : Bytes
   tbs_sig_alg_raw : Bytes
   outer_sig_alg_raw : Bytes
-  outer_sig_alg_oid : Bytes
-  outer_sig_alg_has_params : Bool
+  outer_sig_alg : CmsSigAlg?
   signature_value : Bytes
   not_before : Int64
   not_after : Int64
@@ -56,7 +82,73 @@ priv struct ParsedX509Extensions {
 }
 
 ///|
-fn check_p256_spki(spki : DerElement, depth : Int32) -> Bytes raise CmsError {
+fn parse_sig_alg_ident(
+  elem : DerElement,
+  depth : Int32,
+  label : String,
+) -> CmsSigAlg raise CmsError {
+  let parts = der_expect_sequence(elem, depth, label)
+  if parts.is_empty() || parts.length() > 2 {
+    raise InvalidDer("invalid " + label + " length")
+  }
+  let oid = der_read_oid(parts[0])
+  if oid == oid_ecdsa_sha256[:] {
+    if parts.length() != 1 {
+      raise UnsupportedAlgorithm("unexpected parameters on ecdsa-with-SHA256")
+    }
+    EcdsaSha256
+  } else if oid == oid_sha256_with_rsa[:] {
+    if parts.length() != 2 ||
+      parts[1].tag != b'\x05' ||
+      parts[1].value.length() != 0 {
+      raise UnsupportedAlgorithm(
+        "sha256WithRSAEncryption requires NULL parameters",
+      )
+    }
+    RsaSha256
+  } else if oid == oid_ed25519[:] {
+    if parts.length() != 1 {
+      raise UnsupportedAlgorithm("unexpected parameters on Ed25519")
+    }
+    Ed25519
+  } else {
+    raise UnsupportedAlgorithm("unsupported " + label)
+  }
+}
+
+///|
+fn key_matches_sig_alg(pub_key : CmsPublicKey, sig_alg : CmsSigAlg) -> Bool {
+  match (pub_key, sig_alg) {
+    (P256(_), EcdsaSha256)
+    | (Rsa(_, _), RsaSha256)
+    | (Ed25519(_), Ed25519) => true
+    _ => false
+  }
+}
+
+///|
+fn verify_signature_for_key(
+  pub_key : CmsPublicKey,
+  sig_alg : CmsSigAlg,
+  message : Bytes,
+  sig_bytes : Bytes,
+) -> Bool {
+  match (pub_key, sig_alg) {
+    (P256(pk), EcdsaSha256) => {
+      let (r, s) = decode_ecdsa_sig_value(sig_bytes) catch {
+        _ => return false
+      }
+      @crypto.p256_ecdsa_verify(pk, message, r, s)
+    }
+    (Rsa(n, e), RsaSha256) =>
+      @crypto.rsa_pkcs1v15_sha256_verify(n, e, message, sig_bytes)
+    (Ed25519(pk), Ed25519) => @crypto.ed25519_verify(pk, message, sig_bytes)
+    _ => false
+  }
+}
+
+///|
+fn parse_x509_spki(spki : DerElement, depth : Int32) -> CmsPublicKey raise CmsError {
   let parts = der_expect_sequence(spki, depth, "subjectPublicKeyInfo") catch {
     err => raise InvalidCertificate(cms_error_message(err))
   }
@@ -66,26 +158,71 @@ fn check_p256_spki(spki : DerElement, depth : Int32) -> Bytes raise CmsError {
   let alg = der_expect_sequence(parts[0], depth + 1, "spki algorithm") catch {
     err => raise InvalidCertificate(cms_error_message(err))
   }
-  if alg.length() != 2 {
-    raise UnsupportedAlgorithm("unsupported SPKI algorithm parameters")
+  if alg.is_empty() || alg.length() > 2 {
+    raise InvalidCertificate("invalid SPKI algorithm length")
   }
   let alg_oid = der_read_oid(alg[0]) catch {
     err => raise InvalidCertificate(cms_error_message(err))
   }
-  let curve_oid = der_read_oid(alg[1]) catch {
-    err => raise InvalidCertificate(cms_error_message(err))
+  if alg_oid == oid_ec_public_key[:] {
+    if alg.length() != 2 {
+      raise UnsupportedAlgorithm("unsupported SPKI algorithm parameters")
+    }
+    let curve_oid = der_read_oid(alg[1]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }
+    if curve_oid != oid_prime256v1[:] {
+      raise UnsupportedAlgorithm("only id-ecPublicKey with prime256v1 is supported")
+    }
+    let key = (der_read_bit_string_zero_unused(parts[1]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }).to_owned()
+    if !@crypto.p256_validate_public_key(key) {
+      raise InvalidCertificate("invalid NIST P-256 public key in certificate")
+    }
+    P256(key)
+  } else if alg_oid == oid_rsa_encryption[:] {
+    if alg.length() != 2 ||
+      alg[1].tag != b'\x05' ||
+      alg[1].value.length() != 0 {
+      raise UnsupportedAlgorithm("unsupported RSA SPKI parameters")
+    }
+    let rsa_der = (der_read_bit_string_zero_unused(parts[1]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }).to_owned()
+    let rsa_root = der_parse_exact(rsa_der) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }
+    let rsa_fields = der_expect_sequence(rsa_root, 1, "RSAPublicKey") catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }
+    if rsa_fields.length() != 2 {
+      raise InvalidCertificate("RSAPublicKey must have 2 integers")
+    }
+    let n = (der_read_nonneg_integer(rsa_fields[0]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }).to_owned()
+    let e = (der_read_nonneg_integer(rsa_fields[1]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }).to_owned()
+    if !@crypto.rsa_validate_public_key(n, e) {
+      raise InvalidCertificate("invalid RSA public key in certificate")
+    }
+    Rsa(n, e)
+  } else if alg_oid == oid_ed25519[:] {
+    if alg.length() != 1 {
+      raise UnsupportedAlgorithm("unexpected parameters on Ed25519 SPKI")
+    }
+    let key = (der_read_bit_string_zero_unused(parts[1]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    }).to_owned()
+    if key.length() != 32 || !@crypto.ed25519_validate_public_key(key) {
+      raise InvalidCertificate("invalid Ed25519 public key in certificate")
+    }
+    Ed25519(key)
+  } else {
+    raise UnsupportedAlgorithm("unsupported certificate public key algorithm")
   }
-  if alg_oid != oid_ec_public_key[:] || curve_oid != oid_prime256v1[:] {
-    raise UnsupportedAlgorithm("only id-ecPublicKey with prime256v1 is supported")
-  }
-  let key_bytes = der_read_bit_string_zero_unused(parts[1]) catch {
-    err => raise InvalidCertificate(cms_error_message(err))
-  }
-  let key = key_bytes.to_owned()
-  if !@crypto.p256_validate_public_key(key) {
-    raise InvalidCertificate("invalid NIST P-256 public key in certificate")
-  }
-  key
 }
 
 ///|
@@ -327,7 +464,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
       err => raise InvalidCertificate(cms_error_message(err))
     },
   )
-  let public_key = check_p256_spki(tbs[idx + 5], 3)
+  let public_key = parse_x509_spki(tbs[idx + 5], 3)
   idx += 6
   let mut min_opt_tag = 1
   let mut has_basic_constraints = false
@@ -397,10 +534,17 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
   if outer_sig_alg_parts.is_empty() || outer_sig_alg_parts.length() > 2 {
     raise InvalidCertificate("invalid certificate signatureAlgorithm")
   }
-  let outer_sig_alg_oid = der_read_oid(outer_sig_alg_parts[0]).to_owned() catch {
+  ignore(
+    der_read_oid(outer_sig_alg_parts[0]) catch {
+      err => raise InvalidCertificate(cms_error_message(err))
+    },
+  )
+  let outer_sig_alg : CmsSigAlg? = try {
+    Some(parse_sig_alg_ident(top[1], 2, "signatureAlgorithm"))
+  } catch {
+    UnsupportedAlgorithm(_) => None
     err => raise InvalidCertificate(cms_error_message(err))
   }
-  let outer_sig_alg_has_params = outer_sig_alg_parts.length() > 1
   if top[2].tag != b'\x03' {
     raise InvalidCertificate("certificate signatureValue must be BIT STRING")
   }
@@ -417,8 +561,7 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
     tbs_raw: top[0].raw.to_owned(),
     tbs_sig_alg_raw,
     outer_sig_alg_raw: top[1].raw.to_owned(),
-    outer_sig_alg_oid,
-    outer_sig_alg_has_params,
+    outer_sig_alg,
     signature_value: top[2].value.to_owned(),
     not_before,
     not_after,
@@ -434,10 +577,30 @@ fn parse_x509_detailed(cert_der : Bytes) -> ParsedX509 raise CmsError {
 }
 
 ///|
+/// Parse a strict DER-encoded X.509 certificate carrying a P-256, RSA
+/// (2048..4096-bit), or Ed25519 public key. Does not evaluate trust chains,
+/// validity timestamps, key usage, or revocation.
+pub fn parse_x509_certificate(
+  cert_der : Bytes,
+) -> X509Certificate raise CmsError {
+  parse_x509_detailed(cert_der).cert
+}
+
+///|
 /// Parse a strict DER-encoded X.509 certificate carrying a NIST P-256 public key.
 /// Does not evaluate trust chains, validity timestamps, key usage, or revocation.
 pub fn parse_p256_certificate(
   cert_der : Bytes,
 ) -> P256Certificate raise CmsError {
-  parse_x509_detailed(cert_der).cert
+  let cert = parse_x509_detailed(cert_der).cert
+  guard cert.public_key is P256(pk) else {
+    raise UnsupportedAlgorithm("only id-ecPublicKey with prime256v1 is supported")
+  }
+  {
+    der: cert.der,
+    serial_der: cert.serial_der,
+    issuer_der: cert.issuer_der,
+    subject_der: cert.subject_der,
+    public_key: pk,
+  }
 }

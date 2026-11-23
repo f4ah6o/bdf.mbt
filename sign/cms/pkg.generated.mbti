@@ -6,6 +6,12 @@ import {
 }
 
 // Values
+pub fn cms_ca_verifier(Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, required_eku_oids? : Array[Bytes]) -> (Bytes) -> Bytes raise
+
+pub fn cms_signer(Bytes, Bytes, chain_certs_der? : Array[Bytes]) -> (Bytes) -> Bytes raise
+
+pub fn cms_verifier(Array[Bytes]) -> (Bytes) -> Bytes raise
+
 pub let oid_eku_client_auth : Bytes
 
 pub let oid_eku_code_signing : Bytes
@@ -28,9 +34,17 @@ pub fn p256_verifier(Array[Bytes]) -> (Bytes) -> Bytes raise
 
 pub fn parse_p256_certificate(Bytes) -> P256Certificate raise CmsError
 
+pub fn parse_x509_certificate(Bytes) -> X509Certificate raise CmsError
+
+pub fn sign_attached(Bytes, Bytes, Bytes, chain_certs_der? : Array[Bytes]) -> Bytes raise CmsError
+
 pub fn sign_p256_attached(Bytes, Bytes, Bytes) -> Bytes raise CmsError
 
 pub fn sign_p256_attached_with_chain(Bytes, Bytes, Array[Bytes], Bytes) -> Bytes raise CmsError
+
+pub fn verify_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
+
+pub fn verify_attached_with_ca(Bytes, Array[Bytes], intermediate_certs_der? : Array[Bytes], crls_der? : Array[Bytes], now_unix_seconds? : Int64?, max_chain_depth? : Int32, require_crl? : Bool, required_eku_oids? : Array[Bytes]) -> Bytes raise CmsError
 
 pub fn verify_p256_attached(Bytes, Array[Bytes]) -> Bytes raise CmsError
 
@@ -55,12 +69,28 @@ pub(all) suberror CmsError {
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) enum CmsPublicKey {
+  P256(Bytes)
+  Rsa(Bytes, Bytes)
+  Ed25519(Bytes)
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct P256Certificate {
   der : Bytes
   serial_der : Bytes
   issuer_der : Bytes
   subject_der : Bytes
   public_key : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct X509Certificate {
+  der : Bytes
+  serial_der : Bytes
+  issuer_der : Bytes
+  subject_der : Bytes
+  public_key : CmsPublicKey
 }
 
 // Type aliases
