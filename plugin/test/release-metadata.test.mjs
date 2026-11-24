@@ -39,6 +39,8 @@ test('release workflow is manual and tokenless, never part of local gates', () =
   assert.match(text, /test "\$SOURCE_SHA" = "\$GITHUB_SHA"/);
   assert.doesNotMatch(text, /secrets\.|npm run test|moon test/);
   assert.equal((text.match(/if: inputs.publish/g) || []).length, 2);
+  assert.match(text, /- name: Retain exact artifact\n\s+if: \$\{\{ !inputs\.publish \}\}/);
+  assert.match(text, /retention-days: \d+/);
 });
 
 import { selectReleaseVersion } from '../tools/release-version.mjs';

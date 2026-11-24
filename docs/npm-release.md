@@ -21,8 +21,12 @@ The workflow uses the pinned core `f4ah6o/calver-action` rather than its npm
 reusable workflow: this repository is a MoonBit project whose root npm
 manifest is a private test harness, and its public package is generated.
 The core action allocates a version without creating a tag. The workflow
-packs a release artifact and, only with `publish: true`, publishes it and
-then creates the immutable prefixless source tag. If publication succeeds
+packs a release artifact and, with `publish: false`, uploads it as a short-lived
+GitHub Actions artifact (`retention-days: 7`). With `publish: true`, it skips
+GitHub Actions artifact upload (so publication is not blocked by Actions
+storage quota; the exact tarball and its SHA-256 are recorded in the log and
+published to npm), publishes the tarball, and then creates the immutable
+prefixless source tag. If publication succeeds
 but tag push fails, recover the tag only after checking the registry version
 and artifact integrity; do not blindly publish a second version.
 

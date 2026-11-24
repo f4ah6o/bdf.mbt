@@ -76,11 +76,13 @@ jobs:
           node plugin/tools/library-pack.mjs --release-version "$VERSION" --source-sha "$SOURCE_SHA"
           sha256sum "_scratch/library-pack/bdf.mbt-${VERSION}.tgz"
       - name: Retain exact artifact
+        if: ${{ !inputs.publish }}
         uses: actions/upload-artifact@v4
         with:
           name: bdf.mbt-${{ steps.release_version.outputs.version }}
           path: _scratch/library-pack/*.tgz
           if-no-files-found: error
+          retention-days: 7
       - name: Publish with npm Trusted Publishing
         if: inputs.publish
         env:
