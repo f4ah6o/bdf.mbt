@@ -3,6 +3,8 @@ fn trailing_layout_result(
   anchor : String,
   body : String,
   kind~ : String = "",
+  height_emu~ : String = "3000000",
+  layout_anchor~ : String = "",
 ) -> PptxResult raise {
   let placeholder = if kind == "" {
     ""
@@ -12,14 +14,34 @@ fn trailing_layout_result(
   let slide = pptx_test_slide_prefix +
     "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Trailing\"/><p:cNvSpPr/><p:nvPr>" +
     placeholder +
-    "</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"6000000\" cy=\"3000000\"/></a:xfrm></p:spPr>" +
+    "</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"6000000\" cy=\"" +
+    height_emu +
+    "\"/></a:xfrm></p:spPr>" +
     "<p:txBody><a:bodyPr anchor=\"" +
     anchor +
     "\"/>" +
     body +
     "</p:txBody></p:sp>" +
     pptx_test_slide_suffix
-  convert(pptx_test_deck(slide, []))
+  let extra = if layout_anchor == "" {
+    []
+  } else {
+    let rels =
+      #|<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="layout" Type="x/slideLayout" Target="../slideLayouts/layout.xml"/></Relationships>
+    let layout_prefix =
+      #|<p:sldLayout xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree>
+    let layout = layout_prefix +
+      "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Placeholder\"/><p:cNvSpPr/><p:nvPr>" +
+      placeholder +
+      "</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr anchor=\"" +
+      layout_anchor +
+      "\"/><a:p/></p:txBody></p:sp></p:spTree></p:cSld></p:sldLayout>"
+    [
+      ("ppt/slides/_rels/slide1.xml.rels", rels),
+      ("ppt/slideLayouts/layout.xml", layout),
+    ]
+  }
+  convert(pptx_test_deck(slide, extra))
 }
 
 ///|
@@ -55,6 +77,37 @@ fn trailing_layout_y(result : PptxResult, text : String) -> Double raise {
     }
   }
   fail("missing text")
+}
+
+///|
+test "PPTX placeholder inherits bottom alignment when trailing lines overflow" {
+  let body = trailing_layout_paragraph(4)
+  let top = trailing_layout_y(
+    trailing_layout_result("t", body, kind="ctrTitle", height_emu="1016000", layout_anchor="b"),
+    "Visible",
+  )
+  let explicit_bottom = trailing_layout_y(
+    trailing_layout_result("b", body, kind="ctrTitle", height_emu="1016000"),
+    "Visible",
+  )
+  let inherited_bottom = trailing_layout_y(
+    trailing_layout_result("", body, kind="ctrTitle", height_emu="1016000", layout_anchor="b"),
+    "Visible",
+  )
+  assert_eq(inherited_bottom, explicit_bottom)
+  assert_true((top - inherited_bottom - 27.2).abs() < 0.0001)
+}
+
+///|
+test "PPTX styled break supplies metrics for an empty line" {
+  let fragment = trailing_layout_paragraph(2, end_size="1000", fixed=false)
+  let styled = fragment.replace(
+    old="<a:br/><a:br/>",
+    new="<a:br/><a:br><a:rPr sz=\"3000\"/></a:br>",
+  )
+  let base = trailing_layout_y(trailing_layout_result("b", fragment), "Visible")
+  let y = trailing_layout_y(trailing_layout_result("b", styled), "Visible")
+  assert_true((base - y - 23.0).abs() < 0.0001)
 }
 
 ///|

@@ -397,8 +397,9 @@ fn GridDrawContext::paint_picture(
   let draw_box = placement.map(value => {
     value.resolve(width, height, picture.rotation)
   })
+  let text_only = shape_no_fill && shape_stroke is None
   if hidden ||
-    (shape_no_fill && shape_stroke is None) ||
+    (text_only && shape_text.is_empty()) ||
     (draw_box is Some(box) && !grid_picture_box_valid(box)) {
     let empty = @core.ObjectBuilder::new().encode()
     if pending is Some(pending) {
@@ -1017,7 +1018,7 @@ fn GridDrawContext::paint_picture(
       let oy = tile.origin_y
       let mut total = 0.0
       for line in shape_text {
-        let mut size = 11.0
+        let mut size = if text_only { 0.0 } else { 11.0 }
         for run in line.runs {
           size = Double::max(size, run.size)
         }
@@ -1029,7 +1030,7 @@ fn GridDrawContext::paint_picture(
           tile.object.mark(2, "")
         }
         let mut line_width = 0.0
-        let mut line_size = 11.0
+        let mut line_size = if text_only { 0.0 } else { 11.0 }
         for run in line.runs {
           line_size = Double::max(line_size, run.size)
           for character in run.text {

@@ -312,7 +312,16 @@ fn pptx_paragraph_chars(
           chars.push(styled)
         }
       }
-      "br" =>
+      "br" => {
+        let (asc, desc) = if pptx_child(Some(child), "rPr") is Some(props) {
+          let (family, ea, weight, style, size, _) = pptx_run_style(
+            ctx, chain, paragraph, scale, terminal=Some(props),
+          )
+          let metrics = pptx_font_metrics(ctx.font_ctx, family, ea, weight, style, size, 120)
+          (metrics.asc, metrics.desc)
+        } else {
+          (0.0, 0.0)
+        }
         chars.push({
           text: "",
           family: "",
@@ -331,9 +340,10 @@ fn pptx_paragraph_chars(
           record_family: "",
           record_weight: 400,
           record_style: 0,
-          asc: 0.0,
-          desc: 0.0,
+          asc,
+          desc,
         })
+      }
       _ => ()
     }
   }
@@ -492,10 +502,16 @@ fn pptx_layout_paragraph(
       asc = Double::max(asc, bullet_asc)
       desc = Double::max(desc, bullet_desc)
     }
-    // Break-created empty lines retain both bullet and paragraph-end metrics.
+    // A styled break defines its empty line. Bare breaks and the final
+    // empty line use the paragraph-end metrics.
     if items.is_empty() && (hard || after_hard) {
-      asc = Double::max(asc, terminal_asc)
-      desc = Double::max(desc, terminal_desc)
+      let (empty_asc, empty_desc) = if hard && chars[end].asc + chars[end].desc > 0.0 {
+        (chars[end].asc, chars[end].desc)
+      } else {
+        (terminal_asc, terminal_desc)
+      }
+      asc = Double::max(asc, empty_asc)
+      desc = Double::max(desc, empty_desc)
     }
     let natural = asc + desc
     let height = if props.ln_pts > 0.0 {
@@ -623,6 +639,29 @@ fn pptx_body_prop_double(
 }
 
 ///|
+fn pptx_body_property_chain(
+  ctx : PptxShapeContext,
+  shape : PptxXmlNode,
+  body : PptxXmlNode,
+) -> Array[PptxXmlNode] {
+  let chain : Array[PptxXmlNode] = []
+  if pptx_child(Some(body), "bodyPr") is Some(props) {
+    chain.push(props)
+  }
+  if ctx.is_body && pptx_placeholder_info(shape) is Some(info) {
+    let layout = pptx_find_placeholder_shape(ctx.layout_placeholders, info, false)
+    let master_info = layout.bind(pptx_placeholder_info).unwrap_or(info)
+    let master = pptx_find_placeholder_shape(ctx.master_placeholders, master_info, true)
+    for ancestor in [layout, master] {
+      if pptx_child(pptx_child(ancestor, "txBody"), "bodyPr") is Some(props) {
+        chain.push(props)
+      }
+    }
+  }
+  chain
+}
+
+///|
 fn pptx_chars_have_text(chars : Array[PptxStyledChar]) -> Bool {
   for c in chars {
     if !c.hard_break {
@@ -682,7 +721,10 @@ fn pptx_draw_shape_text(
   let mut top_inset = 3.6
   let mut right_inset = 7.2
   let mut bottom_inset = 3.6
-  let mut anchor = if title_placeholder { "center" } else { "top" }
+  let body_properties = pptx_body_property_chain(ctx, shape, body)
+  let anchor = pptx_chain_attribute(
+    body_properties, "anchor", if title_placeholder { "ctr" } else { "t" },
+  )
   let mut vertical = ""
   match pptx_child(Some(body), "bodyPr") {
     Some(value) => {
@@ -690,13 +732,6 @@ fn pptx_draw_shape_text(
       top_inset = pptx_body_prop_double(value, "tIns", 3.6)
       right_inset = pptx_body_prop_double(value, "rIns", 7.2)
       bottom_inset = pptx_body_prop_double(value, "bIns", 3.6)
-      let anchor_name = pptx_attribute(value.element, "anchor", "")
-      anchor = match anchor_name {
-        "ctr" => "center"
-        "b" => "bottom"
-        "t" => "top"
-        _ => if title_placeholder { "center" } else { "top" }
-      }
       vertical = pptx_attribute(value.element, "vert", "")
     }
     None => ()
@@ -793,12 +828,19 @@ fn pptx_draw_shape_text(
   }
   // Only spacing between paragraphs contributes to text-body height.
   total -= paragraphs[0].space_before + paragraphs[paragraphs.length() - 1].space_after
-  let mut anchor_offset = 0.0
   let content_height = Double::max(0.0, height - top_inset - bottom_inset)
-  match anchor {
-    "center" => anchor_offset = Double::max(0.0, (content_height - total) / 2.0)
-    "bottom" => anchor_offset = Double::max(0.0, content_height - total)
-    _ => ()
+  // Overflowing text still follows the vertical anchor. In particular, a
+  // bottom-anchored block can extend above the shape's top edge.
+  let free_height = content_height - total
+  let free_height = if pptx_chain_attribute(body_properties, "vertOverflow", "overflow") == "overflow" {
+    free_height
+  } else {
+    Double::max(0.0, free_height)
+  }
+  let anchor_offset = match anchor {
+    "ctr" => free_height / 2.0
+    "b" => free_height
+    _ => 0.0
   }
   let vertical_rotation = match vertical {
     "vert" | "eaVert" => 90.0

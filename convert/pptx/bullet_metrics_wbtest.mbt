@@ -58,7 +58,7 @@ test "PPTX bullet metrics affect only first line and keep image bullet excluded"
     advance:5.5,space:false,cjk:false,break_after:false,hard_break:false,no_break:false,
     face:"",choice:None,record_family:"sans-serif",record_weight:400,record_style:0,asc:9,desc:2.5,
   }
-  let br = {..body,text:"",advance:0,hard_break:true}
+  let br = {..body,text:"",advance:0,hard_break:true,asc:0,desc:0}
   let fonts = pptx_font_context(@canvas.Fonts::new(None),Map([]))
   let props = pptx_paragraph_props([])
   let layout = pptx_layout_paragraph([body,br,body],props,"•",40,"sans-serif",400,0,0x000000ffU,"",200,fonts)
