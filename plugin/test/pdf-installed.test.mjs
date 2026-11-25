@@ -298,16 +298,22 @@ if (!installed) {
       JSON.stringify(result.warnings));
   });
 
+  test("exportPdf draws supported PNG and leaf SVG images and warns about the omitted mask", async () => {
+    const bdf = new Uint8Array(await readFile(resolve(root, "compat/visual/fixture.bdf")));
+    const result = await exportPdf(bdf);
+    assertOmissionWarnings(result.warnings, ["a mask is omitted; its mask content is not drawn"]);
+    const pdf = new TextDecoder("latin1").decode(result.bytes);
+    assert.match(pdf, /\/Im\d+ Do\b/, "the PNG image is drawn");
+    assert.match(pdf, /\/Svg\d+ Do\b/, "the supported leaf SVG image is drawn");
+  });
+
   test("exportPdf preserves warnings for omitted image features", async () => {
     for (const [file, expected] of [
-      ["compat/visual/fixture.bdf", ["image 3e54e55ee23326d05d7b593ed8a22b01 is omitted: only JPEG images are supported", "a mask is omitted; its mask content is not drawn"]],
       ["compat/continuous/svg.bdf", ["image 23b971c64cc6d0d1cfcd4fe5f11c4f48 is omitted: only JPEG images are supported"]],
       ["plugin/test/fixtures/pdf-warnings.bdf", ["a shadow is omitted", "an image filter is omitted"]],
     ]) {
       const bdf = new Uint8Array(await readFile(resolve(root, file)));
       const result = await exportPdf(bdf);
-      // Unsupported SVGs are identified by hash, once per image even when
-      // used by Image and ImageSub. The supported PNG must not be omitted.
       assertOmissionWarnings(result.warnings, expected);
     }
   });
