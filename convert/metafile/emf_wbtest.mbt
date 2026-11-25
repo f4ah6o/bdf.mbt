@@ -596,6 +596,22 @@ fn t_dw_points(a : Int32, enc : Int32, points : Array[Int32]) -> Bytes {
 }
 
 ///|
+test "an empty EXTSELECTCLIPRGN with RGN_COPY resets the metafile clip" {
+  let records = [
+    t_record(30, t_i32s([0, 0, 30, 30])),
+    t_record(75, t_i32s([0, 5])),
+    t_record(30, t_i32s([50, 50, 80, 80])),
+    t_record(75, t_i32s([0, 1])),
+    t_record(14, t_i32s([0, 0, 0])),
+  ]
+  let (encoded, warnings) = t_draw(
+    t_emf([0, 0, 2540, 2540], [96, 96], [25, 25], records), 72.0, 72.0, false,
+  )
+  assert_true(warnings.is_empty())
+  assert_eq(t_clip_ops(encoded), (3, 3, 3))
+}
+
+///|
 test "selectclippath RGN_COPY replaces a rectangle clip" {
   // INTERSECTCLIPRECT narrows the clip, so a following RGN_COPY has to
   // replace that region. The clip base expresses the replacement.

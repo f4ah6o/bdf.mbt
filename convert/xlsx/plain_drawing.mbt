@@ -659,6 +659,8 @@ fn XlsxWorkbook::xlsx_draw_shape(
   let mut dash = ""
   let mut adjustment : Int64? = None
   let mut extra : Map[String, Int64] = Map([])
+  let mut flip_horizontal = false
+  let mut flip_vertical = false
   match xlsx_draw_child(sp, "spPr") {
     Some(sp_pr) => {
       let (f, nf, s, g, d, a, e) = xlsx_draw_shape_style(
@@ -671,6 +673,15 @@ fn XlsxWorkbook::xlsx_draw_shape(
       dash = d
       adjustment = a
       extra = e
+      if geometry == "line" {
+        no_fill = true
+        if xlsx_draw_child(sp_pr, "xfrm") is Some(transform) {
+          let flip_h = xlsx_draw_attr(transform, "flipH")
+          let flip_v = xlsx_draw_attr(transform, "flipV")
+          flip_horizontal = flip_h == "1" || flip_h == "true"
+          flip_vertical = flip_v == "1" || flip_v == "true"
+        }
+      }
     }
     None => ()
   }
@@ -691,7 +702,7 @@ fn XlsxWorkbook::xlsx_draw_shape(
     fill_left: 0.0, fill_top: 0.0, fill_right: 0.0, fill_bottom: 0.0,
     crop_left: 0.0, crop_top: 0.0, crop_right: 0.0, crop_bottom: 0.0,
     image_width: 0.0, image_height: 0.0,
-    flip_horizontal: false, flip_vertical: false, rotation: 0,
+    flip_horizontal, flip_vertical, rotation: 0,
     frame_width: 0.0, frame_height: 0.0,
   })
   drawing.hidden.push(false)
