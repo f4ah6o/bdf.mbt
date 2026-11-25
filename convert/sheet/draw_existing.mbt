@@ -1192,12 +1192,8 @@ pub fn draw_sized_grid_no_fonts(
       raise InvalidArgument("sheet: too many pictures")
     }
     for position in row_positions {
-      if position.is_nan() ||
-        position.is_inf() ||
-        position * 4.0 != (position * 4.0).trunc() {
-        raise InvalidArgument(
-          "sheet: pictures with fractional row heights are not supported",
-        )
+      if position.is_nan() || position.is_inf() {
+        raise InvalidArgument("sheet: invalid picture row position")
       }
     }
     let writer = match picture_writer {

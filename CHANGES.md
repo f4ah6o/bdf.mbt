@@ -130,6 +130,14 @@
 
 ### Fixed
 
+- Preserve text and shapes after a metafile resets its clipping region,
+  including EMF graphics embedded in PowerPoint slides.
+  [EMF clip reset](issues/open/20261125-emf-reset-clip-region.md)
+
+- Open XLSX worksheets with compatibility-wrapped form controls and drawings
+  on fractional-height rows. Render worksheet line shapes at their cell anchors.
+  [Worksheet controls and drawings](issues/open/20261125-xlsx-worksheet-controls-and-drawings.md)
+
 - Simple inline PNG pictures in Word page previews align their bottom edge with
   the surrounding text baseline. Scroll previews are unchanged.
 

@@ -1464,10 +1464,13 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
       Start(element) | Empty(element) => {
         let name = element.name.local_name
         if depth == 1 {
-          // The upstream worksheet reader ignores unrecognized top-level
-          // metadata. These elements have rendering semantics there and must
-          // remain unsupported until they are implemented here.
           if name == "AlternateContent" {
+            if event.kind is Start(_) &&
+              element.name.namespace_uri ==
+                Some("http://schemas.openxmlformats.org/markup-compatibility/2006") &&
+              xlsx_skip_control_alternatives(reader) {
+              continue
+            }
             raise InvalidXlsxInput(
               "xlsx: plain conversion does not support worksheet feature " +
               name,
@@ -1778,6 +1781,46 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
     links, has_conditional, auto_filter, table_filters, complex_rules, table_rules,
     shape_texts,
   )
+}
+
+///|
+fn xlsx_skip_control_alternatives(reader : @xml.NamespaceReader) -> Bool raise {
+  let mc = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+  let worksheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+  let strict_worksheet = "http://purl.oclc.org/ooxml/spreadsheetml/main"
+  let mut depth = 0
+  let mut controls_seen = false
+  while true {
+    let event = reader.read_event()
+    match event.kind {
+      Start(element) | Empty(element) => {
+        let name = element.name.local_name
+        let ns = element.name.namespace_uri.unwrap_or("")
+        if depth == 0 && (ns != mc || (name != "Choice" && name != "Fallback")) {
+          return false
+        }
+        if depth == 1 {
+          if name != "controls" || (ns != worksheet && ns != strict_worksheet) {
+            return false
+          }
+          controls_seen = true
+        }
+        if event.kind is Start(_) {
+          depth += 1
+        }
+      }
+      End(_) => {
+        if depth == 0 {
+          return controls_seen
+        }
+        depth -= 1
+      }
+      Eof => return false
+      _ => ()
+    }
+  } nobreak {
+    false
+  }
 }
 
 ///|
@@ -2679,21 +2722,6 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   }
   let notes = workbook.xlsx_plain_notes(sheet_ref.part)
   let geo = workbook.read_sheet_geometry(sheet_ref.part)
-  if !pictures.is_empty() {
-    let height = geo.default_row_height
-    if height > 0.0 && height * 4.0 != (height * 4.0).trunc() {
-      raise InvalidXlsxInput(
-        "xlsx: pictures with fractional row heights are not supported",
-      )
-    }
-    for row in rows {
-      if row.height >= 0.0 && row.height * 4.0 != (row.height * 4.0).trunc() {
-        raise InvalidXlsxInput(
-          "xlsx: pictures with fractional row heights are not supported",
-        )
-      }
-    }
-  }
   let (spans, region_rows, merge_regions) = xlsx_plain_spans(geo.merges)
   let center_across : Map[Int32, Map[Int32, Bool]] = Map([])
   for row in rows {

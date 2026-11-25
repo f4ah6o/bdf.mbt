@@ -156,6 +156,42 @@ test "sheet deferred chart wrapper retains child dependency and transformed plac
 }
 
 ///|
+test "a sheet line uses fractional row positions for its endpoints" {
+  let geometry : GridGeometry = {
+    columns: [{ count: 2, size: 30.0F }],
+    rows: [{ count: 2, size: 13.125F }],
+    frozen_rows: 0,
+  }
+  let writer = @core.DocumentWriter::new()
+  let children : Array[(Int32, Int32, Bytes)] = []
+  let picture = {
+    ..chart_object_picture(),
+    kind: 0,
+    to_row: 1,
+    to_column: 1,
+  }
+  ignore(
+    draw_sized_grid_no_fonts(
+      [], geometry, [{ count: 16384, size: 30.0F }], "", "",
+      pictures=[picture],
+      shape_geometries=["line"],
+      shape_no_fills=[true],
+      shape_strokes=[Some((0xff0000ffU, 1.0))],
+      picture_writer=Some(writer),
+      picture_children=Some(children),
+    ),
+  )
+  assert_eq(children.length(), 1)
+  let (_, _, encoded) = children[0]
+  let object = @core.decode_object_resources(encoded)
+  guard object.paths[0] is @core.Inline(path) else {
+    fail("expected an inline line path")
+  }
+  assert_eq(path.verbs, b"\x00\x01")
+  assert_eq(path.coordinates, [0.0, 0.0, 30.0, 13.125])
+}
+
+///|
 test "sheet shape object optional map validates indices and print sink retains child" {
   let geometry : GridGeometry = {
     columns: [{ count: 1, size: 100.0F, }],

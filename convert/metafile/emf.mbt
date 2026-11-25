@@ -502,6 +502,16 @@ fn Gdi::play_emf(
         self.path_active = false
         self.path_clear()
       }
+      75 => {
+        // EMR_EXTSELECTCLIPRGN with RGN_COPY and no region restores the
+        // default clip. Keep the clip that bounds the embedded metafile.
+        if record.length() >= 16 &&
+          le32(record, 8) == 0 &&
+          le32(record, 12) == 5 {
+          self.clip_replace()
+          self.clip_active = false
+        }
+      }
       76 | 77 => {
         let dx = lei32(record, 24)
         let dy = lei32(record, 28)

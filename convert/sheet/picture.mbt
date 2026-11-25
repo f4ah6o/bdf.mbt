@@ -216,7 +216,7 @@ fn GridDrawContext::paint_picture(
     raise InvalidArgument("sheet: invalid shape dash pattern")
   }
   if ![
-      "", "rect", "ellipse", "diamond", "triangle", "rtTriangle", "parallelogram",
+      "", "rect", "line", "ellipse", "diamond", "triangle", "rtTriangle", "parallelogram",
       "trapezoid", "homePlate", "chevron", "plus", "hexagon", "octagon", "roundRect",
       "plaque", "round1Rect", "round2DiagRect", "round2SameRect", "snipRoundRect",
       "bentArrow", "flowChartTerminator", "flowChartDisplay", "flowChartOnlineStorage",
@@ -235,7 +235,7 @@ fn GridDrawContext::paint_picture(
     raise InvalidArgument("sheet: invalid shape geometry")
   }
   if [
-      "ellipse", "diamond", "triangle", "rtTriangle", "parallelogram", "trapezoid",
+      "line", "ellipse", "diamond", "triangle", "rtTriangle", "parallelogram", "trapezoid",
       "homePlate", "chevron", "plus", "hexagon", "octagon", "roundRect", "plaque",
       "round1Rect", "round2DiagRect", "round2SameRect", "snipRoundRect", "bentArrow",
       "flowChartTerminator", "flowChartDisplay", "flowChartOnlineStorage", "flowChartPunchedTape",
@@ -516,7 +516,9 @@ fn GridDrawContext::paint_picture(
   } else if origin_x != 0.0 || origin_y != 0.0 {
     object.translate(Float::from_double(origin_x), Float::from_double(origin_y))
   }
-  let path : @core.Path = if shape_geometry == "ellipse" {
+  let path : @core.Path = if shape_geometry == "line" {
+    { verbs: b"\x00\x01", coordinates: [0.0, 0.0, draw_width, draw_height] }
+  } else if shape_geometry == "ellipse" {
     sheet_ellipse_path(draw_width, draw_height)
   } else if shape_geometry == "diamond" {
     {
