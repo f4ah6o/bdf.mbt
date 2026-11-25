@@ -130,6 +130,13 @@
 
 ### Fixed
 
+- Preserve labels on transparent worksheet shapes in XLSX previews.
+  [Worksheet shape labels](issues/open/20261125-xlsx-transparent-shape-labels.md)
+
+- Inherit vertical text alignment for PPTX placeholders and keep it when the
+  text box allows overflow. Use the break's text style for empty lines.
+  [Placeholder text alignment](issues/open/20261125-pptx-inherited-overflow-anchor.md)
+
 - Preserve text and shapes after a metafile resets its clipping region,
   including EMF graphics embedded in PowerPoint slides.
   [EMF clip reset](issues/open/20261125-emf-reset-clip-region.md)

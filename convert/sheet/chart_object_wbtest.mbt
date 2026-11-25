@@ -156,6 +156,36 @@ test "sheet deferred chart wrapper retains child dependency and transformed plac
 }
 
 ///|
+test "an unpainted worksheet shape retains its label" {
+  let geometry : GridGeometry = {
+    columns: [{ count: 2, size: 30.0F }],
+    rows: [{ count: 2, size: 13.125F }],
+    frozen_rows: 0,
+  }
+  let label : GridShapeTextLine = {
+    align: "l",
+    runs: [{ text: "Review", size: 7.0, bold: false, italic: false, color: 0x000000ffU }],
+  }
+  let writer = @core.DocumentWriter::new()
+  let picture = { ..chart_object_picture(), kind: 0, to_row: 1, to_column: 1 }
+  let grid = draw_sized_grid_no_fonts(
+    [], geometry, [{ count: 16384, size: 30.0F }], "", "",
+    pictures=[picture],
+    hidden_pictures=[false],
+    shape_no_fills=[true],
+    shape_texts=[[label]],
+    picture_writer=Some(writer),
+  )
+  assert_true(
+    grid.tiles.any(tile => {
+      @core.decode_object(tile.object).strings.contains("Review") catch {
+        _ => false
+      }
+    }),
+  )
+}
+
+///|
 test "a sheet line uses fractional row positions for its endpoints" {
   let geometry : GridGeometry = {
     columns: [{ count: 2, size: 30.0F }],
