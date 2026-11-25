@@ -187,7 +187,8 @@ fn sized_rich_fit_advance(
 /// correspond to the pictures and may be empty for other geometries. For wave
 /// geometries, `adj2` may also be negative down to -100,000.
 /// `shape_dashes` contains DrawingML preset dash names, or an empty string for
-/// a solid line. A caller that defers object storage may collect child parts in
+/// a solid line. `shape_arrows` supplies open start and end arrows for straight lines,
+/// keyed by picture index. A caller that defers object storage may collect child parts in
 /// `picture_children` and pass them to `store_grids`.
 /// `image_reference_only_pictures` retains image resources and figure state
 /// for the listed picture indices without emitting an image draw command.
@@ -245,6 +246,7 @@ pub fn draw_sized_grid_no_fonts(
   shape_strokes~ : Array[(UInt32, Double)?] = [],
   shape_no_fills~ : Array[Bool] = [],
   shape_dashes~ : Array[String] = [],
+  shape_arrows~ : Map[Int32, (GridOpenArrow?, GridOpenArrow?)] = Map([]),
   shape_geometries~ : Array[String] = [],
   shape_adjustments~ : Array[Int64?] = [],
   shape_extra_adjustments~ : Array[Map[String, Int64]] = [],
@@ -1237,6 +1239,7 @@ pub fn draw_sized_grid_no_fonts(
         } else {
           shape_geometries[index]
         },
+        shape_arrows=shape_arrows.get(index),
         shape_dash=if shape_dashes.is_empty() {
           ""
         } else {
@@ -1456,7 +1459,7 @@ fn GridDrawContext::sized_grid_borders(
     columns,
     row_positions,
     diagonals=diagonal_segments,
-    xlsx_color_order=true,
+    xlsx_edges=true,
   )
 }
 

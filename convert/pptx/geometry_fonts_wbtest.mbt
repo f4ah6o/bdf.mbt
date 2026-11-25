@@ -879,3 +879,29 @@ test "PPTX without fonts keeps estimated metrics and warns" {
     assert_true(font.hash is None)
   }
 }
+
+///|
+test "PPTX luminance transforms preserve hue and saturation" {
+  let xml = pptx_parse_xml(
+    "<solidFill><schemeClr val=\"accent1\"><lumMod val=\"75000\"/><lumOff val=\"25000\"/></schemeClr></solidFill>",
+  )
+  assert_eq(
+    pptx_solid_color(Some(xml), Map([("accent1", 0x004080ffU)])),
+    Some(0x0070e0ffU),
+  )
+}
+
+///|
+test "PPTX heavy typeface gets a bold fallback and keeps an explicit normal run" {
+  let shape =
+    #|<p:sp><p:nvSpPr><p:cNvPr id="2" name="Text"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="2540000" cy="1270000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr><a:latin typeface="Example Heavy" panose="020B0900000000000000"/></a:rPr><a:t>Heavy</a:t></a:r><a:r><a:rPr b="0"><a:latin typeface="Example Heavy" panose="020B0900000000000000"/></a:rPr><a:t>Normal</a:t></a:r></a:p></p:txBody></p:sp>
+  let result = convert(
+    pptx_test_deck(pptx_test_slide_prefix + shape + pptx_test_slide_suffix, []),
+  )
+  let doc = @core.open_single(result.bdf)
+  let body = pptx_body_layer(doc.manifest).object
+  let resources = @core.decode_object_resources(doc.part(body))
+  let weights = resources.fonts.map(font => font.weight)
+  assert_true(weights.contains(700))
+  assert_true(weights.contains(400))
+}

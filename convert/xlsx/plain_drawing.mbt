@@ -204,6 +204,7 @@ struct XlsxPlainDrawing {
   strokes : Array[(UInt32, Double)?]
   no_fills : Array[Bool]
   dashes : Array[String]
+  arrows : Map[Int32, (@sheet.GridOpenArrow?, @sheet.GridOpenArrow?)]
   geometries : Array[String]
   adjustments : Array[Int64?]
   extra_adjustments : Array[Map[String, Int64]]
@@ -241,6 +242,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     strokes: [],
     no_fills: [],
     dashes: [],
+    arrows: Map([]),
     geometries: [],
     adjustments: [],
     extra_adjustments: [],
@@ -542,6 +544,20 @@ fn xlsx_draw_node_color(
 }
 
 ///|
+fn xlsx_draw_open_arrow(line : XlsxDrawNode, end : String) -> @sheet.GridOpenArrow? {
+  guard xlsx_draw_child(line, end) is Some(node) &&
+    xlsx_draw_attr(node, "type") == "arrow" else { return None }
+  let size = fn(attr : String) -> @sheet.GridArrowSize {
+    match xlsx_draw_attr(node, attr) {
+      "sm" => Small
+      "lg" => Large
+      _ => Medium
+    }
+  }
+  Some({ width: size("w"), length: size("len") })
+}
+
+///|
 fn xlsx_draw_shape_style(
   sp_pr : XlsxDrawNode,
   theme : Map[Int32, XlsxRgb],
@@ -593,11 +609,9 @@ fn xlsx_draw_shape_style(
         None => ()
       }
     } else if child.name == "ln" {
-      let mut line_width = 0.75
-      let raw = xlsx_draw_attr(child, "w")
-      let parsed = xlsx_draw_parse_int(raw)
-      if parsed > 0L {
-        line_width = parsed.to_double() / 12700.0
+      let line_width = match xlsx_int(xlsx_draw_attr(child, "w")) {
+        Some(value) if value >= 0L => xlsx_drawing_stroke_width(value)
+        _ => 0.75
       }
       let mut line_color : UInt32? = None
       for inner in child.children {
@@ -675,6 +689,13 @@ fn XlsxWorkbook::xlsx_draw_shape(
       extra = e
       if geometry == "line" {
         no_fill = true
+        if stroke is Some(_) && xlsx_draw_child(sp_pr, "ln") is Some(line) {
+          let head = xlsx_draw_open_arrow(line, "headEnd")
+          let tail = xlsx_draw_open_arrow(line, "tailEnd")
+          if head is Some(_) || tail is Some(_) {
+            drawing.arrows[drawing.pictures.length()] = (head, tail)
+          }
+        }
         if xlsx_draw_child(sp_pr, "xfrm") is Some(transform) {
           let flip_h = xlsx_draw_attr(transform, "flipH")
           let flip_v = xlsx_draw_attr(transform, "flipV")

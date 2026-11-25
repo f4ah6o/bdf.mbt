@@ -108,6 +108,17 @@ fn pptx_font_reference_ea(name : String, fonts : PptxThemeFonts) -> String {
 }
 
 ///|
+// Use the weight of the declared typeface when choosing a substitute.
+fn pptx_heavy_typeface(face : PptxXmlNode?) -> Bool {
+  guard face is Some(face) else { return false }
+  let panose = pptx_attribute(face.element, "panose", "")
+  panose.length() == 20 &&
+    panose.has_prefix("02") &&
+    panose[4] == '0' &&
+    ['8', '9', 'A', 'a', 'B', 'b'].contains(panose[5].to_int().unsafe_to_char())
+}
+
+///|
 fn pptx_run_style(
   ctx : PptxShapeContext,
   chain : Array[PptxXmlNode],
@@ -119,15 +130,17 @@ fn pptx_run_style(
     Some(value) => Some(value)
     None => pptx_child(Some(run), "rPr")
   }
+  let latin = pptx_chain_run_child(chain, rpr, "latin")
+  let ea = pptx_chain_run_child(chain, rpr, "ea")
   let family = pptx_font_reference(
-    match pptx_chain_run_child(chain, rpr, "latin") {
+    match latin {
       Some(value) => pptx_attribute(value.element, "typeface", "")
       None => ""
     },
     ctx.theme_fonts,
   )
   let east_asian = pptx_font_reference_ea(
-    match pptx_chain_run_child(chain, rpr, "ea") {
+    match ea {
       Some(value) => pptx_attribute(value.element, "typeface", "")
       None => ""
     },
@@ -139,7 +152,11 @@ fn pptx_run_style(
     _ => 1800.0
   }
   let size = size_value / 100.0 * scale
-  let weight = if pptx_chain_run_bool(chain, rpr, "b") { 700 } else { 400 }
+  let bold = match pptx_trim(pptx_chain_run_attribute(chain, rpr, "b", "")) {
+    "" => pptx_heavy_typeface(latin) || pptx_heavy_typeface(ea)
+    value => ["1", "true", "on"].contains(value)
+  }
+  let weight = if bold { 700 } else { 400 }
   let style = if pptx_chain_run_bool(chain, rpr, "i") { 1 } else { 0 }
   let color = match pptx_chain_run_child(chain, rpr, "solidFill") {
     Some(value) =>

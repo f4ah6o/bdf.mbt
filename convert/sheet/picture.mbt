@@ -109,6 +109,57 @@ pub(all) struct GridShapeTextLine {
 }
 
 ///|
+pub(all) enum GridArrowSize {
+  Small
+  Medium
+  Large
+}
+
+///|
+pub(all) struct GridOpenArrow {
+  width : GridArrowSize
+  length : GridArrowSize
+}
+
+///|
+fn grid_open_arrow_size(size : GridArrowSize) -> Double {
+  match size {
+    Small => 4.0
+    Medium => 6.0
+    Large => 8.0
+  }
+}
+
+///|
+fn draw_grid_open_arrow(
+  object : @core.ObjectBuilder,
+  arrow : GridOpenArrow,
+  width : Double,
+  x : Double,
+  y : Double,
+  dx : Double,
+  dy : Double,
+) -> Unit raise {
+  let distance = (dx * dx + dy * dy).sqrt()
+  guard distance > 0.0 else { return }
+  let ux = dx / distance
+  let uy = dy / distance
+  let size = Double::max(width, 1.0)
+  let half_width = Double::min(grid_open_arrow_size(arrow.width) * size / 2.0, distance / 2.0)
+  let length = Double::min(grid_open_arrow_size(arrow.length) * size, distance)
+  let bx = x - length * ux
+  let by = y - length * uy
+  let path = @core.Inline({
+    verbs: b"\x00\x01\x01",
+    coordinates: [
+      bx - half_width * uy, by + half_width * ux, x, y,
+      bx + half_width * uy, by - half_width * ux,
+    ],
+  })
+  object.stroke_path(object.add_path(path))
+}
+
+///|
 fn GridDrawContext::paint_picture(
   self : GridDrawContext,
   writer : @core.DocumentWriter,
@@ -121,6 +172,7 @@ fn GridDrawContext::paint_picture(
   hidden~ : Bool = false,
   shape_fill~ : UInt32? = None,
   shape_stroke~ : (UInt32, Double)? = None,
+  shape_arrows~ : (GridOpenArrow?, GridOpenArrow?)? = None,
   shape_no_fill~ : Bool = false,
   shape_dash~ : String = "",
   shape_geometry~ : String = "rect",
@@ -786,6 +838,15 @@ fn GridDrawContext::paint_picture(
       object.stroke_color(stroke)
       if shape_geometry != "ellipse" || (draw_width > 0.0 && draw_height > 0.0) {
         object.stroke_path(path_index)
+      }
+      if shape_geometry == "line" && shape_arrows is Some((head, tail)) {
+        object.dash([], 0.0F)
+        if head is Some(arrow) {
+          draw_grid_open_arrow(object, arrow, width, 0.0, 0.0, -draw_width, -draw_height)
+        }
+        if tail is Some(arrow) {
+          draw_grid_open_arrow(object, arrow, width, draw_width, draw_height, draw_width, draw_height)
+        }
       }
       object.restore()
     }
