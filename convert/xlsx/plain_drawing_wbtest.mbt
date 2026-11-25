@@ -32,3 +32,25 @@ test "XLSX shape text wraps to the shape width" {
   }
   assert_eq(text.contains("word"), true)
 }
+
+///|
+test "XLSX open line ends preserve independent width and length settings" {
+  let line = xlsx_draw_parse(
+    "<ln><headEnd type=\"arrow\" w=\"sm\" len=\"lg\"/><tailEnd type=\"arrow\"/></ln>",
+  )
+  guard xlsx_draw_open_arrow(line, "headEnd") is Some(head) else {
+    fail("expected open head")
+  }
+  assert_true(head.width is Small)
+  assert_true(head.length is Large)
+  guard xlsx_draw_open_arrow(line, "tailEnd") is Some(tail) else {
+    fail("expected open tail")
+  }
+  assert_true(tail.width is Medium)
+  assert_true(tail.length is Medium)
+  let line = xlsx_draw_parse("<ln><tailEnd/></ln>")
+  assert_true(xlsx_draw_open_arrow(line, "headEnd") is None)
+  assert_true(xlsx_draw_open_arrow(line, "tailEnd") is None)
+  assert_eq(xlsx_drawing_stroke_width(1L), 0.25)
+  assert_eq(xlsx_drawing_stroke_width(9525L), 0.75)
+}

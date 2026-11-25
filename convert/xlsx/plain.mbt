@@ -1370,6 +1370,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   shape_strokes : Array[(UInt32, Double)?],
   shape_no_fills : Array[Bool],
   shape_dashes : Array[String],
+  shape_arrows : Map[Int32, (@sheet.GridOpenArrow?, @sheet.GridOpenArrow?)],
   shape_geometries : Array[String],
   shape_adjustments : Array[Int64?],
   shape_extra_adjustments : Array[Map[String, Int64]],
@@ -1724,6 +1725,9 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
               ) {
               Some(extended) => {
                 let offset = pictures.length()
+                for index, arrows in extended.arrows {
+                  shape_arrows[offset + index] = arrows
+                }
                 for index, model in extended.chart_models {
                   chart_models[offset + index] = model
                 }
@@ -2602,6 +2606,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_strokes : Array[(UInt32, Double)?] = []
   let shape_no_fills : Array[Bool] = []
   let shape_dashes : Array[String] = []
+  let shape_arrows = Map([])
   let shape_geometries : Array[String] = []
   let shape_adjustments : Array[Int64?] = []
   let shape_extra_adjustments : Array[Map[String, Int64]] = []
@@ -2637,6 +2642,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     shape_strokes,
     shape_no_fills,
     shape_dashes,
+    shape_arrows,
     shape_geometries,
     shape_adjustments,
     shape_extra_adjustments,
@@ -4153,6 +4159,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       shape_strokes~,
       shape_no_fills~,
       shape_dashes~,
+      shape_arrows~,
       shape_geometries~,
       shape_adjustments~,
       shape_extra_adjustments~,

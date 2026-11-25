@@ -101,6 +101,31 @@ fn pptx_color_modifier(node : PptxXmlNode, name : String) -> Double? {
 }
 
 ///|
+// Rescale RGB about its midpoint to change only HSL lightness.
+fn pptx_adjust_lightness(
+  red : Double,
+  green : Double,
+  blue : Double,
+  scale : Double,
+  offset : Double,
+) -> (Double, Double, Double) {
+  let hi = Double::max(red, Double::max(green, blue))
+  let lo = Double::min(red, Double::min(green, blue))
+  let lightness = (hi + lo) / 2.0
+  let adjusted = Double::max(0.0, Double::min(255.0, lightness * scale + offset))
+  let radius = Double::min(lightness, 255.0 - lightness)
+  if hi == lo || radius == 0.0 {
+    return (adjusted, adjusted, adjusted)
+  }
+  let ratio = Double::min(adjusted, 255.0 - adjusted) / radius
+  (
+    adjusted + (red - lightness) * ratio,
+    adjusted + (green - lightness) * ratio,
+    adjusted + (blue - lightness) * ratio,
+  )
+}
+
+///|
 fn pptx_apply_color_modifiers(color : UInt32, node : PptxXmlNode) -> UInt32 {
   let mut red = pptx_color_channel(color, 24)
   let mut green = pptx_color_channel(color, 16)
@@ -108,21 +133,23 @@ fn pptx_apply_color_modifiers(color : UInt32, node : PptxXmlNode) -> UInt32 {
   for child in node.children {
     let factor = pptx_color_modifier(node, child.element.name.local_name)
     match child.element.name.local_name {
-      "lumMod" | "shade" =>
+      "lumMod" | "lumOff" =>
+        if factor is Some(value) {
+          let (r, g, b) = if child.element.name.local_name == "lumMod" {
+            pptx_adjust_lightness(red, green, blue, value, 0.0)
+          } else {
+            pptx_adjust_lightness(red, green, blue, 1.0, value * 255.0)
+          }
+          red = r
+          green = g
+          blue = b
+        }
+      "shade" =>
         match factor {
           Some(value) => {
             red *= value
             green *= value
             blue *= value
-          }
-          None => ()
-        }
-      "lumOff" =>
-        match factor {
-          Some(value) => {
-            red += value * 255.0
-            green += value * 255.0
-            blue += value * 255.0
           }
           None => ()
         }

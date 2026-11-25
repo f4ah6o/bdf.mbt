@@ -408,11 +408,7 @@ fn XlsxWorkbook::xlsx_simple_picture(
                 Some(value) if value >= 0L && value <= 254000000L => value
                 _ => return None
               }
-              line_width = if value == 0L {
-                0.5
-              } else {
-                value.to_double() / 12700.0
-              }
+              line_width = xlsx_drawing_stroke_width(value)
             }
             true
           } else if name == "prstGeom" &&
@@ -2249,5 +2245,15 @@ fn xlsx_shape_extra_guide_allowed(geometry : String, guide : String) -> Bool {
         "quadArrowCallout", "rightArrowCallout", "upArrowCallout", "upDownArrowCallout",
       ].contains(geometry)
     _ => false
+  }
+}
+
+///|
+// Excel uses one EMU for a visible hairline.
+fn xlsx_drawing_stroke_width(value : Int64) -> Double {
+  match value {
+    0L => 0.5
+    1L => 0.25
+    _ => value.to_double() / 12700.0
   }
 }

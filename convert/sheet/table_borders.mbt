@@ -133,7 +133,7 @@ fn GridDrawContext::draw_grid_edges(
   columns : Array[Double],
   rows : Array[Double],
   diagonals~ : Array[GridDiagonalSegment] = [],
-  xlsx_color_order~ : Bool = false,
+  xlsx_edges~ : Bool = false,
 ) -> Unit raise {
   let hs : Array[GridEdge] = [ for _, edge in horizontal => edge ]
   hs.sort_by((a, b) => {
@@ -213,7 +213,7 @@ fn GridDrawContext::draw_grid_edges(
   }
   groups.sort_by((a, b) => {
     if a.border.weight == b.border.weight {
-      if xlsx_color_order {
+      if xlsx_edges {
         let ak = if a.color_key == "" {
           xlsx_grid_border_color_key(a.border.color)
         } else {
@@ -236,13 +236,14 @@ fn GridDrawContext::draw_grid_edges(
   for group in groups {
     let weight = group.border.weight
     let width = match weight {
-      1 => 0.5
+      1 => if xlsx_edges { 0.25 } else { 0.5 }
       7 | 8 | 9 | 10 | 11 => 1.5
       13 => 2.25
       _ => 0.75
     }
     let dash : Array[Float] = match weight {
-      1 | 2 => [0.75F, 0.75F]
+      1 if !xlsx_edges => [0.75F, 0.75F]
+      2 => [0.75F, 0.75F]
       3 | 7 => [6.75F, 2.25F, 2.25F, 2.25F, 2.25F, 2.25F]
       4 | 9 => [6.75F, 2.25F, 2.25F, 2.25F]
       5 => [2.25F, 0.75F]
