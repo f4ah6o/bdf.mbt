@@ -755,6 +755,7 @@ fn emf_positionable_text(text : String) -> Bool {
       (c >= 0x2010 && c <= 0x2027) ||
       (c >= 0x2030 && c <= 0x205e) ||
       (c >= 0x2150 && c <= 0x218f) ||
+      (c >= 0x2190 && c <= 0x21ff) ||
       (c >= 0x25a0 && c <= 0x25ff) ||
       c == 0x2605 ||
       c == 0x2606 ||

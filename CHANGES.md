@@ -138,6 +138,10 @@
 
 ### Fixed
 
+- Preserve character widths and table-column spacing in EMF text runs
+  that contain arrows, including DocuWorks table headings.
+  [EMF arrows and character advances](issues/open/20261126-emf-arrow-text-width.md)
+
 - Draw parentheses in the correct orientation in vertical EMF text and keep
   DOCX text highlights within their own runs.
   [Vertical parentheses](issues/open/20261126-emf-vertical-parentheses.md)
