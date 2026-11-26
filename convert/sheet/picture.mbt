@@ -109,6 +109,29 @@ pub(all) struct GridShapeTextLine {
 }
 
 ///|
+/// A DrawingML run keeps its font requests for Latin and East Asian text.
+pub(all) struct GridShapeFontRun {
+  style : GridShapeTextRun
+  latin : String
+  east_asian : String
+  language : String
+}
+
+///|
+pub(all) struct GridShapeParagraph {
+  align : String
+  runs : Array[GridShapeFontRun]
+}
+
+///|
+pub(all) struct GridShapeTextFrame {
+  paragraphs : Array[GridShapeParagraph]
+  insets : (Double, Double, Double, Double)
+  anchor : String
+  wrap : Bool
+}
+
+///|
 pub(all) enum GridArrowSize {
   Small
   Medium
@@ -179,6 +202,7 @@ fn GridDrawContext::paint_picture(
   shape_adjustment~ : Int64? = None,
   shape_extra_adjustments~ : Map[String, Int64] = Map([]),
   shape_text~ : Array[GridShapeTextLine] = [],
+  shape_text_frame~ : GridShapeTextFrame? = None,
   shape_object~ : Bytes? = None,
   placement~ : GridPicturePlacement? = None,
   image_reference_only~ : Bool = false,
@@ -453,7 +477,7 @@ fn GridDrawContext::paint_picture(
   let checkbox = shape_geometry is ("formCheckbox" | "formCheckboxChecked" | "formCheckboxMixed")
   let text_only = shape_no_fill && shape_stroke is None
   if hidden ||
-    (text_only && !checkbox && shape_text.is_empty()) ||
+    (text_only && !checkbox && shape_text.is_empty() && shape_text_frame is None) ||
     (draw_box is Some(box) && !grid_picture_box_valid(box)) {
     let empty = @core.ObjectBuilder::new().encode()
     if pending is Some(pending) {
@@ -1055,6 +1079,11 @@ fn GridDrawContext::paint_picture(
       }
     }
     object.restore()
+  }
+  if shape_text_frame is Some(frame) {
+    paint_shape_text_frame(object, frame, draw_width, draw_height,
+      leading_space=if checkbox { checkbox_size + 3.0 } else { 0.0 },
+    )
   }
   object.restore()
   if picture.description != "" {

@@ -251,6 +251,7 @@ pub fn draw_sized_grid_no_fonts(
   shape_adjustments~ : Array[Int64?] = [],
   shape_extra_adjustments~ : Array[Map[String, Int64]] = [],
   shape_texts~ : Array[Array[GridShapeTextLine]] = [],
+  shape_text_frames~ : Map[Int32, GridShapeTextFrame] = Map([]),
   // Child objects keyed by picture index. Caller registers their dependencies.
   shape_objects~ : Map[Int32, Bytes] = Map([]),
   picture_writer~ : @core.DocumentWriter? = None,
@@ -1229,6 +1230,7 @@ pub fn draw_sized_grid_no_fonts(
         } else {
           shape_extra_adjustments[index]
         },
+        shape_text_frame=shape_text_frames.get(index),
         shape_text=if shape_texts.is_empty() {
           []
         } else {

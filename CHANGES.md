@@ -143,6 +143,8 @@
 
 - Match the upstream XLSX hairline border width and dot spacing.
 
+- Preserve XLSX shape text fonts, frame insets, alignment, and wrapping.
+
 - Render dense raster tiling patterns as a single repeating paint so small
   hatches can cover large PDF shapes without expanding into thousands of draws.
 

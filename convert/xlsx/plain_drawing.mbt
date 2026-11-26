@@ -248,6 +248,8 @@ struct XlsxPlainDrawing {
   geometries : Array[String]
   adjustments : Array[Int64?]
   extra_adjustments : Array[Map[String, Int64]]
+  text_frames : Map[Int32, @sheet.GridShapeTextFrame]
+  text_theme : XlsxDrawNode?
   texts : Array[Array[@sheet.GridShapeTextLine]]
   chart_models : Map[Int32, @drawingml.ChartModel]
   picture_placements : Map[Int32, @sheet.GridPicturePlacement]
@@ -298,6 +300,8 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     adjustments: [],
     extra_adjustments: [],
     texts: [],
+    text_frames: Map([]),
+    text_theme: self.xlsx_shape_font_theme() catch { _ => None },
     chart_models: Map([]),
     picture_placements: Map([]),
     image_reference_only_pictures: [],
@@ -772,9 +776,10 @@ fn XlsxWorkbook::xlsx_draw_shape(
   if dash != "" && fill is None && !no_fill {
     return
   }
-  let texts = xlsx_draw_shape_text(
-    xlsx_draw_child(sp, "txBody"), width, events,
-  )
+  if xlsx_draw_child(sp, "txBody") is Some(body) &&
+    xlsx_draw_shape_text(body, events, theme=drawing.text_theme) is Some(frame) {
+    drawing.text_frames[drawing.pictures.length()] = frame
+  }
   drawing.pictures.push({
     kind, from_row, from_column, to_row, to_column,
     from_x_offset, from_y_offset, to_x_offset, to_y_offset,
@@ -794,7 +799,7 @@ fn XlsxWorkbook::xlsx_draw_shape(
   drawing.geometries.push(geometry)
   drawing.adjustments.push(adjustment)
   drawing.extra_adjustments.push(extra)
-  drawing.texts.push(texts)
+  drawing.texts.push([])
 }
 
 ///|
@@ -1257,131 +1262,213 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
 }
 
 ///|
-fn xlsx_draw_run_style(rpr : XlsxDrawNode?) -> (Double, Bool, Bool, UInt32) raise {
-  let mut size = 11.0
-  let mut bold = false
-  let mut italic = false
-  let mut color = 0x000000ffU
-  match rpr {
-    Some(node) => {
-      let raw = xlsx_draw_attr(node, "sz")
-      if raw != "" {
-        let parsed = xlsx_draw_parse_int(raw)
-        if parsed > 0L {
-          size = parsed.to_double() / 100.0
-        }
-      }
-      bold = ["1", "true", "on"].contains(xlsx_draw_attr(node, "b"))
-      italic = ["1", "true", "on"].contains(xlsx_draw_attr(node, "i"))
-      for child in node.children {
-        if child.name == "solidFill" {
-          for color_node in child.children {
-            match xlsx_draw_node_color(color_node, Map([]), Map([])) {
-              Some(value) => color = value
-              None => ()
-            }
-            break
-          }
-        }
-      }
+fn xlsx_shape_run_attr(
+  rpr : XlsxDrawNode?,
+  defaults : XlsxDrawNode?,
+  name : String,
+) -> String {
+  if rpr is Some(node) {
+    let value = xlsx_draw_attr(node, name)
+    if value != "" {
+      return value
     }
-    None => ()
   }
-  (size, bold, italic, color)
+  defaults.map(node => xlsx_draw_attr(node, name)).unwrap_or("")
+}
+
+///|
+fn xlsx_shape_run_child(
+  rpr : XlsxDrawNode?,
+  defaults : XlsxDrawNode?,
+  name : String,
+) -> XlsxDrawNode? {
+  if rpr is Some(node) && xlsx_draw_child(node, name) is Some(child) {
+    return Some(child)
+  }
+  defaults.bind(node => xlsx_draw_child(node, name))
+}
+
+///|
+fn XlsxWorkbook::xlsx_shape_font_theme(
+  self : XlsxWorkbook,
+) -> XlsxDrawNode? raise {
+  guard self.package.relationship_of_type(self.part, "/theme") is Some(rel) &&
+    !rel.external else {
+    return None
+  }
+  let bytes = self.package.read(rel.target)
+  let xml = @utf8.decode_lossy(bytes[:], ignore_bom=true)
+  if xml.contains("<!ENTITY") {
+    return None
+  }
+  xlsx_draw_child(xlsx_draw_parse(xml), "themeElements").bind(node => {
+    xlsx_draw_child(node, "fontScheme")
+  })
+}
+
+///|
+fn xlsx_shape_font_script(language : String) -> String {
+  let language = language.to_lower()
+  if language.has_prefix("ja") {
+    "Jpan"
+  } else if language.has_prefix("ko") {
+    "Hang"
+  } else if ["zh-tw", "zh-hk", "zh-mo", "zh-hant"].any(prefix => {
+      language.has_prefix(prefix)
+    }) {
+    "Hant"
+  } else if language.has_prefix("zh") {
+    "Hans"
+  } else {
+    ""
+  }
+}
+
+///|
+fn xlsx_shape_theme_family(
+  theme : XlsxDrawNode?,
+  name : String,
+  script : String,
+) -> String {
+  let (group, attribute, fallback) = match name {
+    "+mj-lt" => ("majorFont", "latin", "Calibri Light")
+    "+mn-lt" => ("minorFont", "latin", "Calibri")
+    "+mj-ea" => ("majorFont", "ea", "")
+    "+mn-ea" => ("minorFont", "ea", "")
+    "+mj-cs" => ("majorFont", "cs", "")
+    "+mn-cs" => ("minorFont", "cs", "")
+    _ => return name
+  }
+  guard theme.bind(node => xlsx_draw_child(node, group)) is Some(scheme) else {
+    return fallback
+  }
+  let value = xlsx_draw_child(scheme, attribute)
+    .map(node => xlsx_draw_attr(node, "typeface"))
+    .unwrap_or("")
+  if value != "" {
+    return value
+  }
+  if attribute == "latin" {
+    return fallback
+  }
+  for font in xlsx_draw_children(scheme, "font") {
+    if xlsx_draw_attr(font, "script") == script {
+      return xlsx_draw_attr(font, "typeface")
+    }
+  }
+  fallback
 }
 
 ///|
 fn xlsx_draw_shape_text(
-  tx_body : XlsxDrawNode?,
-  width : Double,
+  body : XlsxDrawNode,
   events : Array[(String, String)],
-) -> Array[@sheet.GridShapeTextLine] raise {
-  let lines : Array[@sheet.GridShapeTextLine] = []
-  let body = match tx_body {
-    Some(value) => value
-    None => return lines
-  }
-  for paragraph in xlsx_draw_children(body, "p") {
-    let mut align = "ctr"
-    match xlsx_draw_child(paragraph, "pPr") {
-      Some(props) => {
-        let value = xlsx_draw_attr(props, "algn")
-        if value != "" {
-          align = value
-        }
-      }
-      None => ()
+  theme~ : XlsxDrawNode? = None,
+) -> @sheet.GridShapeTextFrame? raise {
+  let properties = xlsx_draw_child(body, "bodyPr")
+  let inset = fn(name : String, fallback : Double) {
+    let value = properties.map(node => xlsx_draw_attr(node, name)).unwrap_or("")
+    if value == "" {
+      fallback
+    } else {
+      xlsx_draw_emu(xlsx_draw_parse_int(value))
     }
-    let runs : Array[@sheet.GridShapeTextRun] = []
+  }
+  let paragraphs : Array[@sheet.GridShapeParagraph] = []
+  for paragraph in xlsx_draw_children(body, "p") {
+    let props = xlsx_draw_child(paragraph, "pPr")
+    let align = props.map(node => xlsx_draw_attr(node, "algn")).unwrap_or("")
+    let defaults = props.bind(node => xlsx_draw_child(node, "defRPr"))
+    let runs : Array[@sheet.GridShapeFontRun] = []
     for child in paragraph.children {
-      if child.name == "r" {
-        let (size, bold, italic, color) = xlsx_draw_run_style(
-          xlsx_draw_child(child, "rPr"),
-        )
-        let text = xlsx_draw_all_text(child)
-        if text != "" {
-          runs.push({ text, size, bold, italic, color })
+      if child.name == "r" || child.name == "fld" || child.name == "br" {
+        let text = if child.name == "br" {
+          "\n"
+        } else {
+          xlsx_draw_all_text(child)
         }
-      } else if child.name == "m" {
-        let warning = "no font with a MATH table (such as STIX Two Math or Cambria Math) is available; formulas are laid out with the text font"
-        let mut seen = false
-        for (_, text) in events {
-          if text == warning {
-            seen = true
+        if text == "" {
+          continue
+        }
+        let rpr = xlsx_draw_child(child, "rPr")
+        let size = xlsx_draw_parse_int(xlsx_shape_run_attr(rpr, defaults, "sz"))
+        let color = xlsx_shape_run_child(rpr, defaults, "solidFill")
+          .bind(node => node.children.get(0))
+          .bind(node => xlsx_draw_node_color(node, Map([]), Map([])))
+          .unwrap_or(0x000000ffU)
+        let language = xlsx_shape_run_attr(rpr, defaults, "lang")
+        let mut script = xlsx_shape_font_script(language)
+        if script == "" {
+          script = xlsx_shape_font_script(
+            xlsx_shape_run_attr(rpr, defaults, "altLang"),
+          )
+          if script == "" {
+            script = "Jpan"
           }
         }
-        if !seen {
+        let font = fn(kind : String, fallback : String) {
+          let name = xlsx_shape_run_child(rpr, defaults, kind)
+            .map(node => xlsx_draw_attr(node, "typeface"))
+            .unwrap_or("")
+          xlsx_shape_theme_family(
+            theme,
+            if name == "" {
+              fallback
+            } else {
+              name
+            },
+            script,
+          )
+        }
+        runs.push({
+          style: {
+            text,
+            size: if size > 0L {
+              size.to_double() / 100.0
+            } else {
+              18.0
+            },
+            bold: ["1", "true", "on"].contains(
+              xlsx_shape_run_attr(rpr, defaults, "b"),
+            ),
+            italic: ["1", "true", "on"].contains(
+              xlsx_shape_run_attr(rpr, defaults, "i"),
+            ),
+            color,
+          },
+          latin: font("latin", "+mn-lt"),
+          east_asian: font("ea", "+mn-ea"),
+          language,
+        })
+      } else if child.name == "m" {
+        let warning = "no font with a MATH table (such as STIX Two Math or Cambria Math) is available; formulas are laid out with the text font"
+        if !events.any(event => event.1 == warning) {
           events.push(("", warning))
         }
         for run in xlsx_draw_math_runs(child) {
-          runs.push(run)
-        }
-      } else if child.name == "br" {
-        if !runs.is_empty() {
-          lines.push({ runs: runs.copy(), align })
-          runs.clear()
+          runs.push({ style: run, latin: "", east_asian: "", language: "", })
         }
       }
     }
     if !runs.is_empty() {
-      if width > 10.0 {
-        let text_runs : Array[@drawingml.TextRun] = []
-        for run in runs {
-          text_runs.push({
-            text: run.text,
-            style: @drawingml.TextStyle::new(
-              size=run.size,
-              bold=run.bold,
-              italic=run.italic,
-              color=run.color,
-            ),
-          })
-        }
-        let wrapped = @drawingml.wrap_runs(text_runs, width - 10.0, 1)
-        if wrapped.is_empty() {
-          lines.push({ runs, align })
-        } else {
-          for line in wrapped {
-            lines.push({
-              runs: [
-                {
-                  text: line.text,
-                  size: line.style.size,
-                  bold: line.style.bold,
-                  italic: line.style.italic,
-                  color: line.style.color,
-                },
-              ],
-              align,
-            })
-          }
-        }
-      } else {
-        lines.push({ runs, align })
-      }
+      paragraphs.push({ align, runs, })
     }
   }
-  lines
+  if paragraphs.is_empty() {
+    return None
+  }
+  Some({
+    paragraphs,
+    insets: (
+      inset("lIns", 7.2),
+      inset("tIns", 3.6),
+      inset("rIns", 7.2),
+      inset("bIns", 3.6),
+    ),
+    anchor: properties.map(node => xlsx_draw_attr(node, "anchor")).unwrap_or(""),
+    wrap: properties.map(node => xlsx_draw_attr(node, "wrap")).unwrap_or("") !=
+    "none",
+  })
 }
 
 ///|
