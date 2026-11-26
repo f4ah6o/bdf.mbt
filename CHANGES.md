@@ -138,6 +138,9 @@
 
 ### Fixed
 
+- Render dense raster tiling patterns as a single repeating paint so small
+  hatches can cover large PDF shapes without expanding into thousands of draws.
+
 - Preserve character widths and table-column spacing in EMF text runs
   that contain arrows, including DocuWorks table headings.
   [EMF arrows and character advances](issues/open/20261126-emf-arrow-text-width.md)

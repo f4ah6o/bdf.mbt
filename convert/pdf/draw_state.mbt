@@ -92,6 +92,7 @@ priv struct PdfGraphics {
   ]
   mut unsaved : Int32
   mut clip : Int32
+  mut initial_matrix : (Double, Double, Double, Double, Double, Double)
   page_width : Double
   page_height : Double
   mut mask_group_active : Bool
@@ -228,6 +229,7 @@ fn PdfGraphics::new(
     stack: [],
     unsaved: 0,
     clip: -1,
+    initial_matrix: base,
     page_width: width,
     page_height: height,
     mask_group_active: false,

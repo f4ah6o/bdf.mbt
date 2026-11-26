@@ -745,6 +745,7 @@ fn PdfGraphics::draw_form_xobject(
   let old_actual = self.actual_text
   let old_marked = self.marked_content
   let old_hidden = self.hidden
+  let old_initial_matrix = self.initial_matrix
   self.actual_text = None
   self.marked_content = []
   self.hidden = 0
@@ -759,6 +760,7 @@ fn PdfGraphics::draw_form_xobject(
     self.actual_text = old_actual
     self.marked_content = old_marked
     self.hidden = old_hidden
+    self.initial_matrix = old_initial_matrix
   }
   self.form_depth += 1
   let depth = self.stack.length()
@@ -785,6 +787,7 @@ fn PdfGraphics::draw_form_xobject(
       )
     None => ()
   }
+  self.initial_matrix = self.emitted.matrix
   match bbox {
     Some(values) => {
       let width = values[2] - values[0]
