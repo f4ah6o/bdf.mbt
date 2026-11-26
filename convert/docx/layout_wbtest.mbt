@@ -1435,22 +1435,29 @@ test "DOCX shadow runs draw a second offset glyph" {
   assert_eq(copies, 2)
 }
 
-test "DOCX highlight and run shading draw a background" {
-  let blocks = "<w:p><w:r><w:rPr><w:highlight w:val=\"yellow\"/></w:rPr><w:t>H</w:t></w:r></w:p>"
-  let commands = docx_test_page_commands(
-    convert(docx_test_docx(blocks, DOCX_TEST_SECTION, [])), "pages", 0, "body",
-  )
-  let mut backgrounds = 0
-  for command in commands {
-    match command {
-      FillRect(_, _, width, height) =>
-        if width > 0.0 && height > 1.0 {
-          backgrounds += 1
-        }
-      _ => ()
+test "DOCX highlighting ends with the highlighted run" {
+  let highlight = "<w:r><w:rPr><w:highlight w:val=\"yellow\"/></w:rPr><w:t>Highlight</w:t></w:r>"
+  let plain = "<w:r><w:t>Plain</w:t></w:r>"
+  for block in [highlight + plain, plain + highlight + plain] {
+    let commands = docx_test_page_commands(
+      convert(docx_test_docx("<w:p>" + block + "</w:p>", DOCX_TEST_SECTION, [])),
+      "pages", 0, "body",
+    )
+    let mut color = 0
+    let fills : Array[(Double, Double)] = []
+    let advances : Array[(Double, Double)] = []
+    for command in commands {
+      match command {
+        FillColor(value) => color = value
+        FillRect(x, _, width, _) if color == 0xffff00ffU.reinterpret_as_int() =>
+          fills.push((x, width))
+        FillText("Highlight", x, _, width) => advances.push((x, width))
+        _ => ()
+      }
     }
+    assert_eq(advances.length(), 1)
+    assert_eq(fills, advances)
   }
-  assert_true(backgrounds > 0)
 }
 
 test "DOCX run position raises the glyph baseline" {

@@ -138,6 +138,15 @@
 
 ### Fixed
 
+- Draw parentheses in the correct orientation in vertical EMF text and keep
+  DOCX text highlights within their own runs.
+  [Vertical parentheses](issues/open/20261126-emf-vertical-parentheses.md)
+  [DOCX run highlighting](issues/open/20261126-docx-run-highlight.md)
+
+- Keep positioned EMF text searchable in exported PDFs without painting or
+  extracting a second copy of the logical text.
+  [Positioned PDF text](issues/open/20261126-pdf-positioned-text.md)
+
 - Restore externally referenced and RLE4-compressed image strips in DocuWorks
   previews. Honor per-character EMF positioning while retaining text search.
 
