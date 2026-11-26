@@ -109,7 +109,7 @@ constructing this public record directly must provide the map; use
 
 ## Site
 
-The published site, [https://f4ah6o.github.io/bdf.mbt/](https://f4ah6o.github.io/bdf.mbt/), is a Japanese-only rebuild of the upstream BDF site ([shibukawa.github.io/bdf](https://shibukawa.github.io/bdf/)) in which every conversion and every drawing is bdf.mbt: the JavaScript build behind the viewer and the two Workers, and the wasm-gc build behind the exports. No Go or TinyGo runtime, and no `@bdfkit/*` package, is loaded at runtime.
+The site is a Japanese-only rebuild of the upstream BDF site ([shibukawa.github.io/bdf](https://shibukawa.github.io/bdf/)) in which every conversion and every drawing is bdf.mbt: the JavaScript build behind the viewer and the two Workers, and the wasm-gc build behind the exports. No Go or TinyGo runtime, and no `@bdfkit/*` package, is loaded at runtime.
 
 | Path | What it does |
 |---|---|
@@ -141,11 +141,20 @@ benchmark or a general speed ranking.
 
 `site/docs-src/` holds the Japanese pages taken from upstream (`*.md`, MIT, listed with their commit in `site/docs-src/UPSTREAM-COMMIT`) and the two pages written for bdf.mbt (`api.md`, `licenses.md`). `site/build.mjs` renders them to `_build/pages/docs/`; each page names its source and says where bdf.mbt differs. `site/home.mjs` builds the top page, `site/nav.mjs` the sidebar, and `site/assets/` the stylesheet (upstream's, MIT) and the page scripts.
 
-Publishing is a separate manual workflow: `.github/workflows/pages-deploy.yml`.
-It is `workflow_dispatch` only, has no test or quality-check steps, and runs
-only when a maintainer dispatches it after the deployment is separately
-authorized. The local verification flow never runs it, never uploads a Pages
-artifact and never publishes the site. Branch protection may still require the
+Publishing uses Cloudflare Workers Static Assets. `wrangler.json` configures
+an assets-only Worker named `bdf-mbt`. Set up a `workers.dev` subdomain in the
+target Cloudflare account. Create the `cloudflare-production` GitHub
+Environment, restrict deployment to the `main` branch, and configure required
+reviewers where the repository plan supports them. Store
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in that environment's
+secrets. Remove any repository-level copies of those secrets. Use the
+`Edit Cloudflare Workers` token template scoped to the target account.
+
+After `npm run verify:local` and deployment approval, dispatch
+[Deploy site to Cloudflare Workers Static Assets](https://github.com/f4ah6o/bdf.mbt/actions/workflows/pages-deploy.yml)
+from `main`. The workflow builds `_build/pages`, checks the 25 MiB per-file
+limit, and runs `wrangler deploy`.
+The workflow run summary shows the `workers.dev` URL. Branch protection may still require the
 old check names, so a pull request can stay blocked until the protection rules
 are updated.
 
@@ -155,7 +164,7 @@ The recording compares two ways to open the same PDF: batch conversion on the le
 
 ![Side-by-side recording of batch PDF conversion and progressive preview. The progressive viewer keeps scrolling until the batch viewer displays its first page.](docs/media/pdf-progressive-vs-batch.gif)
 
-[Try the progressive PDF preview](https://f4ah6o.github.io/bdf.mbt/pdf-preview/).
+Open `/pdf-preview/` on the deployed site to try it.
 
 ## Compatibility checks
 
@@ -203,7 +212,7 @@ and ignores branch filters, so the local flow still runs them. The files stay in
 workspace, and only `.github/workflows` resolves to the repository root. The
 hosted runner image, `actions/checkout`,
 `actions/setup-node`, `hustcer/setup-moonbit`, `npm ci`, `moon update`,
-`npx playwright install --with-deps`, the Pages artifact upload and the Pages
+`npx playwright install --with-deps` and the Cloudflare Workers
 deployment are not exercised locally. They are reported as hosted-only, not as
 passes. The deployment workflow is the only workflow GitHub can run; the four
 verification workflows are inert.

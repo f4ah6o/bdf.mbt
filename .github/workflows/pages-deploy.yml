@@ -1,4 +1,4 @@
-name: Deploy site pages
+name: Deploy site to Cloudflare Workers Static Assets
 # Manual site deployment; npm-release.yaml separately handles npm releases. It has a
 # workflow_dispatch trigger and nothing else, so it starts only when a
 # maintainer dispatches it, and only after the deployment is separately
@@ -15,22 +15,18 @@ permissions:
   contents: read
 
 concurrency:
-  # Never cancel a deployment that is already publishing: interrupting a Pages
-  # sync leaves the site stuck until the next successful run.
-  group: pages-deploy
+  # Let an in-flight production deployment finish before starting the next one.
+  group: workers-deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
+      name: cloudflare-production
+      url: ${{ steps.deployment.outputs.deployment-url }}
     steps:
       - name: checkout
         uses: actions/checkout@v6
@@ -47,10 +43,15 @@ jobs:
         run: npm ci
       - name: Build the site (bdf.mbt in JavaScript and wasm-gc)
         run: npm run build:site
-      - name: upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: _build/pages
-      - name: Deploy to GitHub Pages
+      - name: Deploy to Cloudflare Workers Static Assets
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.166.0'
+          command: deploy --config wrangler.json
+      - name: Show deployment URL
+        env:
+          DEPLOYMENT_URL: ${{ steps.deployment.outputs.deployment-url }}
+        run: printf 'Cloudflare Workers Static Assets deployment\n\n%s\n' "$DEPLOYMENT_URL" >> "$GITHUB_STEP_SUMMARY"

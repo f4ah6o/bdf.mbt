@@ -1,6 +1,6 @@
 # site/
 
-このサイト（[https://f4ah6o.github.io/bdf.mbt/](https://f4ah6o.github.io/bdf.mbt/)）の元になるファイル。
+BDF.mbt のデモサイトのソース。
 上流 BDF のサイト（[shibukawa.github.io/bdf](https://shibukawa.github.io/bdf/)）を、
 日本語だけにして、bdf.mbt（MoonBit の JS と wasm-gc）で動くように作り直したもの。
 
@@ -12,7 +12,7 @@ npm run build:site      # moon build（js・wasm-gc）と node site/build.mjs
 
 \`moon build\` でできる束（\`browser.js\`、\`render_worker.js\`、\`native_converter_worker.js\`、
 \`form_api.js\`、\`export.js\`、\`wasm-gc.wasm\`）と、ここのファイルを \`_build/pages\` にまとめる。
-配るのは \`_build/pages\` だけで、GitHub Pages のサブパス \`/bdf.mbt/\` に置く。
+Cloudflare Workers Static Assets は \`_build/pages\` を公開する。
 
 ## ファイル
 

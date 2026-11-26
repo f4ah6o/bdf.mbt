@@ -1,7 +1,7 @@
 // ページの骨組み（head・ナビゲーション・サイドバー）と、
 // 上流の日本語 Markdown を HTML にする処理。
 import { marked } from "marked";
-import { PAGES, SECTIONS, REPO, SITE, UPSTREAM_PAGES, relative } from "./nav.mjs";
+import { PAGES, SECTIONS, REPO, UPSTREAM_PAGES, relative } from "./nav.mjs";
 
 export { PAGES, SECTIONS };
 
@@ -133,7 +133,7 @@ export function renderMarkdown(markdown, { fromId = "index" } = {}) {
       const base = "../".repeat(fromId.split("/").length);
       const rewritten = rewriteLink(href, fromId);
       const target = rewritten.startsWith("/") ? base + rewritten.slice(1) : rewritten;
-      const external = /^(?:[a-z]+:)?\/\//i.test(target) && !target.startsWith("https://f4ah6o.github.io");
+      const external = /^(?:[a-z]+:)?\/\//i.test(target);
       const text = this.parser.parseInline(tokens);
       return `<a href="${esc(target)}"${external ? ' rel="noopener"' : ""}${title ? ` title="${esc(title)}"` : ""}>${text}</a>`;
     },

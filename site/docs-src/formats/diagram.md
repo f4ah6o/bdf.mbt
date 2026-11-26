@@ -6,7 +6,7 @@ Mermaid と Excalidraw は、bdf.mbt の**プラグイン API**で変換しま�
 
 ## 試してみる
 
-[ビューア](https://f4ah6o.github.io/bdf.mbt/viewer/)にファイルをドロップするか、このサイトに置いてあるサンプルを試してください。draw.io の図（[multipage.drawio](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/multipage.drawio)、[aws.drawio](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/aws.drawio)、[labels.drawio](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/labels.drawio)、[showcase.drawio](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/showcase.drawio)）、Mermaid のフローチャート（[flowchart.mmd](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/flowchart.mmd)）、Excalidraw の図形（[shapes.excalidraw](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/shapes.excalidraw)）です。Visio の図面はこのサイトのサンプルには置いていません（変換器は `converter/visio` にあります）。
+[ビューア](/viewer/)にファイルをドロップするか、このサイトに置いてあるサンプルを試してください。draw.io の図（[multipage.drawio](/viewer/?file=samples/multipage.drawio)、[aws.drawio](/viewer/?file=samples/aws.drawio)、[labels.drawio](/viewer/?file=samples/labels.drawio)、[showcase.drawio](/viewer/?file=samples/showcase.drawio)）、Mermaid のフローチャート（[flowchart.mmd](/viewer/?file=samples/flowchart.mmd)）、Excalidraw の図形（[shapes.excalidraw](/viewer/?file=samples/shapes.excalidraw)）です。Visio の図面はこのサイトのサンプルには置いていません（変換器は `converter/visio` にあります）。
 
 ビューアは、Visio・draw.io とその他の組み込み形式を `native_converter_worker.js` に、Mermaid・Excalidraw をプラグイン API の Worker に渡します。プラグインの Worker は、その拡張子を最初に開いたときだけ起動します。プラグインが失敗しても、組み込み形式の変換はそのまま動きます。
 

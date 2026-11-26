@@ -1,0 +1,9 @@
+{
+  "name": "bdf-mbt",
+  "compatibility_date": "2026-11-22",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./_build/pages",
+    "html_handling": "auto-trailing-slash"
+  }
+}

@@ -1,8 +1,9 @@
 // このサイトのビルド。site/ のページと、moon が作った bdf.mbt の束を
-// _build/pages にまとめる（GitHub Pages のサブパス /bdf.mbt/ で配る）。
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+// _build/pages にまとめる。Cloudflare Workers Static Assets はこのディレクトリを公開する。
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { transform } from "esbuild";
 import { home } from "./home.mjs";
 import { pdfPreview } from "./pdf-preview.mjs";
 import { docPage, renderMarkdown } from "./docs.mjs";
@@ -11,6 +12,7 @@ import { PAGES } from "./nav.mjs";
 const site = resolve(import.meta.dirname);
 const root = resolve(site, "..");
 const out = join(root, "_build/pages");
+const maxAssetBytes = 25 * 1024 * 1024;
 
 const log = (message) => console.log(message);
 
@@ -42,8 +44,14 @@ for (const [from, to] of bundles) {
     log("missing bundle: " + from);
     continue;
   }
-  await mkdir(dirname(join(out, to)), { recursive: true });
-  await cp(source, join(out, to));
+  const destination = join(out, to);
+  if (to === "browser.js") {
+    // MoonBit's browser bundle can exceed the Cloudflare per-file limit.
+    const { code } = await transform(await readFile(source, "utf8"), { minifyWhitespace: true });
+    await writeFile(destination, code);
+  } else {
+    await cp(source, destination);
+  }
 }
 
 /** プラグインの変換 Worker（Mermaid・Excalidraw）が読む、公式プラグイン API の実装。 */
@@ -134,5 +142,14 @@ log("docs: " + docs + " pages");
 const urls = ["index.html", "pdf-preview/index.html", "viewer/index.html", "thumbnail/index.html", "text/index.html", "form/index.html", "wasm-gc.html",
   ...PAGES.map((page) => "docs/" + page.id + ".html")];
 await writeFile(join(out, "sitemap.txt"), urls.join("\n") + "\n");
+
+for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
+  if (entry.isDirectory()) continue;
+  const asset = join(entry.parentPath, entry.name);
+  const { size } = await stat(asset);
+  if (size > maxAssetBytes) {
+    throw new Error(`Cloudflare Static Assets limit (25 MiB) exceeded: ${relative(out, asset)} (${size} bytes)`);
+  }
+}
 
 log("built " + out);

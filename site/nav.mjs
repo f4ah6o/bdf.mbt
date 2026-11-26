@@ -1,7 +1,6 @@
 // このサイト（bdf.mbt）のページ構成。上流 BDF の docs/nav.mjs を日本語だけに絞り、
 // bdf.mbt が持たないページ（帳票・プリントサーバー・npm パッケージ・設計メモ）を外したもの。
 
-export const SITE = "https://f4ah6o.github.io/bdf.mbt/";
 export const REPO = "https://github.com/f4ah6o/bdf.mbt";
 export const UPSTREAM = "https://shibukawa.github.io/bdf/";
 
