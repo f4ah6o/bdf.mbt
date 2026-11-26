@@ -4,7 +4,7 @@
 
 ## 試してみる
 
-[ビューア](https://f4ah6o.github.io/bdf.mbt/viewer/)にファイルをドロップするか、サンプルを試してください。[注釈つきの 1 ページ](https://f4ah6o.github.io/bdf.mbt/viewer/?file=samples/demo.xdw)です。
+[ビューア](/viewer/)にファイルをドロップするか、サンプルを試してください。[注釈つきの 1 ページ](/viewer/?file=samples/demo.xdw)です。
 
 ## DocuWorks(`.xdw`、`.xbd`)
 

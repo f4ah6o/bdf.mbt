@@ -27,6 +27,10 @@ for (const file of files) {
   const page = relative(root, file);
   for (const match of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
     const href = match[1];
+    if (href.startsWith("https://f4ah6o.github.io/bdf.mbt/")) {
+      problems.push(page + ": 旧公開先を指すリンク " + href);
+      continue;
+    }
     if (href === "" || href.startsWith("#") || /^(?:[a-z]+:)?\/\//i.test(href) || href.startsWith("data:")) continue;
     if (href.startsWith("mailto:")) continue;
     let path = href.split("#")[0].split("?")[0];

@@ -611,6 +611,7 @@ test("the manual deployment workflow publishes only the main site build to Cloud
     /npm run test|moon test|vlmkit|bench:site|test:site|test:previews|probe-overflow/,
   );
   assert.match(text, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(text, /^    environment:\n      name: cloudflare-production$/m);
   assert.doesNotMatch(text, /pages: write|id-token: write|actions\/(upload-pages-artifact|deploy-pages)/);
   assert.match(text, /cancel-in-progress: false/);
   assert.match(text, /group: workers-deploy/);

@@ -134,13 +134,17 @@ The benchmark section keeps upstream's published measurements (LibreOffice + Pop
 
 Publishing uses Cloudflare Workers Static Assets. `wrangler.json` configures
 an assets-only Worker named `bdf-mbt`. Set up a `workers.dev` subdomain in the
-target Cloudflare account and add `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` as GitHub Actions repository secrets. Use the
+target Cloudflare account. Create the `cloudflare-production` GitHub
+Environment, restrict deployment to the `main` branch, and configure required
+reviewers where the repository plan supports them. Store
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in that environment's
+secrets. Remove any repository-level copies of those secrets. Use the
 `Edit Cloudflare Workers` token template scoped to the target account.
 
 After `npm run verify:local` and deployment approval, dispatch
 [Deploy site to Cloudflare Workers Static Assets](https://github.com/f4ah6o/bdf.mbt/actions/workflows/pages-deploy.yml)
-from `main`. The workflow builds `_build/pages` and runs `wrangler deploy`.
+from `main`. The workflow builds `_build/pages`, checks the 25 MiB per-file
+limit, and runs `wrangler deploy`.
 The workflow run summary shows the `workers.dev` URL. Branch protection may still require the
 old check names, so a pull request can stay blocked until the protection rules
 are updated.

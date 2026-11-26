@@ -24,6 +24,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment:
+      name: cloudflare-production
+      url: ${{ steps.deployment.outputs.deployment-url }}
     steps:
       - name: checkout
         uses: actions/checkout@v6

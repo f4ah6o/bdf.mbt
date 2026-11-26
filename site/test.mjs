@@ -1407,6 +1407,16 @@ try {
     assert.ok((await page.locator(".toc a").count()) > 2);
   });
 
+  await step("format docs open samples in the same site's viewer", async () => {
+    await fresh();
+    await page.goto(base + "docs/formats/diagram.html", { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: "flowchart.mmd", exact: true }).click();
+    await page.waitForURL(base + "viewer/?file=samples/flowchart.mmd");
+    await page.goto(base + "docs/formats/xdw.html", { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: "注釈つきの 1 ページ", exact: true }).click();
+    await page.waitForURL(base + "viewer/?file=samples/demo.xdw");
+  });
+
   await step("PDF preview page opens the sample in scroll mode", async () => {
     await fresh();
     await page.goto(base, { waitUntil: "domcontentloaded" });
