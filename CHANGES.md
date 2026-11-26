@@ -138,6 +138,9 @@
 
 ### Fixed
 
+- Restore externally referenced and RLE4-compressed image strips in DocuWorks
+  previews. Honor per-character EMF positioning while retaining text search.
+
 - Preserve labels on transparent worksheet shapes in XLSX previews.
   [Worksheet shape labels](issues/open/20261125-xlsx-transparent-shape-labels.md)
 

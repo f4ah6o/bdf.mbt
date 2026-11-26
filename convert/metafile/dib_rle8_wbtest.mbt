@@ -94,6 +94,52 @@ fn rle8_pixel(dib : Dib, x : Int32, y : Int32) -> (Int32, Int32, Int32, Int32) {
 }
 
 ///|
+test "BI_RLE4 decodes alternating nibbles and word-padded absolute runs" {
+  let black = (0, 0, 0)
+  let red = (255, 0, 0)
+  let blue = (0, 0, 255)
+  let palette = [black, red, blue]
+  let bits = [5, 0x12, 0, 0, 0, 5, 0x21, 0x02, 0x1f, 0xff, 0, 1]
+  let data = rle8_dib_with_header(
+    40,
+    5,
+    2,
+    4,
+    2,
+    palette.length(),
+    palette,
+    bits,
+  )
+  guard dib_decode(data, None) is Some(dib)
+  let colors = fn(y) { [ for x in 0..<5 => rle8_pixel(dib, x, y) ] }
+  assert_eq(colors(0), [
+    (0, 0, 255, 255),
+    (255, 0, 0, 255),
+    (0, 0, 0, 255),
+    (0, 0, 255, 255),
+    (255, 0, 0, 255),
+  ])
+  assert_eq(colors(1), [
+    (255, 0, 0, 255),
+    (0, 0, 255, 255),
+    (255, 0, 0, 255),
+    (0, 0, 255, 255),
+    (255, 0, 0, 255),
+  ])
+  let truncated = rle8_dib_with_header(
+    40,
+    5,
+    2,
+    4,
+    2,
+    palette.length(),
+    palette,
+    [0, 5, 0x12, 0x00, 0x10],
+  )
+  assert_true(dib_decode(truncated, None) is None)
+}
+
+///|
 fn rle8_expect(
   dib : Dib,
   x : Int32,

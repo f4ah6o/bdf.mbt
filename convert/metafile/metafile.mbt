@@ -744,12 +744,44 @@ fn Gdi::font_index(
 }
 
 ///|
+/// Text that can be split without breaking shaping clusters or bidi text.
+fn emf_positionable_text(text : String) -> Bool {
+  for ch in text {
+    let c = ch.to_int()
+    if !((c >= 0x20 && c <= 0x7e) ||
+      c == 0x00b1 ||
+      c == 0x00d7 ||
+      c == 0x00f7 ||
+      (c >= 0x2010 && c <= 0x2027) ||
+      (c >= 0x2030 && c <= 0x205e) ||
+      (c >= 0x2150 && c <= 0x218f) ||
+      (c >= 0x25a0 && c <= 0x25ff) ||
+      c == 0x2605 ||
+      c == 0x2606 ||
+      (c >= 0x3000 && c <= 0x3029) ||
+      (c >= 0x3030 && c <= 0x303f) ||
+      (c >= 0x3041 && c <= 0x3096) ||
+      (c >= 0x309d && c <= 0x30ff) ||
+      (c >= 0x3400 && c <= 0x4dbf) ||
+      (c >= 0x4e00 && c <= 0x9fff) ||
+      (c >= 0xf900 && c <= 0xfaff) ||
+      (c >= 0xfe10 && c <= 0xfe19) ||
+      (c >= 0xff01 && c <= 0xff9d) ||
+      (c >= 0x20000 && c <= 0x323af)) {
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn Gdi::text(
   self : Gdi,
   x : Double,
   y : Double,
   text : String,
   advances : Array[Double]?,
+  positioned~ : Bool = false,
 ) -> Unit {
   if text == "" {
     return
@@ -796,12 +828,41 @@ fn Gdi::text(
     error =>
       self.warn("a metafile font could not be used: " + error.to_string())
   }
-  self.object.fill_text(
-    text,
-    Float::from_double(px),
-    Float::from_double(py),
-    Float::from_double(advance),
-  )
+  let fx = Float::from_double(px)
+  let fy = Float::from_double(py)
+  let width = Float::from_double(advance)
+  match advances {
+    Some(values) if positioned &&
+      values.length() == text.length() &&
+      text.length() > 1 &&
+      text.length() <= 4096 &&
+      emf_positionable_text(text) => {
+      // Keep a single logical run for selection and indexing. The visible
+      // draws use the EMF offsets and opt out of text extraction.
+      self.object.fill_color(0U)
+      self.object.fill_text(text, fx, fy, width)
+      self.object.text_drawing_only(true)
+      self.object.fill_color(self.state.text_color)
+      let mut offset = 0.0
+      let mut slot = 0
+      for ch in text {
+        self.object.fill_text(
+          ch.to_string(),
+          Float::from_double(px + offset),
+          fy,
+          0.0F,
+        )
+        offset += values[slot] * scale
+        slot += 1
+        if ch.to_int() > 0xffff {
+          offset += values[slot] * scale
+          slot += 1
+        }
+      }
+      self.object.text_drawing_only(false)
+    }
+    _ => self.object.fill_text(text, fx, fy, width)
+  }
   let thickness = (size * 0.05).max(0.5)
   if self.state.font_underline {
     self.object.fill_rect(
@@ -966,7 +1027,7 @@ const MAX_DIB_PIXELS : Int64 = 67108864L
 ///|
 /// One palette entry as (red, green, blue), or None when the index is outside
 /// the declared colour table or the table is truncated.
-fn rle8_palette_color(
+fn rle_palette_color(
   data : Bytes,
   palette : Int32,
   palette_entry : Int32,
@@ -985,10 +1046,10 @@ fn rle8_palette_color(
 }
 
 ///|
-/// Decode a BI_RLE8 stream into top-down RGBA. The stream starts at the
+/// Decode a BI_RLE8 or BI_RLE4 stream into top-down RGBA. The stream starts at the
 /// lower-left for a bottom-up DIB and at the upper-left for a top-down DIB.
 /// Pixels the stream does not cover keep palette index 0.
-fn dib_decode_rle8(
+fn dib_decode_rle(
   data : Bytes,
   bits : Bytes,
   width : Int32,
@@ -998,18 +1059,14 @@ fn dib_decode_rle8(
   palette : Int32,
   palette_entry : Int32,
   colors : Int32,
+  rle4 : Bool,
 ) -> Bytes? {
   if total <= 0 || bits.length() == 0 {
     return None
   }
   let rgba : FixedArray[Byte] = FixedArray::make(total * 4, (0).to_byte())
-  let background = match rle8_palette_color(
-    data,
-    palette,
-    palette_entry,
-    0,
-    colors,
-  ) {
+  let background = match
+    rle_palette_color(data, palette, palette_entry, 0, colors) {
     Some(value) => value
     None => return None
   }
@@ -1038,20 +1095,38 @@ fn dib_decode_rle8(
       if x + count > width || stored_row >= rows {
         return None
       }
-      let color = match rle8_palette_color(
-        data,
-        palette,
-        palette_entry,
-        value,
-        colors,
-      ) {
+      let first_color = match
+        rle_palette_color(
+          data,
+          palette,
+          palette_entry,
+          if rle4 {
+            value >> 4
+          } else {
+            value
+          },
+          colors,
+        ) {
         Some(value) => value
         None => return None
       }
-      let (red, green, blue) = color
+      let second_color = if rle4 && count > 1 {
+        match
+          rle_palette_color(data, palette, palette_entry, value & 15, colors) {
+          Some(value) => value
+          None => return None
+        }
+      } else {
+        first_color
+      }
       let visual_row = if top_down { stored_row } else { rows - 1 - stored_row }
       let base = (visual_row * width + x) * 4
       for k in 0..<count {
+        let (red, green, blue) = if k % 2 == 0 {
+          first_color
+        } else {
+          second_color
+        }
         let at = base + k * 4
         rgba[at] = red.to_byte()
         rgba[at + 1] = green.to_byte()
@@ -1089,7 +1164,8 @@ fn dib_decode_rle8(
         }
         _ => {
           let run = value
-          if n - i < run {
+          let packed = if rle4 { (run + 1) / 2 } else { run }
+          if n - i < packed {
             return None
           }
           if x + run > width || stored_row >= rows {
@@ -1098,14 +1174,18 @@ fn dib_decode_rle8(
           let visual_row = if top_down { stored_row } else { rows - 1 - stored_row }
           let base = (visual_row * width + x) * 4
           for k in 0..<run {
-            let index = bits[i + k].to_int()
-            let color = match rle8_palette_color(
-              data,
-              palette,
-              palette_entry,
-              index,
-              colors,
-            ) {
+            let index = if rle4 {
+              let value = bits[i + k / 2].to_int()
+              if k % 2 == 0 {
+                value >> 4
+              } else {
+                value & 15
+              }
+            } else {
+              bits[i + k].to_int()
+            }
+            let color = match
+              rle_palette_color(data, palette, palette_entry, index, colors) {
               Some(value) => value
               None => return None
             }
@@ -1116,8 +1196,8 @@ fn dib_decode_rle8(
             rgba[at + 2] = blue.to_byte()
             rgba[at + 3] = (255).to_byte()
           }
-          i += run
-          if run % 2 == 1 {
+          i += packed
+          if packed % 2 == 1 {
             if i >= n {
               return None
             }
@@ -1142,8 +1222,7 @@ fn dib_decode(data : Bytes, bits_data : Bytes?) -> Dib? {
 ///|
 /// Decode a DIB whose uncompressed rows are stored top-to-bottom even when
 /// `biHeight` is positive. A negative height already means top-down, so it
-/// keeps the same reading; BI_RLE8 keeps its own orientation because its
-/// stream is not a row array. The decoder has no separate BI_RLE4 path.
+/// keeps the same reading; RLE streams follow the header orientation.
 fn dib_decode_top_down(data : Bytes, bits_data : Bytes?) -> Dib? {
   dib_decode_oriented(data, bits_data, true)
 }
@@ -1176,10 +1255,9 @@ fn dib_decode_oriented(
     return None
   }
   // A kind 7 annotation stores its expanded rows top-to-bottom even when
-  // the header says positive; BI_RLE8 is a stream, not a row array, so it
-  // keeps the height's own meaning. The decoder has no separate BI_RLE4
-  // path.
-  let top_down = height64 < 0L || (force_top_down && compression != 1)
+  // the header says positive; RLE streams retain the header orientation.
+  let rle = compression == 1 || compression == 2
+  let top_down = height64 < 0L || (force_top_down && !rle)
   let rows = (if height64 < 0L { -height64 } else { height64 }).to_int()
   // The RGBA buffer is width * rows * 4 bytes. Bound the pixel count before
   // the multiplication so a large header cannot overflow Int32 or allocate an
@@ -1197,11 +1275,12 @@ fn dib_decode_oriented(
       }
     None => data[bits_offset:].to_owned()
   }
-  if compression == 1 {
-    if bpp != 8 {
+  if rle {
+    let rle4 = compression == 2
+    if bpp != (if rle4 { 4 } else { 8 }) {
       return None
     }
-    let rgba = dib_decode_rle8(
+    let rgba = dib_decode_rle(
       data,
       bits,
       width,
@@ -1211,6 +1290,7 @@ fn dib_decode_oriented(
       palette_offset,
       palette_entry,
       colors,
+      rle4,
     )
     match rgba {
       Some(value) => return Some({ width, height: rows, rgba: value, bits_offset })

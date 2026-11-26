@@ -606,7 +606,10 @@ fn Gdi::play_emf(
           self.warn("metafile text drawn by glyph index is not supported")
           continue
         }
-        if count <= 0 || offset < 0 || offset >= record.length() {
+        if count <= 0 ||
+          offset < 0 ||
+          offset >= record.length() ||
+          (kind == 84 && count > (record.length() - offset) / 2) {
           continue
         }
         let text = if kind == 84 {
@@ -646,7 +649,13 @@ fn Gdi::play_emf(
             Float::from_double((y1 - y0).abs()),
           )
         }
-        self.text(rx, ry, text, adv)
+        self.text(
+          rx,
+          ry,
+          text,
+          adv,
+          positioned=kind == 84 && (options & 0x2000) == 0,
+        )
       }
       70 =>
         if record.length() >= 20 &&

@@ -77,11 +77,12 @@ fn XdwDocument::drawing_of(self : XdwDocument, record : Int) -> XdwDrawing? rais
 fn xdw_read_ref(v : Bytes) -> (Int, Int) raise {
   let items = tlv_list(v, 0, v.length())
   let idx = match tlv_find_uint(items, v, 0x81) {
-    Some(k) => k.to_int()
-    None => raise XdwCorrupt("a reference without an index")
+    Some(k) if k >= 0L && k <= 0x7fffffffL => k.to_int()
+    _ => raise XdwCorrupt("a reference without a valid index")
   }
   let len = match tlv_find_uint(items, v, 0x82) {
-    Some(k) => k.to_int()
+    Some(k) if k >= 0L && k <= 0x7fffffffL => k.to_int()
+    Some(_) => raise XdwCorrupt("a reference with an invalid length")
     None => 0
   }
   (idx, len)
@@ -90,53 +91,40 @@ fn xdw_read_ref(v : Bytes) -> (Int, Int) raise {
 ///|
 /// The pictures (attributes 301…) an object's drawing uses, as stored:
 /// a 16-byte header (size, 0, width, height) then JPEG data, or a DIB.
-fn XdwDocument::pictures(self : XdwDocument, record : Int) -> Array[Bytes] raise XdwError {
+fn XdwDocument::pictures(self : XdwDocument, record : Int32) -> Array[Bytes] {
   let out : Array[Bytes] = []
   if record < 0 || record >= self.records.length() {
     return out
   }
   let rec = self.records[record]
   let n = match rec.get(300) {
-    Some(a) => xdw_le_num(a.value).to_int()
+    Some(a) => xdw_le_num(a.value).clamp(min=0L, max=1000L).to_int()
     None => return out
   }
-  let defs = self.defs(record)
-  for k in 1..<=n.min(100000) {
-    let a : PropAttr? = if k <= 100 {
-      rec.get(300 + k)
-    } else {
-      let mut d : PropAttrDef? = None
-      for def in defs {
-        if def.name == "#pd" && def.index == k.to_int64() {
-          d = Some(def)
-          break
-        }
+  let tags : Map[Int32, Int32] = {}
+  for def in self.defs(record) {
+    if def.name == "#pd" && def.index > 100L && def.index <= n.to_int64() {
+      let index = def.index.to_int()
+      if !tags.contains(index) {
+        tags[index] = def.tag
       }
-      let found2 : PropAttr? = match d {
-        Some(def) => rec.get(def.tag)
-        None => {
-          continue
+    }
+  }
+  for k in 1..<=n {
+    let tag = if k <= 100 { Some(300 + k) } else { tags.get(k) }
+    let body = try {
+      match tag.bind(fn(tag) { rec.get(tag) }) {
+        Some(attr) => {
+          let (entry, _) = xdw_read_ref(attr.value)
+          self.entry_data(entry)
         }
+        None => None
       }
-      found2
-    }
-    let attr = match a {
-      Some(attr) => attr
-      None => continue
-    }
-    let found : (Int, Int)? = try Some(xdw_read_ref(attr.value)) catch {
+    } catch {
       _ => None
     }
-    let (i, _) = match found {
-      Some(pair) => pair
-      None => continue
-    }
-    match self.entry_data(i) {
-      Some(body) => if out.length() < 1000 {
-        out.push(body)
-      }
-      None => ()
-    }
+    // DWb consumes exactly one position, even when that picture is missing.
+    out.push(body.unwrap_or(b""))
   }
   out
 }
