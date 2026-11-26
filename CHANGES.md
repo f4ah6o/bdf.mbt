@@ -141,6 +141,8 @@
 - Show legacy XLSX form checkboxes beside their captions and preserve their
   saved state. [Form checkboxes](issues/open/20261126-xlsx-form-checkboxes.md)
 
+- Match the upstream XLSX hairline border width and dot spacing.
+
 - Render dense raster tiling patterns as a single repeating paint so small
   hatches can cover large PDF shapes without expanding into thousands of draws.
 
