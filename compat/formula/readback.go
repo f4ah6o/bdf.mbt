@@ -108,6 +108,39 @@ func pathYSpan(p *bdf.Path) (minY, maxY float32) {
 	return minY, maxY
 }
 
+func glyphYSpan(obj *bdf.ObjectPart, glyph bdf.Glyph) (float32, float32) {
+	minY, maxY := pathYSpan(obj.Paths[glyph.Path].Inline)
+	return minY + glyph.Y, maxY + glyph.Y
+}
+
+// Return the vertical interval covered by both stretched delimiters.
+func verifyDelimiterGrowth(label string, tall, plain *bdf.ObjectPart, tallGlyphs, plainGlyphs []bdf.Glyph) (sharedMin, sharedMax float32) {
+	require(len(tallGlyphs) >= 4 && len(plainGlyphs) == 3, label+" unexpected delimiter glyph count")
+	sharedMin, sharedMax = -math.MaxFloat32, math.MaxFloat32
+	for _, side := range []struct {
+		name        string
+		tall, plain bdf.Glyph
+	}{
+		{"left", tallGlyphs[0], plainGlyphs[0]},
+		{"right", tallGlyphs[len(tallGlyphs)-1], plainGlyphs[len(plainGlyphs)-1]},
+	} {
+		tallMin, tallMax := glyphYSpan(tall, side.tall)
+		plainMin, plainMax := glyphYSpan(plain, side.plain)
+		require(tallMax-tallMin > (plainMax-plainMin)*1.3, label+" "+side.name+" delimiter did not stretch")
+		sharedMin = max(sharedMin, tallMin)
+		sharedMax = min(sharedMax, tallMax)
+	}
+	return sharedMin, sharedMax
+}
+
+func operatorGaps(label string, glyphs []bdf.Glyph, advances [3]float64) (afterMinus, beforeRelation, afterRelation float64) {
+	require(len(glyphs) == 4, label+" expected four glyphs for unary/Greek/relational expression")
+	require(glyphs[0].X == 0, label+" unexpected leading space before unary minus")
+	return float64(glyphs[1].X-glyphs[0].X) - advances[0],
+		float64(glyphs[2].X-glyphs[1].X) - advances[1],
+		float64(glyphs[3].X-glyphs[2].X) - advances[2]
+}
+
 func inkedCount(img *image.RGBA) int {
 	n := 0
 	for i := 3; i < len(img.Pix); i += 4 {
@@ -182,18 +215,22 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	require(gInt[3].X > gInt[1].X && gInt[3].Y == 0, "candidate integral integrand mismatch")
 
 	// 4: \left(\frac{x}{y}\right) vs 7: (x)
-	require(rawObjs[4].BBox.H > rawObjs[7].BBox.H*1.3, "candidate \\left(\\frac{x}{y}\\right) must be taller than (x)")
-	_, tallMax := pathYSpan(rawObjs[4].Paths[rawGlyphs[4][0].Path].Inline)
-	tallMin, _ := pathYSpan(rawObjs[4].Paths[rawGlyphs[4][0].Path].Inline)
-	plainMin, plainMax := pathYSpan(rawObjs[7].Paths[rawGlyphs[7][0].Path].Inline)
-	require((tallMax-tallMin) > (plainMax-plainMin)*1.3, "candidate delimiter did not stretch")
+	require(len(rawGlyphs[4]) == 5, "candidate delimited fraction must have 5 glyphs")
+	sharedMin, sharedMax := verifyDelimiterGrowth("candidate", rawObjs[4], rawObjs[7], rawGlyphs[4], rawGlyphs[7])
+	for _, glyph := range rawGlyphs[4][1:4] {
+		minY, maxY := glyphYSpan(rawObjs[4], glyph)
+		require(sharedMin <= minY && sharedMax >= maxY, "candidate delimiters do not cover the fraction")
+	}
 
 	// 5: -\alpha \le \beta
-	gRel := rawGlyphs[5]
-	require(len(gRel) == 4, "candidate -\\alpha \\le \\beta must have 4 glyphs")
-	for i := 1; i < len(gRel); i++ {
-		require(gRel[i-1].X < gRel[i].X, "candidate unary/Greek/relational ordering mismatch")
-	}
+	const size = 32.0
+	const tolerance = 0.001
+	// The synthetic fixture supplies advances in em for minus, alpha and le.
+	afterMinus, beforeRelation, afterRelation := operatorGaps("candidate", rawGlyphs[5],
+		[3]float64{0.65 * size, 0.625 * size, 0.65 * size})
+	require(math.Abs(afterMinus) < tolerance, "candidate unary minus has trailing operator space")
+	require(math.Abs(beforeRelation-size/8) < tolerance, "candidate missing or incorrect space before relation")
+	require(math.Abs(afterRelation-size/8) < tolerance, "candidate missing or incorrect space after relation")
 
 	// Upstream Go parity reference across all 6 constructs:
 	goFrac32 := ts.Layout(formula.ParseTeX(`\frac{a+b}{c-d}`), formula.Style{Size: 32, Display: true})
@@ -237,16 +274,22 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	goIntG, _ := inspectObject(goIntPart)
 	require(len(goIntG) == 4 && goIntG[3].X > goIntG[0].X && goIntG[3].Y == 0, "upstream \\int_0^1 x integrand placement mismatch")
 
-	goTall := ts.Layout(formula.ParseTeX(`\left(\frac{x}{y}\right)`), formula.Style{Size: 32, Display: true}).Object()
-	goPlain := ts.Layout(formula.ParseTeX(`(x)`), formula.Style{Size: 32, Display: true}).Object()
-	require(goTall.BBox.H > goPlain.BBox.H*1.3, "upstream \\left(\\frac{x}{y}\\right) must exceed (x) height")
+	style := formula.Style{Size: size, Display: true}
+	goTall := must(bdf.DecodeObject(ts.Layout(formula.ParseTeX(`\left(\frac{x}{y}\right)`), style).Object().Encode()))
+	goPlain := must(bdf.DecodeObject(ts.Layout(formula.ParseTeX(`(x)`), style).Object().Encode()))
+	goTallGlyphs, _ := inspectObject(goTall)
+	goPlainGlyphs, _ := inspectObject(goPlain)
+	verifyDelimiterGrowth("upstream", goTall, goPlain, goTallGlyphs, goPlainGlyphs)
 
-	goRelPart := must(bdf.DecodeObject(ts.Layout(formula.ParseTeX(`-\alpha \le \beta`), formula.Style{Size: 32, Display: true}).Object().Encode()))
+	goRelPart := must(bdf.DecodeObject(ts.Layout(formula.ParseTeX(`-\alpha \le \beta`), style).Object().Encode()))
 	goRelG, _ := inspectObject(goRelPart)
-	require(len(goRelG) == 4, "upstream -\\alpha \\le \\beta expected 4 glyphs")
-	for i := 1; i < len(goRelG); i++ {
-		require(goRelG[i-1].X < goRelG[i].X, "upstream -\\alpha \\le \\beta left-to-right ordering mismatch")
+	var goAdvances [3]float64
+	for i, tex := range [3]string{`-`, `\alpha`, `\le`} {
+		goAdvances[i] = ts.Layout(formula.ParseTeX(tex), style).Width()
 	}
+	goAfterMinus, goBeforeRelation, goAfterRelation := operatorGaps("upstream", goRelG, goAdvances)
+	require(math.Abs(goAfterMinus) < tolerance, "upstream unary minus has trailing operator space")
+	require(goBeforeRelation > tolerance && goAfterRelation > tolerance, "upstream relation must have space on both sides")
 
 	fmt.Printf("extended candidate BDF OK (6 pages / 8 raw objs); upstream Go verified all 6 extended constructs\n")
 }
