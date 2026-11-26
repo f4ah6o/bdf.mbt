@@ -138,6 +138,9 @@
 
 ### Fixed
 
+- Render dense raster tiling patterns as a single repeating paint so small
+  hatches can cover large PDF shapes without expanding into thousands of draws.
+
 - Draw parentheses in the correct orientation in vertical EMF text and keep
   DOCX text highlights within their own runs.
   [Vertical parentheses](issues/open/20261126-emf-vertical-parentheses.md)

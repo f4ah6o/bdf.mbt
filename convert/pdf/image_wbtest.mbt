@@ -746,6 +746,66 @@ test "PDF uncoloured tiling pattern uses the current fill" {
 }
 
 ///|
+test "PDF dense clipped JPEG tiles use one repeating paint" {
+  let jpeg = @base64.decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAEAAQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAjEAABAgUDBQAAAAAAAAAAAAACAwQAAQYREgUTFCEiMTIz/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AItUVQ8pTUAZMgzTPevPlOEPm4VQHtQUTH1RGfjpfEcQEAFCEB//2Q=="[:],
+  )
+  let source = pdf_test_pdf([
+    b"<< /Type /Catalog /Pages 2 0 R >>",
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+    b"<< /Type /Page /Parent 2 0 R /Resources << /Pattern << /P 5 0 R >> >> /Contents 4 0 R >>",
+    pdf_test_stream("", b"2 0 0 2 0 0 cm /Pattern cs /P scn 0 0 200 200 re f"),
+    pdf_test_stream(
+      "/PatternType 1 /PaintType 1 /TilingType 2 /BBox [0 0 1 1] /XStep 1 /YStep 1 /Matrix [0.75 0 0 -0.75 0 200] /Resources << /XObject << /I 6 0 R >> >>",
+      b"q 1.28 0 0 -1.28 0 1.28 cm /I Do Q",
+    ),
+    pdf_test_stream(
+      "/Type /XObject /Subtype /Image /Width 4 /Height 4 /BitsPerComponent 8 /ColorSpace /DeviceRGB /Filter /DCTDecode",
+      jpeg,
+    ),
+  ])
+  let document = pdf_graphics_document(source, no_text_index=true)
+  guard pdf_test_body_paints(document) is [@core.Pattern(0, 0, matrix)] else {
+    fail("expected one repeating image paint")
+  }
+  assert_eq(matrix, [0.375 / 32.0, 0.0, 0.0, -0.375 / 32.0, 0.0, 100.0])
+  let tile = @utf8.decode(pdf_test_image_bytes(document))
+  assert_true(
+    tile.contains("viewBox=\"0 0 1 1\"") ||
+    tile.contains("viewBox=\"0.0 0.0 1.0 1.0\""),
+  )
+  assert_true(tile.contains(@base64.encode(jpeg[:])))
+}
+
+///|
+test "PDF dense gray image pattern follows the form transform" {
+  let source = pdf_test_pdf([
+    b"<< /Type /Catalog /Pages 2 0 R >>",
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
+    b"<< /Type /Page /Parent 2 0 R /Resources << /XObject << /F 5 0 R >> >> /Contents 4 0 R >>",
+    pdf_test_stream("", b"/F Do"),
+    pdf_test_stream(
+      "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Matrix [1 0 0 1 10 20] /Resources << /Pattern << /P 6 0 R >> >>",
+      b"2 0 0 2 0 0 cm /Pattern cs /P scn 0 0 100 100 re f",
+    ),
+    pdf_test_stream(
+      "/PatternType 1 /PaintType 1 /TilingType 2 /BBox [0 0 1 1] /XStep 1 /YStep 1 /Matrix [0.5 0 0 0.5 2 4] /Resources << /XObject << /I 7 0 R >> >>",
+      b"q 1 0 0 1 0 0 cm /I Do Q",
+    ),
+    pdf_test_stream(
+      "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /FlateDecode",
+      @zlib.compress(b"\x00\xff\x40\x80"[:]),
+    ),
+  ])
+  let document = pdf_graphics_document(source, no_text_index=true)
+  guard pdf_test_body_paints(document) is [@core.Pattern(0, 0, matrix)] else {
+    fail("expected one repeating image paint inside the form")
+  }
+  assert_eq(matrix, [0.25 / 32.0, 0.0, 0.0, 0.25 / 32.0, 1.0, 2.0])
+  assert_true(@utf8.decode(pdf_test_image_bytes(document)).contains("data:image/png;base64,"))
+}
+
+///|
 test "PDF non-stream tiling patterns fail closed" {
   let rejected = try {
     ignore(

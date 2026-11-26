@@ -16,6 +16,138 @@ fn pdf_tiling_pattern_stream(
 }
 
 ///|
+// Recognize a cell consisting of one transformed, opaque raster image.
+fn pdf_raster_tile(
+  file : PdfFile,
+  resources : PdfObject,
+  content : Bytes,
+) -> (Array[Double], String, Bytes)? raise PdfStreamError {
+  if content.length() > 1024 {
+    return None
+  }
+  let lexer : ContentLexer = { data: content, pos: 0, }
+  guard lexer.next(0) is Operator(b"q") else { return None }
+  let matrix : Array[Double] = []
+  for _ in 0..<6 {
+    match lexer.next(0) {
+      Operand(Integer(value)) => matrix.push(value.to_double())
+      Operand(Real(value)) => matrix.push(value)
+      _ => return None
+    }
+  }
+  guard matrix.all(value => value.abs() <= 1000000.0) &&
+    lexer.next(0) is Operator(b"cm") &&
+    lexer.next(0) is Operand(Name(name)) &&
+    lexer.next(0) is Operator(b"Do") &&
+    lexer.next(0) is Operator(b"Q") &&
+    lexer.next(0) is End else {
+    return None
+  }
+  let images = file.page_deref(pdf_dict_get(resources, b"XObject"))
+  guard pdf_dict_get(images, name) is Some(PdfRef(number, _)) else {
+    return None
+  }
+  let image = file.load(number, 0)
+  let dict = image.value
+  guard file.page_deref(pdf_dict_get(dict, b"Subtype")) is PdfName(b"Image") &&
+    file.page_num(pdf_dict_get(dict, b"BitsPerComponent")) == Some(8.0) &&
+    [b"Decode", b"DecodeParms", b"SMask", b"Mask", b"ImageMask", b"OC"].all(key => {
+      pdf_dict_get(dict, key) is None
+    }) &&
+    image.stream is Some(raw) &&
+    raw.length() <= 65536 else {
+    return None
+  }
+  let width = pdf_image_dimension(file, dict, b"Width", "width")
+  let height = pdf_image_dimension(file, dict, b"Height", "height")
+  if width > 64 || height > 64 {
+    return None
+  }
+  let space = match file.page_deref(pdf_dict_get(dict, b"ColorSpace")) {
+    PdfName(b"DeviceGray") => PdfGray
+    PdfName(b"DeviceRGB") => PdfRGB
+    _ => return None
+  }
+  match file.page_deref(pdf_dict_get(dict, b"Filter")) {
+    PdfName(b"DCTDecode") if raw.length() >= 4 &&
+      raw[0] == b'\xff' &&
+      raw[1] == b'\xd8' &&
+      pdf_image_pixel_size(raw) == Some((width, height)) =>
+      Some((matrix, "image/jpeg", raw))
+    PdfName(b"FlateDecode") | PdfNull => {
+      let limit = (width * height * pdf_color_components(space)).to_int64()
+      let (samples, codec) = pdf_decode_stream(
+        raw,
+        file.resolved_stream_filters(dict),
+        limit,
+        false,
+        limit,
+      )
+      guard codec is None && samples.length().to_int64() == limit else {
+        return None
+      }
+      let rgb = pdf_image_rgb_samples(width, height, space, samples)
+      Some((matrix, "image/png", pdf_png_encode_rgb(width, height, rgb)))
+    }
+    _ => None
+  }
+}
+
+///|
+fn PdfGraphics::repeat_raster_tile(
+  self : PdfGraphics,
+  path_index : Int32,
+  rule : Byte,
+  matrix : (Double, Double, Double, Double, Double, Double),
+  bbox : Array[Double],
+  x_step : Double,
+  y_step : Double,
+  image_matrix : Array[Double],
+  mime : String,
+  data : Bytes,
+) -> Unit raise PdfStreamError {
+  let inverse = match pdf_matrix_inverse(self.emitted.matrix) {
+    Some(value) => value
+    None => raise InvalidStream("PDF pattern transform is singular")
+  }
+  let relative = pdf_matrix_mul(
+    pdf_matrix_mul(matrix, self.initial_matrix),
+    inverse,
+  )
+  let (a, b, c, d, e, f) = pdf_matrix_mul(
+    (x_step / 32.0, 0.0, 0.0, y_step / 32.0, bbox[0], bbox[1]),
+    relative,
+  )
+  // An SVG image viewport clips the image to the cell, including fractional
+  // source pixels when the PDF draws the image larger than the cell.
+  let encoded = @base64.encode(data[:])
+  let (ia, ib, ic, id, ix, iy) = pdf_matrix_mul(
+    pdf_image_flip_matrix(),
+    (
+      image_matrix[0],
+      image_matrix[1],
+      image_matrix[2],
+      image_matrix[3],
+      image_matrix[4],
+      image_matrix[5],
+    ),
+  )
+  let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" " +
+    "viewBox=\"\{bbox[0]} \{bbox[1]} \{x_step} \{y_step}\" preserveAspectRatio=\"none\" overflow=\"hidden\">" +
+    "<image width=\"1\" height=\"1\" preserveAspectRatio=\"none\" " +
+    "transform=\"matrix(\{ia} \{ib} \{ic} \{id} \{ix} \{iy})\" href=\"data:\{mime};base64,\{encoded}\"/></svg>"
+  let image = self.store_image(@utf8.encode(svg))
+  let paint = self.object.add_paint(@core.Pattern(image, 0, [a, b, c, d, e, f]))
+  self.sync_alpha(false)
+  try {
+    self.object.fill_paint(paint)
+    self.object.fill_path(path_index, rule)
+  } catch {
+    _ => raise InvalidStream("PDF tiling pattern output failed")
+  }
+}
+
+///|
 // Paint a PatternType 1 cell at every tile position intersecting the filled
 // path. Each tile is a clipped copy of the cell content, which keeps the
 // converter independent of any rasterizer.
@@ -86,6 +218,25 @@ fn PdfGraphics::tiling_pattern_fill(
     x_step
   let mut ty = (Double::floor((pattern_rect.1 - bbox_y1) / y_step) + 1.0) *
     y_step
+  let columns = ((pattern_rect.2 - bbox_x0 - tx) / x_step).ceil().max(0.0)
+  let rows = ((pattern_rect.3 - bbox_y0 - ty) / y_step).ceil().max(0.0)
+  if columns == 0.0 || rows == 0.0 {
+    return
+  }
+  if columns * rows > 10000.0 {
+    if paint_type == 1 &&
+      x_step == bbox_x1 - bbox_x0 &&
+      y_step == bbox_y1 - bbox_y0 &&
+      pattern_resources is Some(resources) &&
+      pdf_raster_tile(file, resources, content)
+      is Some((image_matrix, mime, data)) {
+      self.repeat_raster_tile(
+        path_index, rule, matrix, bbox, x_step, y_step, image_matrix, mime, data,
+      )
+      return
+    }
+    raise InvalidStream("PDF tiling pattern has too many tiles")
+  }
   let mut count = 0
   self.form_depth += 1
   let depth = self.stack.length()
