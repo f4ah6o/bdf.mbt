@@ -35,11 +35,13 @@ The oracle checks the actual MoonBit-produced BDFs (`formula_fixture` and
 `formula_extended_fixture`), independent path-only dependencies, draw order,
 baseline and `USE_AT` placements, plus 2× scaling, `\frac`, `\sqrt`, `\sum`,
 `\int`, `\left(\frac{x}{y}\right)` delimiter growth, and unary `-`/Greek/relational
-invariants alongside pinned upstream `image/formula.ParseTeX` / `Layout`. It also
-renders the objects directly (including negative Y) with the upstream
-rasterizer, and checks the script orientations, glyph order and twice-size
-scaling in native upstream formula output using its own font. No pixel or exact
-font-metrics parity is claimed between the synthetic glyphs and upstream's font.
+invariants alongside pinned upstream `image/formula.ParseTeX` / `Layout`.
+The extended fixture records each glyph's code point in its outline. Readback
+checks those identities, verifies that both sum limits share the operator's
+horizontal center, and compares individual fraction glyphs and rules at sizes
+32 and 64. It also renders the objects directly (including negative Y) with the
+upstream rasterizer. The upstream typesetter uses its own font and supplies
+independent reference checks for the layout.
 
 Use an existing, provenance-recorded Pages build containing the unchanged
 `browser.js` and `render_worker.js`, plus local Playwright Chromium:
@@ -48,9 +50,10 @@ Use an existing, provenance-recorded Pages build containing the unchanged
 node compat/formula/viewer-test.mjs /path/to/new-scratch/formula.bdf /path/to/pages /path/to/new-scratch/formula-extended.bdf
 ```
 
-Both pages in the main view consume the **same object hash**, placing the baseline
-at two different coordinates. The Viewer checks non-edge ink and white controls
-in the actual page canvases, not just page counts or screenshots. The raw view
-holds the unmodified object directly for readback and standalone rasterization.
+Both V1 pages consume the **same object hash**, placing the baseline at two
+different coordinates. On the six extended pages, the Viewer samples individual
+components, including the fraction's numerator, rule and denominator, and
+checks that all four corners are white. The raw view holds the unmodified
+object directly for readback and standalone rasterization.
 The placed views use `USE_AT` so negative script coordinates are above the
 baseline but inside the fixed page, whose default clipping is still in force.

@@ -91,11 +91,13 @@ fn extended_glyph(ch : Char) -> @formula.Glyph? {
     | 'β' => (0.625, 0.05, -0.60, 0.55, 0.0)
     _ => return None
   }
+  // A point along the top edge records the code point without changing the ink.
+  let marker_x = x0 + (x1 - x0) * (0.1 + ch.to_int().to_double() / 16384.0)
   Some({
     advance,
     outline: {
-      verbs: b"\x00\x01\x01\x01\x04",
-      coordinates: [x0, y0, x1, y0, x1, y1, x0, y1],
+      verbs: b"\x00\x01\x01\x01\x01\x04",
+      coordinates: [x0, y0, marker_x, y0, x1, y0, x1, y1, x0, y1],
     },
   })
 }

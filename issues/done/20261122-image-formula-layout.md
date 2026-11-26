@@ -3,7 +3,7 @@
 Status: done
 Model: unknown
 Created: 2026-11-22
-Updated: 2026-11-24
+Updated: 2026-11-26
 Branch: feat/20261122-image-formula-markdown
 
 ## 概要
@@ -32,8 +32,9 @@ Branch: feat/20261122-image-formula-markdown
 ## 残課題 / 注記
 
 - `PDF`/`PS` エクスポート時のベクター数式パス対応および OpenType `MATH` テーブルメトリクスは引き続き対象外。
-- **完了（2026-11-24）**:
-  - `compat/formula/fixture.mbt`（V1 `formula_fixture` `704` bytes 決定性を維持したまま `formula_extended_fixture` `3,344` bytes / `6` placed pages / `8` raw objects を追加）、`compat/formula/readback.go`、および `compat/formula/viewer-test.mjs` を拡張。
+- **完了（2026-11-26）**:
+  - `compat/formula/fixture.mbt`（V1 `formula_fixture` `704` bytes の決定性を維持し、記号を区別できる `formula_extended_fixture` `3,679` bytes / `6` placed pages / `8` raw objects を追加）、`compat/formula/readback.go`、および `compat/formula/viewer-test.mjs` を拡張。
   - 固定上流 `shibukawa/bdf`（`a5e4d7a6b202cfe73de44b0be51f6fb86cd8ee22`）+ Go 1.27.0 オフライン環境で V1 `formula.bdf` および拡張 6 構文（`\frac{a+b}{c-d}` + `size=64` 2 倍スケール・`\sqrt[3]{x+1}`・`\sum_{i=1}^{n} i`・`\int_0^1 x`・`\left(\frac{x}{y}\right)` vs `(x)`・`-\alpha \le \beta`）の上流 `imagebdf` 読み戻し・構造座標検証に通過（`extended candidate BDF OK (6 pages / 8 raw objs); upstream Go verified all 6 extended constructs`）。
-  - ビルド済み `browser.js` / `render_worker.js` を用いた Playwright Chromium 検証で V1 2 ページおよび拡張 6 ページ（各 `220x140`, `blackInk > 0`, 四隅白制御, `errors: []`）の描画に通過。
+  - Go readback で記号の識別、総和の上下限の水平中央揃え、分数のグリフと分数線の座標の 2 倍拡大を確認。上下限の位置ずれ、分数の拡大漏れ、関係演算子と根号次数の取り違えをそれぞれ検出した。
+  - Playwright Chromium で V1 2 ページと拡張 6 ページを描画。拡張ページは構成要素ごとの画素と四隅の白を検査し、分子だけを描いたページを検出した。
   - `moon check image/formula convert/markdown` 通過、`moon test`（`image/formula`・`convert/markdown`）`js` / `wasm-gc` / `native` 各 **100/100 PASS**、retained `moon check`（`js` 146 / `wasm-gc` 109 / `native` 106 パッケージ）および `validate-roadmap.mjs` 通過。

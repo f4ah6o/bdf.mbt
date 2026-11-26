@@ -8,6 +8,7 @@ import (
 	"image"
 	"math"
 	"os"
+	"slices"
 
 	"github.com/shibukawa/bdf"
 	"github.com/shibukawa/bdf/image/formula"
@@ -141,6 +142,38 @@ func operatorGaps(label string, glyphs []bdf.Glyph, advances [3]float64) (afterM
 		float64(glyphs[3].X-glyphs[2].X) - advances[2]
 }
 
+func verifyGlyphIdentities(obj *bdf.ObjectPart, glyphs []bdf.Glyph, expected string) {
+	codes := []rune(expected)
+	require(len(glyphs) == len(codes), fmt.Sprintf("candidate %q glyph count mismatch", expected))
+	for i, code := range codes {
+		if code == 0 {
+			continue // The layout generates the fraction rule or radical outline.
+		}
+		p := obj.Paths[glyphs[i].Path].Inline
+		require(p != nil && len(p.Args) == 10, fmt.Sprintf("candidate glyph %d: missing identity for %q", i, code))
+		edgePosition := (float64(p.Args[2]) - float64(p.Args[0])) / (float64(p.Args[4]) - float64(p.Args[0]))
+		want := 0.1 + float64(code)/16384
+		require(math.Abs(edgePosition-want) < 0.000002, fmt.Sprintf("candidate glyph %d: expected %q in %q", i, code, expected))
+	}
+}
+
+func verifyDoubleScale(label string, small, large *bdf.ObjectPart, at32, at64 []bdf.Glyph) {
+	require(len(at32) == len(at64), label+" 2x glyph count mismatch")
+	const tolerance = 0.001
+	for i, g32 := range at32 {
+		g64 := at64[i]
+		require(math.Abs(float64(g64.X-2*g32.X)) < tolerance && math.Abs(float64(g64.Y-2*g32.Y)) < tolerance,
+			fmt.Sprintf("%s 2x glyph %d placement mismatch", label, i))
+		p32, p64 := small.Paths[g32.Path].Inline, large.Paths[g64.Path].Inline
+		require(p32 != nil && p64 != nil && slices.Equal(p32.Verbs, p64.Verbs) && len(p32.Args) == len(p64.Args),
+			fmt.Sprintf("%s 2x glyph %d path structure mismatch", label, i))
+		for j, coord := range p32.Args {
+			require(math.Abs(float64(p64.Args[j]-2*coord)) < tolerance,
+				fmt.Sprintf("%s 2x glyph %d path coordinate %d mismatch", label, i, j))
+		}
+	}
+}
+
 func inkedCount(img *image.RGBA) int {
 	n := 0
 	for i := 3; i < len(img.Pix); i += 4 {
@@ -160,13 +193,14 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	r := imagebdf.New(must(doc.ToDocument()), nil)
 	rawObjs := make([]*bdf.ObjectPart, 8)
 	rawGlyphs := make([][]bdf.Glyph, 8)
+	expectedGlyphs := [...]string{"a+bc-d\x00", "x+13\x00", "∑ni=1i", "∫10x", "(xy\x00)", "-α≤β", "a+bc-d\x00", "(x)"}
 	for i, page := range m.Views[1].Pages {
 		h := page.Layers[0].Obj
 		o := must(doc.Object(h))
 		require(len(o.Deps()) == 0 && len(o.Fonts) == 0 && len(o.Images) == 0, "extended formula must have independent inline paths")
 		require(len(o.Paths) > 0, "extended formula must have inline paths")
 		g := glyphs(o)
-		require(len(g) > 0, "extended formula must have glyphs")
+		verifyGlyphIdentities(o, g, expectedGlyphs[i])
 		rawObjs[i] = o
 		rawGlyphs[i] = g
 		img := must(r.Object(h, 1))
@@ -195,6 +229,7 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	wRatio := rawObjs[6].BBox.W / rawObjs[0].BBox.W
 	hRatio := rawObjs[6].BBox.H / rawObjs[0].BBox.H
 	require(wRatio > 1.98 && wRatio < 2.02 && hRatio > 1.98 && hRatio < 2.02, "candidate \\frac 2x size scaling mismatch")
+	verifyDoubleScale("candidate fraction", rawObjs[0], rawObjs[6], gFrac, rawGlyphs[6])
 
 	// 1: \sqrt[3]{x+1} -> [x, +, 1, 3, surd]
 	gSqrt := rawGlyphs[1]
@@ -206,6 +241,15 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	gSum := rawGlyphs[2]
 	require(len(gSum) == 6, "candidate \\sum_{i=1}^{n} i must have 6 glyphs")
 	require(gSum[1].Y < gSum[0].Y && gSum[2].Y > gSum[0].Y, "candidate sum limits must sit above and below operator")
+	const size = 32.0
+	const tolerance = 0.001
+	const letterAdvance = 0.625
+	const limitAdvance = letterAdvance * size * 0.7
+	sumCenter := float64(gSum[0].X) + 0.70*size*1.35/2
+	upperCenter := float64(gSum[1].X) + limitAdvance/2
+	lowerCenter := (float64(gSum[2].X) + float64(gSum[4].X) + limitAdvance) / 2
+	require(math.Abs(upperCenter-sumCenter) < tolerance, "candidate sum upper limit is not centered")
+	require(math.Abs(lowerCenter-sumCenter) < tolerance, "candidate sum lower limit is not centered")
 	require(gSum[5].X > gSum[1].X && gSum[5].X > gSum[4].X && gSum[5].Y == 0, "candidate sum integrand placement mismatch")
 
 	// 3: \int_0^1 x -> [int, 1, 0, x]
@@ -223,11 +267,9 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	}
 
 	// 5: -\alpha \le \beta
-	const size = 32.0
-	const tolerance = 0.001
 	// The synthetic fixture supplies advances in em for minus, alpha and le.
 	afterMinus, beforeRelation, afterRelation := operatorGaps("candidate", rawGlyphs[5],
-		[3]float64{0.65 * size, 0.625 * size, 0.65 * size})
+		[3]float64{0.65 * size, letterAdvance * size, 0.65 * size})
 	require(math.Abs(afterMinus) < tolerance, "candidate unary minus has trailing operator space")
 	require(math.Abs(beforeRelation-size/8) < tolerance, "candidate missing or incorrect space before relation")
 	require(math.Abs(afterRelation-size/8) < tolerance, "candidate missing or incorrect space after relation")
@@ -238,7 +280,15 @@ func verifyExtended(path string, ts *formula.Typesetter) {
 	require(math.Abs(goFrac64.Width()/goFrac32.Width()-2.0) < 1e-4, "upstream \\frac 2x scaling mismatch")
 	goFracPart := must(bdf.DecodeObject(goFrac32.Object().Encode()))
 	goFracG, goFracR := inspectObject(goFracPart)
+	goFracLarge := must(bdf.DecodeObject(goFrac64.Object().Encode()))
+	goFracLargeG, goFracLargeR := inspectObject(goFracLarge)
 	require(len(goFracR) == 1 && len(goFracG) == 6, "upstream \\frac expected 1 rule and 6 glyphs")
+	require(len(goFracLargeR) == 1, "upstream 2x fraction expected 1 rule")
+	verifyDoubleScale("upstream fraction", goFracPart, goFracLarge, goFracG, goFracLargeG)
+	r32, r64 := goFracR[0], goFracLargeR[0]
+	require(math.Abs(float64(r64.x-2*r32.x)) < tolerance && math.Abs(float64(r64.y-2*r32.y)) < tolerance &&
+		math.Abs(float64(r64.w-2*r32.w)) < tolerance && math.Abs(float64(r64.h-2*r32.h)) < tolerance,
+		"upstream fraction 2x rule mismatch")
 	goBarY := goFracR[0].y
 	var above, below int
 	for _, g := range goFracG {
