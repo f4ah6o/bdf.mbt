@@ -116,6 +116,25 @@ fn xdw_index_of(encoded : Bytes, include_hidden : Bool) -> Array[@core.IndexRun]
 }
 
 ///|
+test "draw-only character commands do not shift covered text ordinals" {
+  let object = @core.ObjectBuilder::new()
+  let font = object.add_font({ hash: None, family: "sans", weight: 400, style: 0 })
+  object.font(font, 10.0F)
+  object.fill_color(0U)
+  object.fill_text("日本", 10.0F, 20.0F, 30.0F)
+  object.text_drawing_only(true)
+  object.fill_color(0x000000ffU)
+  object.fill_text("日", 10.0F, 20.0F, 0.0F)
+  object.fill_text("本", 25.0F, 20.0F, 0.0F)
+  object.text_drawing_only(false)
+  object.fill_text("隠す", 10.0F, 60.0F, 30.0F)
+  object.fill_rect(5.0F, 45.0F, 40.0F, 20.0F)
+  let encoded = xdw_encode(object)
+  assert_eq(xdw_index_of(encoded, false).map(fn(run) { run.text }), ["日本"])
+  assert_eq(xdw_index_of(encoded, true).map(fn(run) { run.text }), ["日本", "隠す"])
+}
+
+///|
 fn xdw_covered_of(encoded : Bytes) -> Array[Int32] {
   let resources = @core.decode_object_resources(encoded) catch {
     e => abort("decode failed: " + e.to_string())

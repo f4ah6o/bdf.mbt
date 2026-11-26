@@ -246,6 +246,7 @@ fn xdw_scan_covers(
   let stack : Array[XdwState] = []
   let mut state = xdw_state_initial()
   let mut ordinal = 0
+  let mut drawing_only = false
   for order, command in commands {
     match command {
       Save => stack.push(state)
@@ -336,6 +337,11 @@ fn xdw_scan_covers(
             None => ()
           }
         }
+      Ext(payload) =>
+        if @core.decode_text_drawing_only(payload) is Some(enabled) {
+          drawing_only = enabled
+        }
+      FillText(_, _, _, _) | StrokeText(_, _, _, _) if drawing_only => ()
       FillText(_, x, y, advance) => {
         // `y` is the baseline; the run reaches 0.8 em above it, the same
         // offset the metafile writer uses for top-aligned text. A run with no

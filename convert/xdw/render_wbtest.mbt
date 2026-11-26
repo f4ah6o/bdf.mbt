@@ -164,6 +164,43 @@ fn x_doc(records : Array[PropRecord], entries : Array[Entry]) -> XdwDocument {
 }
 
 ///|
+test "external picture definitions preserve the slots on both sides of 100" {
+  let definitions = b"\x02\x07\xd2\x01\x04\x01\x65\x01\x04\x04#pd\x00\x02\x07\xd3\x01\x04\x01\x66\x01\x04\x04#pd\x00"
+  let storage = @buffer.Buffer()
+  storage.write_bytes(definitions)
+  storage.write_bytes(b"AB")
+  let defs_len = definitions.length()
+  let entries : Array[Entry] = []
+  for span in [(0, defs_len), (defs_len, 1), (defs_len + 1, 1)] {
+    entries.push({
+      at: span.0,
+      len: span.1,
+      check: None,
+      body_range: span,
+      body: Raw(span.0, span.1),
+    })
+  }
+  let record : PropRecord = {
+    depth: 0,
+    kind: b"\x00",
+    attrs: [
+      { class: 0xc0, tag: A_DEFS, value: b"\x81\x01\x00\x82\x01\x1c", },
+      { class: 0x80, tag: 300, value: b"\x66", },
+      { class: 0xc0, tag: 400, value: b"\x81\x01\x01\x82\x01\x01", },
+      { class: 0xc0, tag: 2002, value: b"\x81\x01\x09\x82\x01\x01", },
+      { class: 0xc0, tag: 2003, value: b"\x81\x01\x02\x82\x01\x01", },
+    ],
+  }
+  let doc = { ..x_doc([record], entries), b: storage.to_bytes(), }
+  xdw_refresh(doc)
+  let pictures = doc.pictures(0)
+  assert_eq(pictures.length(), 102)
+  assert_eq(pictures[99], b"A")
+  assert_eq(pictures[100], b"")
+  assert_eq(pictures[101], b"B")
+}
+
+///|
 fn x_object(rotation : Int64) -> XdwObject {
   {
     place: 0,

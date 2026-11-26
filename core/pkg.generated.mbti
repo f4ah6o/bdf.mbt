@@ -60,6 +60,8 @@ pub fn decode_object_with_paths(Bytes) -> ObjectWithPaths raise
 
 pub fn decode_path_collection(Bytes) -> Array[Path] raise
 
+pub fn decode_text_drawing_only(Bytes) -> Bool?
+
 pub fn decode_text_index(Bytes) -> Array[IndexRun] raise
 
 pub fn decode_tile_index(Bytes) -> Array[Tile] raise
@@ -352,6 +354,7 @@ pub fn ObjectBuilder::stroke_paint(Self, Int32) -> Unit raise
 pub fn ObjectBuilder::stroke_path(Self, Int32) -> Unit raise
 pub fn ObjectBuilder::stroke_rect(Self, Float, Float, Float, Float) -> Unit
 pub fn ObjectBuilder::stroke_text(Self, String, Float, Float, Float) -> Unit
+pub fn ObjectBuilder::text_drawing_only(Self, Bool) -> Unit
 pub fn ObjectBuilder::text_style(Self, Byte, Byte, Byte, Float) -> Unit
 pub fn ObjectBuilder::transform(Self, Float, Float, Float, Float, Float, Float) -> Unit
 pub fn ObjectBuilder::translate(Self, Float, Float) -> Unit

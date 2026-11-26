@@ -257,15 +257,18 @@ fn xdw_refresh(doc : XdwDocument) -> Unit raise XdwError {
     match a {
       Some(attr) =>
         if (attr.class & 0xc0) == 0xc0 {
-          // the definitions live in an entry: (entry index, offset)
-          let pairs = xdw_value_ints(attr.value)
-          if pairs.length() >= 2 {
-            let n = pairs[0].to_int()
-            let at = pairs[1].to_int()
-            match doc.entry_body_at(n, at) {
-              Some(body) => doc.ext_defs[i] = xdw_parse_defs(body)
-              None => ()
+          // External definitions use the same tagged reference as pictures.
+          let body = try {
+            let (entry, length) = xdw_read_ref(attr.value)
+            match doc.entry_data(entry) {
+              Some(data) if length > 0 && data.length() == length => Some(data)
+              _ => None
             }
+          } catch {
+            _ => None
+          }
+          if body is Some(data) {
+            doc.ext_defs[i] = xdw_parse_defs(data)
           }
         }
       None => ()
@@ -283,18 +286,6 @@ fn XdwDocument::entry(self : XdwDocument, n : Int) -> Entry? raise XdwError {
   let entry = xdw_parse_entry(self.b, offset, self.limits)
   entries[n] = entry
   Some(entry)
-}
-
-///|
-/// Body of entry `n` from offset `at` within it, as raw data.
-fn XdwDocument::entry_body_at(self : XdwDocument, n : Int, at : Int) -> Bytes? raise XdwError {
-  guard self.entry(n) is Some(entry) else { return None }
-  let (bo, bl) = entry.body_range
-  let offset = at
-  if offset < bo || offset > bo + bl {
-    return None
-  }
-  Some(self.b[offset : bo + bl].to_owned())
 }
 
 ///|

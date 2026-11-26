@@ -302,6 +302,7 @@ fn collect_object(
   let stack : Array[TextState] = []
   let mut masking = 0
   let mut after_cell = false
+  let mut drawing_only = false
   for command_index, command in commands {
     let cell_extension = after_cell
     after_cell = match command {
@@ -386,8 +387,10 @@ fn collect_object(
             st = saved
           }
         }
-      Ext(payload) if masking == 0 && cell_extension =>
-        if @core.decode_cell_value(payload) is Some(value) {
+      Ext(payload) if masking == 0 =>
+        if @core.decode_text_drawing_only(payload) is Some(enabled) {
+          drawing_only = enabled
+        } else if cell_extension && @core.decode_cell_value(payload) is Some(value) {
           if payload.length() > 67108864 - collector.budget.cell_bytes {
             raise InvalidOperands("cell display values exceed 64 MiB")
           }
@@ -430,7 +433,7 @@ fn collect_object(
       Link(x, y, w, h, url) if masking == 0 =>
         collector.link(st, x, y, w, h, url)
       FillText(text, x, y, advance) | StrokeText(text, x, y, advance) if masking ==
-        0 =>
+        0 && !drawing_only =>
         if !collector.take_alt(x, y, advance, st) {
           collector.emit(text, x, y, advance, st, false)
         }

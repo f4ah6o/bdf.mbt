@@ -301,12 +301,16 @@ fn Gdi::dw(self : Gdi, record : Bytes) -> Unit {
   } else if a == 98 && b2 == 0 {
     // 'b': the next picture of the page's picture list
     let pic = self.dw_pic
-    if pic < self.dw_pics.length() && pic < 100000 {
+    if pic < 100000 && self.dw_pics.get(pic) is Some(data) {
       self.dw_pic += 1
-      self.dw_external_picture(self.dw_pics[pic])
-    } else {
-      self.warn("DWb without a picture of the page")
+      if !data.is_empty() {
+        self.dw_external_picture(data)
+        return
+      }
     }
+    self.dw_dib = (b"", None)
+    self.dw_jpeg = None
+    self.warn("DWb without a picture of the page")
   } else if a == 99 && b2 == 0 {
     // 'c': draw the picture, as a STRETCHDIBITS without the offsets
     if p.length() >= 56 {
@@ -686,6 +690,9 @@ fn Gdi::dw_draw_picture(
   dsth : Double,
   rop : Int32,
 ) -> Unit {
+  if self.dw_jpeg is None && self.dw_dib.0.is_empty() {
+    return
+  }
   match rop {
     0xcc0020 => () // SRCCOPY: a plain draw
     0x8800c6 => {

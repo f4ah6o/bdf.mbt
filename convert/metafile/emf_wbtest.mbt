@@ -101,6 +101,38 @@ fn t_close(a : Double, b : Double) -> Bool {
 }
 
 ///|
+test "EMF Unicode advances position letters and retain one logical run" {
+  let text = @buffer.Buffer()
+  text.write_bytes(
+    t_i32s([0, 0, 100, 100, 1, 0, 0, 10, 20, 3, 76, 0, 0, 0, 0, 0, 84]),
+  )
+  for unit in [0x65e5, 0x672c, 0x8a9e, 0] {
+    t_u16(text, unit)
+  }
+  text.write_bytes(t_i32s([8, 33, 19]))
+  let emf = t_emf([0, 0, 2540, 2540], [96, 96], [25, 25], [
+    t_record(84, text.to_bytes()),
+    t_record(14, t_i32s([0, 0, 0])),
+  ])
+  let (encoded, warnings) = t_draw(emf, 72.0, 72.0, false)
+  assert_eq(warnings, [])
+  let draws : Array[(String, Double, Double)] = []
+  for command in t_commands(encoded) {
+    if command is @render.FillText(text, x, _, width) {
+      draws.push((text, x, width))
+    }
+  }
+  assert_eq(draws.map(fn(draw) { draw.0 }), ["日本語", "日", "本", "語"])
+  let scale = draws[0].2 / 60.0
+  assert_true(scale > 0.0)
+  assert_true(t_close(draws[2].1 - draws[1].1, 8.0 * scale))
+  assert_true(t_close(draws[3].1 - draws[2].1, 33.0 * scale))
+  let resources = @core.decode_object_resources(encoded)
+  let extracted = @render.extract_text(resources, fn(_) { None })
+  assert_eq(extracted.runs.map(fn(run) { run.text }), ["日本語"])
+}
+
+///|
 test "emf path records fill and stroke the collected path" {
   let records = [
     t_record(59, b""), // BEGINPATH
@@ -582,6 +614,50 @@ fn t_dw(a : Int32, b : Int32, payload : Bytes) -> Bytes {
   t_u32(head, data.length())
   head.write_bytes(data)
   t_record(70, head.to_bytes())
+}
+
+///|
+test "missing DWb slots never redraw the preceding image" {
+  let draw = t_dw(
+    99,
+    0,
+    t_i32s([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xcc0020, 8, 8]),
+  )
+  let select = t_dw(98, 0, b"")
+  let emf = t_emf([0, 0, 2540, 2540], [96, 96], [25, 25], [
+    select,
+    draw,
+    select,
+    draw,
+    select,
+    draw,
+    select,
+    draw,
+    t_record(14, t_i32s([0, 0, 0])),
+  ])
+  // Drawing embeds JPEG parts opaquely. Distinct payloads identify the slots.
+  let object = @core.ObjectBuilder::new()
+  let writer = @core.DocumentWriter::new()
+  let first = writer.add_part("img", b"\xff\xd8A")
+  let last = writer.add_part("img", b"\xff\xd8B")
+  let warnings = draw_into(
+    object,
+    writer,
+    emf,
+    0,
+    0,
+    72,
+    72,
+    pics=[b"\xff\xd8A", b"", b"\xff\xd8B"],
+  )
+  assert_eq(warnings, ["DWb without a picture of the page"])
+  let drawn : Array[String] = []
+  for command in t_commands(object.encode()) {
+    if command is @render.Image(index, _, _, _, _) {
+      drawn.push(index)
+    }
+  }
+  assert_eq(drawn, [first, last])
 }
 
 ///|
