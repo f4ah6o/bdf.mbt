@@ -283,6 +283,7 @@ fn GridDrawContext::paint_picture(
       "quadArrowCallout", "rightArrow", "rightArrowCallout", "snip1Rect", "snip2DiagRect",
       "snip2SameRect", "star10", "star7", "upArrowCallout", "upDownArrow", "upArrow",
       "upDownArrowCallout", "wedgeRectCallout",
+      "formCheckbox", "formCheckboxChecked", "formCheckboxMixed",
     ].contains(shape_geometry) {
     raise InvalidArgument("sheet: invalid shape geometry")
   }
@@ -449,9 +450,10 @@ fn GridDrawContext::paint_picture(
   let draw_box = placement.map(value => {
     value.resolve(width, height, picture.rotation)
   })
+  let checkbox = shape_geometry is ("formCheckbox" | "formCheckboxChecked" | "formCheckboxMixed")
   let text_only = shape_no_fill && shape_stroke is None
   if hidden ||
-    (text_only && shape_text.is_empty()) ||
+    (text_only && !checkbox && shape_text.is_empty()) ||
     (draw_box is Some(box) && !grid_picture_box_valid(box)) {
     let empty = @core.ObjectBuilder::new().encode()
     if pending is Some(pending) {
@@ -811,7 +813,35 @@ fn GridDrawContext::paint_picture(
     }
   }
   let path_index = object.add_path(@core.Inline(path))
-  if shape_no_fill || shape_fill is Some(_) {
+  let checkbox_size = if checkbox {
+    draw_width.min(draw_height).min(9.0)
+  } else { 0.0 }
+  if checkbox {
+    if checkbox_size > 1.0 {
+      let size = Float::from_double(checkbox_size)
+      let top = Float::from_double((draw_height - checkbox_size) / 2.0)
+      object.fill_color(0xffffffffU)
+      object.fill_rect(0.0F, top, size, size)
+      object.stroke_color(0x000000ffU)
+      object.line(0.75F, 0, 0, 8.0F)
+      object.stroke_rect(0.0F, top, size, size)
+      if shape_geometry == "formCheckboxChecked" {
+        let y = top.to_double()
+        let check = object.add_path(@core.Inline({
+          verbs: b"\x00\x01\x01",
+          coordinates: [
+            checkbox_size * 0.20, y + checkbox_size * 0.48,
+            checkbox_size * 0.41, y + checkbox_size * 0.72,
+            checkbox_size * 0.80, y + checkbox_size * 0.29,
+          ],
+        }))
+        object.stroke_path(check)
+      } else if shape_geometry == "formCheckboxMixed" {
+        object.fill_color(0x000000ffU)
+        object.fill_rect(size * 0.22F, top + size * 0.43F, size * 0.56F, size * 0.14F)
+      }
+    }
+  } else if shape_no_fill || shape_fill is Some(_) {
     if shape_fill is Some(color) {
       object.fill_color(color)
       object.fill_path(path_index, 0)
@@ -1103,7 +1133,8 @@ fn GridDrawContext::paint_picture(
           "r" | "right" => draw_width - line_width
           _ => (draw_width - line_width) / 2.0
         }
-        let mut tx = x - ox + tx_offset
+        let label_offset = if checkbox { tx_offset.max(checkbox_size + 3.0) } else { tx_offset }
+        let mut tx = x - ox + label_offset
         for run in line.runs {
           let mut width = 0.0
           for character in run.text {

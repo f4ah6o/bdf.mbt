@@ -54,3 +54,28 @@ test "XLSX open line ends preserve independent width and length settings" {
   assert_eq(xlsx_drawing_stroke_width(1L), 0.25)
   assert_eq(xlsx_drawing_stroke_width(9525L), 0.75)
 }
+
+///|
+test "XLSX draws checkbox states only for shapes linked to legacy checkbox controls" {
+  let geometries = xlsx_checkbox_geometries(
+    #|<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:schemas-microsoft-com:office:excel">
+    #|  <v:shape id="unchecked"><x:ClientData ObjectType="Checkbox"/></v:shape>
+    #|  <v:shape id="checked"><x:ClientData ObjectType="Checkbox"><x:Checked>1</x:Checked></x:ClientData></v:shape>
+    #|  <v:shape id="mixed"><x:ClientData ObjectType="Checkbox"><x:Checked>2</x:Checked></x:ClientData></v:shape>
+    #|  <v:shape id="note"><x:ClientData ObjectType="Note"/></v:shape>
+    #|</xml>
+  )
+  for (id, expected) in [
+    ("unchecked", Some("formCheckbox")),
+    ("checked", Some("formCheckboxChecked")),
+    ("mixed", Some("formCheckboxMixed")),
+    ("note", None),
+    ("missing", None),
+  ] {
+    let shape = xlsx_draw_parse(
+      "<sp><nvSpPr><cNvPr><extLst><ext><compatExt spid='" + id +
+      "'/></ext></extLst></cNvPr></nvSpPr></sp>",
+    )
+    assert_eq(xlsx_checkbox_geometry(shape, geometries), expected)
+  }
+}

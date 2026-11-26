@@ -197,7 +197,47 @@ fn xlsx_draw_collect_text(node : XlsxDrawNode, out : StringBuilder) -> Unit {
 }
 
 ///|
+fn xlsx_checkbox_geometries(source : String) -> Map[String, String] raise {
+  let result = Map([])
+  if source.contains("<!ENTITY") { return result }
+  let root = xlsx_draw_parse(source)
+  for shape in xlsx_draw_children(root, "shape") {
+    guard xlsx_draw_child(shape, "ClientData") is Some(data) &&
+      xlsx_draw_attr(data, "ObjectType") == "Checkbox" else { continue }
+    let id = xlsx_draw_attr(shape, "id")
+    if id == "" { continue }
+    let checked = xlsx_draw_child(data, "Checked").map(node => node.text.trim().to_string())
+    match checked {
+      None | Some("0") => result[id] = "formCheckbox"
+      Some("1") => result[id] = "formCheckboxChecked"
+      Some("2") => result[id] = "formCheckboxMixed"
+      _ => ()
+    }
+  }
+  result
+}
+
+///|
+fn xlsx_checkbox_geometry(
+  shape : XlsxDrawNode,
+  geometries : Map[String, String],
+) -> String? {
+  if geometries.is_empty() { return None }
+  guard xlsx_draw_child(shape, "nvSpPr") is Some(nv) &&
+    xlsx_draw_child(nv, "cNvPr") is Some(props) &&
+    xlsx_draw_child(props, "extLst") is Some(extensions) else { return None }
+  for ext in xlsx_draw_children(extensions, "ext") {
+    if xlsx_draw_child(ext, "compatExt") is Some(link) &&
+      geometries.get(xlsx_draw_attr(link, "spid")) is Some(kind) {
+      return Some(kind)
+    }
+  }
+  None
+}
+
+///|
 struct XlsxPlainDrawing {
+  checkbox_geometries : Map[String, String]
   pictures : Array[@sheet.GridPicture]
   hidden : Array[Bool]
   fills : Array[UInt32?]
@@ -225,6 +265,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
   events : Array[(String, String)],
   chart_options : @drawingml.ChartRenderOptions,
   enable_chart_ex_tiles~ : Bool = false,
+  legacy_drawing_target~ : String? = None,
 ) -> XlsxPlainDrawing? raise {
   let bytes = self.package.read(part) catch { _ => return None }
   let source = @utf8.decode_lossy(bytes[:], ignore_bom=true)
@@ -232,10 +273,20 @@ fn XlsxWorkbook::xlsx_plain_drawing(
     return None
   }
   let root = xlsx_draw_parse(source) catch { _ => return None }
-  if root.name != "wsDr" || !xlsx_draw_needs_extended(root) {
+  let checkbox_geometries = match legacy_drawing_target {
+    Some(target) =>
+      try {
+        let bytes = self.package.read(target)
+        xlsx_checkbox_geometries(@utf8.decode_lossy(bytes[:], ignore_bom=true))
+      } catch { _ => Map([]) }
+    None => Map([])
+  }
+  if root.name != "wsDr" ||
+    (checkbox_geometries.is_empty() && !xlsx_draw_needs_extended(root)) {
     return None
   }
   let drawing : XlsxPlainDrawing = {
+    checkbox_geometries,
     pictures: [],
     hidden: [],
     fills: [],
@@ -705,6 +756,15 @@ fn XlsxWorkbook::xlsx_draw_shape(
       }
     }
     None => ()
+  }
+  if xlsx_checkbox_geometry(sp, drawing.checkbox_geometries) is Some(checkbox) {
+    geometry = checkbox
+    fill = None
+    no_fill = true
+    stroke = None
+    dash = ""
+    adjustment = None
+    extra = Map([])
   }
   if stroke is Some(_) && fill is None && !no_fill {
     return

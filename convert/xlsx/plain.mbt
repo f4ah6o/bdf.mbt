@@ -1456,6 +1456,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   let mut has_conditional = false
   let mut auto_filter : XlsxRange? = None
   let mut drawing_target : String? = None
+  let mut legacy_drawing_target : String? = None
   let links : Array[@sheet.GridLink] = []
   let table_filters : Array[(Int32, Int32)] = []
   let relationships = self.package.relationships(part)
@@ -1483,6 +1484,13 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
               None
             } else {
               self.package.target(part, id).map(rel => rel.target)
+            }
+          }
+          if name == "legacyDrawing" {
+            let id = xlsx_rel_id(element, "id")
+            if self.package.target(part, id) is Some(rel) && !rel.external &&
+              rel.kind.has_suffix("/vmlDrawing") {
+              legacy_drawing_target = Some(rel.target)
             }
           }
           if name == "tableParts" && event.kind is Start(_) {
@@ -1721,7 +1729,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
             match
               self.xlsx_plain_drawing(
                 target, theme_colors, theme_alphas, table_events, chart_options,
-                enable_chart_ex_tiles~,
+                enable_chart_ex_tiles~, legacy_drawing_target~,
               ) {
               Some(extended) => {
                 let offset = pictures.length()
