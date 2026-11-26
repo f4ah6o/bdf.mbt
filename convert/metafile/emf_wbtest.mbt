@@ -133,6 +133,42 @@ test "EMF Unicode advances position letters and retain one logical run" {
 }
 
 ///|
+test "EMF rotates vertical parentheses and keeps the original text" {
+  let text = @buffer.Buffer()
+  text.write_bytes(
+    t_i32s([0, 0, 100, 100, 1, 0, 0, 10, 20, 1, 76, 0, 0, 0, 0, 0, 80]),
+  )
+  t_u16(text, 0xff08)
+  t_u16(text, 0)
+  t_u32(text, 12)
+  for escapement in [0, 2700] {
+    let font = @buffer.Buffer()
+    font.write_bytes(t_i32s([1, -12, 0, escapement, escapement, 400, 0, 0]))
+    for ch in "@Example" {
+      t_u16(font, ch.to_int())
+    }
+    for _ in 0..<24 {
+      t_u16(font, 0)
+    }
+    let emf = t_emf([0, 0, 2540, 2540], [96, 96], [25, 25], [
+      t_record(82, font.to_bytes()),
+      t_record(37, t_i32s([1])),
+      t_record(84, text.to_bytes()),
+      t_record(14, t_i32s([0, 0, 0])),
+    ])
+    let (encoded, warnings) = t_draw(emf, 72.0, 72.0, false)
+    assert_eq(warnings, [])
+    let rotated = t_commands(encoded).any(fn(command) {
+      command is @render.Transform(0.0, 1.0, -1.0, 0.0, _, _)
+    })
+    assert_eq(rotated, escapement == 2700)
+    let resources = @core.decode_object_resources(encoded)
+    let extracted = @render.extract_text(resources, fn(_) { None })
+    assert_eq(extracted.runs.map(fn(run) { run.text }), ["（"])
+  }
+}
+
+///|
 test "emf path records fill and stroke the collected path" {
   let records = [
     t_record(59, b""), // BEGINPATH

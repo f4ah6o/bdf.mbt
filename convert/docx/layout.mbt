@@ -1404,30 +1404,33 @@ fn docx_emit_para_line(
     "center" => Double::max(0.0, (available - width) / 2.0)
     _ => 0.0
   }
-  if !runs.is_empty() &&
-    (runs[0].shade is Some(_) || runs[0].border_width > 0.0) {
-    match runs[0].shade {
-      Some(color) => {
-        object.fill_color(color)
-        object.fill_rect(
-          Float::from_double(x_origin + offset),
-          Float::from_double(top),
-          Float::from_double(width),
-          Float::from_double(line.height),
-        )
-      }
-      None => ()
+  for i, run in runs {
+    if run.kind == "field" {
+      let text = field_value(run.text, run.field_format)
+      runs[i] = { ..run, text, advance: docx_text_width(text, run.size) }
     }
-    if runs[0].border_width > 0.0 {
-      object.line(Float::from_double(runs[0].border_width), 0, 0, 8.0F)
-      object.stroke_color(runs[0].border_color.unwrap_or(0x000000ffU))
-      object.stroke_rect(
-        Float::from_double(x_origin + offset),
+  }
+  for run in runs {
+    if run.shade is Some(color) && run.advance > 0.0 &&
+      run.kind != "tracking-trailing-space" {
+      object.fill_color(color)
+      object.fill_rect(
+        Float::from_double(x_origin + offset + run.x),
         Float::from_double(top),
-        Float::from_double(width),
+        Float::from_double(run.advance),
         Float::from_double(line.height),
       )
     }
+  }
+  if !runs.is_empty() && runs[0].border_width > 0.0 {
+    object.line(Float::from_double(runs[0].border_width), 0, 0, 8.0F)
+    object.stroke_color(runs[0].border_color.unwrap_or(0x000000ffU))
+    object.stroke_rect(
+      Float::from_double(x_origin + offset),
+      Float::from_double(top),
+      Float::from_double(width),
+      Float::from_double(line.height),
+    )
   }
   let mut baseline = 0.0
   for item in runs {
@@ -1451,16 +1454,8 @@ fn docx_emit_para_line(
       )
       continue
     }
-    let text = if item.kind == "field" {
-      field_value(item.text, item.field_format)
-    } else {
-      item.text
-    }
-    let advance = if item.kind == "field" {
-      docx_text_width(text, item.size)
-    } else {
-      item.advance
-    }
+    let text = item.text
+    let advance = item.advance
     if pending is Some(emit) && item.kind == "text" && !text.trim().is_empty() {
       emit()
       pending = None

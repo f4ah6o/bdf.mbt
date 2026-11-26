@@ -1,5 +1,5 @@
 ///|
-fn sample_pdf_document() -> Bytes raise {
+fn sample_pdf_document(positioned~ : Bool = false) -> Bytes raise {
   let writer = @core.DocumentWriter::new()
   let builder = @core.ObjectBuilder::new()
   let font = builder.add_font({
@@ -9,7 +9,17 @@ fn sample_pdf_document() -> Bytes raise {
     style: 0,
   })
   builder.font(font, 12.0F)
-  builder.fill_text("Hello PDF", 20.0F, 40.0F, 60.0F)
+  if positioned {
+    builder.fill_color(0U)
+    builder.fill_text("AB", 20.0F, 40.0F, 60.0F)
+    builder.text_drawing_only(true)
+    builder.fill_color(0x000000ffU)
+    builder.fill_text("A", 20.0F, 40.0F, 0.0F)
+    builder.fill_text("B", 45.0F, 40.0F, 0.0F)
+    builder.text_drawing_only(false)
+  } else {
+    builder.fill_text("Hello PDF", 20.0F, 40.0F, 60.0F)
+  }
   let object_hash = writer.add_part("obj", builder.encode())
   writer.add_view(
     Json::object({
@@ -46,6 +56,17 @@ test "pdf writes a readable one-page document" {
     }
   }
   assert_eq(parsed.pages, 1)
+}
+
+///|
+test "pdf keeps positioned glyphs visible and extracts their logical text" {
+  let result = write_bytes(sample_pdf_document(positioned=true), PdfOptions::new())
+  let pdf = @utf8.decode_lossy(result.bytes)
+  assert_eq(result.warnings, [])
+  assert_true(pdf.contains("/ca 0 /CA 0"))
+  assert_true(pdf.contains("Tm\n(AB) Tj\nET\nQ"))
+  assert_eq(pdf.split("/Span << /ActualText () >> BDC").count(), 3)
+  assert_true(pdf.contains("Tm\n(B) Tj\nET\nEMC"))
 }
 
 ///|

@@ -832,6 +832,23 @@ fn Gdi::text(
   let fy = Float::from_double(py)
   let width = Float::from_double(advance)
   match advances {
+    _ if self.state.font_face.has_prefix("@") &&
+      self.state.font_escapement == 2700.0 &&
+      (text == "(" || text == ")" || text == "（" || text == "）") => {
+      // GDI places upright characters in separate cells with an @ face.
+      // Rotate the horizontal fallback glyph around the center of that cell.
+      let glyph_width = if advance > 0.0 { advance } else {
+        text_advance(text, size)
+      }
+      let baseline = Float::from_double(size * 0.3)
+      self.object.save()
+      self.object.transform(
+        0.0F, 1.0F, -1.0F, 0.0F,
+        Float::from_double(px + glyph_width / 2.0), fy - baseline,
+      )
+      self.object.fill_text(text, Float::from_double(-glyph_width / 2.0), baseline, width)
+      self.object.restore()
+    }
     Some(values) if positioned &&
       values.length() == text.length() &&
       text.length() > 1 &&

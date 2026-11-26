@@ -793,6 +793,7 @@ fn draw_text_command(
   y : Double,
   advance : Double,
   stroke : Bool,
+  drawing_only : Bool,
 ) -> Unit {
   if text == "" || state.gs.font_size <= 0.0 {
     return
@@ -816,6 +817,9 @@ fn draw_text_command(
     x
   }
   let paint = if stroke { state.gs.stroke_paint } else { state.gs.fill_paint }
+  let color = if stroke { state.gs.stroke_color } else { state.gs.fill_color }
+  let opacity = state.gs.alpha *
+    (if paint is None { (color & 0xff).to_double() / 255.0 } else { 1.0 })
   let mut pattern = ""
   if paint is Some(p) && p >= 0 && p < resources.paints.length() {
     // Poppler does not paint shading patterns on stroked text reliably;
@@ -831,10 +835,12 @@ fn draw_text_command(
   if pattern != "" {
     state.op("q")
   }
-  let prefix = state.alpha_prefix()
-  if prefix != "" {
-    state.out.write_string(prefix)
+  if opacity < 0.999 {
+    state.op("q")
+    state.op("/" + state.resources.alpha_gs(opacity) + " gs")
   }
+  // Positioned glyphs have a separate logical run for text extraction.
+  if drawing_only { state.op("/Span << /ActualText () >> BDC") }
   if stroke {
     if pattern != "" {
       state.op("/Pattern CS")
@@ -877,9 +883,9 @@ fn draw_text_command(
       state.op("Q")
     }
   }
-  let suffix = state.alpha_suffix()
-  if suffix != "" {
-    state.out.write_string(suffix)
+  if drawing_only { state.op("EMC") }
+  if opacity < 0.999 {
+    state.op("Q")
   }
   if pattern != "" {
     state.op("Q")
@@ -1021,6 +1027,7 @@ fn write_object(
     }
   }
   let mut first = skip_page_flip
+  let mut drawing_only = false
   for command in commands {
     if state.masking > 0 {
       match command {
@@ -1189,9 +1196,9 @@ fn write_object(
         state.op("Q")
       }
       @render.FillText(text, x, y, advance) =>
-        draw_text_command(state, resources, text, x, y, advance, false)
+        draw_text_command(state, resources, text, x, y, advance, false, drawing_only)
       @render.StrokeText(text, x, y, advance) =>
-        draw_text_command(state, resources, text, x, y, advance, true)
+        draw_text_command(state, resources, text, x, y, advance, true, drawing_only)
       @render.Image(hash, x, y, w, h) =>
         draw_image(state, hash, None, x, y, w, h)
       @render.ImageSub(hash, sx, sy, sw, sh, x, y, w, h) =>
@@ -1269,7 +1276,10 @@ fn write_object(
         state.annots.push(id)
       }
       @render.Mark(_, _) => ()
-      @render.Ext(_) => ()
+      @render.Ext(payload) =>
+        if @core.decode_text_drawing_only(payload) is Some(enabled) {
+          drawing_only = enabled
+        }
     }
   }
 }
