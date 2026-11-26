@@ -171,6 +171,7 @@ pub struct MeasuredRichWrap {
 
 ///|
 priv struct RichWrapItem {
+  run : Int
   character : Char
   width : Double
   size : Double
@@ -208,6 +209,7 @@ fn rich_wrap_items(
         continue
       }
       items.push({
+        run: index,
         character,
         width: if is_break { 0.0 } else { advance(index, character, draw_size) },
         size: run.size,

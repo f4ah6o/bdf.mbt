@@ -236,14 +236,13 @@ fn GridDrawContext::draw_grid_edges(
   for group in groups {
     let weight = group.border.weight
     let width = match weight {
-      1 => if xlsx_edges { 0.25 } else { 0.5 }
+      1 => 0.5
       7 | 8 | 9 | 10 | 11 => 1.5
       13 => 2.25
       _ => 0.75
     }
     let dash : Array[Float] = match weight {
-      1 if !xlsx_edges => [0.75F, 0.75F]
-      2 => [0.75F, 0.75F]
+      1 | 2 => [0.75F, 0.75F]
       3 | 7 => [6.75F, 2.25F, 2.25F, 2.25F, 2.25F, 2.25F]
       4 | 9 => [6.75F, 2.25F, 2.25F, 2.25F]
       5 => [2.25F, 0.75F]

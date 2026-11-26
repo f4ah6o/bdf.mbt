@@ -98,3 +98,23 @@ test "measure-only sink observes overflow without creating seeded or later-phase
   assert_eq(drawn.tiles.length(),0)
   assert_eq(sink.output.length(),0)
 }
+
+///|
+test "XLSX hairline borders use the upstream dotted stroke" {
+  let geometry : GridGeometry = {
+    columns: [{ count: 1, size: 60.0F }],
+    rows: [{ count: 1, size: 15.0F }],
+    frozen_rows: 0,
+  }
+  let borders : Map[Int32, Map[Int32, GridCellBorder]] = Map([
+    (0, Map([(0, { top: 1, bottom: 0, left: 0, right: 0 })])),
+  ])
+  let result = draw_sized_grid_no_fonts(
+    [{ index: 0, cells: [] }], geometry,
+    [{ count: 16384, size: 60.0F }], "", "", borders~,
+  )
+  let object = @core.decode_object(result.tiles[0].object)
+  let commands = @render.compile_object(object)
+  assert_true(commands.any(command => command is Line(0.5, 0, 0, 10.0)))
+  assert_true(commands.any(command => command is Dash([0.75, 0.75], 0.0)))
+}

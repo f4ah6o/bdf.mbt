@@ -1375,6 +1375,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   shape_adjustments : Array[Int64?],
   shape_extra_adjustments : Array[Map[String, Int64]],
   shape_texts : Array[Array[@sheet.GridShapeTextLine]],
+  shape_text_frames : Map[Int32, @sheet.GridShapeTextFrame],
   chart_models : Map[Int32, @drawingml.ChartModel],
   picture_placements : Map[Int32, @sheet.GridPicturePlacement],
   image_reference_only_pictures : Array[Int32],
@@ -1456,6 +1457,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   let mut has_conditional = false
   let mut auto_filter : XlsxRange? = None
   let mut drawing_target : String? = None
+  let mut legacy_drawing_target : String? = None
   let links : Array[@sheet.GridLink] = []
   let table_filters : Array[(Int32, Int32)] = []
   let relationships = self.package.relationships(part)
@@ -1483,6 +1485,13 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
               None
             } else {
               self.package.target(part, id).map(rel => rel.target)
+            }
+          }
+          if name == "legacyDrawing" {
+            let id = xlsx_rel_id(element, "id")
+            if self.package.target(part, id) is Some(rel) && !rel.external &&
+              rel.kind.has_suffix("/vmlDrawing") {
+              legacy_drawing_target = Some(rel.target)
             }
           }
           if name == "tableParts" && event.kind is Start(_) {
@@ -1721,10 +1730,13 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
             match
               self.xlsx_plain_drawing(
                 target, theme_colors, theme_alphas, table_events, chart_options,
-                enable_chart_ex_tiles~,
+                enable_chart_ex_tiles~, legacy_drawing_target~,
               ) {
               Some(extended) => {
                 let offset = pictures.length()
+                for index, frame in extended.text_frames {
+                  shape_text_frames[offset + index] = frame
+                }
                 for index, arrows in extended.arrows {
                   shape_arrows[offset + index] = arrows
                 }
@@ -2611,6 +2623,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_adjustments : Array[Int64?] = []
   let shape_extra_adjustments : Array[Map[String, Int64]] = []
   let shape_texts : Array[Array[@sheet.GridShapeTextLine]] = []
+  let shape_text_frames : Map[Int32, @sheet.GridShapeTextFrame] = Map([])
   let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
   let picture_placements : Map[Int32, @sheet.GridPicturePlacement] = Map([])
   let image_reference_only_pictures : Array[Int32] = []
@@ -2647,6 +2660,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     shape_adjustments,
     shape_extra_adjustments,
     shape_texts,
+    shape_text_frames,
     chart_models,
     picture_placements,
     image_reference_only_pictures,
@@ -4164,6 +4178,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       shape_adjustments~,
       shape_extra_adjustments~,
       shape_texts~,
+      shape_text_frames~,
       shape_objects~,
       picture_writer=Some(writer),
       picture_children=Some(children),
