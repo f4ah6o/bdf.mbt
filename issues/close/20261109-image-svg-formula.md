@@ -107,4 +107,4 @@ Chromium Viewer で同じ部品を異なる位置に配置して描画できる�
 `main` (`af104342`) 時点のトリアージにより、固定上流の責務（`image/svg` は要素木・CSS reader、`image/formula` は独立 BDF `obj` 組版）と乖離していた「SVG・数式を画像パーツ (`img`) 化する」旧統合 issue を `close` に移し、実態と独立優先度に沿った 2 件へ分割する。
 
 - 引き継ぎ先（`image/svg` reader パリティと描画境界）: [20261122-image-svg-parity.md](../done/20261122-image-svg-parity.md)
-- 引き継ぎ先（`image/formula` 組版拡張と変換器接続）: [20261122-image-formula-layout.md](../open/20261122-image-formula-layout.md)
+- 引き継ぎ先（`image/formula` 組版拡張と変換器接続）: [20261122-image-formula-layout.md](../done/20261122-image-formula-layout.md)

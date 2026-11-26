@@ -2,6 +2,8 @@
 package "f4ah6o/bdf/compat/formula"
 
 // Values
+pub fn formula_extended_fixture() -> Bytes
+
 pub fn formula_fixture() -> Bytes
 
 // Errors
