@@ -44,7 +44,7 @@ fn xlsx_inspect_put(
 
 ///|
 /// The fields of the tags of the cells of a workbook, in the order of the
-/// cells, with the cell each tag is in ("Sheet1!B5"). A section may open
+/// cells, followed by fields in drawing text. A cell section may open
 /// in one cell and close in another, as the fill reads it.
 pub fn inspect(data : Bytes) -> Array[@tag.Field] raise XlsxFormError {
   let workbook = @source_xlsx.read_xlsx_workbook(data) catch {
@@ -85,6 +85,12 @@ pub fn inspect(data : Bytes) -> Array[@tag.Field] raise XlsxFormError {
         raise XlsxFormError("form/xlsx: sheet " + sheet.name + ": " + message)
     }
     for field in fields {
+      xlsx_inspect_put(out, index, field)
+    }
+    let drawing_fields = @ooxml.inspect_xlsx_drawings(workbook, sheet) catch {
+      @ooxml.OoxmlError(message) => raise XlsxFormError("form/xlsx: " + message)
+    }
+    for field in drawing_fields {
       xlsx_inspect_put(out, index, field)
     }
   }

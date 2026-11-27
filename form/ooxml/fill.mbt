@@ -15,6 +15,7 @@ priv enum Tok {
 priv struct TagTok {
   token : @tag.TagToken
   raw : String
+  wrapper : (String, String)?
 }
 
 ///|
@@ -549,9 +550,9 @@ fn ooxml_tokenize(
       Some(token) =>
         match token.kind {
           @tag.TagKind::Open | @tag.TagKind::Inverted =>
-            out.push(TOpen({ token, raw }))
-          @tag.TagKind::Close => out.push(TClose({ token, raw }))
-          _ => out.push(TValue({ token, raw }))
+            out.push(TOpen({ token, raw, wrapper: None }))
+          @tag.TagKind::Close => out.push(TClose({ token, raw, wrapper: None }))
+          _ => out.push(TValue({ token, raw, wrapper: None }))
         }
     }
     pos = end + 2
@@ -758,12 +759,19 @@ fn ooxml_fill_value(
     @tag.TagKind::Text => out.write_string(t.token.text)
     _ =>
       match scope.lookup(t.token.path) {
-        Some(value) =>
-          out.write_string(
-            xml_escape(
-              @tag.value_text(value, t.token.format, Some(ooxml_number_format)),
-            ),
+        Some(value) => {
+          let text = xml_escape(
+            @tag.value_text(value, t.token.format, Some(ooxml_number_format)),
           )
+          match t.wrapper {
+            Some((prefix, suffix)) => {
+              out.write_string(prefix)
+              out.write_string(text)
+              out.write_string(suffix)
+            }
+            None => out.write_string(text)
+          }
+        }
         None => missing_name(t.token.name, ctx.strict, ctx.warnings)
       }
   }

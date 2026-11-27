@@ -166,7 +166,7 @@ fn tag_close_quote(r : Char) -> Char {
 }
 
 ///|
-fn tag_closing(chars : Array[Char], start : Int) -> (Int, Int) {
+fn tag_closing(chars : Array[Char], start : Int, comment : Bool) -> (Int, Int) {
   let mut quote = '\u{0}'
   let mut i = start
   while i < chars.length() {
@@ -176,7 +176,7 @@ fn tag_closing(chars : Array[Char], start : Int) -> (Int, Int) {
         quote = '\u{0}'
       }
     } else {
-      let closer = tag_close_quote(r)
+      let closer = if comment { '\u{0}' } else { tag_close_quote(r) }
       if closer != '\u{0}' {
         quote = closer
       } else {
@@ -184,7 +184,7 @@ fn tag_closing(chars : Array[Char], start : Int) -> (Int, Int) {
         if close_len != 0 {
           return (i, i + close_len)
         }
-        if tag_opener(chars, i) != 0 {
+        if !comment && tag_opener(chars, i) != 0 {
           return (-1, -1)
         }
       }
@@ -213,18 +213,29 @@ pub fn has(text : String) -> Bool {
 ///|
 /// Split text into text and tags.
 pub fn parse(text : String) -> Array[TagToken] raise TagError {
-  parse_impl(text, false)
+  parse_impl(text, false, false)
 }
 
 ///|
 /// Split the text of a plain-text template into text and tags, with the
 /// column options that only those templates take.
 pub fn parse_text(text : String) -> Array[TagToken] raise TagError {
-  parse_impl(text, true)
+  parse_impl(text, true, false)
 }
 
 ///|
-fn parse_impl(text : String, columns : Bool) -> Array[TagToken] raise TagError {
+/// Split OOXML drawing text into tags, retaining the source span of a
+/// comment as an empty text token so a caller can remove it from its runs.
+pub fn parse_with_comments(text : String) -> Array[TagToken] raise TagError {
+  parse_impl(text, false, true)
+}
+
+///|
+fn parse_impl(
+  text : String,
+  columns : Bool,
+  comments : Bool,
+) -> Array[TagToken] raise TagError {
   let chars = text.to_array()
   let offsets = Array::make(chars.length() + 1, 0)
   let mut byte = 0
@@ -274,14 +285,15 @@ fn parse_impl(text : String, columns : Bool) -> Array[TagToken] raise TagError {
     }
     flush(i)
     let start = i + opener
-    let (end, next) = tag_closing(chars, start)
+    let comment = comments && start < chars.length() && chars[start] == '!'
+    let (end, next) = tag_closing(chars, start, comment)
     if end < 0 {
       raise TagError(
         "the tag " + tag_clip(String::from_array(chars[i:])) + " is not closed with }}",
         offsets[i],
       )
     }
-    if offsets[end] - offsets[start] > MAX_TAG_LEN {
+    if !comment && offsets[end] - offsets[start] > MAX_TAG_LEN {
       raise TagError(
         "the tag " +
         tag_clip(String::from_array(chars[i:])) +
@@ -291,8 +303,11 @@ fn parse_impl(text : String, columns : Bool) -> Array[TagToken] raise TagError {
         offsets[i],
       )
     }
-    let body = String::from_array(chars[start:end])
-    let token = parse_tag(body, offsets[i], columns)
+    let token = if comment {
+      tag_token(TagKind::Text)
+    } else {
+      parse_tag(String::from_array(chars[start:end]), offsets[i], columns)
+    }
     token.pos = offsets[i]
     token.end = offsets[next]
     out.push(token)

@@ -61,6 +61,8 @@ pub fn parse_date(String) -> String?
 
 pub fn parse_text(String) -> Array[TagToken] raise TagError
 
+pub fn parse_with_comments(String) -> Array[TagToken] raise TagError
+
 pub fn truthy(@json.Json) -> Bool
 
 pub fn value_text(@json.Json, String, ((@json.Json, String) -> String)?) -> String
