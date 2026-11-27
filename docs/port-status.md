@@ -89,11 +89,11 @@ packages.
 
 ## Site
 
-- The published site is the upstream BDF site in Japanese only, rebuilt on bdf.mbt; the retired bdf.mbt demo (top page, `converter.html`, `coverage.html`, `formats.html`) is gone.
-- Pages: `/` (20-page sample, exports, MiniSearch, benchmarks, gallery), `/viewer/`, `/thumbnail/`, `/text/`, `/wasm-gc.html`, `/docs/` (35 pages).
-- JavaScript and wasm-gc: the viewer, the converter Worker and the thumbnail page run the JavaScript build; PDF→BDF, BDF→PDF, BDF→Markdown and BDF→search text run in both builds (`export.js` and `wasm-gc.wasm`). Drawing cannot move to wasm-gc because it calls Canvas 2D.
+- The published site is the upstream BDF site in Japanese only, rebuilt on bdf.mbt and deployed to Cloudflare Workers Static Assets; the retired bdf.mbt demo (top page, `converter.html`, `coverage.html`, `formats.html`) is gone.
+- Pages: `/` (20-page sample, exports, MiniSearch, benchmarks, gallery), `/pdf-preview/` (progressive vs. batch PDF preview), `/viewer/`, `/form/` (interactive form filling via `form_page` / `form_api.js` and wasm-gc PDF export), `/thumbnail/`, `/text/`, `/wasm-gc.html`, `/docs/` (33 pages per `site/nav.mjs`).
+- JavaScript and wasm-gc: the viewer, the converter Worker, the form page and the thumbnail page run the JavaScript build; PDF→BDF, BDF→PDF, BDF→Markdown and BDF→search text run in both builds (`export.js` and `wasm-gc.wasm`). Drawing cannot move to wasm-gc because it calls Canvas 2D.
 - Documentation: `site/docs-src/*.md` is copied from upstream at the commit in `site/docs-src/UPSTREAM-COMMIT`; `api.md` and `licenses.md` are written for bdf.mbt. Pages whose steps are Go-specific carry a note, and every page names its source.
-- Not ported: upstream's `form/` page (it needs the Go form template engine), upstream's font set (the browser build has no font directory and lays out Office text with estimated metrics), and upstream's English pages.
+- Not ported: upstream's full font set (except the two SIL OFL fonts bundled for form PDF export; the browser viewer has no font directory and lays out Office text with estimated metrics unless local fonts are selected), form features noted as differences in `site/README.md` (Office picture tags, handwritten signature pad, PDF/A, sheet-to-PDF export), and upstream's English pages.
 - Benchmarks keep upstream's published LibreOffice/Poppler-vs-Go numbers and append bdf.mbt's measured in Chromium (`site/benchmark.mjs`); the memory and energy charts stay upstream's, because a browser tab cannot measure what they mean.
 
 ## Document parity harness

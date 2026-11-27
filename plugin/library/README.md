@@ -5,13 +5,11 @@ versioned file-format plugin API.
 Consumers do not need the MoonBit toolchain.
 
 The unscoped package is published on [npm](https://www.npmjs.com/package/bdf.mbt).
-The first release, `2026.11.1`, was published through npm Trusted Publishing.
-The default staging package is `0.0.0-staging` with `"private": true`;
-releases use YYYY.MM.PATCH CalVer in Asia/Tokyo and npm Trusted Publishing.
+Releases use `YYYY.MM.PATCH` CalVer in `Asia/Tokyo` and npm Trusted Publishing;
+the default local staging package is `0.0.0-staging` with `"private": true`.
 See [the release guide](https://github.com/f4ah6o/bdf.mbt/blob/main/docs/npm-release.md) for validation and publication.
-The browser quickstart below pins the first public release for reproducibility.
-For the PDF and export bridges, install a release that includes the entry
-point you use.
+Install a release that includes the entry points you use (`2026.11.18` and later
+include the PDF export, `sheetClipboard`, and JavaScript/Wasm GC export bridges).
 
 ## Package entry points
 
@@ -56,7 +54,7 @@ Install the package into your application, then copy its `dist` tree
 unchanged into a directory your HTTP server serves:
 
 ```sh
-npm install bdf.mbt@2026.11.1
+npm install bdf.mbt
 mkdir -p public
 cp -R node_modules/bdf.mbt/dist public/bdf.mbt-dist
 ```
@@ -129,8 +127,8 @@ URLs. Page import maps do not apply inside Workers.
 
 ### Selecting and copying
 
-The current staging build exposes `bdf_create_viewer`,
-`bdf_selection_text`, and `bdf_selection_cells_async` from `bdf.mbt`.
+`bdf.mbt` exposes `bdf_create_viewer`, `bdf_selection_text`, and
+`bdf_selection_cells_async`.
 For a selected range of cells, the async function returns an object with
 `text` (TSV) and `html`; it waits for tiles that have not been visited.
 It returns no cell result for an ordinary text selection. A selection inside
@@ -170,7 +168,8 @@ An incomplete page-spanning copy is refused with `clipboarderror` while text
 is loaded; `clipboardready` signals that the user can copy again. This is
 separate from browser clipboard permission. The selection is cleared if a
 selected page is replaced. Verify these behaviors against the version used by
-the application; the first published version predates this staging build.
+the application; early releases prior to `sheetClipboard` support do not expose
+that Worker method.
 
 To use native builtins instead, choose
 `/bdf.mbt-dist/workers/native_converter_worker.js` as the Worker URL and use
@@ -332,9 +331,7 @@ if (!document.ok) throw new Error(document.error);
 `exportPdf` from `bdf.mbt/pdf` writes the BDF bytes a converter or a form
 fill produced as a PDF: it returns the PDF bytes, the page count, the count
 of fonts used and the warnings, and leaves saving the file to the
-caller. It runs in the browser and in Node with the same import. The entry
-ships from the first CalVer release that includes it; the published
-`2026.11.1` predates it:
+caller. It runs in the browser and in Node with the same import:
 
 ```js
 import { exportPdf } from "bdf.mbt/pdf";

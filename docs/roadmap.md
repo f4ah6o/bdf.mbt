@@ -364,11 +364,17 @@ See [the 2026-11-22 triage disposition](issue-triage-20261122.md).
 | Follow-up | `20261120-xdw-progressive-preview` | — | done |
 | Follow-up | `20261120-xlsx-progressive-preview` | — | open |
 | Follow-up | `20261120-docx-progressive-preview` | — | open |
+| Follow-up | `20261125-emf-reset-clip-region` | — | open |
+| Follow-up | `20261125-pptx-inherited-overflow-anchor` | — | open |
+| Follow-up | `20261125-xlsx-transparent-shape-labels` | — | open |
+| Follow-up | `20261125-xlsx-worksheet-controls-and-drawings` | — | open |
 | Follow-up | `20261126-docx-run-highlight` | — | open |
 | Follow-up | `20261126-emf-arrow-text-width` | — | open |
 | Follow-up | `20261126-emf-vertical-parentheses` | — | open |
 | Follow-up | `20261126-pdf-positioned-text` | — | open |
 | Follow-up | `20261126-pdf-dense-tiling-pattern` | — | open |
+| Follow-up | `20261126-xlsx-form-checkboxes` | — | open |
+| Follow-up | `20261127-npm-wasm-export` | — | open |
 
 ## Risks
 

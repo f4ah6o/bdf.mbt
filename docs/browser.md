@@ -1,8 +1,28 @@
-# Browser MVP
+# Browser integration and viewer
 
 The `browser` package compiles to a JS-target foreign library exporting
-`mount_bdf_async`, `mount_bdf_split_async`, the encrypted-document entry points, and `mount_bdf`. It draws a BDF document into Canvas elements without the original
-TypeScript renderer. The BDF parser, command decoder and page positions are MoonBit.
+`mount_bdf_async`, `mount_bdf_split_async`, the encrypted-document entry points,
+`mount_bdf`, the Worker-backed `Viewer` (`bdf_create_viewer`), converter Worker
+clients, audio/MIDI players, and thumbnail helpers. It draws BDF documents into
+Canvas elements using the MoonBit BDF parser, command decoder, and page layout
+engine without the original TypeScript renderer.
+
+For prebuilt npm package imports and static-file quickstart examples, see
+[plugin/library/README.md](../plugin/library/README.md).
+
+## Contents
+
+- [Direct Canvas mounting and encryption](#direct-canvas-mounting-and-encryption)
+- [Worker-backed viewer](#worker-backed-viewer)
+- [Audio and MIDI playback](#audio-and-midi-playback)
+- [Converter Worker](#converter-worker)
+- [Region rendering](#region-rendering)
+- [Split and encrypted document loaders](#split-and-encrypted-document-loaders)
+- [Interactive text, selection and search](#interactive-text-selection-and-search)
+- [Progressive previews](#progressive-previews)
+- [PNG thumbnails](#png-thumbnails)
+
+## Direct Canvas mounting and encryption
 
 ```sh
 moon build --target js
@@ -119,6 +139,8 @@ await bdf_set_music_mode_async(host, 'score');
 The piano roll follows zoom, has no searchable text, and loads split MIDI parts
 on demand. Views without a MIDI sequence remain in their current display.
 
+## Audio and MIDI playback
+
 Views containing a recording can create a player after mounting. Pass an
 existing audio element to show its native controls, or `null` to create one:
 
@@ -220,6 +242,8 @@ converter.terminate();
 The runtime JavaScript must match the compiler used for the Wasm module. The
 Go/TinyGo Worker transport requires a separately supplied converter module.
 
+## Region rendering
+
 ```js
 const bandsDrawn = await render_bdf_continuous_region_async(host, bytes, x, y, width, height, scale);
 // For split BDF: await render_bdf_continuous_region_split_async(host, manifest, loadPart, x, y, width, height, scale);
@@ -242,6 +266,8 @@ const tilesDrawn = await render_bdf_sheet_region_async(host, bytes, x, y, width,
 // For split BDF: await render_bdf_sheet_region_split_async(host, manifest, loadPart, x, y, width, height, scale);
 ```
 
+
+## Split and encrypted document loaders
 
 For a split document, supply the UTF-8 manifest bytes and a loader that
 returns each stored part as a `Uint8Array`. The loader receives the validated
@@ -296,6 +322,8 @@ invalid key slots, and altered ciphertext cause the promise to reject. The
 password is normalized using NFKC. These entry points require Web Crypto, which
 browsers expose in secure contexts such as HTTPS and localhost.
 
+
+## Interactive text, selection and search
 
 Selectable text and safe links are available through the interactive variants (import these functions from the same compiled module):
 
@@ -361,6 +389,10 @@ is absent; it loads fonts only for hits being located. The synchronous
 Embedded fonts remain loaded until the host is unmounted, remounted, or removed
 from the document. The viewer exposes `setView(id)` to switch views; the host
 owns the view tabs.
+
+## Progressive previews
+
+### PowerPoint preview
 
 PowerPoint preview requests execute serially inside the native Worker. A request for a later
 slide or an early `finish` converts the remaining prefix synchronously. A queued `close`

@@ -99,34 +99,36 @@ the repository root. They are inert on GitHub:
 `self-test` asserts this: every verification workflow must declare `push` with
 `branches-ignore: ['**']` and no other trigger.
 
-## Manual deployment
+## Manual deployment and release
 
-Publishing is the one workflow GitHub can run:
-`.github/workflows/pages-deploy.yml`. It is `workflow_dispatch` only, so it
-starts only when a maintainer dispatches it, and only after the deployment is
-separately authorized.
+Two manual-only (`workflow_dispatch`) workflows exist on GitHub and start only
+when a maintainer dispatches them after separate authorization:
 
-- Permissions: `contents: read` at the top level, `pages: write` and
-  `id-token: write` on the `deploy` job only.
-- Concurrency: `group: pages-deploy`, `cancel-in-progress: false`, so a
-  deployment that is already publishing is never interrupted.
-- Steps: checkout, setup Node.js, setup MoonBit, `moon update`, `npm ci`,
-  `npm run build:site`, `actions/upload-pages-artifact@v5`,
-  `actions/deploy-pages@v5`. No tests, no vlmkit, no benchmarks.
+1. **Site deployment** (`.github/workflows/pages-deploy.yml`): deploys `_build/pages`
+   to **Cloudflare Workers Static Assets** (`wrangler.json`).
+   - Permissions: `contents: read` at the top level.
+   - Concurrency: `group: workers-deploy`, `cancel-in-progress: false`, so an
+     in-flight production deployment is never interrupted.
+   - Environment: `cloudflare-production` (restricted to `main`, storing
+     `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`).
+   - Steps: checkout, setup Node.js 24, setup MoonBit, `npm ci`,
+     `npm run build:site:release` (which fetches the published `bdf.mbt@latest`
+     bundles and verifies the 25 MiB per-file limit), and
+     `cloudflare/wrangler-action@v4` (`deploy --config wrangler.json`). No tests,
+     no vlmkit, no benchmarks.
+2. **npm publication** (`.github/workflows/npm-release.yaml`): builds and packs
+   the `bdf.mbt` tarball from an explicit `source_sha` on `main`, optionally
+   publishing via npm Trusted Publishing (`id-token: write`) and tagging the
+   CalVer release; see [npm release](npm-release.md).
 
-The upload action's v5 default excludes hidden files from the Pages artifact;
-v3 did not. The workflow keeps the existing `path` input and does not enable
-hidden files. Check this explicitly if the site later needs a path such as
-`.well-known`; local verification does not perform a hosted deployment.
+`self-test` asserts that only these two workflows are dispatchable, that the
+deployment workflow contains no test or quality-check command, and that no local
+gate targets them. `actrun lint` skips them because actrun 0.32.0 cannot parse
+`workflow_dispatch`-only files; `self-test` covers their structure instead.
 
-`self-test` asserts that exactly one workflow is dispatchable, that it is this
-one, that it contains no test or quality-check command, and that no local gate
-targets it. `actrun lint` skips it because actrun 0.32.0 cannot parse a
-`workflow_dispatch`-only file; the self-test covers its shape instead.
-
-The local flow never runs or dispatches it, never uploads a Pages artifact and
-never publishes the site. Branch protection may still require the old check
-names, so a pull request can stay blocked until those rules are updated.
+The local flow never runs or dispatches either workflow and never publishes the
+site or npm package. Branch protection may still require the old check names, so
+a pull request can stay blocked until those rules are updated.
 
 ## Retained-scope wiring and measurement
 
@@ -188,6 +190,7 @@ as passing. Keep the full/release status separate from the PR-scoped decision.
 
 ## Hosted-only behavior
 
-The local flow never runs the GitHub-hosted setup steps, the Pages artifact
-upload or the Pages deployment. See the "Local verification" section of the
-README for the exact list and the evidence layout.
+The local flow never runs the GitHub-hosted setup steps, the Cloudflare Workers
+Static Assets deployment, or the npm Trusted Publishing workflow. See the
+"Compatibility checks" section of the [README](../README.md) for the exact list
+and the evidence layout.
