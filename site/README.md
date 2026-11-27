@@ -14,6 +14,11 @@ npm run build:site      # moon build（js・wasm-gc）と node site/build.mjs
 \`form_api.js\`、\`export.js\`、\`wasm-gc.wasm\`）と、ここのファイルを \`_build/pages\` にまとめる。
 Cloudflare Workers Static Assets は \`_build/pages\` を公開する。
 
+公開用の `npm run build:site:release` は npm の `bdf.mbt@latest` から
+ビューア、Worker、フォーム、プラグインの配布済みバンドルを取得する。
+`export.js` と `wasm-gc.wasm` は、取得した版と同じ `origin` の Git タグから生成する。
+対応するタグやバンドルがなければビルドは失敗する。
+
 ## ファイル
 
 | パス | 役割 |

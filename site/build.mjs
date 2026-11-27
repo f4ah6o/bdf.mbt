@@ -1,4 +1,4 @@
-// このサイトのビルド。site/ のページと、moon が作った bdf.mbt の束を
+// このサイトのビルド。site/ のページと bdf.mbt の束を
 // _build/pages にまとめる。Cloudflare Workers Static Assets はこのディレクトリを公開する。
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -13,6 +13,11 @@ const site = resolve(import.meta.dirname);
 const root = resolve(site, "..");
 const out = join(root, "_build/pages");
 const maxAssetBytes = 25 * 1024 * 1024;
+const [mode, runtimeRoot, releaseSource, ...extraArgs] = process.argv.slice(2);
+const published = mode === "--release";
+if (mode !== undefined && (!published || !runtimeRoot || !releaseSource || extraArgs.length)) {
+  throw new Error("usage: node site/build.mjs [--release <npm package> <release source>]");
+}
 
 const log = (message) => console.log(message);
 
@@ -29,19 +34,29 @@ async function copyTree(from, to) {
   await cp(from, to, { recursive: true });
 }
 
-/** ビルド済みの MoonBit の束。 */
-const bundles = [
+const bridges = [
+  ["_build/js/release/build/bridge/wasm/wasm.js", "export.js"],
+  ["_build/wasm-gc/release/build/bridge/wasm/wasm.wasm", "wasm-gc.wasm"],
+];
+/** 開発時は作業中の MoonBit ソースから生成した束を使う。 */
+const developmentBundles = [
   ["_build/js/release/build/browser/browser.js", "browser.js"],
   ["_build/js/release/build/render_worker/render_worker.js", "render_worker.js"],
   ["_build/js/release/build/native_converter_worker/native_converter_worker.js", "native_converter_worker.js"],
   ["_build/js/release/build/form_page/form_page.js", "form_api.js"],
-  ["_build/js/release/build/bridge/wasm/wasm.js", "export.js"],
-  ["_build/wasm-gc/release/build/bridge/wasm/wasm.wasm", "wasm-gc.wasm"],
+  ...bridges,
 ];
-for (const [from, to] of bundles) {
-  const source = join(root, from);
+const siteBundles = published ? [
+  [join(runtimeRoot, "dist/browser.js"), "browser.js"],
+  [join(runtimeRoot, "dist/workers/render_worker.js"), "render_worker.js"],
+  [join(runtimeRoot, "dist/workers/native_converter_worker.js"), "native_converter_worker.js"],
+  [join(runtimeRoot, "dist/form/form_page.js"), "form_api.js"],
+  ...bridges.map(([from, to]) => [join(releaseSource, from), to]),
+] : developmentBundles.map(([from, to]) => [join(root, from), to]);
+for (const [source, to] of siteBundles) {
   if (!existsSync(source)) {
-    log("missing bundle: " + from);
+    if (published) throw new Error("missing release bundle: " + source);
+    log("missing bundle: " + source);
     continue;
   }
   const destination = join(out, to);
@@ -55,7 +70,11 @@ for (const [from, to] of bundles) {
 }
 
 /** プラグインの変換 Worker（Mermaid・Excalidraw）が読む、公式プラグイン API の実装。 */
-await copyTree(join(root, "plugin/src"), join(out, "plugin"));
+if (published) {
+  await cp(join(runtimeRoot, "dist/plugin"), join(out, "plugin"), { recursive: true });
+} else {
+  await copyTree(join(root, "plugin/src"), join(out, "plugin"));
+}
 
 /** フォントやサンプル、プレビュー画像。 */
 await copyTree(join(site, "assets"), out);

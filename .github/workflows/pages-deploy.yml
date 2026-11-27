@@ -37,12 +37,10 @@ jobs:
           cache: npm
       - name: setup MoonBit
         uses: hustcer/setup-moonbit@v1
-      - name: moon update
-        run: moon update
       - name: npm ci
         run: npm ci
-      - name: Build the site (bdf.mbt in JavaScript and wasm-gc)
-        run: npm run build:site
+      - name: Build the site with the latest published bdf.mbt
+        run: npm run build:site:release
       - name: Deploy to Cloudflare Workers Static Assets
         id: deployment
         uses: cloudflare/wrangler-action@v4
