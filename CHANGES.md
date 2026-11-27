@@ -141,6 +141,11 @@
 
 ### Fixed
 
+- Fix blank Japanese PDF exports in MuPDF when embedding a CID-keyed
+  OpenType/CFF font such as Noto Sans CJK JP. Use the embedded CFF's CIDs
+  consistently for glyph selection, widths, and Unicode extraction, and warn
+  when the CFF mapping cannot be embedded.
+
 - Show legacy XLSX form checkboxes beside their captions and preserve their
   saved state. [Form checkboxes](issues/open/20261126-xlsx-form-checkboxes.md)
 
