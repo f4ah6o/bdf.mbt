@@ -209,6 +209,9 @@ pub fn write_document(
     }
   }
   let resource_dict = resources.finish()
+  for warning in resources.font_warnings {
+    warnings.push(warning)
+  }
   let missing = resources.missing_text()
   if missing != "" {
     warnings.push("the fallback font has no glyph for: " + missing)

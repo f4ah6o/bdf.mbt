@@ -8,6 +8,7 @@ struct PdfFont {
   parsed : @sfnt.Font
   program : Bytes
   is_cff : Bool
+  glyph_cids : Array[Int32]?
   used : Map[Int32, Int32]
 }
 
@@ -38,6 +39,8 @@ struct PdfResources {
   mut fallback : Bytes?
   mut fallback_parsed : @sfnt.Font?
   mut fallback_index : Int32
+  mut fallback_cids : Array[Int32]?
+  font_warnings : Array[String]
   /// The characters that no font of the document could draw.
   missing : Map[Int32, Bool]
   /// The characters that the PDF standard font drew as "?": a run without
@@ -69,6 +72,8 @@ fn PdfResources::new(writer : PdfWriter) -> PdfResources {
     fallback: None,
     fallback_parsed: None,
     fallback_index: -1,
+    fallback_cids: None,
+    font_warnings: [],
     missing: Map([]),
     missing_std: Map([]),
   }
@@ -92,6 +97,37 @@ fn font_program(bytes : Bytes) -> Bytes? {
   } else {
     Some(bytes)
   }
+}
+
+///|
+/// For CID-keyed CFF the PDF Identity-H character code is a CID, not a
+/// glyph ID; the CFF charset maps it back to the glyph. TrueType and
+/// name-keyed CFF keep their existing glyph-index encoding.
+fn PdfFont::code(self : PdfFont, glyph : Int32) -> Int32 {
+  match self.glyph_cids {
+    Some(cids) => cids[glyph]
+    None => glyph
+  }
+}
+
+///|
+suberror UnsupportedPdfFont {
+  UnsupportedPdfFont(String)
+}
+
+///|
+fn pdf_font_cids(font : @sfnt.Font) -> Array[Int32]? raise {
+  if !font.metrics.is_cff {
+    return None
+  }
+  guard font.table("CFF ") is Some(cff) else {
+    raise UnsupportedPdfFont("only CFF1 outlines can be embedded in PDF")
+  }
+  let cids = @cff.cid_charset(cff)
+  if cids is Some(entries) && entries.length() != font.metrics.glyph_count {
+    raise UnsupportedPdfFont("CID charset does not match the SFNT glyph count")
+  }
+  cids
 }
 
 ///|
@@ -119,6 +155,7 @@ fn PdfResources::font(
     None => return (self.standard_font(), -1)
   }
   match self.font_keys.get(hash) {
+    Some(index) if index < 0 => (self.standard_font(), -1)
     Some(index) => (self.fonts[index].name, index)
     None => {
       let bytes = document.part(hash) catch {
@@ -131,6 +168,17 @@ fn PdfResources::font(
       let parsed = match (Some(@sfnt.parse(program)) catch { _ => None }) {
         Some(parsed) => parsed
         None => return (self.standard_font(), -1)
+      }
+      let glyph_cids = pdf_font_cids(parsed) catch {
+        _ => {
+          self.font_keys[hash] = -1
+          self.font_warnings.push(
+            "font " +
+            font.family +
+            " is not embedded: unsupported OpenType/CFF font structure",
+          )
+          return (self.standard_font(), -1)
+        }
       }
       let name = "F" + self.fonts.length().to_string()
       let font_ref = self.writer.reserve()
@@ -145,6 +193,7 @@ fn PdfResources::font(
         parsed,
         program,
         is_cff: parsed.metrics.is_cff,
+        glyph_cids,
         used: Map([]),
       })
       self.font_keys[hash] = index
@@ -237,7 +286,7 @@ fn PdfResources::glyph_text(
       }
       units += font.parsed.advance_units(glyph)
     }
-    codes.write_string(hex4(glyph))
+    codes.write_string(hex4(font.code(glyph)))
   }
   let width = (units.to_double() *
     1000.0 /
@@ -248,7 +297,7 @@ fn PdfResources::glyph_text(
 }
 
 ///|
-/// The glyph of each character of the text and its advance in font units, for
+/// The PDF code for each character and its advance in font units, for
 /// the writer that puts every character on its own cell.
 fn PdfResources::char_glyphs(
   self : PdfResources,
@@ -269,7 +318,7 @@ fn PdfResources::char_glyphs(
       if !font.used.contains(glyph) {
         font.used[glyph] = codepoint
       }
-      out.push((glyph, font.parsed.advance_units(glyph)))
+      out.push((font.code(glyph), font.parsed.advance_units(glyph)))
     } else {
       out.push((0, 0))
     }
@@ -318,6 +367,12 @@ fn PdfResources::prepare_fallback(
     Some(parsed) => parsed
     None => return Some("the fallback font could not be read")
   }
+  self.fallback_cids = pdf_font_cids(parsed) catch {
+    _ =>
+      return Some(
+        "the fallback font is not embedded: unsupported OpenType/CFF font structure",
+      )
+  }
   self.fallback = Some(subset)
   self.fallback_parsed = Some(parsed)
   warning
@@ -352,6 +407,7 @@ fn PdfResources::fallback_text(
       parsed,
       program,
       is_cff: parsed.metrics.is_cff,
+      glyph_cids: self.fallback_cids,
       used: Map([]),
     })
     self.fallback_index = index
@@ -575,7 +631,11 @@ fn color_text(color : Int32) -> String {
 fn PdfResources::finish(self : PdfResources) -> String {
   for font in self.fonts {
     let gids = font.used.keys().collect()
-    gids.sort()
+    if font.glyph_cids is Some(_) {
+      gids.sort_by((a, b) => font.code(a).compare(font.code(b)))
+    } else {
+      gids.sort()
+    }
     let advance_parts : Array[String] = []
     let cmap = StringBuilder()
     for gid in gids {
@@ -585,10 +645,11 @@ fn PdfResources::finish(self : PdfResources) -> String {
         font.parsed.metrics.units_per_em.to_double())
         .round()
         .to_int()
-      advance_parts.push(gid.to_string() + " [" + scaled.to_string() + "]")
+      let code = font.code(gid)
+      advance_parts.push(code.to_string() + " [" + scaled.to_string() + "]")
       let codepoint = font.used[gid]
       cmap.write_string(
-        "<" + hex4(gid) + "> <" + unicode_hex(codepoint) + ">\n",
+        "<" + hex4(code) + "> <" + unicode_hex(codepoint) + ">\n",
       )
     }
     let w = "[" + advance_parts.join(" ") + "]"
@@ -606,7 +667,12 @@ fn PdfResources::finish(self : PdfResources) -> String {
       cid_extra +
       " >>",
     )
-    let font_file = if font.is_cff {
+    let font_file = if font.glyph_cids is Some(_) &&
+      font.parsed.table("CFF ") is Some(cff) {
+      // Some readers use glyph indices for an OpenType wrapper even when
+      // its CFF is CID-keyed. The bare CIDFont makes the mapping explicit.
+      self.writer.add_stream("/Subtype /CIDFontType0C", cff)
+    } else if font.is_cff {
       self.writer.add_stream("/Subtype /OpenType", font.program)
     } else {
       self.writer.add_stream(

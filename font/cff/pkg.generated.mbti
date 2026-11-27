@@ -2,6 +2,8 @@
 package "f4ah6o/bdf/font/cff"
 
 // Values
+pub fn cid_charset(Bytes) -> Array[Int32]? raise
+
 pub fn glyph_names(Bytes) -> Array[String] raise
 
 pub fn prune(Bytes, Array[Int32]) -> Bytes raise

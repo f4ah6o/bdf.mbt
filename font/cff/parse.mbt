@@ -136,6 +136,33 @@ fn parse_cff(data : Bytes) -> CffData raise {
 }
 
 ///|
+/// Return the CID indexed by glyph ID for a CID-keyed CFF1 font.
+/// A name-keyed CFF font has no CID charset.
+pub fn cid_charset(data : Bytes) -> Array[Int32]? raise {
+  if data.length() == 0 || data[0] != 1 {
+    raise InvalidCff("expected CFF1")
+  }
+  let font = parse_cff(data)
+  if !font.is_cid {
+    return None
+  }
+  let offset = cff_value(font.top, 15, 0, data.length() - 1)
+  if offset <= 2 {
+    raise InvalidCff("CID-keyed CFF requires an explicit charset")
+  }
+  // A nonzero unique CID for every glyph other than .notdef also rejects
+  // truncated or unknown charset formats (parse_cff leaves entries at zero).
+  let seen : Map[Int32, Bool] = Map([])
+  for gid, cid in font.charset {
+    if gid > 0 && (cid < 1 || cid > 65535 || seen.contains(cid)) {
+      raise InvalidCff("invalid CID charset")
+    }
+    seen[cid] = true
+  }
+  Some(font.charset)
+}
+
+///|
 /// Return glyph names from a CFF charset, including CID names.
 pub fn glyph_names(data : Bytes) -> Array[String] raise {
   let font = parse_cff(data)
