@@ -28,9 +28,10 @@ function stagedPackages(text) {
 test("the packer stages bundles from exactly its declared build list", () => {
   const packer = readFileSync(resolve(root, "plugin/tools/library-pack.mjs"), "utf8");
   const packages = stagedPackages(packer);
-  // the exact six the library package ships today; a new bundle must join
+  // A new JS bundle must join
   // this list, the workflow step and the BUILD_COMMAND together
   assert.deepEqual(packages, [
+    "bridge/wasm",
     "browser",
     "export/pdf_js",
     "form_page",
@@ -45,6 +46,16 @@ test("the packer stages bundles from exactly its declared build list", () => {
   }
   assert.ok(/moon build/.test(command), "BUILD_COMMAND must be a moon build");
   assert.ok(/--target js --release/.test(command), "BUILD_COMMAND must build the js release");
+});
+
+test("the npm release workflow builds the Wasm GC binary staged by the packer", () => {
+  const packer = readFileSync(resolve(root, "plugin/tools/library-pack.mjs"), "utf8");
+  const workflow = readFileSync(resolve(root, ".github/workflows/npm-release.yaml"), "utf8");
+  const source = /WASM_SOURCE = "_build\/wasm-gc\/release\/build\/([a-z0-9_/]+)\/wasm\.wasm"/.exec(packer)?.[1];
+  assert.ok(source, "no staged Wasm GC binary found in the packer");
+  const command = `moon build ${source} --target wasm-gc --release`;
+  assert.ok(packer.includes(`WASM_BUILD_COMMAND = "${command}"`));
+  assert.ok(workflow.includes(`run: ${command}\n`));
 });
 
 test("the npm release workflow builds every bundle the packer stages", () => {

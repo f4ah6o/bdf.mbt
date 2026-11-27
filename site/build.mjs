@@ -15,8 +15,8 @@ const out = join(root, "_build/pages");
 const maxAssetBytes = 25 * 1024 * 1024;
 const [mode, runtimeRoot, releaseSource, ...extraArgs] = process.argv.slice(2);
 const published = mode === "--release";
-if (mode !== undefined && (!published || !runtimeRoot || !releaseSource || extraArgs.length)) {
-  throw new Error("usage: node site/build.mjs [--release <npm package> <release source>]");
+if (mode !== undefined && (!published || !runtimeRoot || extraArgs.length)) {
+  throw new Error("usage: node site/build.mjs [--release <npm package> [<release source>]]");
 }
 
 const log = (message) => console.log(message);
@@ -51,7 +51,7 @@ const siteBundles = published ? [
   [join(runtimeRoot, "dist/workers/render_worker.js"), "render_worker.js"],
   [join(runtimeRoot, "dist/workers/native_converter_worker.js"), "native_converter_worker.js"],
   [join(runtimeRoot, "dist/form/form_page.js"), "form_api.js"],
-  ...bridges.map(([from, to]) => [join(releaseSource, from), to]),
+  ...bridges.map(([from, to]) => [releaseSource ? join(releaseSource, from) : join(runtimeRoot, "dist", to), to]),
 ] : developmentBundles.map(([from, to]) => [join(root, from), to]);
 for (const [source, to] of siteBundles) {
   if (!existsSync(source)) {

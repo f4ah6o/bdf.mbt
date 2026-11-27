@@ -9,10 +9,9 @@ The first release, `2026.11.1`, was published through npm Trusted Publishing.
 The default staging package is `0.0.0-staging` with `"private": true`;
 releases use YYYY.MM.PATCH CalVer in Asia/Tokyo and npm Trusted Publishing.
 See [the release guide](https://github.com/f4ah6o/bdf.mbt/blob/main/docs/npm-release.md) for validation and publication.
-The examples below pin the first public release for reproducibility, with one
-exception: `bdf.mbt/pdf` was added after that release, so it is published from
-the first CalVer release that includes it — not `2026.11.1`. Install without
-the version pin (or check the published versions) when importing it.
+The browser quickstart below pins the first public release for reproducibility.
+For the PDF and export bridges, install a release that includes the entry
+point you use.
 
 ## Package entry points
 
@@ -24,6 +23,8 @@ the version pin (or check the published versions) when importing it.
 | `bdf.mbt/workers/plugin` | Prebuilt plugin Worker with the builtin DocuWorks adapter and the Excalidraw and Mermaid diagram adapters registered. |
 | `bdf.mbt/forms` | `bdf_form_describe`, `bdf_form_fill`, `bdf_form_compile`. |
 | `bdf.mbt/pdf` | `exportPdf`: write BDF bytes as PDF bytes with pages count, fonts count and warnings. |
+| `bdf.mbt/export.js` | JavaScript bridge for conversion and PDF, Markdown, and search text export. |
+| `bdf.mbt/wasm-gc.wasm` | The same bridge as a WebAssembly GC binary. Resolve it as a file to serve. |
 | `bdf.mbt/xdw` | Raw `bdf_xdw_detect` and `bdf_xdw_convert` bindings. |
 | `bdf.mbt/plugin` | Descriptor validation, registry, host, plugin types, and DocuWorks binding helpers. |
 | `bdf.mbt/plugin/worker` | `installPluginConverterWorker`. |
@@ -288,6 +289,43 @@ For a Node plugin host, use `createConverterHost` with your own transport or
 pass an adapted `{ postMessage, onmessage }` target to the installer.
 Do not call `bdf_create_native_converter` in Node expecting it to create a
 `worker_threads` worker.
+
+## JavaScript and WebAssembly GC bridges
+
+The JavaScript bridge takes base64 input and returns JSON strings. For example,
+in Node.js, convert Markdown to BDF and write a PDF:
+
+```js
+import { writeFileSync } from "node:fs";
+import { bdf_wasm_convert, bdf_wasm_export_pdf } from "bdf.mbt/export.js";
+
+const input = Buffer.from("# Export example").toString("base64");
+const document = JSON.parse(bdf_wasm_convert(input, "example.md", "markdown"));
+if (!document.ok) throw new Error(document.error);
+const pdf = JSON.parse(bdf_wasm_export_pdf(document.bdf, 0));
+if (!pdf.ok) throw new Error(pdf.error);
+writeFileSync("example.pdf", Buffer.from(pdf.pdf, "base64"));
+```
+
+For the browser Wasm bridge, copy the asset resolved by
+`import.meta.resolve("bdf.mbt/wasm-gc.wasm")` in your build or copy
+`node_modules/bdf.mbt/dist/wasm-gc.wasm` into your static assets. Serve it
+with `Content-Type: application/wasm`. The browser must support WebAssembly
+GC and the JavaScript string builtins:
+
+```js
+const response = await fetch("/bdf.mbt-dist/wasm-gc.wasm");
+if (!response.ok) throw new Error(`Wasm download failed: ${response.status}`);
+const { instance } = await WebAssembly.instantiateStreaming(response, {
+  console: { log() {} },
+  spectest: { print_char() {} },
+}, { builtins: ["js-string"], importedStringConstants: "_" });
+
+const document = JSON.parse(
+  instance.exports.bdf_wasm_convert(btoa("# Export example"), "example.md", "markdown"),
+);
+if (!document.ok) throw new Error(document.error);
+```
 
 ## PDF export: BDF bytes to PDF bytes
 

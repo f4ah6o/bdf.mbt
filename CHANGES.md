@@ -4,6 +4,9 @@
 
 ### Added
 
+- Ship the conversion and export bridges as `bdf.mbt/export.js` and
+  `bdf.mbt/wasm-gc.wasm` so npm consumers can run them without MoonBit.
+
 - Extend `compat/formula` (`formula_extended_fixture`, `readback.go`,
   `viewer-test.mjs`) to verify fractions, indexed radicals, display `\sum`
   limits, `\int` side scripts, stretchy `\left(\frac{x}{y}\right)`

@@ -153,8 +153,8 @@ secrets. Remove any repository-level copies of those secrets. Use the
 After `npm run verify:local` and deployment approval, dispatch
 [Deploy site to Cloudflare Workers Static Assets](https://github.com/f4ah6o/bdf.mbt/actions/workflows/pages-deploy.yml)
 from `main`. The workflow resolves npm's `bdf.mbt@latest` once per run and uses
-its browser, Worker, form, and plugin bundles. It builds the JavaScript and
-wasm-gc export bridges from the Git tag for that version. The workflow checks
+its browser, Worker, form, plugin, and export bundles. For releases that ship
+neither export bridge, it builds both from the matching Git tag. The workflow checks
 the 25 MiB per-file limit before running `wrangler deploy`.
 The workflow run summary shows the `workers.dev` URL. Branch protection may still require the
 old check names, so a pull request can stay blocked until the protection rules
