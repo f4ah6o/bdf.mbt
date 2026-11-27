@@ -618,7 +618,7 @@ test("the manual deployment workflow publishes only the main site build to Cloud
   assert.match(text, /actions\/checkout@v6/);
   assert.match(text, /actions\/setup-node@v6/);
   assert.match(text, /cloudflare\/wrangler-action@v4/);
-  assert.match(text, /run: npm run build:site\b[\s\S]*command: deploy --config wrangler\.json\b/);
+  assert.match(text, /run: npm run build:site:release$[\s\S]*command: deploy --config wrangler\.json\b/m);
   assert.doesNotMatch(text, /pages deploy|CLOUDFLARE_PAGES_PROJECT/);
   assert.match(text, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(text, /secrets\.CLOUDFLARE_ACCOUNT_ID/);
