@@ -2,10 +2,11 @@
 
 ## This package
 
-This package (`bdf.mbt`, MIT, see `LICENSE`) ships prebuilt JavaScript
-bundles of the bdf.mbt MoonBit sources: the browser/viewer API, the render and
-converter Workers, the form page API, the raw DocuWorks export, and the
-versioned file format plugin API with its DocuWorks builtin adapter.
+This package (`bdf.mbt`, MIT, see `LICENSE`) ships prebuilt JavaScript and
+WebAssembly GC bundles from the bdf.mbt MoonBit sources. They include the
+browser/viewer API, render and converter Workers, the form page API, the
+conversion and export bridges, the raw DocuWorks export, and the versioned
+file format plugin API with its DocuWorks builtin adapter.
 
 ## Upstream lineage
 
@@ -19,7 +20,7 @@ versioned file format plugin API with its DocuWorks builtin adapter.
 ## Third-party code and data compiled into the shipped bundles
 
 The inclusion set below was verified against each bundle's link inputs (the
-`.rsp` files the moon build emits), not estimated. The shipped JavaScript
+`.rsp` files the moon build emits), not estimated. The shipped bundles
 contains the compiled code and data of these packages; full copyright and
 license texts ship alongside this notice in `licenses/`.
 

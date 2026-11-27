@@ -30,13 +30,36 @@ if (!installed || !adapter) {
     assert.equal(manifest.private, true, "the staged library must keep private: true");
     assert.deepEqual(
       Object.keys(manifest.exports).sort(),
-      [".", "./forms", "./pdf", "./plugin", "./plugin/adapters/docuworks",
+      [".", "./export.js", "./forms", "./pdf", "./plugin", "./plugin/adapters/docuworks",
         "./plugin/adapters/excalidraw", "./plugin/adapters/mermaid",
         "./plugin/diagram-bdf", "./plugin/worker",
         "./tools/emit-downstream-worker", "./workers/native", "./workers/plugin",
-        "./workers/render", "./xdw"].sort(),
+        "./wasm-gc.wasm", "./workers/render", "./xdw"].sort(),
     );
     assert.equal(manifest.types, "./dist/browser.d.ts");
+  });
+
+  test("the installed export subpaths resolve and the JavaScript bridge writes a PDF", () => {
+    const script = `
+      import assert from "node:assert/strict";
+      import { readFileSync } from "node:fs";
+      const name = process.argv[1];
+      const wasm = readFileSync(new URL(import.meta.resolve(name + "/wasm-gc.wasm")));
+      assert.equal(wasm.subarray(0, 4).toString("hex"), "0061736d");
+      const { bdf_wasm_convert, bdf_wasm_export_pdf } = await import(name + "/export.js");
+      const input = Buffer.from("# Installed release").toString("base64");
+      const document = JSON.parse(bdf_wasm_convert(input, "sample.md", "markdown"));
+      assert.equal(document.ok, true, JSON.stringify(document));
+      const pdf = JSON.parse(bdf_wasm_export_pdf(document.bdf, 0));
+      assert.equal(pdf.ok, true, JSON.stringify(pdf));
+      assert.equal(pdf.pages, 1);
+      assert.equal(Buffer.from(pdf.pdf, "base64").subarray(0, 5).toString(), "%PDF-");
+    `;
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", script, name], {
+      cwd: resolve(installed, "../.."),
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, run.stderr || run.error?.message);
   });
 
   test("the installed tarball ships the compiled-dependency license audit", () => {

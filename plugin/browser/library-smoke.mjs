@@ -50,6 +50,7 @@ const mime = {
   ".js": "text/javascript",
   ".mjs": "text/javascript",
   ".json": "application/json",
+  ".wasm": "application/wasm",
 };
 
 const allowed = [
@@ -131,6 +132,21 @@ try {
     const { syntheticXdw } = await import("/plugin/test/fixture-xdw.mjs");
     const outcomes = [];
     const check = (name, ok, detail = "") => outcomes.push({ name, ok, detail });
+
+    const wasmResponse = await fetch(`/${relative}/dist/wasm-gc.wasm`);
+    const { instance } = await WebAssembly.instantiateStreaming(wasmResponse, {
+      console: { log() {} },
+      spectest: { print_char() {} },
+    }, { builtins: ["js-string"], importedStringConstants: "_" });
+    const markdown = btoa("# Installed release");
+    const wasmDocument = JSON.parse(instance.exports.bdf_wasm_convert(markdown, "sample.md", "markdown"));
+    check("wasm-gc: converted Markdown to BDF", wasmDocument.ok && wasmDocument.format === "markdown",
+      wasmDocument.error);
+    if (wasmDocument.ok) {
+      const wasmPdf = JSON.parse(instance.exports.bdf_wasm_export_pdf(wasmDocument.bdf, 0));
+      check("wasm-gc: wrote a one-page PDF", wasmPdf.ok && wasmPdf.pages === 1
+        && atob(wasmPdf.pdf).startsWith("%PDF-"), wasmPdf.error);
+    }
 
     const xdw = syntheticXdw();
     const zine = new Uint8Array([0x5a, 0x49, 0x4e, 0x45, 0x01, 0x02, 0x03, 0x04]);

@@ -76,7 +76,15 @@ replace `2026.11.1`. The placeholder is not an application package.
 
 ## Local release artifact preparation (no registry write)
 
-After building the six JS bundles used by `library-pack.mjs`:
+Build the JavaScript bundles and the Wasm GC export from the same checkout:
+
+```sh
+moon build browser render_worker native_converter_worker form_page \
+  export/pdf_js plugin/moonbit/docuworks_js bridge/wasm --target js --release
+moon build bridge/wasm --target wasm-gc --release
+```
+
+Then create the release artifact:
 
 ```sh
 node plugin/tools/library-pack.mjs --release-version 2026.11.0 \
