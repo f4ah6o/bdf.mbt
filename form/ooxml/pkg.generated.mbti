@@ -2,6 +2,7 @@
 package "f4ah6o/bdf/form/ooxml"
 
 import {
+  "f4ah6o/bdf/convert/xlsx",
   "f4ah6o/bdf/form/tag",
   "moonbitlang/core/json",
 }
@@ -14,6 +15,8 @@ pub fn fill_tags(String, @json.Json, strict? : Bool) -> (String, Array[String]) 
 pub fn fill_zip(Bytes, @json.Json, strict? : Bool) -> (Bytes, Array[String]) raise OoxmlError
 
 pub fn inspect_tags(String) -> Array[@tag.Field] raise OoxmlError
+
+pub fn inspect_xlsx_drawings(@xlsx.XlsxWorkbook, @xlsx.XlsxSheetRef) -> Array[@tag.Field] raise OoxmlError
 
 pub fn inspect_zip(Bytes) -> Array[@tag.Field] raise OoxmlError
 

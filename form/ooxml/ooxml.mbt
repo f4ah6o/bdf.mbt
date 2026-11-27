@@ -310,6 +310,7 @@ pub fn fill_zip(
   let archive = @zip.open_zip(data) catch {
     _ => raise OoxmlError("ooxml: the package is not a ZIP")
   }
+  let drawings = xlsx_drawings_by_part(data)
   let entries : Array[(String, Bytes)] = []
   let index : Map[String, Int] = Map([])
   let texts : Map[String, String] = Map([])
@@ -322,7 +323,18 @@ pub fn fill_zip(
     let raw = archive.read(entry, 268435456) catch {
       _ => raise OoxmlError("ooxml: a part cannot be read")
     }
-    if entry.name.has_suffix(".xml") || entry.name.has_suffix(".rels") {
+    if drawings.get(entry.name) is Some(Some(sheet)) {
+      let filled = fill_xlsx_drawing(
+        @utf8.decode_lossy(raw[:]), sheet, values, strict, warnings,
+      ) catch {
+        OoxmlError(message) => raise OoxmlError(entry.name + ": " + message)
+      }
+      index[entry.name] = entries.length()
+      entries.push((entry.name, @utf8.encode(filled)))
+      texts[entry.name] = filled
+    } else if drawings.contains(entry.name) || entry.name.has_prefix("xl/drawings/") {
+      entries.push((entry.name, raw))
+    } else if entry.name.has_suffix(".xml") || entry.name.has_suffix(".rels") {
       let text = @utf8.decode_lossy(raw[:])
       let kind = part_kind(entry.name)
       let (filled, part_warnings) = fill_part(
