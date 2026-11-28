@@ -469,3 +469,44 @@ test "ooxml retains and moves XLSX whole-row print titles when detail repeats" {
     assert_true(workbook.contains("Sheet1!" + after), msg=workbook)
   }
 }
+
+///|
+test "ooxml moves omitted blank rows in XLSX print-title ranges" {
+  let body = refs_sheet(
+    refs_row(1, refs_cell("A1", "head")) +
+    refs_row(
+      2,
+      refs_cell("A2", "{{#items}}{{name}}") + refs_cell("B2", "{{/items}}"),
+    ) +
+    refs_row(5, refs_cell("A5", "title")),
+  )
+  for (before, after) in [
+    ("$4:$5", "$5:$6"),
+    ("$3:$4", "$4:$5"),
+    ("$5:$6", "$6:$7"),
+  ] {
+    let tpl = refs_xlsx(
+      [("Sheet1", body)],
+      "<definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Sheet1!" +
+      before +
+      "</definedName></definedNames>",
+    )
+    let workbook = refs_part(refs_fill(tpl, refs_items()), "xl/workbook.xml")
+    assert_true(workbook.contains("Sheet1!" + after), msg=workbook)
+  }
+}
+
+///|
+test "ooxml rejects an omitted print-title row copied with a repeated block" {
+  let before = [1, 3, 4]
+  let after = [1, 3, 1, 3, 4]
+  let (numbers, map) = ooxml_row_numbers_after(before, after)
+  let rows : RowMap = { changed: true, before, after, numbers, map, dropped: Map([]) }
+  let error = try {
+    ignore(ooxml_map_print_title_row(2, rows))
+    ""
+  } catch {
+    OoxmlError(message) => message
+  }
+  assert_true(error.contains("omitted print-title row 2"), msg=error)
+}

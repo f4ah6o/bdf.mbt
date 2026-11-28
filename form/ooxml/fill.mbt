@@ -1582,6 +1582,48 @@ fn ooxml_names_sheet(text : String, sheet : String) -> Bool {
 }
 
 ///|
+// Project an omitted row into the gap the worksheet renumberer preserved.
+// A repeated multi-row block can copy the same gap more than once.
+fn ooxml_map_print_title_row(row : Int, rows : RowMap) -> Int raise OoxmlError {
+  if rows.map.contains(row) || rows.dropped.contains(row) || !rows.changed {
+    return ooxml_map_row(row, rows)
+  }
+  let mut target = 0
+  let mut matches = 0
+  if rows.after.length() > 0 && row < rows.after[0] {
+    // The first surviving row keeps its original coordinate.
+    target = row
+    matches += 1
+  }
+  for i in 0..<rows.after.length() {
+    let source = rows.after[i]
+    let in_gap = source < row &&
+      (i + 1 == rows.after.length() || row < rows.after[i + 1])
+    if in_gap {
+      matches += 1
+      if matches > 1 {
+        break
+      }
+      let mut offset = row - source
+      for dropped, _ in rows.dropped {
+        if dropped > source && dropped < row {
+          offset -= 1
+        }
+      }
+      target = rows.numbers[i] + offset
+    }
+  }
+  guard matches == 1 && target >= 1 && target <= 1048576 else {
+    raise OoxmlError(
+      "ooxml: omitted print-title row " +
+      row.to_string() +
+      " has no unambiguous position after form fill",
+    )
+  }
+  target
+}
+
+///|
 // A print title can be a whole-row range such as $1:$3, not a cell range.
 fn ooxml_print_title_rows(
   text : String,
@@ -1614,8 +1656,11 @@ fn ooxml_print_title_rows(
       ignore(ooxml_map_row(row, rows))
     }
   }
-  let first = ooxml_map_row(start, rows)
-  let last = ooxml_map_row(end, rows)
+  let first = ooxml_map_print_title_row(start, rows)
+  let last = ooxml_map_print_title_row(end, rows)
+  guard first <= last else {
+    raise OoxmlError("ooxml: print-title rows are reordered after form fill")
+  }
   Some(start_mark + first.to_string() + ":" + end_mark + last.to_string())
 }
 
