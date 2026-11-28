@@ -6,14 +6,14 @@ converter without patching converter dispatch code. The builtin DocuWorks
 trust model, option/result validation and lifecycle semantics live in
 [`docs/format-plugin-api.md`](../docs/format-plugin-api.md) of the repository.
 
-## Pre-release status
+## Package status
 
-The public deliverable for consumers is the **`bdf.mbt`** library package: its
-npm name is final, and it is **not published** — staging artifacts are built as
-`bdf.mbt@0.0.0-staging` with `"private": true`, the release version and the
-npm publisher account are pending, and publication is not authorized while
-release-candidate validation is still pending. This plugin API release
-candidate is not ready for publication.
+The public deliverable for consumers is the unscoped **`bdf.mbt`** library
+package on [npm](https://www.npmjs.com/package/bdf.mbt), published with CalVer
+(`YYYY.MM.PATCH`) through npm Trusted Publishing. Local default pack runs
+produce `bdf.mbt@0.0.0-staging` with `"private": true`; see
+[`plugin/library/README.md`](library/README.md) for consumer usage and
+[`docs/npm-release.md`](../docs/npm-release.md) for the release procedure.
 
 This directory additionally builds an **internal staging package** named
 `bdf-format-plugin-api` (`plugin/package.json`): its tarball exists only for

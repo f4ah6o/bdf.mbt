@@ -20,7 +20,7 @@ Reviewed against `main` (`6c83b751`, including PR #282 merged) on 2026-11-22. Pr
 
 ### Split Issues (`issues/open/`)
 
-1. **[20261122-image-svg-parity](../issues/open/20261122-image-svg-parity.md)** (`open`): tracks remaining SVG value, element-tree, and embedded CSS reader parity plus the `convert/image` / `export/pdf` rendering boundary for `image/svg` (937 upstream lines; upstream `image/svg` is a reader, not a rasterizer).
+1. **[20261122-image-svg-parity](../issues/done/20261122-image-svg-parity.md)** (`open` at triage, now `done`): tracks remaining SVG value, element-tree, and embedded CSS reader parity plus the `convert/image` / `export/pdf` rendering boundary for `image/svg` (937 upstream lines; upstream `image/svg` is a reader, not a rasterizer).
 2. **[20261122-image-formula-layout](../issues/done/20261122-image-formula-layout.md)** (`open` at triage, now `done`): tracks extended native vector BDF `obj` math layout (fractions, radicals, large operators, delimiters, unary ops), real font metrics / glyph outline wiring, and converter integration (e.g., `convert/markdown`) for `image/formula` (503 upstream lines).
 
 ### Stale Header / Progress Synchronization (`issues/open/`)
@@ -34,7 +34,7 @@ Reviewed against `main` (`6c83b751`, including PR #282 merged) on 2026-11-22. Pr
   - [20261109-parity-fontset-metrics](../issues/open/20261109-parity-fontset-metrics.md) (`2026-11-17`)
   - [20261109-parity-xlsx-print-view](../issues/open/20261109-parity-xlsx-print-view.md) (`2026-11-18`)
   - [20261109-parity-remaining](../issues/open/20261109-parity-remaining.md) (`2026-11-17`)
-  - [20261109-sign](../issues/open/20261109-sign.md) (`2026-11-22`)
+  - [20261109-sign](../issues/done/20261109-sign.md) (`2026-11-22`; `open` at triage, now `done`)
   - [20261109-vector-pdfbdf](../issues/open/20261109-vector-pdfbdf.md) (`2026-11-22`)
   - [20261112-xlsx-font-metrics](../issues/open/20261112-xlsx-font-metrics.md) (`2026-11-21`)
   - [20261120-docx-progressive-preview](../issues/open/20261120-docx-progressive-preview.md) (`2026-11-21`)

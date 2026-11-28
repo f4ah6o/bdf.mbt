@@ -1,9 +1,11 @@
 # npm release: bdf.mbt
 
-The unscoped package is `bdf.mbt`. Releases use `YYYY.MM.PATCH` CalVer in
-`Asia/Tokyo`, for example `2026.11.0`. Month and patch are not zero padded, so
-versions are valid npm SemVer values. PATCH increases within the month; it
-is not a claim of SemVer compatibility. Review changelogs before upgrades.
+The unscoped package is `bdf.mbt` (consumer entry points and usage live in
+[plugin/library/README.md](../plugin/library/README.md)). Releases use
+`YYYY.MM.PATCH` CalVer in `Asia/Tokyo`, for example `2026.11.0`. Month and
+patch are not zero padded, so versions are valid npm SemVer values. PATCH
+increases within the month; it is not a claim of SemVer compatibility. Review
+changelogs before upgrades.
 
 ## Separate checks from publication
 
