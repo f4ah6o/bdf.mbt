@@ -79,7 +79,7 @@ fn pptx_emit_special_shape_fill(
     _ => pptx_rotated_rect_path_at(x, y, width, height, 0.0, cx, cy)
   }
   let is_pattern = fill.element.name.local_name == "pattFill"
-  let bytes = if is_pattern {
+  let image_hash = if is_pattern {
     let preset = pptx_attribute(fill.element, "prst", "pct5")
     if preset != "pct5" {
       ctx.warn_once(
@@ -106,7 +106,7 @@ fn pptx_emit_special_shape_fill(
       ctx.theme,
       0xffffffffU,
     )
-    @raster.encode_png(8, 8, pptx_pct5_pixels(fg, bg))
+    ctx.writer.add_part("img", @raster.encode_png(8, 8, pptx_pct5_pixels(fg, bg)))
   } else {
     let rotate = pptx_attribute(fill.element, "rotWithShape", "1")
     if rotate == "0" || rotate == "false" {
@@ -142,11 +142,9 @@ fn pptx_emit_special_shape_fill(
       Some(value) => pptx_attribute_any(value.element, "embed", "")
       None => ""
     }
-    let mut target = ""
-    for rel in ctx.pptx_package.relationships(part) {
-      if rel.id == embed && !rel.external {
-        target = rel.target
-      }
+    let target = match ctx.pptx_package.target(part, embed) {
+      Some(rel) if !rel.external => rel.target
+      _ => ""
     }
     if target == "" {
       ctx.warn_once(
@@ -154,21 +152,36 @@ fn pptx_emit_special_shape_fill(
       )
       return
     }
-    let bytes = ctx.pptx_package.read(target) catch { _ => b"" }
-    if !bytes.has_prefix(b"\x89PNG\r\n\x1a\n") &&
-      !bytes.has_prefix(b"\xff\xd8\xff") {
-      ctx.warn_once(
-        "shape-image-format", "PPTX image fill omitted: expected an embedded PNG or JPEG",
-      )
-      return
+    if ctx.image_cache.get(target) is Some(cached) &&
+      !cached.is_metafile &&
+      (cached.bytes.has_prefix(b"\x89PNG\r\n\x1a\n") ||
+        cached.bytes.has_prefix(b"\xff\xd8\xff")) &&
+      pptx_shape_fill_media_framed(cached.bytes) {
+      cached.hash
+    } else {
+      let bytes = ctx.pptx_package.read(target) catch { _ => b"" }
+      if !bytes.has_prefix(b"\x89PNG\r\n\x1a\n") &&
+        !bytes.has_prefix(b"\xff\xd8\xff") {
+        ctx.warn_once(
+          "shape-image-format", "PPTX image fill omitted: expected an embedded PNG or JPEG",
+        )
+        return
+      }
+      if !pptx_shape_fill_media_framed(bytes) {
+        ctx.warn_once("shape-image-damaged", "PPTX image fill omitted: malformed or oversized embedded image framing")
+        return
+      }
+      let hash = ctx.writer.add_part("img", bytes)
+      ctx.image_cache[target] = {
+        bytes,
+        hash,
+        png_size: pptx_png_size(bytes),
+        is_metafile: false,
+      }
+      hash
     }
-    if !pptx_shape_fill_media_framed(bytes) {
-      ctx.warn_once("shape-image-damaged", "PPTX image fill omitted: malformed or oversized embedded image framing")
-      return
-    }
-    bytes
   }
-  let image = object.add_image(ctx.writer.add_part("img", bytes))
+  let image = object.add_image(image_hash)
   object.save()
   if rotation != 0.0 {
     let radians = rotation * 3.141592653589793 / 180.0

@@ -112,19 +112,15 @@ fn ObjectBuilder::grow(
 
 ///|
 fn object_trim_bom(value : String) -> String {
-  let bytes = @utf8.encode(value)
+  let len = value.length()
+  if len == 0 || value.code_unit_at(0) != 0xfeff {
+    return value
+  }
   let mut start = 0
-  while start + 3 <= bytes.length() &&
-        bytes[start] == 0xef &&
-        bytes[start + 1] == 0xbb &&
-        bytes[start + 2] == 0xbf {
-    start += 3
+  while start < len && value.code_unit_at(start) == 0xfeff {
+    start += 1
   }
-  if start == 0 {
-    value
-  } else {
-    @utf8.decode_lossy(bytes[start:])
-  }
+  value.unsafe_substring(start~, end=len)
 }
 
 ///|

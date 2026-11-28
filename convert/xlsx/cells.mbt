@@ -28,17 +28,32 @@ pub(all) struct XlsxSheetCells {
 
 ///|
 fn xlsx_int(value : String) -> Int64? {
-  let data = @utf8.encode(value)
-  let mut i = if data.length() > 0 && (data[0] == b'+' || data[0] == b'-') {
-    1
-  } else {
-    0
-  }
-  if i == data.length() {
+  let len = value.length()
+  if len == 0 {
     return None
   }
-  while i < data.length() {
-    if data[i] < b'0' || data[i] > b'9' {
+  let first = value.code_unit_at(0).to_int()
+  let mut i = if first == 43 || first == 45 { 1 } else { 0 }
+  if i == len {
+    return None
+  }
+  let negative = first == 45
+  let digits = len - i
+  if digits <= 18 {
+    let mut acc = 0L
+    while i < len {
+      let c = value.code_unit_at(i).to_int()
+      if c < 48 || c > 57 {
+        return None
+      }
+      acc = acc * 10L + (c - 48).to_int64()
+      i += 1
+    }
+    return Some(if negative { -acc } else { acc })
+  }
+  while i < len {
+    let c = value.code_unit_at(i).to_int()
+    if c < 48 || c > 57 {
       return None
     }
     i += 1
@@ -67,7 +82,10 @@ fn xlsx_attr_int(
 
 ///|
 fn xlsx_attr_bool(element : @xml.NamespaceElement, name : String) -> Bool {
-  ["1", "true", "on"].contains(xlsx_trim(xlsx_attr(element, name, "")))
+  match xlsx_trim(xlsx_attr(element, name, "")) {
+    "1" | "true" | "on" => true
+    _ => false
+  }
 }
 
 ///|
@@ -127,12 +145,28 @@ fn xlsx_read_cell(
   strings : Array[String],
   shared_runs : Array[XlsxPlainRun?],
   date1904 : Bool,
+  plain_error~ : Ref[String?]? = None,
 ) -> (XlsxCell, Bool, XlsxPlainRun?) raise {
   let reference = xlsx_attr(element, "r", "")
   let (c, _, valid) = xlsx_parse_ref(reference)
   let column = if valid { c } else { column }
   let style = xlsx_attr_int(element, "s", 0)
-  let typ = xlsx_attr(element, "t", "n")
+  let raw_typ = xlsx_attr(element, "t", "")
+  if plain_error is Some(err) &&
+    err.val is None &&
+    raw_typ != "" &&
+    raw_typ != "n" &&
+    raw_typ != "str" &&
+    raw_typ != "s" &&
+    raw_typ != "inlineStr" &&
+    raw_typ != "b" &&
+    raw_typ != "e" &&
+    raw_typ != "d" {
+    err.val = Some(
+      "xlsx: plain conversion supports only numeric, plain string, boolean and error cells",
+    )
+  }
+  let typ = if raw_typ == "" { "n" } else { raw_typ }
   let mut value = ""
   let mut inline : String? = None
   let mut inline_runs : XlsxPlainRun? = None
@@ -152,7 +186,7 @@ fn xlsx_read_cell(
           has_value = true
         } else if depth == 1 && child.name.local_name == "is" {
           if event.kind is Start(_) {
-            let (plain, runs) = xlsx_rich_text_info(reader)
+            let (plain, runs) = xlsx_rich_text_info(reader, plain_error~)
             inline = Some(plain)
             inline_runs = runs
           } else {
@@ -249,7 +283,13 @@ fn XlsxWorkbook::xlsx_read_sheet_cells_with_runs(
             None => Int32::min(next_row, 1048575)
           }
           let raw_height = xlsx_attr(element, "ht", "")
-          let h = @string.parse_double(raw_height) catch { _ => -1.0 }
+          let h = if raw_height == "" {
+            -1.0
+          } else {
+            @string.parse_double(raw_height) catch {
+              _ => -1.0
+            }
+          }
           let height = if h.is_nan() || h.is_inf() || h < 0.0 {
             -1.0
           } else {
@@ -349,6 +389,29 @@ priv struct XlsxRowBuilder {
 ///|
 /// Sort rows and cells by position and merge duplicates, keeping the last cell.
 pub fn XlsxSheetCells::sorted_rows(self : XlsxSheetCells) -> Array[XlsxRow] {
+  let mut already_sorted = true
+  let mut prev_row = -1
+  for row in self.rows {
+    if row.index <= prev_row {
+      already_sorted = false
+      break
+    }
+    prev_row = row.index
+    let mut prev_col = -1
+    for cell in row.cells {
+      if cell.column <= prev_col || cell.column >= 16384 {
+        already_sorted = false
+        break
+      }
+      prev_col = cell.column
+    }
+    if !already_sorted {
+      break
+    }
+  }
+  if already_sorted {
+    return self.rows.copy()
+  }
   let ordered = [ for i, row in self.rows => (i, row) ]
   ordered.sort_by((a, b) => {
     if a.1.index == b.1.index {

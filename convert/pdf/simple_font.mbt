@@ -18,6 +18,7 @@ priv struct PdfSimpleFont {
   default_vertical : (Double, Double)
   collection : String
   embedded : Bytes?
+  embedded_hash : String?
   fallback : Bool
   permission_warning : String?
   type3 : Bool
@@ -568,6 +569,7 @@ fn PdfFile::simple_font(
     default_vertical,
     collection,
     embedded,
+    embedded_hash: embedded.map(@core.hash_of),
     fallback,
     permission_warning,
     type3,

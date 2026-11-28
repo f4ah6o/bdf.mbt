@@ -70,13 +70,18 @@ fn PdfGraphics::end_path(
 fn PdfGraphics::store_font(
   self : PdfGraphics,
   data : Bytes,
+  hash~ : String? = None,
 ) -> String raise PdfStreamError {
-  let hash = self.child_writer.add_part("font", data) catch {
-    _ => raise InvalidStream("PDF font output failed")
+  let hash = match hash {
+    Some(value) => value
+    None =>
+      self.child_writer.add_part("font", data) catch {
+        _ => raise InvalidStream("PDF font output failed")
+      }
   }
   if !self.font_hashes.contains(hash) {
     self.font_hashes[hash] = true
-    self.font_parts.push(data)
+    self.font_parts.push((hash, data))
   }
   hash
 }
@@ -85,13 +90,22 @@ fn PdfGraphics::store_font(
 fn PdfGraphics::store_image(
   self : PdfGraphics,
   data : Bytes,
+  hash~ : String? = None,
+  cache_key~ : Int64? = None,
 ) -> Int32 raise PdfStreamError {
-  let hash = self.child_writer.add_part("img", data) catch {
-    _ => raise InvalidStream("PDF image output failed")
+  let hash = match hash {
+    Some(value) => value
+    None =>
+      self.child_writer.add_part("img", data) catch {
+        _ => raise InvalidStream("PDF image output failed")
+      }
+  }
+  if cache_key is Some(num) && self.image_cache is Some(cache) {
+    cache[num] = (hash, data)
   }
   if !self.image_hashes.contains(hash) {
     self.image_hashes[hash] = true
-    self.images.push(data)
+    self.images.push((hash, data))
   }
   self.object.add_image(hash)
 }
@@ -170,8 +184,10 @@ fn pdf_image_pixel_size(data : Bytes) -> (Int32, Int32)? {
 fn PdfGraphics::emit_image(
   self : PdfGraphics,
   data : Bytes,
+  hash~ : String? = None,
+  cache_key~ : Int64? = None,
 ) -> Unit raise PdfStreamError {
-  let index = self.store_image(data)
+  let index = self.store_image(data, hash~, cache_key~)
   // The page transform flips Y for page space. PDF image samples start at the
   // top row, so flip the unit image square locally to keep row 0 at the top.
   let unsaved = self.unsaved
@@ -251,6 +267,7 @@ fn PdfGraphics::draw_image_data(
   codec : Bytes?,
   ccitt : PdfCcittParams?,
   jbig2_globals : Bytes,
+  cache_key~ : Int64? = None,
 ) -> Unit raise PdfStreamError {
   match codec {
     Some(b"DCTDecode") => {
@@ -260,7 +277,7 @@ fn PdfGraphics::draw_image_data(
       if data.length() < 2 || data[0] != b'\xff' || data[1] != b'\xd8' {
         raise InvalidStream("invalid PDF JPEG image")
       }
-      self.emit_image(data)
+      self.emit_image(data, cache_key~)
     }
     Some(b"CCITTFaxDecode") => {
       if bpc != 1 {
@@ -295,14 +312,14 @@ fn PdfGraphics::draw_image_data(
           params.black_is1,
           invert,
         )
-        self.emit_image(pdf_png_encode_rgb(width, height, rgb))
+        self.emit_image(pdf_png_encode_rgb(width, height, rgb), cache_key~)
       }
     }
     Some(b"JPXDecode") => {
       if is_mask {
         raise InvalidStream("PDF image masks cannot use JPEG 2000 data")
       }
-      self.emit_image(pdf_jpx_png(data, space, invert))
+      self.emit_image(pdf_jpx_png(data, space, invert), cache_key~)
     }
     Some(b"JBIG2Decode") => {
       if is_mask {
@@ -328,6 +345,7 @@ fn PdfGraphics::draw_image_data(
         )
         self.emit_image(
           pdf_png_encode_rgb(jbig2_width, jbig2_height, jbig2_rgb),
+          cache_key~,
         )
       }
     }
@@ -356,7 +374,7 @@ fn PdfGraphics::draw_image_data(
           None => raise InvalidStream("PDF image color space is missing")
         }
         let rgb = pdf_image_rgb_samples(width, height, space, data)
-        self.emit_image(pdf_png_encode_rgb(width, height, rgb))
+        self.emit_image(pdf_png_encode_rgb(width, height, rgb), cache_key~)
       }
   }
 }
@@ -476,10 +494,18 @@ fn PdfGraphics::draw_image_xobject(
   file : PdfFile,
   dict : PdfObject,
   raw : Bytes,
+  cache_key~ : Int64? = None,
 ) -> Unit raise PdfStreamError {
   let is_mask = match file.page_deref(pdf_dict_get(dict, b"ImageMask")) {
     PdfBool(value) => value
     _ => false
+  }
+  let effective_cache_key = if is_mask { None } else { cache_key }
+  if effective_cache_key is Some(num) &&
+    self.image_cache is Some(cache) &&
+    cache.get(num) is Some((cached_hash, cached_data)) {
+    self.emit_image(cached_data, hash=Some(cached_hash))
+    return
   }
   let soft_mask = match pdf_dict_get(dict, b"SMask") {
     Some(PdfNull) | Some(PdfName(b"None")) | None => None
@@ -616,7 +642,10 @@ fn PdfGraphics::draw_image_xobject(
           None => raise InvalidStream("PDF image mask is missing")
         }
     }
-    self.emit_image(pdf_png_encode_rgba(width, height, masked))
+    self.emit_image(
+      pdf_png_encode_rgba(width, height, masked),
+      cache_key=effective_cache_key,
+    )
   } else {
     self.draw_image_data(
       width,
@@ -629,6 +658,7 @@ fn PdfGraphics::draw_image_xobject(
       codec,
       ccitt,
       jbig2_globals,
+      cache_key=effective_cache_key,
     )
   }
 }
@@ -835,6 +865,10 @@ fn PdfGraphics::draw_xobject(
     Some(value) => value
     None => raise InvalidStream("PDF XObject is missing")
   }
+  let cache_key : Int64? = match reference {
+    PdfRef(number, _) => Some(number)
+    _ => None
+  }
   let loaded = match reference {
     PdfRef(number, _) => file.load(number, 0)
     _ => { value: reference, stream: None, }
@@ -851,7 +885,7 @@ fn PdfGraphics::draw_xobject(
         Some(value) => value
         None => raise InvalidStream("PDF image stream is missing")
       }
-      self.draw_image_xobject(file, loaded.value, raw) catch {
+      self.draw_image_xobject(file, loaded.value, raw, cache_key~) catch {
         InvalidStream(message) => self.warnings.push("image: " + message)
         _ => self.warnings.push("image: the image could not be decoded")
       }
@@ -1297,13 +1331,14 @@ fn PdfFile::graphics_page_parts(
   headings~ : Map[Int64, PdfHeading] = {},
   lists~ : Map[Int64, PdfListTarget] = {},
   table~ : PdfTablePlan? = None,
+  image_cache~ : Map[Int64, (String, Bytes)]? = None,
 ) -> (
   PdfPageGeometry,
   Bytes,
   Array[Bytes],
   Array[String],
-  Array[Bytes],
-  Array[Bytes],
+  Array[(String, Bytes)],
+  Array[(String, Bytes)],
   Array[String],
   Array[PdfListMark],
   Array[PdfTableMark],
@@ -1325,6 +1360,7 @@ fn PdfFile::graphics_page_parts(
       file=Some(self),
       resources=page.attrs.resources,
       optional_content~,
+      image_cache~,
     )
     graphics.headings = admitted
     if !lists.is_empty() && content.length() <= 8388608 {

@@ -39,16 +39,18 @@ fn xlsx_rich_text(reader : @xml.NamespaceReader) -> String raise {
 // text for drawing when the source contains multiple runs.
 fn xlsx_rich_text_info(
   reader : @xml.NamespaceReader,
+  plain_error~ : Ref[String?]? = None,
 ) -> (String, XlsxPlainRun?) raise {
-  let out = StringBuilder()
-  let runs = StringBuilder()
+  let mut single_plain : String? = None
+  let mut out : StringBuilder? = None
+  let mut runs : StringBuilder? = None
   let mut depth = 1
   let mut run_depth = -1
   let mut run_count = 0
   let mut run_font : XlsxFont? = None
   let mut run_props_seen = false
   let mut run_text_seen = false
-  let mut run_text = StringBuilder()
+  let mut run_text : StringBuilder? = None
   let segments : Array[XlsxRunSegment] = []
   let mut has_font = false
   while depth > 0 {
@@ -56,18 +58,29 @@ fn xlsx_rich_text_info(
     match event.kind {
       Start(element) | Empty(element) => {
         let name = element.name.local_name
-        if name == "r" && depth == 1 && event.kind is Start(_) {
-          run_depth = 2
-          run_count += 1
-          run_font = None
-          run_props_seen = false
-          run_text_seen = false
-          run_text = StringBuilder()
+        if name == "r" && depth == 1 {
+          if event.kind is Start(_) {
+            run_depth = 2
+            run_count += 1
+            run_font = None
+            run_props_seen = false
+            run_text_seen = false
+            run_text = Some(StringBuilder())
+            if runs is None {
+              runs = Some(StringBuilder())
+            }
+          } else if plain_error is Some(err) && err.val is None {
+            err.val = Some("xlsx: plain conversion does not support rich text")
+          }
         }
         if name == "rPr" && depth == run_depth {
           let font = { ..xlsx_default_font(), name: "", size: 0.0, }
           if event.kind is Start(_) {
-            xlsx_read_run_font(reader, font)
+            xlsx_read_run_font(
+              reader,
+              font,
+              plain_error=if !run_props_seen { plain_error } else { None },
+            )
           }
           if !run_props_seen {
             run_font = Some(font)
@@ -82,10 +95,26 @@ fn xlsx_rich_text_info(
           }
           let text = xlsx_decode_string(text)
           if depth != run_depth || !run_text_seen {
-            out.write_string(text)
+            match out {
+              Some(buf) => buf.write_string(text)
+              None =>
+                match single_plain {
+                  None => single_plain = Some(text)
+                  Some(prev) => {
+                    let buf = StringBuilder()
+                    buf.write_string(prev)
+                    buf.write_string(text)
+                    out = Some(buf)
+                  }
+                }
+            }
             if depth == run_depth {
-              runs.write_string(text)
-              run_text.write_string(text)
+              if runs is Some(r) {
+                r.write_string(text)
+              }
+              if run_text is Some(rt) {
+                rt.write_string(text)
+              }
             }
           }
           if depth == run_depth {
@@ -98,7 +127,16 @@ fn xlsx_rich_text_info(
       End(_) => {
         depth -= 1
         if depth < run_depth {
-          segments.push({ text: run_text.to_string(), font: run_font, })
+          if !run_text_seen && plain_error is Some(err) && err.val is None {
+            err.val = Some("xlsx: plain conversion does not support rich text")
+          }
+          segments.push({
+            text: match run_text {
+              Some(rt) => rt.to_string()
+              None => ""
+            },
+            font: run_font,
+          })
           run_depth = -1
         }
       }
@@ -106,11 +144,18 @@ fn xlsx_rich_text_info(
       _ => ()
     }
   }
+  let plain = match out {
+    Some(buf) => buf.to_string()
+    None => single_plain.unwrap_or("")
+  }
   (
-    out.to_string(),
+    plain,
     if run_count > 1 || has_font {
       Some({
-        text: runs.to_string(),
+        text: match runs {
+          Some(r) => r.to_string()
+          None => ""
+        },
         font: if run_count == 1 {
           segments[0].font
         } else {
@@ -132,6 +177,7 @@ fn xlsx_rich_text_info(
 fn xlsx_read_run_font(
   reader : @xml.NamespaceReader,
   font : XlsxFont,
+  plain_error~ : Ref[String?]? = None,
 ) -> Unit raise {
   let mut depth = 1
   // Upstream reads the first rFont and sz child from the run properties.
@@ -150,7 +196,21 @@ fn xlsx_read_run_font(
             font_seen = true
           } else if name == "sz" {
             if !size_seen {
-              let size = xlsx_float_or(element, "val", 0.0)
+              let raw = xlsx_trim(xlsx_attr(element, "val", ""))
+              if plain_error is Some(err) && err.val is None {
+                let lower = raw.to_lower()
+                let parsed = @string.parse_double(lower) catch { _ => 0.0 }
+                if parsed.is_inf() ||
+                  parsed >= 1000000.0 ||
+                  lower.has_prefix("0x") ||
+                  lower.has_prefix("+0x") ||
+                  lower.has_prefix("-0x") {
+                  err.val = Some(
+                    "xlsx: plain conversion does not support rich text with this run font size",
+                  )
+                }
+              }
+              let size = @string.parse_double(raw) catch { _ => 0.0 }
               if size > 0.0 {
                 font.size = size
               }

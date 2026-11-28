@@ -7,19 +7,29 @@ fn pdf_png_write_u32(out : @buffer.Buffer, value : UInt32) -> Unit {
 }
 
 ///|
-fn pdf_png_crc32(data : Bytes) -> UInt32 {
-  let mut crc = 0xffffffffU
-  for byte in data {
-    crc = crc ^ byte.to_uint()
-    for _ in 0..<8 {
-      if (crc & 1U) != 0U {
-        crc = (crc >> 1) ^ 0xedb88320U
-      } else {
-        crc = crc >> 1
-      }
-    }
+let pdf_png_crc32_table : FixedArray[UInt32] = FixedArray::makei(256, i => {
+  let mut crc = i.reinterpret_as_uint()
+  for _ in 0..<8 {
+    crc = if (crc & 1U) != 0U { (crc >> 1) ^ 0xedb88320U } else { crc >> 1 }
   }
-  crc ^ 0xffffffffU
+  crc
+})
+
+///|
+fn pdf_png_crc32_update(crc : UInt32, data : Bytes) -> UInt32 {
+  let table = pdf_png_crc32_table
+  let mut c = crc
+  let len = data.length()
+  for i in 0..<len {
+    c = (c >> 8) ^
+      table.unsafe_get(((c ^ data.unsafe_get(i).to_uint()) & 0xffU).reinterpret_as_int())
+  }
+  c
+}
+
+///|
+fn pdf_png_crc32(data : Bytes) -> UInt32 {
+  pdf_png_crc32_update(0xffffffffU, data) ^ 0xffffffffU
 }
 
 ///|
@@ -27,10 +37,12 @@ fn pdf_png_chunk(out : @buffer.Buffer, kind : Bytes, data : Bytes) -> Unit {
   pdf_png_write_u32(out, data.length().to_uint())
   out.write_bytesview(kind[:])
   out.write_bytesview(data[:])
-  let checked = @buffer.Buffer(size_hint=kind.length() + data.length())
-  checked.write_bytesview(kind[:])
-  checked.write_bytesview(data[:])
-  pdf_png_write_u32(out, pdf_png_crc32(checked.to_bytes()))
+  let crc = pdf_png_crc32_update(
+      pdf_png_crc32_update(0xffffffffU, kind),
+      data,
+    ) ^
+    0xffffffffU
+  pdf_png_write_u32(out, crc)
 }
 
 ///|

@@ -78,6 +78,7 @@ fn pdf_default_simple_font() -> PdfSimpleFont {
     default_vertical: (880.0, -1000.0),
     collection: "",
     embedded: None,
+    embedded_hash: None,
     fallback: false,
     permission_warning: None,
     type3: false,
@@ -223,7 +224,7 @@ fn PdfGraphics::flush_text(self : PdfGraphics) -> Unit raise PdfStreamError {
     Some(value) => value
     None => {
       let hash = match font.embedded {
-        Some(data) => Some(self.store_font(data))
+        Some(data) => Some(self.store_font(data, hash=font.embedded_hash))
         None => None
       }
       let value = self.object.add_font({

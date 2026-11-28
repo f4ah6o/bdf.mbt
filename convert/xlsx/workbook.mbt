@@ -52,24 +52,16 @@ fn xlsx_rel_id(element : @xml.NamespaceElement, name : String) -> String {
 
 ///|
 fn xlsx_trim(value : String) -> String {
-  let out = StringBuilder()
-  let pending = StringBuilder()
-  let mut started = false
-  for c in value {
-    if c.is_whitespace() {
-      if started {
-        pending.write_char(c)
-      }
-    } else {
-      if started {
-        out.write_string(pending.to_string())
-        pending.reset()
-      }
-      out.write_char(c)
-      started = true
-    }
+  let len = value.length()
+  if len == 0 {
+    return value
   }
-  out.to_string()
+  let first = value.code_unit_at(0).to_int()
+  let last = value.code_unit_at(len - 1).to_int()
+  if first > 32 && first < 127 && last > 32 && last < 127 {
+    return value
+  }
+  value.trim().to_owned()
 }
 
 ///|

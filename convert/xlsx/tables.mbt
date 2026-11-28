@@ -134,6 +134,15 @@ pub fn XlsxWorkbook::read_sheet_tables(
       _ => ()
     }
   }
+  self.xlsx_load_list_tables(part, refs)
+}
+
+///|
+fn XlsxWorkbook::xlsx_load_list_tables(
+  self : XlsxWorkbook,
+  part : String,
+  refs : Array[String],
+) -> Array[XlsxListTable] {
   let out : Array[XlsxListTable] = []
   for id in refs {
     let rel = match self.package.target(part, id) {
