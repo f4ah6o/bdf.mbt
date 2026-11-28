@@ -187,14 +187,40 @@ pub fn bdf_form_fill(
   open : String,
   strict : Bool,
 ) -> String {
+  form_page_fill(template, data, open, strict, false)
+}
+
+///|
+/// Fill an XLSX or XLSX-backed BDFT as fixed print pages.
+#export_name("bdf_form_fill_xlsx_print")
+pub fn bdf_form_fill_xlsx_print(
+  template : Bytes,
+  data : String,
+  strict : Bool,
+) -> String {
+  form_page_fill(template, data, "[]", strict, true)
+}
+
+///|
+fn form_page_fill(
+  template : Bytes,
+  data : String,
+  open : String,
+  strict : Bool,
+  xlsx_print : Bool,
+) -> String {
   let parsed = @json.parse(data) catch {
     _ => return form_page_error("the data is not JSON")
   }
   let names = form_page_names(open)
-  let result = @form.fill(
-    template,
-    @form.Options::new(data=parsed, strict~, open=names),
-  ) catch {
+  let options = @form.Options::new(data=parsed, strict~, open=names)
+  let result = try {
+    if xlsx_print {
+      @form.fill_xlsx_print(template, options)
+    } else {
+      @form.fill(template, options)
+    }
+  } catch {
     @form.FormError(message) => return form_page_error(message)
   }
   let left = match result.partial {
@@ -202,6 +228,9 @@ pub fn bdf_form_fill(
     None => []
   }
   let (views, pages) = form_page_views(result.bdf)
+  if xlsx_print && pages == 0 {
+    return form_page_error("the Excel template has no printable page")
+  }
   Json::object({
     "ok": Json::boolean(true),
     "bdf": Json::string(@base64.encode(result.bdf)),

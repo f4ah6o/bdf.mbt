@@ -19,7 +19,7 @@ include the PDF export, `sheetClipboard`, and JavaScript/Wasm GC export bridges)
 | `bdf.mbt/workers/native` | Self-installing native builtin converter Worker. |
 | `bdf.mbt/workers/render` | Page rasterizing Worker. |
 | `bdf.mbt/workers/plugin` | Prebuilt plugin Worker with the builtin DocuWorks adapter and the Excalidraw and Mermaid diagram adapters registered. |
-| `bdf.mbt/forms` | `bdf_form_describe`, `bdf_form_fill`, `bdf_form_compile`. |
+| `bdf.mbt/forms` | `bdf_form_describe`, `bdf_form_fill`, `bdf_form_compile`, `bdf_form_fill_xlsx_print`. |
 | `bdf.mbt/pdf` | `exportPdf`: write BDF bytes as PDF bytes with pages count, fonts count and warnings. |
 | `bdf.mbt/export.js` | JavaScript bridge for conversion and PDF, Markdown, and search text export. |
 | `bdf.mbt/wasm-gc.wasm` | The same bridge as a WebAssembly GC binary. Resolve it as a file to serve. |
@@ -434,6 +434,13 @@ A form-filled BDF connects through `bdf.mbt/forms` (`bdf_form_fill` returns
 the BDF the example above exports, base64 in its envelope). The raw
 `bdf.mbt/xdw` and plugin API outputs are the same BDF bytes, and so is any
 converted document; every route produces the same input for `exportPdf`.
+
+For Excel reports, call `bdf_form_fill_xlsx_print(template, JSON.stringify(values), true)`
+with raw XLSX or an XLSX-backed BDFT. Check `ok` before decoding `bdf` and
+pass the result to `exportPdf` as above. This uses the workbook's print
+settings to produce fixed pages without adding an interactive sheet.
+The original `bdf_form_fill` still creates an interactive sheet with
+no fixed pages for XLSX.
 
 ### What the writer reproduces
 

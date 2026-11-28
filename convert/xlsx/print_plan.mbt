@@ -1,4 +1,5 @@
 // Print semantics ported from shibukawa/bdf a5e4d7a (MIT), converter/xlsx/print.go.
+
 ///|
 struct XlsxPrintAxis {
   positions : Array[Double]
@@ -108,7 +109,10 @@ fn XlsxPrintPlan::cut(
     self.header_width
   }
   let head = if rows { self.title_height } else { self.title_width }
-  let breaks = if rows {
+  // Excel ignores manual breaks in Fit To mode, including during its scale search.
+  let breaks = if self.setup.fit {
+    []
+  } else if rows {
     self.setup.row_breaks
   } else {
     self.setup.column_breaks

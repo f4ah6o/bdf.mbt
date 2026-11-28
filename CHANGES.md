@@ -4,6 +4,11 @@
 
 ### Added
 
+- Add `bdf_form_fill_xlsx_print(template, data, strict)` to `bdf.mbt/forms`.
+  Raw XLSX and XLSX-backed BDFT can now be filled into fixed print pages
+  for PDF export. The existing form API still returns interactive sheets.
+  XLSX Fit To scaling ignores manual breaks, as in Excel.
+
 - Ship the conversion and export bridges as `bdf.mbt/export.js` and
   `bdf.mbt/wasm-gc.wasm` so npm consumers can run them without MoonBit.
 

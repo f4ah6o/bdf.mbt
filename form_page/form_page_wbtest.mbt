@@ -12,19 +12,28 @@ fn form_page_test_text() -> Bytes {
 ///|
 /// A workbook of one sheet whose cells are `sheet_data`, as the converter
 /// reads it (the same workbook that form/form_wbtest.mbt builds).
-fn form_page_test_xlsx(sheet_data : String) -> Bytes raise {
+fn form_page_test_xlsx(
+  sheet_data : String,
+  sheet_pr~ : String = "",
+  sheet_tail~ : String = "",
+  names~ : String = "",
+) -> Bytes raise {
   let content_types =
     #|<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>
   let rels =
     #|<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>
   let workbook =
     #|<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>
+  let workbook = workbook.replace(old="</workbook>", new=names + "</workbook>")
   let workbook_rels =
     #|<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>
-  let sheet =
-    "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>" +
+  let sheet = "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+    sheet_pr +
+    "<sheetData>" +
     sheet_data +
-    "</sheetData></worksheet>"
+    "</sheetData>" +
+    sheet_tail +
+    "</worksheet>"
   @ooxml.stored_zip([
     ("[Content_Types].xml", @utf8.encode(content_types)),
     ("_rels/.rels", @utf8.encode(rels)),
@@ -667,4 +676,49 @@ test "form page property: a partly filled form keeps what it holds and takes the
     form_page_test_holds(text, first, i)
     form_page_test_holds(text, second, i)
   }
+}
+///|
+test "form page prints raw XLSX and compiled BDFT without changing sheet fill" {
+  let rows =
+    #|<row r="1"><c r="A1" t="inlineStr"><is><t>Title</t></is></c><c r="D1" t="inlineStr"><is><t>Outside</t></is></c></row>
+    #|<row r="2"><c r="A2" t="inlineStr"><is><t>{{customer}}</t></is></c></row>
+    #|<row r="16"><c r="A16" t="inlineStr"><is><t>Second</t></is></c></row>
+  let names =
+    #|<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">Sheet1!$A$1:$C$20</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">Sheet1!$1:$1</definedName></definedNames>
+  let sheet_tail =
+    #|<mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells><pageSetup paperSize="9" scale="100" fitToWidth="1" fitToHeight="1"/><rowBreaks count="1" manualBreakCount="1"><brk id="15" man="1"/></rowBreaks>
+  let data = "{\"customer\":\"架空取引先\"}"
+  for fit in [false, true] {
+    let sheet_pr = if fit {
+      (
+        #|<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+      )
+    } else {
+      (
+        #|<sheetPr><pageSetUpPr fitToPage="0"/></sheetPr>
+      )
+    }
+    let raw = form_page_test_xlsx(rows, names~, sheet_pr~, sheet_tail~)
+    let compiled = form_page_test_ok(bdf_form_compile(raw, "report.xlsx", data))
+    let bdft = form_page_test_bytes(compiled, "bdft")
+    for file in [raw, bdft] {
+      let original = form_page_test_ok(bdf_form_fill(file, data, "[]", true))
+      assert_eq(form_page_test_number(original, "pages"), 0.0)
+      assert_eq(form_page_test_views(original)[0].0, "sheet")
+      let reply = form_page_test_ok(bdf_form_fill_xlsx_print(file, data, true))
+      let pages = if fit { 1 } else { 2 }
+      assert_eq(form_page_test_views(reply), [("flow", "Sheet1", pages)])
+      assert_eq(form_page_test_number(reply, "pages"), pages.to_double())
+      let text = form_page_test_text_of(form_page_test_bytes(reply, "bdf"))
+      assert_true(text.contains("架空取引先"), msg=text)
+      assert_true(text.contains("Second"), msg=text)
+      assert_false(text.contains("Outside"), msg=text)
+    }
+    let error = form_page_test_error(bdf_form_fill_xlsx_print(bdft, "{}", true))
+    assert_true(error.contains("customer"), msg=error)
+  }
+  let error = form_page_test_error(
+    bdf_form_fill_xlsx_print(form_page_test_text(), data, true),
+  )
+  assert_true(error.contains("Excel template"), msg=error)
 }

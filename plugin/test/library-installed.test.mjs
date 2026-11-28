@@ -373,7 +373,7 @@ if (!installed || !adapter) {
   test("the shipped form bundle describes and fills a public template", async () => {
     const { readFile } = await import("node:fs/promises");
     const form = await import(`${installed}/dist/form/form_page.js`);
-    for (const exportName of ["bdf_form_describe", "bdf_form_fill", "bdf_form_compile"]) {
+    for (const exportName of ["bdf_form_describe", "bdf_form_fill", "bdf_form_compile", "bdf_form_fill_xlsx_print"]) {
       assert.equal(typeof form[exportName], "function", exportName);
     }
     const template = new Uint8Array(
@@ -387,6 +387,10 @@ if (!installed || !adapter) {
     const filled = JSON.parse(form.bdf_form_fill(template, data, "[]", false));
     assert.equal(filled.ok, true, filled.error);
     assert.ok(typeof filled.bdf === "string" && filled.bdf.length > 0, "expected a filled BDF payload");
+    assert.equal(filled.pages, 0, "the original XLSX API still fills a sheet");
+    const printed = JSON.parse(form.bdf_form_fill_xlsx_print(template, data, false));
+    assert.equal(printed.ok, true, printed.error);
+    assert.ok(printed.pages > 0 && printed.views.every(view => view.kind === "flow"));
   });
 
   test("every documented export specifier resolves, and nothing else does", () => {
