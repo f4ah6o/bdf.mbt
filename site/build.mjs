@@ -132,7 +132,7 @@ const NOTES = {
 };
 
 /** bdf.mbt のために書いたページ（上流の文書を写したものではない）。 */
-const IDS_OWN = new Set(["api", "licenses"]);
+const IDS_OWN = new Set(["api", "licenses", "formats/xdw"]);
 
 /** ドキュメント。site/docs-src/<id>.md を docs/<id>.html にする。 */
 let docs = 0;
