@@ -43,6 +43,8 @@ pub fn fields(Bytes) -> Array[@tag.Field] raise FormError
 
 pub fn fill(Bytes, Options) -> Result raise FormError
 
+pub fn fill_xlsx_print(Bytes, Options) -> Result raise FormError
+
 pub fn read_template(Bytes) -> (Template, Bytes) raise FormError
 
 pub fn schema_of(Bytes, @json.Json?) -> String raise FormError

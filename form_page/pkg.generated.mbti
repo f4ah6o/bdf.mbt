@@ -8,6 +8,8 @@ pub fn bdf_form_describe(Bytes, String) -> String
 
 pub fn bdf_form_fill(Bytes, String, String, Bool) -> String
 
+pub fn bdf_form_fill_xlsx_print(Bytes, String, Bool) -> String
+
 // Errors
 
 // Types and methods

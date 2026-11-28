@@ -254,11 +254,13 @@ fn fill_format(
   source : Bytes,
   data : Json,
   strict : Bool,
+  xlsx_print~ : Bool = false,
 ) -> Result raise FormError {
   let data_bytes = @utf8.encode(data.stringify())
   match format {
     FORMAT_XLSX => {
-      let result = @xlsx.fill(source, data_bytes, strict~) catch {
+      let views = if xlsx_print { "print" } else { "" }
+      let result = @xlsx.fill(source, data_bytes, strict~, views~) catch {
         @xlsx.XlsxFormError(message) => raise FormError(message)
         _ => raise FormError("form: the workbook cannot be filled")
       }
@@ -496,7 +498,28 @@ fn document_with_parts(
 ///|
 /// Fill a template, or a compiled template, with data.
 pub fn fill(data : Bytes, options : Options) -> Result raise FormError {
+  fill_with_layout(data, options, false)
+}
+
+///|
+/// Fill an XLSX template (raw or compiled) as fixed print pages.
+pub fn fill_xlsx_print(
+  data : Bytes,
+  options : Options,
+) -> Result raise FormError {
+  fill_with_layout(data, options, true)
+}
+
+///|
+fn fill_with_layout(
+  data : Bytes,
+  options : Options,
+  xlsx_print : Bool,
+) -> Result raise FormError {
   let (format, source, def) = form_source(data)
+  guard !xlsx_print || format == FORMAT_XLSX else {
+    raise FormError("form: XLSX print pages require an Excel template")
+  }
   let given = match options.data {
     Some(value) => value
     None => Json::empty_object()
@@ -507,7 +530,13 @@ pub fn fill(data : Bytes, options : Options) -> Result raise FormError {
   }
   match prepare(def, fields, given, options.open) {
     None => {
-      let result = fill_format(format, source, given, options.strict)
+      let result = fill_format(
+        format,
+        source,
+        given,
+        options.strict,
+        xlsx_print~,
+      )
       {
         bdf: result.bdf,
         warnings: result.warnings,
@@ -518,7 +547,7 @@ pub fn fill(data : Bytes, options : Options) -> Result raise FormError {
     }
     Some(plan) => {
       let strict = if plan.open.is_empty() { options.strict } else { false }
-      let result = fill_format(format, source, plan.data, strict)
+      let result = fill_format(format, source, plan.data, strict, xlsx_print~)
       let mut warnings = result.warnings
       if !plan.open.is_empty() {
         warnings = without_open(warnings, plan.open)
@@ -553,7 +582,7 @@ pub fn fill(data : Bytes, options : Options) -> Result raise FormError {
         fields,
         plan,
       )
-      { bdf, warnings, fields, format, partial: Some(template) }
+      { bdf, warnings, fields, format, partial: Some(template), }
     }
   }
 }
