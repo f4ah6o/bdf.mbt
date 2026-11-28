@@ -32,7 +32,7 @@ Cloudflare Workers Static Assets は `_build/pages` を公開する。
 | `docs.mjs` | Markdown → HTML（見出しの id、目次、サイドバー、リンクの書き換え） |
 | `pages/` | ビューア・フォーム・サムネイル・検索テキスト・wasm-gc のページ（そのまま写す） |
 | `assets/` | `site.css`（上流の `site/site.css`、MIT）と、ページのスクリプト |
-| `docs-src/` | 日本語のドキュメント。上流の `docs/*.ja.md` と、bdf.mbt のために書いた 2 ページ |
+| `docs-src/` | 日本語のドキュメント。上流の `docs/*.ja.md` と、bdf.mbt のために書いた 3 ページ |
 | `samples/` | サンプル文書（上流 BDF のテスト用サンプルなど） |
 | `previews/` | ギャラリーのカードの画像。`npm run previews:site` がビルドしたサイト自身から作る |
 | `licenses/` | フォントとライブラリのライセンス |

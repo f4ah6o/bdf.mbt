@@ -1413,6 +1413,9 @@ try {
     await page.getByRole("link", { name: "flowchart.mmd", exact: true }).click();
     await page.waitForURL(base + "viewer/?file=samples/flowchart.mmd");
     await page.goto(base + "docs/formats/xdw.html", { waitUntil: "domcontentloaded" });
+    const xdwSource = await page.locator("p.source").textContent();
+    assert.equal(xdwSource, "このページは bdf.mbt のために書いたものです。");
+    assert.doesNotMatch(xdwSource ?? "", /shibukawa\/bdf/);
     await page.getByRole("link", { name: "注釈つきの 1 ページ", exact: true }).click();
     await page.waitForURL(base + "viewer/?file=samples/demo.xdw");
   });
