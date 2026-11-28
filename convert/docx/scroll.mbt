@@ -52,6 +52,7 @@ fn docx_scroll_draw(
   height : Double,
   strip_index : Int32,
   index_runs : Array[@core.IndexRun],
+  image_cache~ : DocxImageCache? = None,
 ) -> Json raise {
   let object = docx_object()
   object.set_bbox(
@@ -145,7 +146,15 @@ fn docx_scroll_draw(
     }
     for image in line.images {
       docx_emit_placed_image(
-        object, writer, docx_package, part, image, 0.0, y, warnings,
+        object,
+        writer,
+        docx_package,
+        part,
+        image,
+        0.0,
+        y,
+        warnings,
+        image_cache~,
       )
     }
     y += line.height
@@ -444,6 +453,7 @@ fn docx_render_scroll(
   document : DocxTextDocument,
   writer : @core.DocumentWriter,
   docx_package : @ooxml.OoxmlPackage,
+  image_cache~ : DocxImageCache? = None,
 ) -> (Array[Json], Array[@core.IndexRun], Int32) raise {
   let warnings : Array[String] = []
   let mut body_width = 0.0
@@ -554,6 +564,7 @@ fn docx_render_scroll(
       height,
       strip_index,
       index_runs,
+      image_cache~,
     )
     pages.push(page)
     strip_index += 1

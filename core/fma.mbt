@@ -45,6 +45,60 @@ pub fn fused_multiply_add(a : Double, b : Double, c : Double) -> Double {
     c.is_inf() {
     return a * b + c
   }
+  if a == 0.0 || b == 0.0 {
+    return if c == 0.0 { 0.0 } else { c }
+  }
+  if c == 0.0 {
+    // Both a and b are non-zero, so underflow of a negative product keeps -0.0.
+    return a * b
+  }
+  let ea = ((a.reinterpret_as_uint64() >> 52) & 0x7ffUL).to_int()
+  let eb = ((b.reinterpret_as_uint64() >> 52) & 0x7ffUL).to_int()
+  let ec = ((c.reinterpret_as_uint64() >> 52) & 0x7ffUL).to_int()
+  if ea >= 575 && ea <= 1470 && eb >= 575 && eb <= 1470 && ec >= 575 && ec <= 1900 {
+    // Dekker exact two-product: a * b == p + e with zero overflow/underflow.
+    let split = 134217729.0
+    let ca = split * a
+    let a_hi = ca - (ca - a)
+    let a_lo = a - a_hi
+    let cb = split * b
+    let b_hi = cb - (cb - b)
+    let b_lo = b - b_hi
+    let p = a * b
+    let e = ((a_hi * b_hi - p) + a_hi * b_lo + a_lo * b_hi) + a_lo * b_lo
+    if e == 0.0 {
+      let r = p + c
+      return if r == 0.0 { 0.0 } else { r }
+    }
+    // Knuth exact two-sum: p + c == s + t.
+    let s = p + c
+    let bp = s - p
+    let t = (p - (s - bp)) + (c - bp)
+    if t == 0.0 {
+      let r = s + e
+      return if r == 0.0 { 0.0 } else { r }
+    }
+    // Knuth exact two-sum: t + e == u + v, so a * b + c == s + u + v.
+    let u = t + e
+    let bu = u - t
+    let v = (t - (u - bu)) + (e - bu)
+    let r = s + u
+    if r != 0.0 && r.is_finite() {
+      let er = ((r.reinterpret_as_uint64() >> 52) & 0x7ffUL).to_int()
+      if er >= 55 && er <= 2046 {
+        let br = r - s
+        let rem = (s - (r - br)) + (u - br)
+        let bound = if (rem > 0.0) == (r > 0.0) {
+          ((er - 53).to_uint64() << 52).reinterpret_as_double()
+        } else {
+          ((er - 54).to_uint64() << 52).reinterpret_as_double()
+        }
+        if rem.abs() + v.abs() < bound {
+          return r
+        }
+      }
+    }
+  }
   let (am, ae) = fma_float_parts(a)
   let (bm, be) = fma_float_parts(b)
   let (cm, ce) = fma_float_parts(c)

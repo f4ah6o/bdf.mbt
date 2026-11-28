@@ -86,7 +86,7 @@ fn PdfGraphics::flush_vertical(self : PdfGraphics) -> Unit raise PdfStreamError 
     Some(value) => value
     None => {
       let hash = match font.embedded {
-        Some(data) => Some(self.store_font(data))
+        Some(data) => Some(self.store_font(data, hash=font.embedded_hash))
         None => None
       }
       let value = self.object.add_font({
@@ -141,7 +141,7 @@ fn PdfGraphics::flush_vertical(self : PdfGraphics) -> Unit raise PdfStreamError 
   let child = @core.ObjectBuilder::new()
   child.set_bbox(bbox.0, bbox.1, bbox.2, bbox.3)
   let child_hash = match font.embedded {
-    Some(data) => Some(self.store_font(data))
+    Some(data) => Some(self.store_font(data, hash=font.embedded_hash))
     None => None
   }
   let child_font = child.add_font({

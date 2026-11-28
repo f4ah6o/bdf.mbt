@@ -31,6 +31,7 @@ priv struct PptxShapeContext {
   is_body : Bool
   fonts : Map[String, Int32]
   font_ctx : PptxFontContext
+  image_cache : PptxImageCache
   warnings : Array[String]
   warned : Map[String, Bool]
 }

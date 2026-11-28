@@ -90,12 +90,68 @@ priv type PdfPageParts = (
   Bytes,
   Array[Bytes],
   Array[String],
-  Array[Bytes],
-  Array[Bytes],
+  Array[(String, Bytes)],
+  Array[(String, Bytes)],
   Array[String],
   Array[PdfListMark],
   Array[PdfTableMark],
 )
+
+///|
+///|
+const PDF_IMAGE_CACHE_MAX_BYTES : Int = 16 * 1024 * 1024
+
+///|
+priv struct PdfImageCache {
+  object_hashes : Map[Int64, String]
+  bytes_by_hash : Map[String, Bytes]
+  mut total_bytes : Int
+  max_bytes : Int
+}
+
+///|
+fn pdf_new_image_cache(
+  max_bytes~ : Int = PDF_IMAGE_CACHE_MAX_BYTES,
+) -> PdfImageCache {
+  {
+    object_hashes: Map([]),
+    bytes_by_hash: Map([]),
+    total_bytes: 0,
+    max_bytes,
+  }
+}
+
+///|
+fn PdfImageCache::get(self : PdfImageCache, num : Int64) -> (String, Bytes)? {
+  match self.object_hashes.get(num) {
+    Some(hash) =>
+      match self.bytes_by_hash.get(hash) {
+        Some(data) => Some((hash, data))
+        None => None
+      }
+    None => None
+  }
+}
+
+///|
+fn PdfImageCache::put(
+  self : PdfImageCache,
+  num : Int64,
+  hash : String,
+  data : Bytes,
+) -> Unit {
+  if self.bytes_by_hash.contains(hash) {
+    self.object_hashes[num] = hash
+    return
+  }
+  let size = data.length()
+  if size > self.max_bytes || self.total_bytes + size > self.max_bytes {
+    return
+  }
+  self.bytes_by_hash[hash] = data
+  self.total_bytes += size
+  self.object_hashes[num] = hash
+}
 
 ///|
 pub struct PdfSession {
@@ -112,6 +168,7 @@ pub struct PdfSession {
   priv list_rows : Map[Int64, Map[Int64, PdfListTarget]]
   priv table_rows : Map[Int64, PdfTablePlan]
   priv parts : Map[Int32, PdfPageParts]
+  priv image_cache : PdfImageCache
 }
 
 ///|
@@ -189,7 +246,8 @@ fn pdf_session(
     heading_rows,
     list_rows,
     table_rows,
-    parts: {},
+    parts: Map([]),
+    image_cache: pdf_new_image_cache(),
   }
 }
 
@@ -221,6 +279,7 @@ fn PdfSession::page_parts(
     headings~,
     lists~,
     table~,
+    image_cache=Some(self.image_cache),
   )
   self.parts[i] = parts
   parts
@@ -243,6 +302,8 @@ fn PdfSession::assemble(
   let heading_pages : Array[Bool] = []
   let pending_lists : Map[Int32, Array[PdfListMark]] = {}
   let pending_tables : Map[Int32, Array[PdfTableMark]] = {}
+  let added_images : Map[String, Bool] = Map([])
+  let added_fonts : Map[String, Bool] = Map([])
   for i in indices {
     let page = self.pages[i]
     heading_pages.push(
@@ -270,19 +331,27 @@ fn PdfSession::assemble(
         warnings.push(warning)
       }
     }
-    for image in images {
-      ignore(
-        writer.add_part("img", image) catch {
-          _ => raise InvalidStream("PDF image output failed")
-        },
-      )
+    for entry in images {
+      let (hash, image) = entry
+      if !added_images.contains(hash) {
+        added_images[hash] = true
+        ignore(
+          writer.add_part("img", image) catch {
+            _ => raise InvalidStream("PDF image output failed")
+          },
+        )
+      }
     }
-    for font in fonts {
-      ignore(
-        writer.add_part("font", font) catch {
-          _ => raise InvalidStream("PDF font output failed")
-        },
-      )
+    for entry in fonts {
+      let (hash, font) = entry
+      if !added_fonts.contains(hash) {
+        added_fonts[hash] = true
+        ignore(
+          writer.add_part("font", font) catch {
+            _ => raise InvalidStream("PDF font output failed")
+          },
+        )
+      }
     }
     let body_id = pending.length()
     if !preview && !marks.is_empty() {

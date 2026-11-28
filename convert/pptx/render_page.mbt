@@ -2,6 +2,60 @@
 // Slide pages and their background, master, layout and body layers.
 
 ///|
+const PPTX_IMAGE_CACHE_MAX_BYTES : Int = 16 * 1024 * 1024
+
+///|
+priv struct PptxCachedImage {
+  content_hash : String
+  byte_len : Int
+  mut part_hash : String?
+  png_size : (Int32, Int32)?
+  is_metafile : Bool
+  is_png_or_jpeg : Bool
+  is_framed : Bool
+}
+
+///|
+priv struct PptxImageCache {
+  parts : Map[String, PptxCachedImage]
+  part_hashes : Map[String, String]
+  metafile_bytes : Map[String, Bytes]
+  mut metafile_total_bytes : Int
+  max_metafile_bytes : Int
+}
+
+///|
+fn pptx_new_image_cache(
+  max_metafile_bytes~ : Int = PPTX_IMAGE_CACHE_MAX_BYTES,
+) -> PptxImageCache {
+  {
+    parts: Map([]),
+    part_hashes: Map([]),
+    metafile_bytes: Map([]),
+    metafile_total_bytes: 0,
+    max_metafile_bytes,
+  }
+}
+
+///|
+fn PptxImageCache::put_metafile(
+  self : PptxImageCache,
+  hash : String,
+  data : Bytes,
+) -> Unit {
+  if self.metafile_bytes.contains(hash) {
+    return
+  }
+  let size = data.length()
+  if size > self.max_metafile_bytes ||
+    self.metafile_total_bytes + size > self.max_metafile_bytes {
+    return
+  }
+  self.metafile_bytes[hash] = data
+  self.metafile_total_bytes += size
+}
+
+///|
 priv struct PptxCachedLayer {
   hash : String
   data : Bytes
@@ -12,6 +66,7 @@ priv struct PptxRenderCache {
   backgrounds : Map[String, PptxCachedLayer]
   masters : Map[String, PptxCachedLayer]
   layouts : Map[String, PptxCachedLayer]
+  images : PptxImageCache
   mut embedded_fonts : Int32
 }
 
@@ -21,7 +76,90 @@ fn pptx_new_render_cache() -> PptxRenderCache {
     backgrounds: Map([]),
     masters: Map([]),
     layouts: Map([]),
+    images: pptx_new_image_cache(),
     embedded_fonts: 0,
+  }
+}
+
+///|
+fn pptx_cached_media(
+  ctx : PptxShapeContext,
+  target : String,
+) -> (PptxCachedImage, Bytes?)? {
+  if ctx.image_cache.parts.get(target) is Some(entry) {
+    if entry.part_hash is None &&
+      ctx.image_cache.part_hashes.get(entry.content_hash) is Some(hash) {
+      entry.part_hash = Some(hash)
+    }
+    let bytes = if entry.is_metafile {
+      ctx.image_cache.metafile_bytes.get(entry.content_hash)
+    } else {
+      None
+    }
+    return Some((entry, bytes))
+  }
+  let bytes = ctx.pptx_package.read(target) catch { _ => return None }
+  let is_metafile = @metafile.kind(bytes) != ""
+  let content_hash = @core.hash_of(bytes)
+  let is_png_or_jpeg = !is_metafile &&
+    (bytes.has_prefix(b"\x89PNG\r\n\x1a\n") || bytes.has_prefix(b"\xff\xd8\xff"))
+  let is_framed = is_png_or_jpeg && pptx_shape_fill_media_framed(bytes)
+  let entry : PptxCachedImage = {
+    content_hash,
+    byte_len: bytes.length(),
+    part_hash: ctx.image_cache.part_hashes.get(content_hash),
+    png_size: if is_metafile { None } else { pptx_png_size(bytes) },
+    is_metafile,
+    is_png_or_jpeg,
+    is_framed,
+  }
+  ctx.image_cache.parts[target] = entry
+  if is_metafile {
+    ctx.image_cache.put_metafile(content_hash, bytes)
+  }
+  Some((entry, Some(bytes)))
+}
+
+///|
+fn PptxCachedImage::ensure_part_hash(
+  self : PptxCachedImage,
+  ctx : PptxShapeContext,
+  target : String,
+  loaded_bytes : Bytes?,
+) -> String raise {
+  match self.part_hash {
+    Some(value) => value
+    None =>
+      match ctx.image_cache.part_hashes.get(self.content_hash) {
+        Some(value) => {
+          self.part_hash = Some(value)
+          value
+        }
+        None => {
+          let bytes = match loaded_bytes {
+            Some(value) => value
+            None =>
+              ctx.pptx_package.read(target) catch {
+                _ => raise PptxInvalid("PPTX picture part is missing")
+              }
+          }
+          let value = ctx.writer.add_part("img", bytes)
+          ctx.image_cache.part_hashes[self.content_hash] = value
+          self.part_hash = Some(value)
+          value
+        }
+      }
+  }
+}
+
+///|
+fn pptx_load_cached_image(
+  ctx : PptxShapeContext,
+  target : String,
+) -> (PptxCachedImage, Bytes?) raise {
+  match pptx_cached_media(ctx, target) {
+    Some(entry) => entry
+    None => raise PptxInvalid("PPTX picture part is missing")
   }
 }
 
@@ -183,20 +321,11 @@ fn pptx_emit_shapes(
       if embed == "" {
         raise PptxInvalid("PPTX picture has no embedded image")
       }
-      let mut target = ""
-      let mut external = false
-      for rel in ctx.pptx_package.relationships(part) {
-        if rel.id == embed {
-          target = rel.target
-          external = rel.external
-        }
+      let target = match ctx.pptx_package.target(part, embed) {
+        Some(rel) if !rel.external => rel.target
+        _ => raise PptxInvalid("PPTX picture relationship is missing")
       }
-      if target == "" || external {
-        raise PptxInvalid("PPTX picture relationship is missing")
-      }
-      let bytes = ctx.pptx_package.read(target) catch {
-        _ => raise PptxInvalid("PPTX picture part is missing")
-      }
+      let (cached, loaded_bytes) = pptx_load_cached_image(ctx, target)
       let pic_rotation = transform.rotation + placement.rotation
       let pic_transformed = pic_rotation != 0.0 ||
         transform.flip_h ||
@@ -249,12 +378,19 @@ fn pptx_emit_shapes(
         object.save()
         object.alpha(Float::from_double(alpha.unwrap()))
       }
-      if @metafile.kind(bytes) != "" {
+      if cached.is_metafile {
+        let meta_bytes = match loaded_bytes {
+          Some(value) => value
+          None =>
+            ctx.pptx_package.read(target) catch {
+              _ => raise PptxInvalid("PPTX picture part is missing")
+            }
+        }
         ignore(
           @metafile.draw_into(
             object,
             ctx.writer,
-            bytes,
+            meta_bytes,
             shape_x,
             shape_y,
             draw_width,
@@ -264,10 +400,11 @@ fn pptx_emit_shapes(
           },
         )
       } else {
-        let hash = ctx.writer.add_part("img", bytes)
-        let index = object.add_image(hash)
+        let index = object.add_image(
+          cached.ensure_part_hash(ctx, target, loaded_bytes),
+        )
         let mut cropped = false
-        match (pptx_png_size(bytes), pptx_src_rect(shape)) {
+        match (cached.png_size, pptx_src_rect(shape)) {
           (Some((image_width, image_height)), Some((left, top, right, bottom))) => {
             let sx = left * image_width.to_double()
             let sy = top * image_height.to_double()
@@ -701,16 +838,12 @@ fn pptx_build_background(
             Some(blip) => {
               let embed = pptx_attribute_any(blip.element, "embed", "")
               if embed != "" {
-                let mut target = ""
-                for rel in ctx.pptx_package.relationships(part) {
-                  if rel.id == embed {
-                    target = rel.target
-                  }
-                }
-                if target != "" {
-                  let bytes = ctx.pptx_package.read(target) catch { _ => b"" }
-                  if bytes.length() > 0 {
-                    let hash = ctx.writer.add_part("img", bytes)
+                if ctx.pptx_package.target(part, embed) is Some(rel) {
+                  if pptx_cached_media(ctx, rel.target) is Some((cached, loaded_bytes)) &&
+                    cached.byte_len > 0 {
+                    let hash = cached.ensure_part_hash(
+                      ctx, rel.target, loaded_bytes,
+                    )
                     let index = object.add_image(hash)
                     object.image(
                       index,
@@ -814,6 +947,7 @@ fn pptx_build_tree_layer(
   warned : Map[String, Bool],
   fonts : @canvas.Fonts,
   missing : Map[Int32, Bool],
+  image_cache : PptxImageCache,
 ) -> (Bytes, Int32) raise {
   let ctx : PptxShapeContext = {
     pptx_package,
@@ -834,6 +968,7 @@ fn pptx_build_tree_layer(
     master_placeholders: [],
     is_body: false,
     fonts: Map([]),
+    image_cache,
     warnings,
     warned,
     font_ctx: pptx_font_context(fonts, missing),
@@ -992,6 +1127,7 @@ fn pptx_render_page(
         master_placeholders: [],
         is_body: false,
         fonts: Map([]),
+        image_cache: cache.images,
         warnings,
         warned,
         font_ctx: pptx_font_context(fonts, missing),
@@ -1016,7 +1152,7 @@ fn pptx_render_page(
           let (data, embedded) = pptx_build_tree_layer(
             pptx_package, writer, theme, theme_fonts, theme_fills, theme_bg_fills, theme_lines,
             default_text_style, master_part, root, link_pages, page_index + 1,
-            link_page_count, warnings, warned, fonts, missing,
+            link_page_count, warnings, warned, fonts, missing, cache.images,
           )
           cache.embedded_fonts += embedded
           let layer = pptx_cached_layer(writer, data)
@@ -1041,7 +1177,7 @@ fn pptx_render_page(
           let (data, embedded) = pptx_build_tree_layer(
             pptx_package, writer, theme, theme_fonts, theme_fills, theme_bg_fills, theme_lines,
             default_text_style, layout_part, root, link_pages, page_index + 1,
-            link_page_count, warnings, warned, fonts, missing,
+            link_page_count, warnings, warned, fonts, missing, cache.images,
           )
           cache.embedded_fonts += embedded
           let layer = pptx_cached_layer(writer, data)
@@ -1084,6 +1220,7 @@ fn pptx_render_page(
     master_placeholders,
     is_body: true,
     fonts: Map([]),
+    image_cache: cache.images,
     warnings,
     warned,
     font_ctx: pptx_font_context(fonts, missing),

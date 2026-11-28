@@ -1356,8 +1356,376 @@ fn XlsxWorkbook::xlsx_empty_drawing(
 }
 
 ///|
+priv struct XlsxPlainSheetScan {
+  parsed : XlsxSheetCells
+  rich_cells : Map[Int32, Map[Int32, XlsxPlainRun]]
+  geometry : XlsxSheetGeometry
+  links : Array[@sheet.GridLink]
+  has_conditional : Bool
+  auto_filter : XlsxRange?
+  drawing_target : String?
+  legacy_drawing_target : String?
+  table_part_ids : Array[String]
+  plain_error : String?
+}
+
+///|
+fn XlsxWorkbook::xlsx_scan_plain_sheet(
+  self : XlsxWorkbook,
+  part : String,
+  shared_runs : Array[XlsxPlainRun?],
+) -> XlsxPlainSheetScan raise {
+  let bytes = self.package.read(part) catch {
+    @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
+  }
+  let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
+  if text.contains("<!ENTITY") {
+    raise InvalidXlsxInput("ooxml: the part declares entities")
+  }
+  let reader = @xml.NamespaceReader::from_string(text)
+  let strings = self.load_shared_strings()
+  let rows : Array[XlsxRow] = []
+  let rich_cells : Map[Int32, Map[Int32, XlsxPlainRun]] = Map([])
+  let mut missing = 0
+  let mut depth = 0
+  let mut data_depth = -1
+  let mut row_depth = -1
+  let mut next_row = 0
+  let mut next_col = 0
+  let mut default_col = 0.0
+  let mut base_col = 8.0
+  let mut default_row = 0.0
+  let mut zero = false
+  let mut grid = true
+  let mut show_zero = true
+  let mut rtl = false
+  let mut freeze_c = 0
+  let mut freeze_r = 0
+  let columns : Array[XlsxColumn] = []
+  let merges : Array[XlsxRange] = []
+  let mut filter : XlsxRange? = None
+  let mut cols_depth = -1
+  let mut merge_depth = -1
+  let mut views_depth = -1
+  let mut view_depth = -1
+  let mut saw_view = false
+  let mut saw_pane = false
+  let mut link_depth = -1
+  let mut extension_depth = -1
+  let mut table_depth = -1
+  let mut has_conditional = false
+  let mut drawing_target : String? = None
+  let mut legacy_drawing_target : String? = None
+  let links : Array[@sheet.GridLink] = []
+  let table_part_ids : Array[String] = []
+  let plain_error : Ref[String?] = Ref(None)
+  let mut relationships : Array[@ooxml.OoxmlRelationship]? = None
+  while true {
+    let event = reader.read_event()
+    match event.kind {
+      Start(element) | Empty(element) => {
+        let name = element.name.local_name
+        if depth == 1 {
+          if name == "sheetData" {
+            next_row = 0
+            if event.kind is Start(_) {
+              data_depth = depth + 1
+            }
+          } else if name == "sheetFormatPr" {
+            default_col = xlsx_column_width(
+              xlsx_float_or(element, "defaultColWidth", 0.0),
+            )
+            base_col = xlsx_column_width(
+              xlsx_float_or(element, "baseColWidth", 8.0),
+            )
+            let height = xlsx_float_or(element, "defaultRowHeight", 0.0)
+            if !height.is_nan() && !height.is_inf() && height >= 0.0 {
+              default_row = Double::min(height, 409.5)
+            }
+            zero = xlsx_bool_or(element, "zeroHeight", false)
+          } else if name == "cols" {
+            if event.kind is Start(_) {
+              cols_depth = depth + 1
+            }
+          } else if name == "mergeCells" {
+            if event.kind is Start(_) {
+              merge_depth = depth + 1
+            }
+          } else if name == "autoFilter" {
+            if xlsx_parse_range(xlsx_attr(element, "ref", "")) is Some(range) {
+              filter = Some(range)
+            }
+          } else if name == "sheetViews" {
+            saw_view = false
+            saw_pane = false
+            if event.kind is Start(_) {
+              views_depth = depth + 1
+            } else {
+              grid = true
+              show_zero = true
+              rtl = false
+            }
+          } else if name == "AlternateContent" {
+            if event.kind is Start(_) &&
+              element.name.namespace_uri ==
+                Some("http://schemas.openxmlformats.org/markup-compatibility/2006") &&
+              xlsx_skip_control_alternatives(reader) {
+              continue
+            }
+            raise InvalidXlsxInput(
+              "xlsx: plain conversion does not support worksheet feature " +
+              name,
+            )
+          } else if name == "drawing" {
+            let id = xlsx_rel_id(element, "id")
+            drawing_target = if id == "" {
+              None
+            } else {
+              self.package.target(part, id).map(rel => rel.target)
+            }
+          } else if name == "legacyDrawing" {
+            let id = xlsx_rel_id(element, "id")
+            if self.package.target(part, id) is Some(rel) && !rel.external &&
+              rel.kind.has_suffix("/vmlDrawing") {
+              legacy_drawing_target = Some(rel.target)
+            }
+          } else if name == "tableParts" {
+            if event.kind is Start(_) {
+              table_depth = depth + 1
+            }
+          } else if name == "hyperlinks" {
+            if event.kind is Start(_) {
+              link_depth = depth + 1
+            }
+          } else if name == "conditionalFormatting" {
+            has_conditional = true
+          } else if name == "extLst" {
+            if event.kind is Start(_) {
+              extension_depth = depth + 1
+            }
+          }
+        } else if depth == data_depth && name == "row" {
+          let raw = xlsx_int(xlsx_attr(element, "r", ""))
+          let index = match raw {
+            Some(n) =>
+              if n >= 1L {
+                Int64::min(n, 1048576L).to_int() - 1
+              } else {
+                Int32::min(next_row, 1048575)
+              }
+            None => Int32::min(next_row, 1048575)
+          }
+          let raw_height = xlsx_attr(element, "ht", "")
+          let h = if raw_height == "" {
+            -1.0
+          } else {
+            @string.parse_double(raw_height) catch {
+              _ => -1.0
+            }
+          }
+          let height = if h.is_nan() || h.is_inf() || h < 0.0 {
+            -1.0
+          } else {
+            Double::min(h, 409.5)
+          }
+          let style = if xlsx_attr_bool(element, "customFormat") {
+            xlsx_attr_int(element, "s", -1)
+          } else {
+            -1
+          }
+          rows.push({
+            index,
+            height,
+            custom_height: xlsx_attr_bool(element, "customHeight"),
+            hidden: xlsx_attr_bool(element, "hidden"),
+            style,
+            cells: [],
+          })
+          next_row = index + 1
+          next_col = 0
+          if event.kind is Start(_) {
+            row_depth = depth + 1
+          }
+        } else if depth == row_depth && name == "c" && !rows.is_empty() {
+          let (cell, no_value, runs) = xlsx_read_cell(
+            reader,
+            element,
+            event.kind is Empty(_),
+            next_col,
+            strings,
+            shared_runs,
+            self.date1904,
+            plain_error=Some(plain_error),
+          )
+          let row_index = rows[rows.length() - 1].index
+          match runs {
+            Some(text) => {
+              let cols_map = match rich_cells.get(row_index) {
+                Some(cols_map) => cols_map
+                None => {
+                  let cols_map : Map[Int32, XlsxPlainRun] = Map([])
+                  rich_cells[row_index] = cols_map
+                  cols_map
+                }
+              }
+              cols_map[cell.column] = text
+            }
+            None =>
+              if rich_cells.get(row_index) is Some(cols_map) {
+                cols_map.remove(cell.column)
+              }
+          }
+          rows[rows.length() - 1].cells.push(cell)
+          next_col = cell.column + 1
+          if no_value {
+            missing += 1
+          }
+          continue
+        } else if depth == cols_depth && name == "col" {
+          let first = xlsx_node_int(element, "min", 1) - 1
+          let last = xlsx_node_int(element, "max", 1) - 1
+          if first >= 0 && last >= first {
+            let width = if xlsx_has_attr(element, "width") {
+              xlsx_column_width(xlsx_float_or(element, "width", 0.0))
+            } else {
+              -1.0
+            }
+            columns.push({
+              first,
+              last: Int32::min(last, 16383),
+              width,
+              hidden: xlsx_bool_or(element, "hidden", false),
+              style: xlsx_node_int(element, "style", -1),
+            })
+          }
+        } else if depth == merge_depth && name == "mergeCell" {
+          match xlsx_parse_range(xlsx_attr(element, "ref", "")) {
+            Some(range) =>
+              if range.row_end > range.row_start ||
+                range.column_end > range.column_start {
+                merges.push(range)
+              }
+            None => ()
+          }
+        } else if depth == views_depth && name == "sheetView" && !saw_view {
+          saw_view = true
+          grid = xlsx_bool_or(element, "showGridLines", true)
+          show_zero = xlsx_bool_or(element, "showZeros", true)
+          rtl = xlsx_bool_or(element, "rightToLeft", false)
+          if event.kind is Start(_) {
+            view_depth = depth + 1
+          }
+        } else if depth == view_depth && name == "pane" && !saw_pane {
+          saw_pane = true
+          if xlsx_attr(element, "state", "split").has_prefix("frozen") {
+            freeze_c = xlsx_float_or(element, "xSplit", 0.0).to_int()
+            freeze_r = xlsx_float_or(element, "ySplit", 0.0).to_int()
+          }
+        } else if depth == table_depth && name == "tablePart" {
+          table_part_ids.push(xlsx_rel_id(element, "id"))
+        } else if extension_depth >= 0 &&
+          depth >= extension_depth &&
+          name == "conditionalFormattings" {
+          if plain_error.val is None {
+            plain_error.val = Some(
+              "xlsx: plain conversion does not support extended conditional formatting",
+            )
+          }
+        } else if depth == link_depth && name == "hyperlink" {
+          let rels = match relationships {
+            Some(rels) => rels
+            None => {
+              let rels = self.package.relationships(part)
+              relationships = Some(rels)
+              rels
+            }
+          }
+          xlsx_add_plain_links(links, rels, element)
+        }
+        if event.kind is Start(_) {
+          depth += 1
+        } else if depth == 0 {
+          break
+        }
+      }
+      End(_) => {
+        depth -= 1
+        if depth + 1 == row_depth {
+          row_depth = -1
+        }
+        if depth + 1 == data_depth {
+          data_depth = -1
+        }
+        if depth + 1 == cols_depth {
+          cols_depth = -1
+        }
+        if depth + 1 == merge_depth {
+          merge_depth = -1
+        }
+        if depth + 1 == view_depth {
+          view_depth = -1
+        }
+        if depth + 1 == views_depth {
+          if !saw_view {
+            grid = true
+            show_zero = true
+            rtl = false
+          }
+          views_depth = -1
+        }
+        if depth + 1 == link_depth {
+          link_depth = -1
+        }
+        if depth + 1 == extension_depth {
+          extension_depth = -1
+        }
+        if depth + 1 == table_depth {
+          table_depth = -1
+        }
+        if depth == 0 {
+          break
+        }
+      }
+      Eof =>
+        if depth == 0 {
+          break
+        } else {
+          raise InvalidXlsxInput("xlsx: unexpected EOF")
+        }
+      _ => ()
+    }
+  }
+  {
+    parsed: { rows, missing_formula_values: missing, },
+    rich_cells,
+    geometry: {
+      default_column_width: default_col,
+      base_column_width: base_col,
+      default_row_height: default_row,
+      zero_height: zero,
+      show_grid: grid,
+      show_zero,
+      right_to_left: rtl,
+      frozen_columns: freeze_c,
+      frozen_rows: freeze_r,
+      columns,
+      merges,
+      auto_filter: filter,
+    },
+    links,
+    has_conditional,
+    auto_filter: filter,
+    drawing_target,
+    legacy_drawing_target,
+    table_part_ids,
+    plain_error: plain_error.val,
+  }
+}
+
+///|
 fn XlsxWorkbook::xlsx_check_plain_sheet(
   self : XlsxWorkbook,
+  scan : XlsxPlainSheetScan,
   part : String,
   sheet_name : String,
   theme_colors : Map[Int32, XlsxRgb],
@@ -1407,27 +1775,9 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   ],
   Array[Array[@sheet.GridShapeTextLine]],
 ) raise {
-  let data = self.package.read(part) catch {
-    @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
+  if scan.plain_error is Some(message) {
+    raise InvalidXlsxInput(message)
   }
-  let text = @utf8.decode_lossy(data[:], ignore_bom=true)
-  if text.contains("<!ENTITY") {
-    raise InvalidXlsxInput("xlsx: the part declares entities")
-  }
-  let reader = @xml.NamespaceReader::from_string(text)
-  let mut depth = 0
-  let mut sheet_data_depth = -1
-  let mut row_depth = -1
-  let mut cell_depth = -1
-  let mut inline_depth = -1
-  let mut run_depth = -1
-  let mut run_texts = 0
-  let mut props_seen = false
-  let mut props_depth = -1
-  let mut run_size_seen = false
-  let mut link_depth = -1
-  let mut extension_depth = -1
-  let mut table_depth = -1
   let mut table_room = 1048576L
   let complex_rules : Map[Int32, XlsxComplexTable] = Map([])
   let complex_cache : Map[String, XlsxComplexStyle?] = Map([])
@@ -1454,223 +1804,49 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
       Int64,
     ),
   ] = []
-  let mut has_conditional = false
-  let mut auto_filter : XlsxRange? = None
-  let mut drawing_target : String? = None
-  let mut legacy_drawing_target : String? = None
-  let links : Array[@sheet.GridLink] = []
+  let has_conditional = scan.has_conditional
+  let auto_filter = scan.auto_filter
+  let drawing_target = scan.drawing_target
+  let legacy_drawing_target = scan.legacy_drawing_target
+  let links = scan.links
   let table_filters : Array[(Int32, Int32)] = []
-  let relationships = self.package.relationships(part)
-  while true {
-    let event = reader.read_event()
-    match event.kind {
-      Start(element) | Empty(element) => {
-        let name = element.name.local_name
-        if depth == 1 {
-          if name == "AlternateContent" {
-            if event.kind is Start(_) &&
-              element.name.namespace_uri ==
-                Some("http://schemas.openxmlformats.org/markup-compatibility/2006") &&
-              xlsx_skip_control_alternatives(reader) {
-              continue
-            }
-            raise InvalidXlsxInput(
-              "xlsx: plain conversion does not support worksheet feature " +
-              name,
-            )
-          }
-          if name == "drawing" {
-            let id = xlsx_rel_id(element, "id")
-            drawing_target = if id == "" {
-              None
-            } else {
-              self.package.target(part, id).map(rel => rel.target)
-            }
-          }
-          if name == "legacyDrawing" {
-            let id = xlsx_rel_id(element, "id")
-            if self.package.target(part, id) is Some(rel) && !rel.external &&
-              rel.kind.has_suffix("/vmlDrawing") {
-              legacy_drawing_target = Some(rel.target)
-            }
-          }
-          if name == "tableParts" && event.kind is Start(_) {
-            table_depth = depth + 1
-          }
-          if name == "sheetData" && event.kind is Start(_) {
-            sheet_data_depth = depth + 1
-          }
-          if name == "hyperlinks" && event.kind is Start(_) {
-            link_depth = depth + 1
-          }
-          if name == "conditionalFormatting" {
-            has_conditional = true
-          }
-          if name == "autoFilter" {
-            if xlsx_parse_range(xlsx_attr(element, "ref", "")) is Some(range) {
-              auto_filter = Some(range)
-            }
-          }
-          if name == "extLst" && event.kind is Start(_) {
-            extension_depth = depth + 1
-          }
-        } else if depth == table_depth && name == "tablePart" {
-          let id = xlsx_rel_id(element, "id")
-          if self.package.target(part, id) is Some(rel) {
-            let area = self.xlsx_plain_table_area(
-              rel.target,
-              table_rows,
-              table_room,
-              table_headers,
-              table_style_cache,
-              table_style_id_cache,
-              complex_rules,
-              complex_cache,
-              known_cache,
-              table_events,
-              table_rules,
-            )
-            if area == -3L {
-              ()
-            } else if area == -2L {
-              table_events.push(
-                (
-                  "tables:" + sheet_name,
-                  "sheet " +
-                  xlsx_go_quote(sheet_name, '"') +
-                  ": the tables cover more than 1048576 cells that are not in the file; the rest are drawn without their styles",
-                ),
-              )
-            } else {
-              if area < 0L {
-                raise InvalidXlsxInput(
-                  "xlsx: plain conversion does not support worksheet feature tableParts",
-                )
-              }
-              table_room -= area
-              for cell in self.xlsx_plain_table_filters(rel.target) {
-                table_filters.push(cell)
-              }
-            }
-          }
-        } else if extension_depth >= 0 &&
-          depth >= extension_depth &&
-          name == "conditionalFormattings" {
+  for id in scan.table_part_ids {
+    if self.package.target(part, id) is Some(rel) {
+      let area = self.xlsx_plain_table_area(
+        rel.target,
+        table_rows,
+        table_room,
+        table_headers,
+        table_style_cache,
+        table_style_id_cache,
+        complex_rules,
+        complex_cache,
+        known_cache,
+        table_events,
+        table_rules,
+      )
+      if area == -3L {
+        ()
+      } else if area == -2L {
+        table_events.push(
+          (
+            "tables:" + sheet_name,
+            "sheet " +
+            xlsx_go_quote(sheet_name, '"') +
+            ": the tables cover more than 1048576 cells that are not in the file; the rest are drawn without their styles",
+          ),
+        )
+      } else {
+        if area < 0L {
           raise InvalidXlsxInput(
-            "xlsx: plain conversion does not support extended conditional formatting",
+            "xlsx: plain conversion does not support worksheet feature tableParts",
           )
-        } else if depth == link_depth && name == "hyperlink" {
-          xlsx_add_plain_links(links, relationships, element)
-        } else if depth == sheet_data_depth &&
-          name == "row" &&
-          event.kind is Start(_) {
-          row_depth = depth + 1
-        } else if depth == row_depth && name == "c" {
-          let kind = xlsx_attr(element, "t", "")
-          if kind != "" &&
-            kind != "n" &&
-            kind != "str" &&
-            kind != "s" &&
-            kind != "inlineStr" &&
-            kind != "b" &&
-            kind != "e" &&
-            kind != "d" {
-            raise InvalidXlsxInput(
-              "xlsx: plain conversion supports only numeric, plain string, boolean and error cells",
-            )
-          }
-          if event.kind is Start(_) {
-            cell_depth = depth + 1
-          }
-        } else if depth == cell_depth && name == "is" && event.kind is Start(_) {
-          inline_depth = depth + 1
-          props_seen = false
-          run_size_seen = false
-        } else if depth == inline_depth && name == "r" {
-          props_seen = false
-          run_size_seen = false
-          run_texts = 0
-          if event.kind is Start(_) {
-            run_depth = depth + 1
-          } else {
-            raise InvalidXlsxInput(
-              "xlsx: plain conversion does not support rich text",
-            )
-          }
-        } else if depth == run_depth && name == "rPr" {
-          if !props_seen {
-            props_seen = true
-            if event.kind is Start(_) {
-              props_depth = depth + 1
-            }
-          }
-        } else if depth == props_depth && name == "sz" && !run_size_seen {
-          run_size_seen = true
-          let raw = xlsx_trim(xlsx_attr(element, "val", "")).to_lower()
-          let size = @string.parse_double(raw) catch { _ => 0.0 }
-          if size.is_inf() ||
-            size >= 1000000.0 ||
-            raw.has_prefix("0x") ||
-            raw.has_prefix("+0x") ||
-            raw.has_prefix("-0x") {
-            raise InvalidXlsxInput(
-              "xlsx: plain conversion does not support rich text with this run font size",
-            )
-          }
-        } else if depth == run_depth && name == "t" {
-          run_texts += 1
         }
-        if event.kind is Start(_) {
-          depth += 1
-        } else if depth == 0 {
-          break
+        table_room -= area
+        for cell in self.xlsx_plain_table_filters(rel.target) {
+          table_filters.push(cell)
         }
       }
-      End(_) => {
-        depth -= 1
-        if depth + 1 == props_depth {
-          props_depth = -1
-        }
-        if depth + 1 == run_depth {
-          if run_texts == 0 {
-            raise InvalidXlsxInput(
-              "xlsx: plain conversion does not support rich text",
-            )
-          }
-          run_depth = -1
-        }
-        if depth + 1 == link_depth {
-          link_depth = -1
-        }
-        if depth + 1 == extension_depth {
-          extension_depth = -1
-        }
-        if depth + 1 == table_depth {
-          table_depth = -1
-        }
-        if depth + 1 == inline_depth {
-          inline_depth = -1
-        }
-        if depth + 1 == cell_depth {
-          cell_depth = -1
-        }
-        if depth + 1 == row_depth {
-          row_depth = -1
-        }
-        if depth + 1 == sheet_data_depth {
-          sheet_data_depth = -1
-        }
-        if depth == 0 {
-          break
-        }
-      }
-      Eof =>
-        if depth == 0 {
-          break
-        } else {
-          raise InvalidXlsxInput("xlsx: unexpected EOF")
-        }
-      _ => ()
     }
   }
   if drawing_target is Some(target) {
@@ -2391,29 +2567,42 @@ fn xlsx_plain_session(
     let id = "sheet" + number.to_string()
     let table_events : Array[(String, String)] = []
     let children : Array[(Int32, Int32, Bytes)] = []
-    let (next, table_warnings) = workbook.store_sheet_tables(
-      writer,
-      sheet_ref.part,
-      sheet_ref.name,
-      number,
-      if views == "print" {
-        "print" + number.to_string()
-      } else {
-        id
-      },
-      mode,
-      counter,
-      locale.number_locale,
-      stored_ids=stored_table_ids,
-    )
+    let scan = workbook.xlsx_scan_plain_sheet(sheet_ref.part, shared_runs)
+    let sorted_rows = scan.parsed.xlsx_sorted_rows(copy_cells=false)
+    let (next, table_warnings) = if mode == "none" {
+      (counter, [])
+    } else {
+      let tables = workbook.xlsx_load_list_tables(
+        sheet_ref.part,
+        scan.table_part_ids,
+      )
+      workbook.xlsx_store_sheet_tables_from(
+        writer,
+        sheet_ref.name,
+        number,
+        if views == "print" {
+          "print" + number.to_string()
+        } else {
+          id
+        },
+        mode,
+        counter,
+        locale.number_locale,
+        sorted_rows,
+        styles,
+        tables,
+        stored_ids=stored_table_ids,
+      )
+    }
     let index_objects : Map[String, @core.ObjectResources] = Map([])
     let (drawn, geo, missing_formula_values) = workbook.xlsx_draw_plain_sheet(
       sheet_ref,
+      scan,
+      sorted_rows,
       styles,
       locale,
       doc_language,
       theme_colors,
-      shared_runs,
       table_events,
       writer,
       children,
@@ -2592,11 +2781,12 @@ fn xlsx_plain_session(
 fn XlsxWorkbook::xlsx_draw_plain_sheet(
   workbook : XlsxWorkbook,
   sheet_ref : XlsxSheetRef,
+  scan : XlsxPlainSheetScan,
+  initial_rows : Array[XlsxRow],
   input_styles : XlsxStyles,
   locale : XlsxLocale,
   doc_language : String,
   theme_colors : Map[Int32, XlsxRgb],
-  shared_runs : Array[XlsxPlainRun?],
   table_events : Array[(String, String)],
   writer : @core.DocumentWriter,
   children : Array[(Int32, Int32, Bytes)],
@@ -2606,11 +2796,9 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   hash~ : String? = None,
   print_request~ : XlsxPrintRequest? = None,
 ) -> (@sheet.DrawnGrid, XlsxSheetGeometry, Int32) raise {
-  let (parsed, rich_cells) = workbook.xlsx_read_sheet_cells_with_runs(
-    sheet_ref.part,
-    shared_runs,
-  )
-  let mut rows = parsed.sorted_rows()
+  let parsed = scan.parsed
+  let rich_cells = scan.rich_cells
+  let mut rows = initial_rows
   let table_headers : Array[(Int32, Int32, Int32, Int32, Int32)] = []
   let pictures : Array[@sheet.GridPicture] = []
   let hidden_pictures : Array[Bool] = []
@@ -2643,6 +2831,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     table_rules,
     shape_texts,
   ) = workbook.xlsx_check_plain_sheet(
+    scan,
     sheet_ref.part,
     sheet_ref.name,
     theme_colors,
@@ -2741,7 +2930,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     input_styles
   }
   let notes = workbook.xlsx_plain_notes(sheet_ref.part)
-  let geo = workbook.read_sheet_geometry(sheet_ref.part)
+  let geo = scan.geometry
   let (spans, region_rows, merge_regions) = xlsx_plain_spans(geo.merges)
   let center_across : Map[Int32, Map[Int32, Bool]] = Map([])
   for row in rows {

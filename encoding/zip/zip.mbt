@@ -180,13 +180,49 @@ pub fn open_zip(data : Bytes) -> ZipArchive raise ZipError {
 }
 
 ///|
-fn zip_crc32(data : Bytes) -> UInt32 {
-  let mut crc = 0xffffffffU
-  for b in data {
-    crc = crc ^ b.to_uint()
+let zip_crc32_tables : FixedArray[UInt32] = {
+  let tables = FixedArray::make(1024, 0U)
+  for i in 0..<256 {
+    let mut crc = i.reinterpret_as_uint()
     for _ in 0..<8 {
       crc = if (crc & 1U) != 0U { (crc >> 1) ^ 0xedb88320U } else { crc >> 1 }
     }
+    tables[i] = crc
+  }
+  for i in 0..<256 {
+    let c0 = tables[i]
+    let c1 = (c0 >> 8) ^ tables[(c0 & 0xffU).reinterpret_as_int()]
+    let c2 = (c1 >> 8) ^ tables[(c1 & 0xffU).reinterpret_as_int()]
+    let c3 = (c2 >> 8) ^ tables[(c2 & 0xffU).reinterpret_as_int()]
+    tables[256 + i] = c1
+    tables[512 + i] = c2
+    tables[768 + i] = c3
+  }
+  tables
+}
+
+///|
+fn zip_crc32(data : Bytes) -> UInt32 {
+  let tables = zip_crc32_tables
+  let len = data.length()
+  let mut crc = 0xffffffffU
+  let mut i = 0
+  while i + 4 <= len {
+    let word = crc ^
+      (data.unsafe_get(i).to_uint() |
+      (data.unsafe_get(i + 1).to_uint() << 8) |
+      (data.unsafe_get(i + 2).to_uint() << 16) |
+      (data.unsafe_get(i + 3).to_uint() << 24))
+    crc = tables.unsafe_get(768 + (word & 0xffU).reinterpret_as_int()) ^
+      tables.unsafe_get(512 + ((word >> 8) & 0xffU).reinterpret_as_int()) ^
+      tables.unsafe_get(256 + ((word >> 16) & 0xffU).reinterpret_as_int()) ^
+      tables.unsafe_get((word >> 24).reinterpret_as_int())
+    i += 4
+  }
+  while i < len {
+    crc = (crc >> 8) ^
+      tables.unsafe_get(((crc ^ data.unsafe_get(i).to_uint()) & 0xffU).reinterpret_as_int())
+    i += 1
   }
   crc ^ 0xffffffffU
 }
@@ -225,7 +261,8 @@ pub fn ZipArchive::read(
     8 => {
       let decoder = @deflate.Decoder(until=EndOfMember)
       let chunk : FixedArray[Byte] = FixedArray::make(16384, 0)
-      let output = @buffer.Buffer()
+      let hint = if entry.size > 0 { Int32::min(entry.size, 1048576) } else { 0 }
+      let output = @buffer.Buffer(capacity=hint)
       let mut pos = start.to_int()
       while true {
         let state = decoder.step_into(data[pos:end.to_int()], chunk, end=true) catch {

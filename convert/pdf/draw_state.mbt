@@ -73,9 +73,10 @@ priv struct PdfGraphics {
   default_font : PdfSimpleFont
   child_writer : @core.DocumentWriter
   children : Array[Bytes]
-  images : Array[Bytes]
+  images : Array[(String, Bytes)]
   image_hashes : Map[String, Bool]
-  font_parts : Array[Bytes]
+  image_cache : PdfImageCache?
+  font_parts : Array[(String, Bytes)]
   font_hashes : Map[String, Bool]
   fonts : Map[(Int64, Int64), (PdfSimpleFont, Int32)]
   font_refs : Map[Int32, Int32]
@@ -150,6 +151,7 @@ fn PdfGraphics::new(
   file~ : PdfFile? = None,
   resources~ : PdfObject? = None,
   optional_content~ : Map[Int64, Bool] = {},
+  image_cache~ : PdfImageCache? = None,
 ) -> PdfGraphics {
   let object = @core.ObjectBuilder::new()
   object.set_bbox(
@@ -186,6 +188,7 @@ fn PdfGraphics::new(
     children: [],
     images: [],
     image_hashes: {},
+    image_cache,
     font_parts: [],
     font_hashes: {},
     fonts: Map([]),

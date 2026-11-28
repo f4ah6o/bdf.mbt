@@ -127,6 +127,40 @@ pub fn XlsxWorkbook::store_sheet_tables(
   }
   let rows = self.read_sheet_cells(part).sorted_rows()
   let styles = self.styles()
+  let tables = self.read_sheet_tables(part)
+  self.xlsx_store_sheet_tables_from(
+    writer,
+    sheet_name,
+    sheet_number,
+    view,
+    mode,
+    table_counter,
+    locale,
+    rows,
+    styles,
+    tables,
+    stored_ids~,
+  )
+}
+
+///|
+fn XlsxWorkbook::xlsx_store_sheet_tables_from(
+  self : XlsxWorkbook,
+  writer : @core.DocumentWriter,
+  sheet_name : String,
+  sheet_number : Int32,
+  view : String,
+  mode : String,
+  table_counter : Int32,
+  locale : String,
+  rows : Array[XlsxRow],
+  styles : XlsxStyles,
+  tables : Array[XlsxListTable],
+  stored_ids~ : Map[String, Bool] = Map([]),
+) -> (Int32, Array[String]) raise {
+  if mode == "none" {
+    return (table_counter, [])
+  }
   let warnings : Array[String] = []
   let mut counter = table_counter
   if xlsx_used_range(rows) is Some(range) {
@@ -149,7 +183,7 @@ pub fn XlsxWorkbook::store_sheet_tables(
       warnings.push(warning)
     }
   }
-  for table in self.read_sheet_tables(part) {
+  for table in tables {
     let range = table.range
     let adjusted : XlsxRange = {
       row_start: range.row_start + table.header_rows.to_int64(),

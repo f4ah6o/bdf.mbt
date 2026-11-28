@@ -937,6 +937,96 @@ fn docx_link_target(
 }
 
 ///|
+const DOCX_IMAGE_CACHE_MAX_BYTES : Int = 16 * 1024 * 1024
+
+///|
+priv struct DocxCachedImage {
+  hash : String
+  png_size : (Int32, Int32)?
+  is_metafile : Bool
+}
+
+///|
+priv struct DocxImageByteStore {
+  bytes : Map[String, Bytes]
+  mut total_bytes : Int
+  max_bytes : Int
+}
+
+///|
+fn docx_new_image_byte_store(
+  max_bytes~ : Int = DOCX_IMAGE_CACHE_MAX_BYTES,
+) -> DocxImageByteStore {
+  { bytes: Map([]), total_bytes: 0, max_bytes }
+}
+
+///|
+fn DocxImageByteStore::put(
+  self : DocxImageByteStore,
+  hash : String,
+  data : Bytes,
+) -> Unit {
+  if self.bytes.contains(hash) {
+    return
+  }
+  let size = data.length()
+  if size > self.max_bytes || self.total_bytes + size > self.max_bytes {
+    return
+  }
+  self.bytes[hash] = data
+  self.total_bytes += size
+}
+
+///|
+fn DocxImageByteStore::evict(self : DocxImageByteStore, hash : String) -> Unit {
+  match self.bytes.get(hash) {
+    Some(data) => {
+      self.bytes.remove(hash)
+      self.total_bytes -= data.length()
+    }
+    None => ()
+  }
+}
+
+///|
+priv struct DocxImageCache {
+  parts : Map[String, DocxCachedImage]
+  byte_store : DocxImageByteStore
+  added : Map[String, Bool]
+  inline_rasters : Map[String, Bool]
+  image_only_rasters : Map[String, Bool]
+  probe : Bool
+}
+
+///|
+fn docx_load_cached_image(
+  docx_package : @ooxml.OoxmlPackage,
+  target : String,
+  cache : DocxImageCache?,
+) -> (DocxCachedImage, Bytes?) raise {
+  if cache is Some(c) && c.parts.get(target) is Some(entry) {
+    return (entry, c.byte_store.bytes.get(entry.hash))
+  }
+  let bytes = docx_package.read(target) catch {
+    _ => raise DocxInvalid("DOCX image part is missing")
+  }
+  let is_metafile = @metafile.kind(bytes) != ""
+  let hash = @core.hash_of(bytes)
+  let entry : DocxCachedImage = {
+    hash,
+    png_size: if is_metafile { None } else { docx_png_size(bytes) },
+    is_metafile,
+  }
+  if cache is Some(c) {
+    c.parts[target] = entry
+    if c.probe || is_metafile {
+      c.byte_store.put(hash, bytes)
+    }
+  }
+  (entry, Some(bytes))
+}
+
+///|
 fn docx_emit_image(
   object : @core.ObjectBuilder,
   writer : @core.DocumentWriter,
@@ -948,22 +1038,23 @@ fn docx_emit_image(
   width : Double,
   height : Double,
   warnings : Array[String],
+  image_cache~ : DocxImageCache? = None,
 ) -> Unit raise {
-  let mut target = ""
-  let mut external = false
-  for rel in docx_package.relationships(part) {
-    if rel.id == item.text {
-      target = rel.target
-      external = rel.external
+  let target = match docx_package.target(part, item.text) {
+    Some(rel) if !rel.external => rel.target
+    _ => raise DocxInvalid("DOCX image relationship is missing")
+  }
+  let (cached, loaded_bytes) = docx_load_cached_image(
+    docx_package, target, image_cache,
+  )
+  if cached.is_metafile {
+    let bytes = match loaded_bytes {
+      Some(value) => value
+      None =>
+        docx_package.read(target) catch {
+          _ => raise DocxInvalid("DOCX image part is missing")
+        }
     }
-  }
-  if target == "" || external {
-    raise DocxInvalid("DOCX image relationship is missing")
-  }
-  let bytes = docx_package.read(target) catch {
-    _ => raise DocxInvalid("DOCX image part is missing")
-  }
-  if @metafile.kind(bytes) != "" {
     let meta_warnings = @metafile.draw_into(
       object, writer, bytes, dx, dy, width, height,
     ) catch {
@@ -977,14 +1068,43 @@ fn docx_emit_image(
     }
     return
   }
-  let hash = writer.add_part("img", bytes)
+  let hash = match image_cache {
+    Some(c) if c.probe => cached.hash
+    Some(c) =>
+      if c.added.contains(cached.hash) {
+        cached.hash
+      } else {
+        let bytes = match loaded_bytes {
+          Some(value) => value
+          None =>
+            docx_package.read(target) catch {
+              _ => raise DocxInvalid("DOCX image part is missing")
+            }
+        }
+        c.added[cached.hash] = true
+        let part_hash = writer.add_part("img", bytes)
+        c.byte_store.evict(cached.hash)
+        part_hash
+      }
+    None =>
+      writer.add_part(
+        "img",
+        match loaded_bytes {
+          Some(value) => value
+          None =>
+            docx_package.read(target) catch {
+              _ => raise DocxInvalid("DOCX image part is missing")
+            }
+        },
+      )
+  }
   let index = object.add_image(hash)
   let mut cropped = false
   if item.crop_left > 0.0 ||
     item.crop_top > 0.0 ||
     item.crop_right > 0.0 ||
     item.crop_bottom > 0.0 {
-    match docx_png_size(bytes) {
+    match cached.png_size {
       Some((image_width, image_height)) => {
         let sx = item.crop_left * image_width.to_double()
         let sy = item.crop_top * image_height.to_double()
@@ -1046,6 +1166,7 @@ fn docx_emit_placed_image(
   x_origin : Double,
   y_origin : Double,
   warnings : Array[String],
+  image_cache~ : DocxImageCache? = None,
 ) -> Unit raise {
   let item = image.item
   if item.kind == "figure" {
@@ -1118,6 +1239,7 @@ fn docx_emit_placed_image(
     draw_width,
     draw_height,
     warnings,
+    image_cache~,
   )
   if transformed {
     object.restore()
@@ -1304,6 +1426,7 @@ fn docx_emit_para_line(
   text_parity~ : Bool = true,
   inline_baseline~ : Double? = None,
   before_text~ : (() -> Unit)? = None,
+  image_cache~ : DocxImageCache? = None,
 ) -> Unit raise {
   match line.shade {
     Some(color) => {
@@ -1633,6 +1756,7 @@ fn docx_emit_para_line(
       x_origin + offset,
       top,
       warnings,
+      image_cache~,
     )
   }
 }
@@ -2540,6 +2664,7 @@ priv struct DocxFlow {
   front : Array[DocxFloat]
   inline_rasters : Map[String, Bool]
   image_only_rasters : Map[String, Bool]
+  image_cache : DocxImageCache?
 }
 
 ///|
@@ -2886,6 +3011,7 @@ fn docx_flow_emit_story(
       ctx.doc_language,
       ctx.language,
       text_parity=ctx.text_parity,
+      image_cache=flow.image_cache,
     )
     y += line.height
   }
@@ -2917,6 +3043,7 @@ fn docx_flow_emit_story(
       anchor.width,
       anchor.height,
       flow.warnings,
+      image_cache=flow.image_cache,
     )
   }
   (true, layout.height)
@@ -3297,6 +3424,7 @@ fn docx_flow_place_anchors(
               0.0,
               0.0,
               flow.warnings,
+              image_cache=flow.image_cache,
             )
           } else {
             if placed.item.kind != "figure" {
@@ -3322,6 +3450,7 @@ fn docx_flow_place_anchors(
         0.0,
         0.0,
         flow.warnings,
+        image_cache=flow.image_cache,
       )
     }
     for image in legacy {
@@ -3334,6 +3463,7 @@ fn docx_flow_place_anchors(
         0.0,
         0.0,
         flow.warnings,
+        image_cache=flow.image_cache,
       )
     }
     return
@@ -3362,6 +3492,7 @@ fn docx_flow_emit_front(flow : DocxFlow) -> Unit raise {
       0.0,
       0.0,
       flow.warnings,
+      image_cache=flow.image_cache,
     )
   }
   flow.front.clear()
@@ -4059,6 +4190,7 @@ fn docx_flow_emit_paragraph(
       ctx.language,
       text_parity=allow_tracking && ctx.text_parity && (available - flow.width).abs() < 0.01 && (x - flow.x0).abs() < 0.01,
       inline_baseline~,
+      image_cache=flow.image_cache,
     )
   }
   // The floating objects of the paragraph stand beside its first line. A
@@ -4523,6 +4655,7 @@ fn docx_layout_document(
   bookmarks~ : Map[String, DocxBookmarkPage] = Map([]),
   keep~ : Array[Bool] = [],
   view_pages~ : Map[Int32, Int32] = Map([]),
+  image_cache~ : DocxImageCache? = None,
 ) -> (
   Array[Json],
   Array[@core.IndexRun],
@@ -4566,8 +4699,15 @@ fn docx_layout_document(
     has_header: false,
     floats: [],
     front: [],
-    inline_rasters: Map([]),
-    image_only_rasters: Map([]),
+    inline_rasters: match image_cache {
+      Some(c) => c.inline_rasters
+      None => Map([])
+    },
+    image_only_rasters: match image_cache {
+      Some(c) => c.image_only_rasters
+      None => Map([])
+    },
+    image_cache,
     page_open: false,
     page_index: 0,
     page_physical: 0,
@@ -4711,11 +4851,27 @@ fn docx_render_document(
   let meta = docx_render_meta(docx_package, title, document.language)
   let mut page_count = measured_pages
   let mut bookmark_pages : Map[String, DocxBookmarkPage] = Map([])
+  let shared_image_parts : Map[String, DocxCachedImage] = Map([])
+  let shared_image_bytes = docx_new_image_byte_store()
+  let shared_inline_rasters : Map[String, Bool] = Map([])
+  let shared_image_only_rasters : Map[String, Bool] = Map([])
   // Explicit-break previews have already proved the count and excluded bookmarks.
   if views != "scroll" && measured_pages == 0 {
     let probe = @core.DocumentWriter::new(meta=Json::object(meta))
+    let probe_cache : DocxImageCache = {
+      parts: shared_image_parts,
+      byte_store: shared_image_bytes,
+      added: Map([]),
+      inline_rasters: shared_inline_rasters,
+      image_only_rasters: shared_image_only_rasters,
+      probe: true,
+    }
     let (probe_pages, _, _, probe_bookmarks) = docx_layout_document(
-      document, 0, probe, docx_package,
+      document,
+      0,
+      probe,
+      docx_package,
+      image_cache=Some(probe_cache),
     )
     bookmark_pages = probe_bookmarks
     page_count = probe_pages.length()
@@ -4725,6 +4881,14 @@ fn docx_render_document(
   }
   let (keep, view_pages) = docx_page_selection(selection, page_count)
   let writer = @core.DocumentWriter::new(meta=Json::object(meta))
+  let render_image_cache : DocxImageCache = {
+    parts: shared_image_parts,
+    byte_store: shared_image_bytes,
+    added: Map([]),
+    inline_rasters: shared_inline_rasters,
+    image_only_rasters: shared_image_only_rasters,
+    probe: false,
+  }
   let pages : Array[Json] = []
   let mut index_runs : Array[@core.IndexRun] = []
   let mut warnings : Array[String] = [
@@ -4745,6 +4909,7 @@ fn docx_render_document(
       bookmarks=bookmark_pages,
       keep~,
       view_pages~,
+      image_cache=Some(render_image_cache),
     )
     for page in rendered {
       pages.push(page)
@@ -4771,7 +4936,10 @@ fn docx_render_document(
   let mut strips = 0
   if views != "pages" {
     let (scroll_pages, scroll_runs, strip_count) = docx_render_scroll(
-      document, writer, docx_package,
+      document,
+      writer,
+      docx_package,
+      image_cache=Some(render_image_cache),
     )
     strips = strip_count
     if !scroll_pages.is_empty() {

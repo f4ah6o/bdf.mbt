@@ -1,28 +1,22 @@
 ///|
-fn xlsx_space(b : Byte) -> Bool {
-  b == b' ' ||
-  b == b'\t' ||
-  b == b'\n' ||
-  b == b'\r' ||
-  b == b'\x0b' ||
-  b == b'\x0c'
+fn xlsx_space_cu(c : Int32) -> Bool {
+  c == 32 || c == 9 || c == 10 || c == 13 || c == 11 || c == 12
 }
 
 ///|
 /// Parse an A1 reference, returning zero-based column and row indices.
 pub fn xlsx_parse_ref(text : String) -> (Int32, Int32, Bool) {
-  let data = @utf8.encode(text)
   let mut i = 0
-  let mut end = data.length()
-  while i < end && xlsx_space(data[i]) {
+  let mut end = text.length()
+  while i < end && xlsx_space_cu(text.code_unit_at(i).to_int()) {
     i += 1
   }
-  while end > i && xlsx_space(data[end - 1]) {
+  while end > i && xlsx_space_cu(text.code_unit_at(end - 1).to_int()) {
     end -= 1
   }
   let mut col = 0
   while i < end {
-    let mut c = data[i].to_int()
+    let mut c = text.code_unit_at(i).to_int()
     if c == 36 {
       i += 1
       continue
@@ -43,14 +37,15 @@ pub fn xlsx_parse_ref(text : String) -> (Int32, Int32, Bool) {
     return (0, 0, false)
   }
   let mut negative = false
-  if data[i] == b'+' || data[i] == b'-' {
-    negative = data[i] == b'-'
+  let sign = text.code_unit_at(i).to_int()
+  if sign == 43 || sign == 45 {
+    negative = sign == 45
     i += 1
   }
   let mut row = 0
   let mut digits = 0
   while i < end {
-    let c = data[i].to_int()
+    let c = text.code_unit_at(i).to_int()
     i += 1
     if c == 36 {
       continue
@@ -104,6 +99,20 @@ fn xlsx_hex(b : Byte) -> Int32 {
 ///|
 /// Decode Excel's `_xHHHH_` escapes and normalize line endings.
 pub fn xlsx_decode_string(text : String) -> String {
+  let len = text.length()
+  let mut needs_decode = false
+  for i in 0..<len {
+    let c = text.code_unit_at(i).to_int()
+    if c == 13 ||
+      (c >= 0xd800 && c <= 0xdfff) ||
+      (c == 95 && i + 6 < len && text.code_unit_at(i + 1).to_int() == 120) {
+      needs_decode = true
+      break
+    }
+  }
+  if !needs_decode {
+    return text
+  }
   let input = @utf8.encode(text)
   let out : Array[Byte] = []
   let mut i = 0

@@ -81,27 +81,117 @@ fn ContentLexer::read_name(self : ContentLexer) -> Bytes {
 }
 
 ///|
+let content_pow10 : FixedArray[Double] = [
+  1.0, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10,
+  1.0e11, 1.0e12, 1.0e13, 1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e19,
+  1.0e20, 1.0e21, 1.0e22,
+]
+
+///|
 fn ContentLexer::read_number(self : ContentLexer) -> ContentValue {
   let start = self.pos
-  self.pos += 1
-  while self.pos < self.data.length() {
-    let c = self.data[self.pos]
-    if (c >= b'0' && c <= b'9') ||
-      c == b'.' ||
-      c == b'-' ||
-      c == b'+' ||
-      c == b'e' ||
-      c == b'E' {
-      self.pos += 1
+  let len = self.data.length()
+  let mut pos = start + 1
+  let mut has_dot_or_exp = self.data.unsafe_get(start) == b'.'
+  while pos < len {
+    let c = self.data.unsafe_get(pos)
+    if c >= b'0' && c <= b'9' {
+      pos += 1
+    } else if c == b'.' || c == b'-' || c == b'+' || c == b'e' || c == b'E' {
+      has_dot_or_exp = true
+      pos += 1
     } else {
       break
     }
   }
-  let bytes = self.data[start:self.pos]
-  let text = @utf8.decode_lossy(bytes)
-  let integer : Int64? = Some(@string.parse_int64(text)) catch { _ => None }
-  if integer is Some(value) {
-    return Integer(value)
+  self.pos = pos
+  // Fast path: parse ASCII integers and simple decimals without allocating Strings.
+  if !has_dot_or_exp {
+    let mut i = start
+    let mut negative = false
+    let first = self.data.unsafe_get(i)
+    if first == b'-' {
+      negative = true
+      i += 1
+    } else if first == b'+' {
+      i += 1
+    }
+    if i < pos && pos - i <= 18 {
+      let mut value = 0L
+      let mut ok = true
+      while i < pos {
+        let d = self.data.unsafe_get(i)
+        if d < b'0' || d > b'9' {
+          ok = false
+          break
+        }
+        value = value * 10L + (d.to_int() - 48).to_int64()
+        i += 1
+      }
+      if ok {
+        return Integer(if negative { -value } else { value })
+      }
+    }
+  } else {
+    let mut i = start
+    let mut negative = false
+    let first = self.data.unsafe_get(i)
+    if first == b'-' {
+      negative = true
+      i += 1
+    } else if first == b'+' {
+      i += 1
+    }
+    let mut mantissa = 0L
+    let mut sig_digits = 0
+    let mut saw_digit = false
+    let mut saw_dot = false
+    let mut frac_digits = 0
+    let mut simple = true
+    while i < pos {
+      let d = self.data.unsafe_get(i)
+      if d >= b'0' && d <= b'9' {
+        saw_digit = true
+        let digit = (d.to_int() - 48).to_int64()
+        if mantissa != 0L || digit != 0L {
+          sig_digits += 1
+          if sig_digits > 15 {
+            simple = false
+            break
+          }
+          mantissa = mantissa * 10L + digit
+        }
+        if saw_dot {
+          frac_digits += 1
+          if frac_digits > 22 {
+            simple = false
+            break
+          }
+        }
+      } else if d == b'.' && !saw_dot {
+        saw_dot = true
+      } else {
+        simple = false
+        break
+      }
+      i += 1
+    }
+    if simple && saw_digit && saw_dot {
+      let value = if mantissa == 0L {
+        0.0
+      } else {
+        mantissa.to_double() / content_pow10.unsafe_get(frac_digits)
+      }
+      return Real(if negative { -value } else { value })
+    }
+  }
+  let bytes = self.data[start:pos]
+  if !has_dot_or_exp {
+    let text = @utf8.decode_lossy(bytes)
+    let integer : Int64? = Some(@string.parse_int64(text)) catch { _ => None }
+    if integer is Some(value) {
+      return Integer(value)
+    }
   }
   let mut end = bytes.length()
   while end > 0 {
