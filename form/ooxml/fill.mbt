@@ -1582,10 +1582,49 @@ fn ooxml_names_sheet(text : String, sheet : String) -> Bool {
 }
 
 ///|
+// A print title can be a whole-row range such as $1:$3, not a cell range.
+fn ooxml_print_title_rows(
+  text : String,
+  rows : RowMap,
+) -> String? raise OoxmlError {
+  let pieces = text.split(":").collect()
+  guard pieces.length() == 2 else { return None }
+  let parsed : Array[(String, Int)] = []
+  for piece in pieces {
+    let value = piece.to_owned()
+    let absolute = value.has_prefix("$")
+    let digits = if absolute { value[1:].to_owned() } else { value }
+    guard !digits.is_empty() && digits.to_array().all(ooxml_is_digit) else {
+      return None
+    }
+    let row = @string.parse_int(digits) catch { _ => return None }
+    guard row >= 1 && row <= 1048576 else { return None }
+    parsed.push((if absolute { "$" } else { "" }, row))
+  }
+  let (start_mark, start) = parsed[0]
+  let (end_mark, end) = parsed[1]
+  guard start <= end else { return None }
+  for row, _ in rows.dropped {
+    if row >= start && row <= end {
+      ignore(ooxml_map_row(row, rows))
+    }
+  }
+  for row, moved in rows.map {
+    if row >= start && row <= end && moved.length() > 1 {
+      ignore(ooxml_map_row(row, rows))
+    }
+  }
+  let first = ooxml_map_row(start, rows)
+  let last = ooxml_map_row(end, rows)
+  Some(start_mark + first.to_string() + ":" + end_mark + last.to_string())
+}
+
+///|
 fn ooxml_map_defined_name(
   text : String,
   sheet : String,
   rows : RowMap,
+  print_title~ : Bool,
 ) -> String raise OoxmlError {
   let plain = sheet + "!"
   let quoted = "'" + sheet + "'!"
@@ -1610,6 +1649,13 @@ fn ooxml_map_defined_name(
     }
     return text
   }
+  let leading = (if text.has_prefix("=") { "=" } else { "" }) + prefix
+  if print_title {
+    match ooxml_print_title_rows(rest, rows) {
+      Some(mapped) => return leading + mapped
+      None => ()
+    }
+  }
   let (mapped, used) = ooxml_map_ref_text(rest, rows) catch {
     OoxmlError(message) =>
       raise OoxmlError(
@@ -1625,7 +1671,7 @@ fn ooxml_map_defined_name(
       " in a way that the fill cannot move",
     )
   }
-  (if text.has_prefix("=") { "=" } else { "" }) + prefix + mapped
+  leading + mapped
 }
 
 ///|
@@ -1978,11 +2024,12 @@ fn ooxml_map_defined_names(
         )
     }
     let mut body = workbook[open_end + 1:close].to_owned()
+    let print_title = ooxml_attr(open, "name").to_lower() == "_xlnm.print_titles"
     for name, part in by_name {
       match maps.get(part) {
         Some(rows) =>
           if rows.changed {
-            body = ooxml_map_defined_name(body, name, rows)
+            body = ooxml_map_defined_name(body, name, rows, print_title~)
           }
         None => ()
       }

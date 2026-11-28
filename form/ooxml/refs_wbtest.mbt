@@ -450,3 +450,22 @@ test "ooxml refuses a pivot cache that names a moved sheet" {
   let message = refs_fill_error(with_pivot, refs_items())
   assert_true(message.contains("pivot"), msg=message)
 }
+
+///|
+test "ooxml retains and moves XLSX whole-row print titles when detail repeats" {
+  let body = refs_sheet(
+    refs_row(1, refs_cell("A1", "title")) +
+    refs_row(2, refs_cell("A2", "{{#items}}{{name}}") + refs_cell("B2", "{{/items}}")) +
+    refs_row(3, refs_cell("A3", "tail")),
+  )
+  for (before, after) in [("$1:$1", "$1:$1"), ("$3:$3", "$4:$4")] {
+    let tpl = refs_xlsx(
+      [("Sheet1", body)],
+      "<definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Sheet1!" +
+      before +
+      "</definedName></definedNames>",
+    )
+    let workbook = refs_part(refs_fill(tpl, refs_items()), "xl/workbook.xml")
+    assert_true(workbook.contains("Sheet1!" + after), msg=workbook)
+  }
+}
