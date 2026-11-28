@@ -49,8 +49,8 @@ pub fn fused_multiply_add(a : Double, b : Double, c : Double) -> Double {
     return if c == 0.0 { 0.0 } else { c }
   }
   if c == 0.0 {
-    let product = a * b
-    return if product == 0.0 { 0.0 } else { product }
+    // Both a and b are non-zero, so underflow of a negative product keeps -0.0.
+    return a * b
   }
   let ea = ((a.reinterpret_as_uint64() >> 52) & 0x7ffUL).to_int()
   let eb = ((b.reinterpret_as_uint64() >> 52) & 0x7ffUL).to_int()

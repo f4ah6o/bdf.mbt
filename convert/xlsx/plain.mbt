@@ -2568,7 +2568,7 @@ fn xlsx_plain_session(
     let table_events : Array[(String, String)] = []
     let children : Array[(Int32, Int32, Bytes)] = []
     let scan = workbook.xlsx_scan_plain_sheet(sheet_ref.part, shared_runs)
-    let sorted_rows = scan.parsed.sorted_rows()
+    let sorted_rows = scan.parsed.xlsx_sorted_rows(copy_cells=false)
     let (next, table_warnings) = if mode == "none" {
       (counter, [])
     } else {

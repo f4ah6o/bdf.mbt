@@ -152,34 +152,23 @@ fn pptx_emit_special_shape_fill(
       )
       return
     }
-    if ctx.image_cache.get(target) is Some(cached) &&
-      !cached.is_metafile &&
-      (cached.bytes.has_prefix(b"\x89PNG\r\n\x1a\n") ||
-        cached.bytes.has_prefix(b"\xff\xd8\xff")) &&
-      pptx_shape_fill_media_framed(cached.bytes) {
-      cached.hash
-    } else {
-      let bytes = ctx.pptx_package.read(target) catch { _ => b"" }
-      if !bytes.has_prefix(b"\x89PNG\r\n\x1a\n") &&
-        !bytes.has_prefix(b"\xff\xd8\xff") {
-        ctx.warn_once(
-          "shape-image-format", "PPTX image fill omitted: expected an embedded PNG or JPEG",
-        )
-        return
-      }
-      if !pptx_shape_fill_media_framed(bytes) {
-        ctx.warn_once("shape-image-damaged", "PPTX image fill omitted: malformed or oversized embedded image framing")
-        return
-      }
-      let hash = ctx.writer.add_part("img", bytes)
-      ctx.image_cache[target] = {
-        bytes,
-        hash,
-        png_size: pptx_png_size(bytes),
-        is_metafile: false,
-      }
-      hash
+    let cached = pptx_cached_media(ctx, target)
+    let bytes = match cached {
+      Some(entry) => entry.bytes
+      None => b""
     }
+    if !bytes.has_prefix(b"\x89PNG\r\n\x1a\n") &&
+      !bytes.has_prefix(b"\xff\xd8\xff") {
+      ctx.warn_once(
+        "shape-image-format", "PPTX image fill omitted: expected an embedded PNG or JPEG",
+      )
+      return
+    }
+    if !pptx_shape_fill_media_framed(bytes) {
+      ctx.warn_once("shape-image-damaged", "PPTX image fill omitted: malformed or oversized embedded image framing")
+      return
+    }
+    cached.unwrap().ensure_part_hash(ctx.writer)
   }
   let image = object.add_image(image_hash)
   object.save()

@@ -4,7 +4,7 @@
 ///|
 priv struct PptxCachedImage {
   bytes : Bytes
-  hash : String
+  mut hash : String?
   png_size : (Int32, Int32)?
   is_metafile : Bool
 }
@@ -36,26 +36,49 @@ fn pptx_new_render_cache() -> PptxRenderCache {
 }
 
 ///|
-fn pptx_load_cached_image(
+fn pptx_cached_media(
   ctx : PptxShapeContext,
   target : String,
-) -> PptxCachedImage raise {
+) -> PptxCachedImage? {
   if ctx.image_cache.get(target) is Some(entry) {
-    return entry
+    return Some(entry)
   }
-  let bytes = ctx.pptx_package.read(target) catch {
-    _ => raise PptxInvalid("PPTX picture part is missing")
-  }
+  let bytes = ctx.pptx_package.read(target) catch { _ => return None }
   let is_metafile = @metafile.kind(bytes) != ""
-  let hash = if is_metafile { "" } else { ctx.writer.add_part("img", bytes) }
   let entry : PptxCachedImage = {
     bytes,
-    hash,
+    hash: None,
     png_size: if is_metafile { None } else { pptx_png_size(bytes) },
     is_metafile,
   }
   ctx.image_cache[target] = entry
-  entry
+  Some(entry)
+}
+
+///|
+fn PptxCachedImage::ensure_part_hash(
+  self : PptxCachedImage,
+  writer : @core.DocumentWriter,
+) -> String raise {
+  match self.hash {
+    Some(value) => value
+    None => {
+      let value = writer.add_part("img", self.bytes)
+      self.hash = Some(value)
+      value
+    }
+  }
+}
+
+///|
+fn pptx_load_cached_image(
+  ctx : PptxShapeContext,
+  target : String,
+) -> PptxCachedImage raise {
+  match pptx_cached_media(ctx, target) {
+    Some(entry) => entry
+    None => raise PptxInvalid("PPTX picture part is missing")
+  }
 }
 
 ///|
@@ -288,7 +311,7 @@ fn pptx_emit_shapes(
           },
         )
       } else {
-        let index = object.add_image(cached.hash)
+        let index = object.add_image(cached.ensure_part_hash(ctx.writer))
         let mut cropped = false
         match (cached.png_size, pptx_src_rect(shape)) {
           (Some((image_width, image_height)), Some((left, top, right, bottom))) => {
@@ -725,11 +748,10 @@ fn pptx_build_background(
               let embed = pptx_attribute_any(blip.element, "embed", "")
               if embed != "" {
                 if ctx.pptx_package.target(part, embed) is Some(rel) {
-                  let target = rel.target
-                  if ctx.image_cache.get(target) is Some(cached) &&
-                    !cached.is_metafile &&
+                  if pptx_cached_media(ctx, rel.target) is Some(cached) &&
                     cached.bytes.length() > 0 {
-                    let index = object.add_image(cached.hash)
+                    let hash = cached.ensure_part_hash(ctx.writer)
+                    let index = object.add_image(hash)
                     object.image(
                       index,
                       0.0,
@@ -738,26 +760,6 @@ fn pptx_build_background(
                       Float::from_double(height),
                     )
                     image = true
-                  } else {
-                    let bytes = ctx.pptx_package.read(target) catch { _ => b"" }
-                    if bytes.length() > 0 {
-                      let hash = ctx.writer.add_part("img", bytes)
-                      ctx.image_cache[target] = {
-                        bytes,
-                        hash,
-                        png_size: pptx_png_size(bytes),
-                        is_metafile: false,
-                      }
-                      let index = object.add_image(hash)
-                      object.image(
-                        index,
-                        0.0,
-                        0.0,
-                        Float::from_double(width),
-                        Float::from_double(height),
-                      )
-                      image = true
-                    }
                   }
                 }
               }

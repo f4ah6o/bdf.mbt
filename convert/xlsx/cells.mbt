@@ -389,6 +389,14 @@ priv struct XlsxRowBuilder {
 ///|
 /// Sort rows and cells by position and merge duplicates, keeping the last cell.
 pub fn XlsxSheetCells::sorted_rows(self : XlsxSheetCells) -> Array[XlsxRow] {
+  self.xlsx_sorted_rows(copy_cells=true)
+}
+
+///|
+fn XlsxSheetCells::xlsx_sorted_rows(
+  self : XlsxSheetCells,
+  copy_cells~ : Bool,
+) -> Array[XlsxRow] {
   let mut already_sorted = true
   let mut prev_row = -1
   for row in self.rows {
@@ -410,6 +418,9 @@ pub fn XlsxSheetCells::sorted_rows(self : XlsxSheetCells) -> Array[XlsxRow] {
     }
   }
   if already_sorted {
+    if copy_cells {
+      return [ for row in self.rows => { ..row, cells: row.cells.copy() } ]
+    }
     return self.rows.copy()
   }
   let ordered = [ for i, row in self.rows => (i, row) ]
