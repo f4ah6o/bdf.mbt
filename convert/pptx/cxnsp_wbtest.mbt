@@ -328,7 +328,7 @@ test "PPTX connector strokes resolve own and theme line styles" {
     is_body: true,
     fonts: Map([]),
     font_ctx: pptx_font_context(@canvas.Fonts::new(None), Map([])),
-    image_cache: Map([]),
+    image_cache: pptx_new_image_cache(),
     warnings: [],
     warned: Map([]),
   }

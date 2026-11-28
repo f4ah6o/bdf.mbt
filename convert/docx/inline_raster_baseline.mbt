@@ -138,8 +138,16 @@ fn docx_inline_raster_eligible(
     size >= 65 && size <= max_encoded else { return false }
   cache[rel.target] = false
   let bytes = match flow.image_cache {
-    Some(c) if c.parts.get(rel.target) is Some(entry) => entry.bytes
-    _ => flow.docx_package.read(rel.target) catch { _ => return false }
+    Some(c) =>
+      match c.parts.get(rel.target) {
+        Some(entry) =>
+          match c.byte_store.bytes.get(entry.hash) {
+            Some(cached) => cached
+            None => flow.docx_package.read(rel.target) catch { _ => return false }
+          }
+        None => flow.docx_package.read(rel.target) catch { _ => return false }
+      }
+    None => flow.docx_package.read(rel.target) catch { _ => return false }
   }
   let max_decoded = if image_only {
     DOCX_IMAGE_ONLY_PNG_MAX_DECODED

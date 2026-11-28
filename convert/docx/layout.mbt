@@ -937,16 +937,61 @@ fn docx_link_target(
 }
 
 ///|
+const DOCX_IMAGE_CACHE_MAX_BYTES : Int = 16 * 1024 * 1024
+
+///|
 priv struct DocxCachedImage {
-  bytes : Bytes
   hash : String
   png_size : (Int32, Int32)?
   is_metafile : Bool
 }
 
 ///|
+priv struct DocxImageByteStore {
+  bytes : Map[String, Bytes]
+  mut total_bytes : Int
+  max_bytes : Int
+}
+
+///|
+fn docx_new_image_byte_store(
+  max_bytes~ : Int = DOCX_IMAGE_CACHE_MAX_BYTES,
+) -> DocxImageByteStore {
+  { bytes: Map([]), total_bytes: 0, max_bytes }
+}
+
+///|
+fn DocxImageByteStore::put(
+  self : DocxImageByteStore,
+  hash : String,
+  data : Bytes,
+) -> Unit {
+  if self.bytes.contains(hash) {
+    return
+  }
+  let size = data.length()
+  if size > self.max_bytes || self.total_bytes + size > self.max_bytes {
+    return
+  }
+  self.bytes[hash] = data
+  self.total_bytes += size
+}
+
+///|
+fn DocxImageByteStore::evict(self : DocxImageByteStore, hash : String) -> Unit {
+  match self.bytes.get(hash) {
+    Some(data) => {
+      self.bytes.remove(hash)
+      self.total_bytes -= data.length()
+    }
+    None => ()
+  }
+}
+
+///|
 priv struct DocxImageCache {
   parts : Map[String, DocxCachedImage]
+  byte_store : DocxImageByteStore
   added : Map[String, Bool]
   inline_rasters : Map[String, Bool]
   image_only_rasters : Map[String, Bool]
@@ -958,24 +1003,27 @@ fn docx_load_cached_image(
   docx_package : @ooxml.OoxmlPackage,
   target : String,
   cache : DocxImageCache?,
-) -> DocxCachedImage raise {
+) -> (DocxCachedImage, Bytes?) raise {
   if cache is Some(c) && c.parts.get(target) is Some(entry) {
-    return entry
+    return (entry, c.byte_store.bytes.get(entry.hash))
   }
   let bytes = docx_package.read(target) catch {
     _ => raise DocxInvalid("DOCX image part is missing")
   }
   let is_metafile = @metafile.kind(bytes) != ""
+  let hash = @core.hash_of(bytes)
   let entry : DocxCachedImage = {
-    bytes,
-    hash: if is_metafile { "" } else { @core.hash_of(bytes) },
+    hash,
     png_size: if is_metafile { None } else { docx_png_size(bytes) },
     is_metafile,
   }
   if cache is Some(c) {
     c.parts[target] = entry
+    if c.probe || is_metafile {
+      c.byte_store.put(hash, bytes)
+    }
   }
-  entry
+  (entry, Some(bytes))
 }
 
 ///|
@@ -996,10 +1044,19 @@ fn docx_emit_image(
     Some(rel) if !rel.external => rel.target
     _ => raise DocxInvalid("DOCX image relationship is missing")
   }
-  let cached = docx_load_cached_image(docx_package, target, image_cache)
+  let (cached, loaded_bytes) = docx_load_cached_image(
+    docx_package, target, image_cache,
+  )
   if cached.is_metafile {
+    let bytes = match loaded_bytes {
+      Some(value) => value
+      None =>
+        docx_package.read(target) catch {
+          _ => raise DocxInvalid("DOCX image part is missing")
+        }
+    }
     let meta_warnings = @metafile.draw_into(
-      object, writer, cached.bytes, dx, dy, width, height,
+      object, writer, bytes, dx, dy, width, height,
     ) catch {
       _ => {
         warnings.push("DOCX: an EMF/WMF drawing could not be replayed")
@@ -1014,13 +1071,32 @@ fn docx_emit_image(
   let hash = match image_cache {
     Some(c) if c.probe => cached.hash
     Some(c) =>
-      if c.added.contains(target) {
+      if c.added.contains(cached.hash) {
         cached.hash
       } else {
-        c.added[target] = true
-        writer.add_part("img", cached.bytes)
+        let bytes = match loaded_bytes {
+          Some(value) => value
+          None =>
+            docx_package.read(target) catch {
+              _ => raise DocxInvalid("DOCX image part is missing")
+            }
+        }
+        c.added[cached.hash] = true
+        let part_hash = writer.add_part("img", bytes)
+        c.byte_store.evict(cached.hash)
+        part_hash
       }
-    None => writer.add_part("img", cached.bytes)
+    None =>
+      writer.add_part(
+        "img",
+        match loaded_bytes {
+          Some(value) => value
+          None =>
+            docx_package.read(target) catch {
+              _ => raise DocxInvalid("DOCX image part is missing")
+            }
+        },
+      )
   }
   let index = object.add_image(hash)
   let mut cropped = false
@@ -4776,6 +4852,7 @@ fn docx_render_document(
   let mut page_count = measured_pages
   let mut bookmark_pages : Map[String, DocxBookmarkPage] = Map([])
   let shared_image_parts : Map[String, DocxCachedImage] = Map([])
+  let shared_image_bytes = docx_new_image_byte_store()
   let shared_inline_rasters : Map[String, Bool] = Map([])
   let shared_image_only_rasters : Map[String, Bool] = Map([])
   // Explicit-break previews have already proved the count and excluded bookmarks.
@@ -4783,6 +4860,7 @@ fn docx_render_document(
     let probe = @core.DocumentWriter::new(meta=Json::object(meta))
     let probe_cache : DocxImageCache = {
       parts: shared_image_parts,
+      byte_store: shared_image_bytes,
       added: Map([]),
       inline_rasters: shared_inline_rasters,
       image_only_rasters: shared_image_only_rasters,
@@ -4805,6 +4883,7 @@ fn docx_render_document(
   let writer = @core.DocumentWriter::new(meta=Json::object(meta))
   let render_image_cache : DocxImageCache = {
     parts: shared_image_parts,
+    byte_store: shared_image_bytes,
     added: Map([]),
     inline_rasters: shared_inline_rasters,
     image_only_rasters: shared_image_only_rasters,

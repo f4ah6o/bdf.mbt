@@ -101,7 +101,7 @@ fn PdfGraphics::store_image(
       }
   }
   if cache_key is Some(num) && self.image_cache is Some(cache) {
-    cache[num] = (hash, data)
+    cache.put(num, hash, data)
   }
   if !self.image_hashes.contains(hash) {
     self.image_hashes[hash] = true
@@ -1331,7 +1331,7 @@ fn PdfFile::graphics_page_parts(
   headings~ : Map[Int64, PdfHeading] = {},
   lists~ : Map[Int64, PdfListTarget] = {},
   table~ : PdfTablePlan? = None,
-  image_cache~ : Map[Int64, (String, Bytes)]? = None,
+  image_cache~ : PdfImageCache? = None,
 ) -> (
   PdfPageGeometry,
   Bytes,

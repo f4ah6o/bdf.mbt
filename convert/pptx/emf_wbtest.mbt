@@ -45,3 +45,24 @@ test "PPTX EMF shared by slide background and picture still replays picture" {
   assert_true(body.strings.contains("EMF テキスト"))
   assert_eq(body.images.length(), 1)
 }
+
+///|
+test "PPTX image cache deduplicates metafiles by content hash and caps retained bytes" {
+  let cache = pptx_new_image_cache(max_metafile_bytes=16)
+  let payload_a = b"0123456789" // 10 bytes
+  let hash_a = @core.hash_of(payload_a)
+  cache.put_metafile(hash_a, payload_a)
+  cache.put_metafile(hash_a, payload_a)
+  assert_eq(cache.metafile_total_bytes, 10)
+  assert_eq(cache.metafile_bytes.length(), 1)
+  let payload_b = b"abcdefghij" // 10 bytes (would exceed 16)
+  let hash_b = @core.hash_of(payload_b)
+  cache.put_metafile(hash_b, payload_b)
+  assert_eq(cache.metafile_total_bytes, 10)
+  assert_true(!cache.metafile_bytes.contains(hash_b))
+  let payload_c = b"123456" // 6 bytes
+  let hash_c = @core.hash_of(payload_c)
+  cache.put_metafile(hash_c, payload_c)
+  assert_eq(cache.metafile_total_bytes, 16)
+  assert_true(cache.metafile_bytes.contains(hash_c))
+}

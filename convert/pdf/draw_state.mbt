@@ -75,7 +75,7 @@ priv struct PdfGraphics {
   children : Array[Bytes]
   images : Array[(String, Bytes)]
   image_hashes : Map[String, Bool]
-  image_cache : Map[Int64, (String, Bytes)]?
+  image_cache : PdfImageCache?
   font_parts : Array[(String, Bytes)]
   font_hashes : Map[String, Bool]
   fonts : Map[(Int64, Int64), (PdfSimpleFont, Int32)]
@@ -151,7 +151,7 @@ fn PdfGraphics::new(
   file~ : PdfFile? = None,
   resources~ : PdfObject? = None,
   optional_content~ : Map[Int64, Bool] = {},
-  image_cache~ : Map[Int64, (String, Bytes)]? = None,
+  image_cache~ : PdfImageCache? = None,
 ) -> PdfGraphics {
   let object = @core.ObjectBuilder::new()
   object.set_bbox(

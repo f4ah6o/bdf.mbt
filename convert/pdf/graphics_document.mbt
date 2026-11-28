@@ -98,6 +98,62 @@ priv type PdfPageParts = (
 )
 
 ///|
+///|
+const PDF_IMAGE_CACHE_MAX_BYTES : Int = 16 * 1024 * 1024
+
+///|
+priv struct PdfImageCache {
+  object_hashes : Map[Int64, String]
+  bytes_by_hash : Map[String, Bytes]
+  mut total_bytes : Int
+  max_bytes : Int
+}
+
+///|
+fn pdf_new_image_cache(
+  max_bytes~ : Int = PDF_IMAGE_CACHE_MAX_BYTES,
+) -> PdfImageCache {
+  {
+    object_hashes: Map([]),
+    bytes_by_hash: Map([]),
+    total_bytes: 0,
+    max_bytes,
+  }
+}
+
+///|
+fn PdfImageCache::get(self : PdfImageCache, num : Int64) -> (String, Bytes)? {
+  match self.object_hashes.get(num) {
+    Some(hash) =>
+      match self.bytes_by_hash.get(hash) {
+        Some(data) => Some((hash, data))
+        None => None
+      }
+    None => None
+  }
+}
+
+///|
+fn PdfImageCache::put(
+  self : PdfImageCache,
+  num : Int64,
+  hash : String,
+  data : Bytes,
+) -> Unit {
+  if self.bytes_by_hash.contains(hash) {
+    self.object_hashes[num] = hash
+    return
+  }
+  let size = data.length()
+  if size > self.max_bytes || self.total_bytes + size > self.max_bytes {
+    return
+  }
+  self.bytes_by_hash[hash] = data
+  self.total_bytes += size
+  self.object_hashes[num] = hash
+}
+
+///|
 pub struct PdfSession {
   priv file : PdfFile
   priv pages : Array[PdfPageLeaf]
@@ -112,7 +168,7 @@ pub struct PdfSession {
   priv list_rows : Map[Int64, Map[Int64, PdfListTarget]]
   priv table_rows : Map[Int64, PdfTablePlan]
   priv parts : Map[Int32, PdfPageParts]
-  priv image_cache : Map[Int64, (String, Bytes)]
+  priv image_cache : PdfImageCache
 }
 
 ///|
@@ -191,7 +247,7 @@ fn pdf_session(
     list_rows,
     table_rows,
     parts: Map([]),
-    image_cache: Map([]),
+    image_cache: pdf_new_image_cache(),
   }
 }
 

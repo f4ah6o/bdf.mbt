@@ -152,23 +152,26 @@ fn pptx_emit_special_shape_fill(
       )
       return
     }
-    let cached = pptx_cached_media(ctx, target)
-    let bytes = match cached {
-      Some(entry) => entry.bytes
-      None => b""
+    let (cached, loaded_bytes) = match pptx_cached_media(ctx, target) {
+      Some(value) => value
+      None => {
+        ctx.warn_once(
+          "shape-image-format", "PPTX image fill omitted: expected an embedded PNG or JPEG",
+        )
+        return
+      }
     }
-    if !bytes.has_prefix(b"\x89PNG\r\n\x1a\n") &&
-      !bytes.has_prefix(b"\xff\xd8\xff") {
+    if !cached.is_png_or_jpeg {
       ctx.warn_once(
         "shape-image-format", "PPTX image fill omitted: expected an embedded PNG or JPEG",
       )
       return
     }
-    if !pptx_shape_fill_media_framed(bytes) {
+    if !cached.is_framed {
       ctx.warn_once("shape-image-damaged", "PPTX image fill omitted: malformed or oversized embedded image framing")
       return
     }
-    cached.unwrap().ensure_part_hash(ctx.writer)
+    cached.ensure_part_hash(ctx, target, loaded_bytes)
   }
   let image = object.add_image(image_hash)
   object.save()
