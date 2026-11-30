@@ -248,7 +248,7 @@ struct XlsxPlainDrawing {
   geometries : Array[String]
   adjustments : Array[Int64?]
   extra_adjustments : Array[Map[String, Int64]]
-  text_frames : Map[Int32, @sheet.GridShapeTextFrame]
+  text_frames : Map[Int32, (@sheet.GridShapeTextFrame, Bool)]
   text_theme : XlsxDrawNode?
   texts : Array[Array[@sheet.GridShapeTextLine]]
   chart_models : Map[Int32, @drawingml.ChartModel]
@@ -1364,7 +1364,7 @@ fn xlsx_draw_shape_text(
   body : XlsxDrawNode,
   events : Array[(String, String)],
   theme~ : XlsxDrawNode? = None,
-) -> @sheet.GridShapeTextFrame? raise {
+) -> (@sheet.GridShapeTextFrame, Bool)? raise {
   let properties = xlsx_draw_child(body, "bodyPr")
   let inset = fn(name : String, fallback : Double) {
     let value = properties.map(node => xlsx_draw_attr(node, name)).unwrap_or("")
@@ -1457,7 +1457,10 @@ fn xlsx_draw_shape_text(
   if paragraphs.is_empty() {
     return None
   }
-  Some({
+  let clip_vertical = properties
+    .map(node => xlsx_draw_attr(node, "vertOverflow"))
+    .unwrap_or("") == "clip"
+  Some(({
     paragraphs,
     insets: (
       inset("lIns", 7.2),
@@ -1468,7 +1471,7 @@ fn xlsx_draw_shape_text(
     anchor: properties.map(node => xlsx_draw_attr(node, "anchor")).unwrap_or(""),
     wrap: properties.map(node => xlsx_draw_attr(node, "wrap")).unwrap_or("") !=
     "none",
-  })
+  }, clip_vertical))
 }
 
 ///|

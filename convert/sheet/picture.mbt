@@ -203,6 +203,7 @@ fn GridDrawContext::paint_picture(
   shape_extra_adjustments~ : Map[String, Int64] = Map([]),
   shape_text~ : Array[GridShapeTextLine] = [],
   shape_text_frame~ : GridShapeTextFrame? = None,
+  clip_shape_text_vertical~ : Bool = false,
   shape_object~ : Bytes? = None,
   placement~ : GridPicturePlacement? = None,
   image_reference_only~ : Bool = false,
@@ -1082,6 +1083,7 @@ fn GridDrawContext::paint_picture(
   }
   if shape_text_frame is Some(frame) {
     paint_shape_text_frame(object, frame, draw_width, draw_height,
+      clip_vertical=clip_shape_text_vertical,
       leading_space=if checkbox { checkbox_size + 3.0 } else { 0.0 },
     )
   }

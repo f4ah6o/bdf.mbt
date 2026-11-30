@@ -146,6 +146,10 @@
 
 ### Fixed
 
+- Preserve column widths in XLSX previews that use 11 pt MS PGothic when no
+  font file is supplied, and honor vertical clipping for worksheet shape text
+  so overflow does not cover cell borders.
+
 - Place pdfme fields at their top-left coordinates on both blank and PDF-backed
   pages. [Placement regression](issues/open/20261130-pdfme-top-left-pdf-export.md)
 

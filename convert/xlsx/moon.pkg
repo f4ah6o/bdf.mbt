@@ -5,6 +5,7 @@ import {
   "f4ah6o/bdf/convert/drawingml" @drawingml,
   "f4ah6o/bdf/convert/raster" @raster,
   "f4ah6o/bdf/render" @render,
+  "f4ah6o/bdf/font/db" @fontdb,
   "f4ah6o/bdf/font/sfnt" @sfnt,
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/encoding/parquet",

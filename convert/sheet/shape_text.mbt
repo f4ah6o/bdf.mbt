@@ -16,8 +16,13 @@ fn paint_shape_text_frame(
   width : Double,
   height : Double,
   leading_space~ : Double,
+  clip_vertical~ : Bool = false,
 ) -> Unit raise {
   let (left, top, right, bottom) = frame.insets
+  let text_height = height - top - bottom
+  if clip_vertical && text_height <= 0.0 {
+    return
+  }
   let left = left.max(leading_space)
   let available = (width - left - right).max(0.0)
   let paragraphs = frame.paragraphs.map(paragraph => {
@@ -43,12 +48,25 @@ fn paint_shape_text_frame(
     (paragraph, items, lines, ranges)
   })
   let mut total_height = 0.0
+  let mut line_extent = 0.0
   for (_, _, lines, _) in paragraphs {
     for line in lines {
       total_height += line.size * 1.15
+      line_extent = line_extent.max(line.width + line.size)
     }
   }
-  let extra = height - top - bottom - total_height
+  if clip_vertical {
+    // Include horizontal overflow and glyph overhangs in the clip rectangle.
+    let extent = width.abs() + left.abs() + right.abs() + line_extent
+    object.save()
+    object.clip_rect(
+      Float::from_double(-extent),
+      Float::from_double(top),
+      Float::from_double(2.0 * extent),
+      Float::from_double(text_height),
+    )
+  }
+  let extra = text_height - total_height
   let mut y = top +
     (match frame.anchor {
       "ctr" => extra / 2.0
@@ -122,5 +140,8 @@ fn paint_shape_text_frame(
         x += advance
       }
     }
+  }
+  if clip_vertical {
+    object.restore()
   }
 }

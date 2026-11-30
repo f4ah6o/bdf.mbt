@@ -5,18 +5,14 @@
 /// digit advance of the default font times whole-pixel ppem, rounded —
 /// except Calibri and Carlito, whose hinting draws digits a pixel narrower,
 /// so their ppem stays unrounded. Characters the face lacks get the same
-/// estimated advances as cell measurement. Without a face (the estimate
-/// path) the MDW is the fixed 7 the estimated metrics assume.
+/// estimated advances as cell measurement. Without a face, use the known
+/// width for MS PGothic 11 pt and fall back to 7 pixels for other fonts.
 fn xlsx_default_font_mdw(
   styles : XlsxStyles,
   theme : @ooxml.OoxmlThemeFonts,
   script : String,
   font : @sfnt.Font?,
 ) -> Double {
-  let face = match font {
-    Some(face) => face
-    None => return 7.0
-  }
   let (name, size) = if styles.fonts.is_empty() {
     // Real conversions always have a synthesized minor-scheme Calibri 11
     // entry; this branch only serves direct callers without one.
@@ -39,6 +35,17 @@ fn xlsx_default_font_mdw(
     }
     let size = if default_font.size > 0.0 { default_font.size } else { 11.0 }
     (name, size)
+  }
+  let face = match font {
+    Some(face) => face
+    None => {
+      // Excel saves 11 pt MS PGothic column widths using 8 px digits.
+      if size == 11.0 &&
+        ["mspgothic", "mspゴシック"].contains(@fontdb.normalize(name)) {
+        return 8.0
+      }
+      return 7.0
+    }
   }
   let mut widest = 0.0
   for code in 48..<=57 {
