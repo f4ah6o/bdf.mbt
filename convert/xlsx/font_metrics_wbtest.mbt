@@ -167,6 +167,26 @@ fn text_positions(bdf : Bytes) -> Map[String, Double] raise {
 }
 
 ///|
+test "XLSX MS PGothic 11 pt columns use eight pixel digits without a face" {
+  let theme = @ooxml.default_theme_fonts()
+  for name in ["MS PGothic", "ＭＳ Ｐゴシック"] {
+    assert_eq(
+      xlsx_default_font_mdw(fixture_styles(name, 11.0), theme, "Jpan", None),
+      8.0,
+    )
+  }
+  assert_eq(
+    xlsx_default_font_mdw(
+      fixture_styles("MS PGothic", 12.0),
+      theme,
+      "Jpan",
+      None,
+    ),
+    7.0,
+  )
+}
+
+///|
 test "XLSX default-font MDW" {
   let face = fixture_face(metrics_fixture_font)
   let theme = @ooxml.default_theme_fonts()

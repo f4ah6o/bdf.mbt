@@ -1744,6 +1744,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   shape_extra_adjustments : Array[Map[String, Int64]],
   shape_texts : Array[Array[@sheet.GridShapeTextLine]],
   shape_text_frames : Map[Int32, @sheet.GridShapeTextFrame],
+  shape_text_vertical_clips : Set[Int32],
   chart_models : Map[Int32, @drawingml.ChartModel],
   picture_placements : Map[Int32, @sheet.GridPicturePlacement],
   image_reference_only_pictures : Array[Int32],
@@ -1910,8 +1911,11 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
               ) {
               Some(extended) => {
                 let offset = pictures.length()
-                for index, frame in extended.text_frames {
+                for index, (frame, clip_vertical) in extended.text_frames {
                   shape_text_frames[offset + index] = frame
+                  if clip_vertical {
+                    shape_text_vertical_clips.add(offset + index)
+                  }
                 }
                 for index, arrows in extended.arrows {
                   shape_arrows[offset + index] = arrows
@@ -2812,6 +2816,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   let shape_extra_adjustments : Array[Map[String, Int64]] = []
   let shape_texts : Array[Array[@sheet.GridShapeTextLine]] = []
   let shape_text_frames : Map[Int32, @sheet.GridShapeTextFrame] = Map([])
+  let shape_text_vertical_clips : Set[Int32] = Set([])
   let chart_models : Map[Int32, @drawingml.ChartModel] = Map([])
   let picture_placements : Map[Int32, @sheet.GridPicturePlacement] = Map([])
   let image_reference_only_pictures : Array[Int32] = []
@@ -2850,6 +2855,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     shape_extra_adjustments,
     shape_texts,
     shape_text_frames,
+    shape_text_vertical_clips,
     chart_models,
     picture_placements,
     image_reference_only_pictures,
@@ -4368,6 +4374,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       shape_extra_adjustments~,
       shape_texts~,
       shape_text_frames~,
+      shape_text_vertical_clips~,
       shape_objects~,
       picture_writer=Some(writer),
       picture_children=Some(children),

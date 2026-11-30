@@ -20,15 +20,16 @@ test "worksheet compatibility alternatives skip controls only" {
 test "XLSX shape text preserves authored insets and run fonts" {
   let body = xlsx_draw_parse(
     (
-      #|<txBody><bodyPr lIns="25400" tIns="12700" rIns="0" anchor="b" wrap="none"/>
+      #|<txBody><bodyPr lIns="25400" tIns="12700" rIns="0" anchor="b" wrap="none" vertOverflow="clip"/>
       #|<p><pPr algn="r"><defRPr sz="1100"><latin typeface="Arial"/></defRPr></pPr>
       #|<r><rPr lang="ja-JP"><ea typeface="MS Mincho"/></rPr><t>Test 日本語</t></r></p></txBody>
     ),
   )
-  let frame = xlsx_draw_shape_text(body, []).unwrap()
+  let (frame, clip_vertical) = xlsx_draw_shape_text(body, []).unwrap()
   assert_eq(frame.insets, (2.0, 1.0, 0.0, 3.6))
   assert_eq(frame.anchor, "b")
   assert_false(frame.wrap)
+  assert_true(clip_vertical)
   assert_eq(frame.paragraphs[0].align, "r")
   let run = frame.paragraphs[0].runs[0]
   assert_eq(
@@ -52,7 +53,8 @@ test "XLSX shape text resolves DrawingML theme fonts by script" {
       #|<r><rPr lang="en-US" altLang="ja-JP"/><t>日本語</t></r></p></txBody>
     ),
   )
-  let frame = xlsx_draw_shape_text(body, [], theme=Some(theme)).unwrap()
+  let (frame, clip_vertical) = xlsx_draw_shape_text(body, [], theme=Some(theme)).unwrap()
+  assert_false(clip_vertical)
   let runs = frame.paragraphs[0].runs
   assert_eq((runs[0].latin, runs[0].east_asian), ("Arial", "MingLiU"))
   assert_eq((runs[1].latin, runs[1].east_asian), ("Calibri", "MS Mincho"))

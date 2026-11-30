@@ -52,4 +52,30 @@ test "shape text uses the frame insets, vertical anchor, and script fonts" {
   assert_true(
     commands.any(command => command is FillText("日", 5.0, 21.5, 10.0)),
   )
+
+  let clipped = @core.ObjectBuilder::new()
+  paint_shape_text_frame(
+    clipped,
+    { ..frame, anchor: "t", },
+    8.0,
+    14.0,
+    leading_space=0.0,
+    clip_vertical=true,
+  )
+  assert_eq(
+    @render.compile_object(@core.decode_object(clipped.encode())).filter(command => {
+      match command {
+        Save | ClipRect(_, _, _, _) | FillText(_, _, _, _) | Restore => true
+        _ => false
+      }
+    }).map(command => match command {
+      Save => "save"
+      ClipRect(x, 1.0, width, 10.0) if x < -13.5 && x + width > 8.0 => "clip"
+      FillText("A", _, 10.0, _) => "latin"
+      FillText("日", _, 10.0, _) => "cjk"
+      Restore => "restore"
+      _ => "unexpected"
+    }),
+    ["save", "clip", "latin", "cjk", "restore"],
+  )
 }
