@@ -14,3 +14,7 @@ import {
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "f4ah6o/bdf/export/pdf" @pdf_export,
+} for "wbtest"

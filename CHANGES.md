@@ -146,6 +146,9 @@
 
 ### Fixed
 
+- Place pdfme fields at their top-left coordinates on both blank and PDF-backed
+  pages. [Placement regression](issues/open/20261130-pdfme-top-left-pdf-export.md)
+
 - Fix blank Japanese PDF exports in MuPDF when embedding a CID-keyed
   OpenType/CFF font such as Noto Sans CJK JP. Use the embedded CFF's CIDs
   consistently for glyph selection, widths, and Unicode extraction, and warn

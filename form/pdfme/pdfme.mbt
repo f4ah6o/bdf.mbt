@@ -284,7 +284,7 @@ fn FieldPainter::draw_text(
     } else {
       x
     }
-    self.builder.fill_text(line, start, first_y - Float::from_double(i.to_double()) * line_height, advance)
+    self.builder.fill_text(line, start, first_y + Float::from_double(i.to_double()) * line_height, advance)
   }
 }
 
@@ -313,8 +313,6 @@ struct FieldPainter {
   writer : @core.DocumentWriter
   fonts : Map[String, Int]
   warnings : Array[String]
-  page_height : Float
-  scale : Float
 }
 
 ///|
@@ -348,14 +346,15 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
   let width_mm = number_of(json_field(field, "width"), 20.0)
   let height_mm = number_of(json_field(field, "height"), 5.0)
   let x = mm_to_pt(x_mm)
-  let y_top = self.page_height - mm_to_pt(y_mm)
+  // BDF and pdfme both measure down from the top of the page.
+  let y_top = mm_to_pt(y_mm)
   let width = mm_to_pt(width_mm)
   let height = mm_to_pt(height_mm)
   if typ == "text" || typ == "multiVariableText" || typ == "select" || typ == "date" {
     match json_field(field, "backgroundColor") {
       Some(value) => {
         self.builder.fill_color(color_of(Some(value), 0xffffffff))
-        self.builder.fill_rect(x, y_top - height, width, height)
+        self.builder.fill_rect(x, y_top, width, height)
       }
       None => ()
     }
@@ -368,23 +367,23 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
           0,
           0.0F,
         )
-        self.builder.stroke_rect(x, y_top - height, width, height)
+        self.builder.stroke_rect(x, y_top, width, height)
       }
       None => ()
     }
     let raw_size = number_of(json_field(field, "fontSize"), 10.0)
-  let size = Float::from_double(if raw_size > 0.0 { raw_size } else { 10.0 })
+    let size = Float::from_double(if raw_size > 0.0 { raw_size } else { 10.0 })
     let vertical = text_of(json_field(field, "verticalAlignment"), "top")
     let baseline = if vertical == "middle" {
-      y_top - height / 2.0 + size / 2.0
+      y_top + (height + size) / 2.0
     } else if vertical == "bottom" {
-      y_top - height + size * 0.2
+      y_top + height - size * 0.2
     } else {
-      y_top - size
+      y_top + size
     }
     let opacity = Double::max(0.0, Double::min(1.0, number_of(json_field(field, "opacity"), 1.0)))
     self.builder.save()
-    self.builder.clip_rect(x, y_top - height, width, height)
+    self.builder.clip_rect(x, y_top, width, height)
     self.builder.alpha(Float::from_double(opacity))
     self.draw_text(field, data, x, baseline)
     self.builder.restore()
@@ -419,8 +418,8 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
       0,
       0.0F,
     )
-    self.builder.fill_rect(x, y_top - height, width, height)
-    self.builder.stroke_rect(x, y_top - height, width, height)
+    self.builder.fill_rect(x, y_top, width, height)
+    self.builder.stroke_rect(x, y_top, width, height)
     self.builder.restore()
   } else if typ == "qrcode" {
     let opacity = Double::max(0.0, Double::min(1.0, number_of(json_field(field, "opacity"), 1.0)))
@@ -446,7 +445,7 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
           0,
           0.0F,
         )
-        self.builder.stroke_rect(x, y_top - height, width, height)
+        self.builder.stroke_rect(x, y_top, width, height)
       }
       None => ()
     }
@@ -480,7 +479,7 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
         0,
         0.0F,
       )
-      self.builder.stroke_rect(x, y_top - height, width, height)
+      self.builder.stroke_rect(x, y_top, width, height)
     }
     self.builder.restore()
   } else if typ == "checkbox" {
@@ -495,7 +494,7 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
     match json_field(field, "backgroundColor") {
       Some(value) => {
         self.builder.fill_color(color_of(Some(value), 0xffffffff))
-        self.builder.fill_rect(x, y_top - height, width, height)
+        self.builder.fill_rect(x, y_top, width, height)
       }
       None => ()
     }
@@ -506,10 +505,10 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
       0,
       0.0F,
     )
-    self.builder.stroke_rect(x, y_top - height, width, height)
+    self.builder.stroke_rect(x, y_top, width, height)
     if checked {
-      stroke_segment(self.builder, x, y_top, x + width, y_top - height)
-      stroke_segment(self.builder, x, y_top - height, x + width, y_top)
+      stroke_segment(self.builder, x, y_top, x + width, y_top + height)
+      stroke_segment(self.builder, x, y_top + height, x + width, y_top)
     }
     self.builder.restore()
   } else {
@@ -607,7 +606,7 @@ fn FieldPainter::draw_image_border(
         0,
         0.0F,
       )
-      self.builder.stroke_rect(x, y_top - height, width, height)
+      self.builder.stroke_rect(x, y_top, width, height)
     }
     None => ()
   }
@@ -654,7 +653,7 @@ fn FieldPainter::draw_image(
   let dimensions = if is_png { png_size(bytes) } else { jpeg_size(bytes) }
   let opacity = Double::max(0.0, Double::min(1.0, number_of(json_field(field, "opacity"), 1.0)))
   self.builder.save()
-  self.builder.clip_rect(x, y_top - height, width, height)
+  self.builder.clip_rect(x, y_top, width, height)
   self.builder.alpha(Float::from_double(opacity))
   if fit == "cover" {
     match dimensions {
@@ -672,7 +671,7 @@ fn FieldPainter::draw_image(
           Float::from_double(source_width),
           Float::from_double(source_height),
           x,
-          y_top - height,
+          y_top,
           width,
           height,
         ) catch {
@@ -696,7 +695,7 @@ fn FieldPainter::draw_image(
         let fitted_height = image_height * scale
         (
           x + Float::from_double((width.to_double() - fitted_width) / 2.0),
-          y_top - Float::from_double((height.to_double() - fitted_height) / 2.0),
+          y_top + Float::from_double((height.to_double() - fitted_height) / 2.0),
           Float::from_double(fitted_width),
           Float::from_double(fitted_height),
         )
@@ -707,7 +706,7 @@ fn FieldPainter::draw_image(
     match dimensions {
       Some((image_width, image_height)) => (
         x + Float::from_double((width.to_double() - image_width) / 2.0),
-        y_top - Float::from_double((height.to_double() - image_height) / 2.0),
+        y_top + Float::from_double((height.to_double() - image_height) / 2.0),
         Float::from_double(image_width),
         Float::from_double(image_height),
       )
@@ -719,7 +718,7 @@ fn FieldPainter::draw_image(
         if image_width <= width.to_double() && image_height <= height.to_double() {
           (
             x + Float::from_double((width.to_double() - image_width) / 2.0),
-            y_top - Float::from_double((height.to_double() - image_height) / 2.0),
+            y_top + Float::from_double((height.to_double() - image_height) / 2.0),
             Float::from_double(image_width),
             Float::from_double(image_height),
           )
@@ -732,7 +731,7 @@ fn FieldPainter::draw_image(
           let fitted_height = image_height * scale
           (
             x + Float::from_double((width.to_double() - fitted_width) / 2.0),
-            y_top - Float::from_double((height.to_double() - fitted_height) / 2.0),
+            y_top + Float::from_double((height.to_double() - fitted_height) / 2.0),
             Float::from_double(fitted_width),
             Float::from_double(fitted_height),
           )
@@ -742,7 +741,7 @@ fn FieldPainter::draw_image(
   } else {
     (x, y_top, width, height)
   }
-  self.builder.image(index, draw_x, draw_y - draw_height, draw_width, draw_height) catch {
+  self.builder.image(index, draw_x, draw_y, draw_width, draw_height) catch {
     _ => raise PdfmeError("pdfme: the image cannot be placed")
   }
   self.draw_image_border(field, x, y_top, width, height)
@@ -893,7 +892,7 @@ fn FieldPainter::draw_shared_gtin(
     if symbol.at(i, 0) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * unit,
-        y_top - height,
+        y_top,
         unit,
         height,
       )
@@ -926,7 +925,7 @@ fn FieldPainter::draw_ean13(
     if bits[i] == '1' {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
-        y_top - height,
+        y_top,
         module_width,
         height,
       )
@@ -998,7 +997,7 @@ fn FieldPainter::draw_ean8(
     if bits[i] == '1' {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * cell,
-        y_top - height,
+        y_top,
         cell,
         height,
       )
@@ -1102,7 +1101,7 @@ fn FieldPainter::draw_code128_values(
     if bar {
       self.builder.fill_rect(
         x + Float::from_double(cursor.to_double()) * module_width,
-        y_top - height,
+        y_top,
         Float::from_double(unit.to_double()) * module_width,
         height,
       )
@@ -1199,7 +1198,7 @@ fn FieldPainter::draw_shared_barcode(
     let (left, _, span, _) = rect
     self.builder.fill_rect(
       x + Float::from_double(left.to_double()) * unit,
-      y_top - height,
+      y_top,
       Float::from_double(span.to_double()) * unit,
       height,
     )
@@ -1314,7 +1313,7 @@ fn FieldPainter::draw_itf(
     if bits[i] == '1' {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * cell,
-        y_top - height,
+        y_top,
         cell,
         height,
       )
@@ -1347,7 +1346,7 @@ fn FieldPainter::draw_upca(
     if bits[i] == '1' {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * cell,
-        y_top - height,
+        y_top,
         cell,
         height,
       )
@@ -1509,7 +1508,7 @@ fn FieldPainter::draw_upce(
       }) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
-        y_top - height,
+        y_top,
         module_width,
         height,
       )
@@ -1565,7 +1564,7 @@ fn FieldPainter::draw_msi(
       }) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
-        y_top - height,
+        y_top,
         module_width,
         height,
       )
@@ -1676,7 +1675,7 @@ fn FieldPainter::draw_code93(
       }) {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * module_width,
-        y_top - height,
+        y_top,
         module_width,
         height,
       )
@@ -1697,7 +1696,7 @@ fn FieldPainter::draw_barcode(
   match json_field(field, "backgroundColor") {
     Some(value) => {
       self.builder.fill_color(color_of(Some(value), 0xffffffff))
-      self.builder.fill_rect(x, y_top - height, width, height)
+      self.builder.fill_rect(x, y_top, width, height)
     }
     None => ()
   }
@@ -1785,7 +1784,7 @@ fn FieldPainter::draw_barcode(
       if bar {
         self.builder.fill_rect(
           x + Float::from_double(cursor.to_double()) * unit,
-          y_top - height,
+          y_top,
           Float::from_double(cell.to_double()) * unit,
           height,
         )
@@ -1822,11 +1821,11 @@ fn FieldPainter::draw_qr(
   side = Float::max(1.0, side - margin * 2.0)
   let cell = side / Float::from_double(modules.to_double())
   let draw_x = x + margin
-  let draw_y = y_top - margin
+  let draw_y = y_top + margin
   match json_field(field, "backgroundColor") {
     Some(value) => {
       self.builder.fill_color(color_of(Some(value), 0xffffffff))
-      self.builder.fill_rect(x, y_top - height, width, height)
+      self.builder.fill_rect(x, y_top, width, height)
     }
     None => ()
   }
@@ -1836,7 +1835,7 @@ fn FieldPainter::draw_qr(
       if qr.get(column, row) {
         self.builder.fill_rect(
           draw_x + Float::from_double(column.to_double()) * cell,
-          draw_y - Float::from_double((row + 1).to_double()) * cell,
+          draw_y + Float::from_double(row.to_double()) * cell,
           cell,
           cell,
         )
@@ -1852,7 +1851,7 @@ fn FieldPainter::draw_qr(
         0,
         0.0F,
       )
-      self.builder.stroke_rect(x, y_top - height, width, height)
+      self.builder.stroke_rect(x, y_top, width, height)
     }
     None => ()
   }
@@ -2091,36 +2090,36 @@ fn FieldPainter::draw_radio_group(
       match background {
         Some(value) => {
           self.builder.fill_color(color_of(Some(value), 0xffffffff))
-          self.builder.fill_rect(left, y_top - size, size, size)
+          self.builder.fill_rect(left, y_top, size, size)
           self.builder.fill_color(color_of(json_field(field, "fontColor"), 0x000000ff))
         }
         None => ()
       }
-      self.builder.stroke_rect(left, y_top - size, size, size)
+      self.builder.stroke_rect(left, y_top, size, size)
       if option == selected {
-        stroke_segment(self.builder, left, y_top - size, left + size, y_top)
-        stroke_segment(self.builder, left, y_top, left + size, y_top - size)
+        stroke_segment(self.builder, left, y_top + size, left + size, y_top)
+        stroke_segment(self.builder, left, y_top, left + size, y_top + size)
       }
-      self.builder.fill_text(option, left + size + 3.0, y_top - size, cell - size - 3.0)
+      self.builder.fill_text(option, left + size + 3.0, y_top + size, cell - size - 3.0)
     }
   } else {
     let row = height / Float::from_double(options.length().to_double())
     for i, option in options {
-      let top = y_top - Float::from_double(i.to_double()) * row
+      let top = y_top + Float::from_double(i.to_double()) * row
       match background {
         Some(value) => {
           self.builder.fill_color(color_of(Some(value), 0xffffffff))
-          self.builder.fill_rect(x, top - size, size, size)
+          self.builder.fill_rect(x, top, size, size)
           self.builder.fill_color(color_of(json_field(field, "fontColor"), 0x000000ff))
         }
         None => ()
       }
-      self.builder.stroke_rect(x, top - size, size, size)
+      self.builder.stroke_rect(x, top, size, size)
       if option == selected {
-        stroke_segment(self.builder, x, top - size, x + size, top)
-        stroke_segment(self.builder, x, top, x + size, top - size)
+        stroke_segment(self.builder, x, top + size, x + size, top)
+        stroke_segment(self.builder, x, top, x + size, top + size)
       }
-      self.builder.fill_text(option, x + size + 3.0, top - size, width - size - 3.0)
+      self.builder.fill_text(option, x + size + 3.0, top + size, width - size - 3.0)
     }
   }
 }
@@ -2258,7 +2257,7 @@ fn FieldPainter::draw_table(
     if head_row {
       if head_background != 0x00000000 {
         self.builder.fill_color(head_background)
-        self.builder.fill_rect(x, y - height, width, height)
+        self.builder.fill_rect(x, y, width, height)
       }
       self.builder.fill_color(head_color)
     } else {
@@ -2266,7 +2265,7 @@ fn FieldPainter::draw_table(
     }
     if alternate && alternate_background != 0x00000000 {
       self.builder.fill_color(alternate_background)
-      self.builder.fill_rect(x, y - height, width, height)
+      self.builder.fill_rect(x, y, width, height)
     }
     for i in 0..<columns {
       let text = if i < values.length() { values[i] } else { "" }
@@ -2316,7 +2315,7 @@ fn FieldPainter::draw_table(
       let background = if head_row { 0x00000000U } else { table_column_background(field, i) }
       if background != 0x00000000U {
         self.builder.fill_color(background)
-        self.builder.fill_rect(x + edges[i], y - height, cell_width, height)
+        self.builder.fill_rect(x + edges[i], y, cell_width, height)
       }
       let base_color = color_of(json_field(field, "fontColor"), 0x000000ff)
       self.builder.fill_color(
@@ -2332,11 +2331,11 @@ fn FieldPainter::draw_table(
       }
       let vertical = table_vertical_alignment(field, i, head_row)
       let baseline = if vertical == "middle" {
-        y - (height + cell_size) / 2.0
+        y + (height + cell_size) / 2.0
       } else if vertical == "bottom" {
-        y - height + cell_size
+        y + height - cell_size
       } else {
-        y - cell_size
+        y + cell_size
       }
       self.builder.fill_text(text, start, baseline, advance)
     }
@@ -2369,14 +2368,14 @@ fn FieldPainter::draw_table(
         0,
         0.0F,
       )
-      stroke_segment(self.builder, line_x, y, line_x, y - height)
+      stroke_segment(self.builder, line_x, y, line_x, y + height)
     }
     self.builder.dash([], 0.0)
     self.builder.stroke_color(table_border)
     self.builder.line(table_width, 0, 0, 0.0F)
     stroke_segment(self.builder, x, y, x + width, y)
-    stroke_segment(self.builder, x, y - height, x + width, y - height)
-    y = y - height
+    stroke_segment(self.builder, x, y + height, x + width, y + height)
+    y = y + height
   }
   if head.length() > 0 {
     draw_row(head, true, false)
@@ -2763,8 +2762,6 @@ pub fn fill(
       writer,
       fonts: Map([]),
       warnings,
-      page_height: Float::from_double(height_pt),
-      scale: 1.0,
     }
     for field in static_fields {
       painter.draw_field(field, data)

@@ -25,17 +25,15 @@ fn FieldPainter::draw_msi_standard(
     _ => raise PdfmeError("pdfme: standard MSI takes ASCII digits only")
   }
   let invalid_geometry = "pdfme: standard MSI field cannot represent distinct modules"
-  let y = y_top - height
+  let bottom = y_top + height
   if !pdfme_msi_finite(x) ||
     !pdfme_msi_finite(y_top) ||
-    !pdfme_msi_finite(y) ||
+    !pdfme_msi_finite(bottom) ||
     !pdfme_msi_finite(width) ||
     !pdfme_msi_finite(height) ||
     width <= 0.0 ||
     height <= 0.0 ||
-    y >= y_top ||
-    y + height <= y ||
-    !pdfme_msi_finite(y + height) {
+    bottom <= y_top {
     raise PdfmeError(invalid_geometry)
   }
   let modules = symbol.width()
@@ -74,10 +72,10 @@ fn FieldPainter::draw_msi_standard(
   self.builder.save()
   self.builder.alpha(1.0)
   self.builder.fill_color(0xffffffff)
-  self.builder.fill_rect(x, y, width, height)
+  self.builder.fill_rect(x, y_top, width, height)
   self.builder.fill_color(0x000000ff)
   for (left, width) in bars {
-    self.builder.fill_rect(left, y, width, height)
+    self.builder.fill_rect(left, y_top, width, height)
   }
   self.builder.restore()
 }
