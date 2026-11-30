@@ -64,7 +64,7 @@ fn FieldPainter::draw_nw7(
     if bits[i] == '1' {
       self.builder.fill_rect(
         x + Float::from_double(i.to_double()) * cell,
-        y_top - height,
+        y_top,
         cell,
         height,
       )
