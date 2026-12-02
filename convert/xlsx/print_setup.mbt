@@ -64,7 +64,7 @@ fn xlsx_print_measure(text : String) -> Double {
     ] {
     if text.has_suffix(suffix) {
       let value = @string.parse_double(
-        text.substring(start=0, end=text.length() - suffix.length()),
+        text[0:text.length() - suffix.length()].to_owned(),
       ) catch {
         _ => return 0.0
       }

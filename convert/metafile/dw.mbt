@@ -208,7 +208,7 @@ fn dw_points(p : Bytes, enc : Int) -> Array[(Double, Double)] {
       }
       let b = p[i].to_int()
       i += 1
-      let hx = b.lsr(4)
+      let hx = (b.reinterpret_as_uint() >> 4).reinterpret_as_int()
       let lx = b & 15
       if hx == 8 {
         x += i8le(p, i)
@@ -374,7 +374,7 @@ fn Gdi::dw_set_clip(self : Gdi) -> Unit {
   self.object.clip_path(index, 1) catch {
     error => self.warn("a path could not clip: " + error.to_string())
   }
-  self.clip_active = true
+  self._clip_active = true
 }
 
 ///|
@@ -524,7 +524,7 @@ fn Gdi::dw_set_clip_rect(self : Gdi, ax0 : Double, ay0 : Double, ax1 : Double, a
   self.object.clip_path(index, 1) catch {
     error => self.warn("a clip rectangle could not be set: " + error.to_string())
   }
-  self.clip_active = true
+  self._clip_active = true
 }
 
 ///|

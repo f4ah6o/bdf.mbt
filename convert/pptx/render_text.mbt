@@ -24,12 +24,12 @@ priv struct PptxShapeContext {
   theme_bg_fills : Array[PptxXmlNode]
   theme_lines : Array[PptxXmlNode]
   default_text_style : PptxXmlNode?
-  layout_root : PptxXmlNode?
+  _layout_root : PptxXmlNode?
   master_root : PptxXmlNode?
   layout_placeholders : Array[PptxXmlNode]
   master_placeholders : Array[PptxXmlNode]
   is_body : Bool
-  fonts : Map[String, Int32]
+  _fonts : Map[String, Int32]
   font_ctx : PptxFontContext
   image_cache : PptxImageCache
   warnings : Array[String]
@@ -65,7 +65,7 @@ priv struct PptxTextLine {
   start : Double
   width : Double
   height : Double
-  max_size : Double
+  _max_size : Double
   asc : Double
   desc : Double
   wrap : Byte
@@ -402,9 +402,9 @@ fn pptx_merge_line_items(
     }
     items.push({
       text: text.to_string(),
-      family: first.family,
-      weight: first.weight,
-      style: first.style,
+      _family: first.family,
+      _weight: first.weight,
+      _style: first.style,
       size: first.size,
       color: first.color,
       x: placed,
@@ -544,7 +544,7 @@ fn pptx_layout_paragraph(
       start,
       width: line_width,
       height,
-      max_size,
+      _max_size: max_size,
       asc,
       desc,
       wrap,
@@ -571,7 +571,7 @@ fn pptx_layout_paragraph(
       start: first_start,
       width: 0.0,
       height: 14.0,
-      max_size: 0.0,
+      _max_size: 0.0,
       asc: 14.0,
       desc: 0.0,
       wrap: 1,
@@ -599,7 +599,7 @@ fn pptx_layout_paragraph(
       },
       text: bullet_text,
       start: 1,
-      font: "",
+      _font: "",
       color_node: None,
       size_pct: 0.0,
       size_pts: 0.0,

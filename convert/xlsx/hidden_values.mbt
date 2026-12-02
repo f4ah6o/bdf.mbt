@@ -7,7 +7,7 @@ fn XlsxWorkbook::xlsx_hidden_values(
   rows : Array[XlsxRow],
 ) -> Map[Int32, Map[Int32, Bool]] raise {
   let result : Map[Int32, Map[Int32, Bool]] = Map([])
-  let bytes = self.package.read(part) catch { _ => return result }
+  let bytes = self.ooxml_package.read(part) catch { _ => return result }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return result

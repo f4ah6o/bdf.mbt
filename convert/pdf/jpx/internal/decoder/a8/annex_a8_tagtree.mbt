@@ -13,20 +13,20 @@ fn init_tag_tree_node_arrays(
 }
 
 pub(all) struct SubbandCodeBlockInfo {
-  pub subband_index : Int // 0=HL, 1=LH, 2=HH (or 0=LL for res 0)
-  pub sb_width : Int // subband pixel width
-  pub sb_height : Int // subband pixel height
-  pub cb_x_index : Int // T.800-2015 B.7: CB grid index m (relative to subband)
-  pub cb_y_index : Int // T.800-2015 B.7: CB grid index n (relative to subband)
-  pub cb_x_offset : Int // code-block x offset within subband (pixels)
-  pub cb_y_offset : Int // code-block y offset within subband (pixels)
-  pub cb_width : Int // actual code-block width (may be smaller at edge)
-  pub cb_height : Int // actual code-block height (may be smaller at edge)
-  pub included : Bool
-  pub zero_bit_planes : Int?
-  pub coding_passes : Int?
-  pub segment_lengths : Array[Int]
-  pub segment_passes : Array[Int]
+   subband_index : Int // 0=HL, 1=LH, 2=HH (or 0=LL for res 0)
+   sb_width : Int // subband pixel width
+   sb_height : Int // subband pixel height
+   cb_x_index : Int // T.800-2015 B.7: CB grid index m (relative to subband)
+   cb_y_index : Int // T.800-2015 B.7: CB grid index n (relative to subband)
+   cb_x_offset : Int // code-block x offset within subband (pixels)
+   cb_y_offset : Int // code-block y offset within subband (pixels)
+   cb_width : Int // actual code-block width (may be smaller at edge)
+   cb_height : Int // actual code-block height (may be smaller at edge)
+   included : Bool
+   zero_bit_planes : Int?
+   coding_passes : Int?
+   segment_lengths : Array[Int]
+   segment_passes : Array[Int]
 }
 
 ///|
@@ -129,9 +129,9 @@ pub fn split_packet_passes_and_advance_segment_state(
 // Spec basis (T.800-2015 B.10.4.1):
 // Tag-tree level metadata for multi-codeblock packet header parsing.
 pub(all) struct PktTagTreeLevel {
-  pub width : Int
-  pub height : Int
-  pub offset : Int
+   width : Int
+   height : Int
+   offset : Int
 }
 
 ///|

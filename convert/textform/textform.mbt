@@ -240,14 +240,14 @@ pub fn render_with_tables(
         _ => raise TextFormError("text: the page could not be encoded")
       }
     } else {
-      Bytes::new(0)
+      Bytes::make(0, b'\x00')
     }
     let paper_bytes = if paper_drawn {
       paper.encode() catch {
         _ => raise TextFormError("text: the paper could not be encoded")
       }
     } else {
-      Bytes::new(0)
+      Bytes::make(0, b'\x00')
     }
     let layers : Array[Json] = []
     if paper_drawn {
@@ -349,4 +349,3 @@ pub fn convert_sources(
   let bdf = render_with_tables(filled.image, filled.tables, title, pages~)
   { bdf, image: filled.image }
 }
-

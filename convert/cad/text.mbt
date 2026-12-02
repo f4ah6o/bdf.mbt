@@ -1,11 +1,12 @@
 ///|
 /// The font a piece of CAD text asks for.
+#derive(Eq, Debug)
 pub(all) struct FontSpec {
   mut family : String
   east_asian : String
   bold : Bool
   italic : Bool
-} derive(Eq, Debug)
+}
 
 ///|
 pub fn FontSpec::new(
@@ -19,13 +20,14 @@ pub fn FontSpec::new(
 
 ///|
 /// How a text joins the text drawn before it, for text extraction.
+#derive(Eq, Debug)
 pub(all) enum Break {
   BreakBox
   BreakParagraph
   BreakLine
   BreakWrap
   BreakNone
-} derive(Eq, Debug)
+}
 
 ///|
 /// A line of text in one font. Its em space has the origin at the start of

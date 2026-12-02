@@ -147,20 +147,20 @@ fn image_px(value : Double) -> String {
   decimal_at += exponent
   let result = @buffer.Buffer()
   if decimal_at <= 0 {
-    result.write_bytes(b"0.")
+    result.write_bytesview(b"0.")
     for _ in 0..<-decimal_at {
       result.write_byte(b'0')
     }
-    result.write_bytes(data)
+    result.write_bytesview(data)
   } else if decimal_at >= data.length() {
-    result.write_bytes(data)
+    result.write_bytesview(data)
     for _ in 0..<(decimal_at - data.length()) {
       result.write_byte(b'0')
     }
   } else {
-    result.write_bytes(data[:decimal_at])
+    result.write_bytesview(data[:decimal_at])
     result.write_byte(b'.')
-    result.write_bytes(data[decimal_at:])
+    result.write_bytesview(data[decimal_at:])
   }
   @utf8.decode(result.to_bytes()) catch {
     _ => text

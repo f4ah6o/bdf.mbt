@@ -23,7 +23,7 @@ fn csv_write_bytes(
   if data.length() > limit - out.length() {
     raise InvalidTable("CSV output exceeds the byte limit")
   }
-  out.write_bytes(data)
+  out.write_bytesview(data)
 }
 
 ///|
@@ -134,7 +134,7 @@ pub fn Value::table_text(value : Value) -> String {
       let timestamp = parquet_date_text(days) +
         "T" +
         parquet_clock_text(seconds, 0L, 0)
-      timestamp + fraction.trim_end(chars="0").to_string() + "Z"
+      timestamp + fraction.trim_end(chars="0").to_owned() + "Z"
     }
   }
 }
@@ -170,7 +170,7 @@ pub fn TablePresentation::decode_csv(
     raise InvalidTable("Parquet input exceeds 64 MiB")
   }
   let (table, warnings) = parquet_decode(data, csv=true, presentation=self)
-  let out = @buffer.new()
+  let out = Buffer()
   for index, column in table.columns {
     if index > 0 {
       csv_write_bytes(out, b",", max_bytes)
@@ -255,7 +255,7 @@ fn RelatedCsvBinary::record(
 ///|
 fn related_csv_write_hex(out : @buffer.Buffer, data : Bytes) -> Unit {
   let digits = b"0123456789abcdef"
-  out.write_bytes(b"0x")
+  out.write_bytesview(b"0x")
   for byte in data {
     let i = byte.to_int()
     out.write_byte(digits[i >> 4])

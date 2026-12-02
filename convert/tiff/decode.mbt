@@ -184,8 +184,8 @@ fn tiff_layout(ifd : TiffIfd, data : Bytes) -> TiffLayout raise TiffError {
       raise TiffInvalid("TIFF: missing strip or tile byte counts")
     }
   }
-  let offsets = offsets_values[:blocks.to_int()].to_array()
-  let counts = counts[:blocks.to_int()].to_array()
+  let offsets = offsets_values[:blocks.to_int()].to_owned()
+  let counts = counts[:blocks.to_int()].to_owned()
   let file_size = data.length().to_int64()
   let mut stored = 0L
   for i in 0..<offsets.length() {
@@ -273,7 +273,7 @@ fn tiff_packbits(src : Bytes, need : Int32) -> Bytes {
     if signed >= 0 {
       let count = signed + 1
       let end = if i + count < src.length() { i + count } else { src.length() }
-      out.write_bytes(src[i:end])
+      out.write_bytesview(src[i:end])
       i = end
     } else if signed != -128 && i < src.length() {
       for _ in 0..<(1 - signed) {

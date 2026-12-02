@@ -50,8 +50,6 @@ pub(all) struct DecodeSamplesResult {
   samples : Bytes
 }
 
-type TileRelocatedHeaders
-
 // Type aliases
 
 // Traits

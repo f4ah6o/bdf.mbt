@@ -35,7 +35,7 @@ fn PdfFile::type3_glyph_stream(
 
 ///|
 fn PdfGraphics::type3_glyph_form(
-  self : PdfGraphics,
+  _self : PdfGraphics,
   font : PdfSimpleFont,
   matrix : (Double, Double, Double, Double, Double, Double),
 ) -> PdfObject {

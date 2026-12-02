@@ -11,7 +11,6 @@ pub enum ParseError {
 }
 
 ///|
-#derive(Eq)
 priv enum Scope {
   DefaultScope
   ListItemScope
@@ -48,7 +47,7 @@ priv enum InsertionMode {
 }
 
 ///|
-struct Token {
+priv struct Token {
   mut kind : Kind
   mut atom : String
   mut data : String
@@ -68,7 +67,7 @@ fn token(
 }
 
 ///|
-struct Parser {
+priv struct Parser {
   r : Reader
   mut tok : Token
   mut has_self_closing_token : Bool

@@ -66,7 +66,7 @@ fn chart_background_outline_supported(style : ChartNode) -> Bool {
 
 ///|
 fn chart_gradient_fraction(raw : String) -> Double? {
-  let text = raw.trim().to_string()
+  let text = raw.trim().to_owned()
   let percent = text.has_suffix("%")
   let number = if percent { text[:text.length() - 1].to_owned() } else { text }
   let value = @string.parse_double(number) catch { _ => return None }
@@ -173,7 +173,7 @@ fn chart_gradient_hex_rgb(rgb : String) -> Int32? {
     rgb.iter().all(c => c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f')) else {
     return None
   }
-  Some(@string.parse_int(rgb, base=16)) catch { _ => None }
+  Some(@string.parse_int(rgb, radix=16)) catch { _ => None }
 }
 
 ///|

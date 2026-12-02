@@ -23,7 +23,7 @@ fn decode_multi_tile_sequential_image(
   if num_tiles <= 1 {
     return Err("decode_samples multi-tile decode requires more than one tile")
   }
-  let tile_payloads_by_idx : Map[Int, Bytes] = {}
+  let tile_payloads_by_idx : Map[Int, Bytes] = Map([])
   match @input.collect_sod_payloads_by_tile(stream) {
     Some(grouped) =>
       for entry in grouped {
@@ -89,7 +89,7 @@ fn decode_multi_tile_sequential_image(
       } else if use_relocated_ppm {
         let len = global_ppm_headers.length()
         if ppm_header_cursor < len {
-          global_ppm_headers[ppm_header_cursor:len].to_bytes()
+          global_ppm_headers[ppm_header_cursor:len].to_owned()
         } else {
           b""
         }

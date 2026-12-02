@@ -20,8 +20,8 @@ priv struct TagTok {
 
 ///|
 priv struct Block {
-  start : Int
-  end : Int
+  _start : Int
+  _end : Int
   mut start_tok : Int
   mut end_tok : Int
   mut marker_only : Bool
@@ -59,7 +59,7 @@ priv struct Layout {
 ///|
 priv struct Ctx {
   tokens : Array[Tok]
-  layout : Layout
+  _layout : Layout
   sections : Array[Sec]
   starts_at : Map[Int, Int]
   strict : Bool
@@ -108,11 +108,6 @@ fn ooxml_tag_end_at_chars(chars : Array[Char], at : Int) -> Int? {
 ///|
 fn ooxml_tag_end_chars(chars : Array[Char], at : Int) -> Int? {
   ooxml_tag_end_at_chars(chars, at + 1)
-}
-
-///|
-fn ooxml_tag_end_at(xml : String, at : Int) -> Int? {
-  ooxml_tag_end_at_chars(xml.to_array(), at)
 }
 
 ///|
@@ -425,8 +420,8 @@ fn ooxml_layout(xml : String, kind : Int, tokens : Array[Tok]) -> (Layout, Array
   for range in ranges {
     let (start, end) = range
     blocks.push({
-      start,
-      end,
+      _start: start,
+      _end: end,
       start_tok: 0,
       end_tok: 0,
       marker_only: true,
@@ -497,8 +492,8 @@ fn ooxml_layout(xml : String, kind : Int, tokens : Array[Tok]) -> (Layout, Array
       }
     }
     rows.push({
-      start,
-      end,
+      _start: start,
+      _end: end,
       start_tok: if first < 0 { 0 } else { first },
       end_tok: if last < 0 { 0 } else { last },
       marker_only: marker,
@@ -510,7 +505,7 @@ fn ooxml_layout(xml : String, kind : Int, tokens : Array[Tok]) -> (Layout, Array
 ///|
 fn ooxml_tokenize(
   xml : String,
-  warnings : Array[String],
+  _warnings : Array[String],
 ) -> Array[Tok] raise OoxmlError {
   let out : Array[Tok] = []
   let mut pos = 0
@@ -588,8 +583,8 @@ fn ooxml_body_range(sec : Sec, layout : Layout) -> (Int, Int) {
 fn ooxml_sections(
   tokens : Array[Tok],
   layout : Layout,
-  strict : Bool,
-  warnings : Array[String],
+  _strict : Bool,
+  _warnings : Array[String],
 ) -> (Array[Sec], Map[Int, Int]) raise OoxmlError {
   let sections : Array[Sec] = []
   let stack : Array[Int] = []
@@ -879,7 +874,7 @@ fn fill_part(
   }
   let ctx = {
     tokens,
-    layout,
+    _layout: layout,
     sections,
     starts_at,
     strict,
@@ -1332,7 +1327,7 @@ fn ooxml_rewrite_rows(xml : String, numbers : Array[Int]) -> String {
 // the template rows that the fill removed.
 priv struct RowMap {
   changed : Bool
-  before : Array[Int]
+  _before : Array[Int]
   after : Array[Int]
   numbers : Array[Int]
   map : Map[Int, Array[Int]]
@@ -1346,7 +1341,7 @@ fn ooxml_row_map(template : String, filled : String) -> RowMap {
   if before == after {
     return {
       changed: false,
-      before,
+      _before: before,
       after,
       numbers: [],
       map: Map([]),
@@ -1364,7 +1359,7 @@ fn ooxml_row_map(template : String, filled : String) -> RowMap {
       dropped[number] = true
     }
   }
-  { changed: true, before, after, numbers, map, dropped }
+  { changed: true, _before: before, after, numbers, map, dropped }
 }
 
 ///|

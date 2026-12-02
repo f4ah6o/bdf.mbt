@@ -27,10 +27,10 @@ fn check_pptx_manifest(
   let data = @gzip.decompress(compressed[:])
   let pptx_package = @ooxml.open_ooxml(data)
   let actual = pptx_presentation(pptx_package)
-  assert_eq(actual.part, part, msg=name)
+  assert_eq(actual._part, part, msg=name)
   assert_eq(actual.width, width, msg=name)
   assert_eq(actual.height, height, msg=name)
-  assert_eq(actual.first_slide, first_slide, msg=name)
+  assert_eq(actual._first_slide, first_slide, msg=name)
   assert_eq(actual.slides.length(), slides.length(), msg=name)
   for i in 0..<slides.length() {
     let (slide_part, hidden) = slides[i]
@@ -70,10 +70,10 @@ fn check_pptx_manifest(
       master_ph,
       msg="\{name} master placeholders \{i}",
     )
-    assert_eq(context.color_map.length(), colors.length())
+    assert_eq(context._color_map.length(), colors.length())
     for (key, value) in colors {
       let mut found = false
-      for (actual_key, actual_value) in context.color_map {
+      for (actual_key, actual_value) in context._color_map {
         if key == actual_key && value == actual_value {
           found = true
         }
@@ -114,7 +114,7 @@ test "PPTX slide context honors visibility and color overrides from the parsed s
   assert_eq(context.master_part, "ppt/slideMasters/master1.xml")
   assert_false(context.draw_layout)
   assert_false(context.draw_master)
-  assert_eq(context.color_map, [("accent1", "accent2")])
+  assert_eq(context._color_map, [("accent1", "accent2")])
 }
 
 ///|
@@ -138,4 +138,64 @@ fn pptx_matrix_bits(
     Float::from_double(e).reinterpret_as_uint(),
     Float::from_double(f).reinterpret_as_uint(),
   ]
+}
+
+///|
+// Read the direct shape placeholders in a slide, layout, or master.
+fn pptx_placeholders(
+  pptx_package : @ooxml.OoxmlPackage,
+  part : String,
+) -> Array[PptxPlaceholder] raise {
+  let root = pptx_read_xml(pptx_package, part)
+  let tree = pptx_child(pptx_child(Some(root), "cSld"), "spTree")
+  let result : Array[PptxPlaceholder] = []
+  for shape in pptx_children(tree) {
+    for
+      name in [
+        "nvSpPr", "nvPicPr", "nvGraphicFramePr", "nvGrpSpPr", "nvCxnSpPr",
+      ] {
+      let ph = pptx_child(
+        pptx_child(pptx_child(Some(shape), name), "nvPr"),
+        "ph",
+      )
+      match ph {
+        Some(value) => {
+          result.push({
+            kind: pptx_attribute(value.element, "type", "obj"),
+            index: pptx_placeholder_attribute(value.element, "idx"),
+          })
+          break
+        }
+        None => ()
+      }
+    }
+  }
+  result
+}
+
+///|
+fn pptx_shape_transforms(
+  pptx_package : @ooxml.OoxmlPackage,
+  part : String,
+) -> Array[PptxShapeTransform] raise {
+  let root = pptx_read_xml(pptx_package, part)
+  let tree = pptx_child(pptx_child(Some(root), "cSld"), "spTree")
+  let output : Array[PptxShapeTransform] = []
+  for shape in pptx_children(tree) {
+    let kind = shape.element.name.local_name
+    let transform = if kind == "graphicFrame" {
+      pptx_child(Some(shape), "xfrm")
+    } else {
+      let container = if kind == "grpSp" { "grpSpPr" } else { "spPr" }
+      pptx_child(pptx_child(Some(shape), container), "xfrm")
+    }
+    output.push({ kind, transform: pptx_transform_node(transform), })
+  }
+  output
+}
+
+///|
+priv struct PptxShapeTransform {
+  kind : String
+  transform : PptxTransform?
 }

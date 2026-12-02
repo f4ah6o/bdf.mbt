@@ -13,7 +13,6 @@ fn check_pdf_simple_font(
     loading: {},
     object_streams: {},
     trailers: [],
-    trailer: PdfNull,
     font_cache: Map([]),
     default_font: None,
     encryption: None,
@@ -89,7 +88,6 @@ test "unsupported embedded PDF fonts use the system-font fallback" {
     loading: {},
     object_streams: {},
     trailers: [],
-    trailer: PdfNull,
     font_cache: Map([]),
     default_font: None,
     encryption: None,
@@ -145,7 +143,6 @@ test "PDF simple font ToUnicode overrides its encoding" {
     loading: {},
     object_streams: {},
     trailers: [],
-    trailer: PdfNull,
     font_cache: Map([]),
     default_font: None,
     encryption: None,
@@ -200,4 +197,3 @@ test "embedded TrueType fonts need browser-required tables and order" {
     ),
   )
 }
-

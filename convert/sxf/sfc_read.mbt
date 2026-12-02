@@ -1,7 +1,7 @@
 ///|
 priv struct SfcArg {
   text : String
-  is_str : Bool
+  _is_str : Bool
 }
 
 ///|
@@ -124,16 +124,16 @@ fn sfc_feature(body : String) -> SfcFeature? {
         index += 1
       }
       let _ = start
-      args.push({ text: output.to_string(), is_str: true })
+      args.push({ text: output.to_string(), _is_str: true })
     } else if c == '\'' {
       let close = rest[index + 1:].find("'")
       match close {
         Some(offset) => {
-          args.push({ text: rest[index + 1:index + 1 + offset].to_owned(), is_str: false })
+          args.push({ text: rest[index + 1:index + 1 + offset].to_owned(), _is_str: false })
           index += offset + 2
         }
         None => {
-          args.push({ text: rest[index + 1:].to_owned(), is_str: false })
+          args.push({ text: rest[index + 1:].to_owned(), _is_str: false })
           index = rest.length()
         }
       }
@@ -154,7 +154,7 @@ fn sfc_feature(body : String) -> SfcFeature? {
         }
         index += 1
       }
-      args.push({ text: sfc_trim(rest[start:index]), is_str: false })
+      args.push({ text: sfc_trim(rest[start:index]), _is_str: false })
     }
   }
   Some({ name, args })

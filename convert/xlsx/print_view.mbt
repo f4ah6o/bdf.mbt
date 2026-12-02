@@ -1,5 +1,5 @@
 ///|
-struct XlsxPrintRequest {
+priv struct XlsxPrintRequest {
   file_name : String
   paper : String
   names : Map[Int32, XlsxPrintNames]

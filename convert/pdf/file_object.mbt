@@ -20,7 +20,7 @@ fn PdfFile::load(
   self.loading[number] = true
   defer self.loading.remove(number)
   let object = match entry {
-    XRefFree(_) => { value: PdfNull, stream: None, }
+    XRefFree(..) => { value: PdfNull, stream: None, }
     XRefOffset(offset, generation) =>
       self.load_at(offset, number, generation, depth)
     XRefCompressed(stream, index) =>

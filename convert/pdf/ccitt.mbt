@@ -448,7 +448,7 @@ fn pdf_ccitt_rgb(
   if data.length() < row_bytes * height {
     raise InvalidStream("PDF CCITT image samples are truncated")
   }
-  let rgb = @buffer.Buffer(size_hint=width * height * 3)
+  let rgb = @buffer.Buffer(capacity=width * height * 3)
   for y in 0..<height {
     for x in 0..<width {
       let bit = (data[y * row_bytes + x / 8].to_int() >> (7 - x % 8)) & 1
@@ -483,7 +483,7 @@ fn pdf_ccitt_mask_rgba(
   let red = ((fill >> 24) & 0xffU).reinterpret_as_int().to_byte()
   let green = ((fill >> 16) & 0xffU).reinterpret_as_int().to_byte()
   let blue = ((fill >> 8) & 0xffU).reinterpret_as_int().to_byte()
-  let rgba = @buffer.Buffer(size_hint=width * height * 4)
+  let rgba = @buffer.Buffer(capacity=width * height * 4)
   for y in 0..<height {
     for x in 0..<width {
       let bit = (data[y * row_bytes + x / 8].to_int() >> (7 - x % 8)) & 1

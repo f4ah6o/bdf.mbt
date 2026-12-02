@@ -2,21 +2,7 @@
 // Shared helpers used across decoder orchestration files.
 
 ///|
-// Initialize tag-tree node state arrays (low bounds + known values).
-fn init_tag_tree_node_arrays(
-  total_nodes : Int,
-) -> (Array[Int], Array[Int?]) {
-  let low : Array[Int] = []
-  let known : Array[Int?] = []
-  for _ in 0..<total_nodes {
-    low.push(0)
-    known.push(None)
-  }
-  (low, known)
-}
-
-///|
-struct TileRelocatedHeaders {
+priv struct TileRelocatedHeaders {
   tile_ppt_headers_by_idx : Map[Int, Bytes]
   global_ppm_headers : Bytes
   has_ppt_headers : Bool
@@ -28,7 +14,7 @@ struct TileRelocatedHeaders {
 fn collect_relocated_headers(
   stream : @core.Codestream,
 ) -> TileRelocatedHeaders {
-  let tile_ppt_headers_by_idx : Map[Int, Bytes] = {}
+  let tile_ppt_headers_by_idx : Map[Int, Bytes] = Map([])
   let mut has_ppt_headers = false
   match @input.collect_ppt_payloads_by_tile(stream) {
     Some(grouped_ppt) => {

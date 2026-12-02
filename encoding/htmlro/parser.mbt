@@ -108,7 +108,7 @@ fn Parser::read_token(p : Parser, kind : Kind) -> Unit {
       if kind != EndTag {
         while p.r.next_attr() is Some((name, value)) {
           p.tok.attrs.push({
-            namespace: "",
+            namespace_uri: "",
             key: @utf8.decode_lossy(name, ignore_bom=false),
             value: value.to_string(),
           })
@@ -124,7 +124,7 @@ fn Parser::read_token(p : Parser, kind : Kind) -> Unit {
 ///|
 fn Parser::parse(p : Parser) -> ParseError? {
   while true {
-    p.r.allow_cdata(p.oe.last().map(n => n.namespace != "").unwrap_or(false))
+    p.r.allow_cdata(p.oe.last().map(n => n.namespace_uri != "").unwrap_or(false))
     let kind = match p.r.next() {
       Ok(k) => k
       Err(_) => return Some(TokenTooLarge)
@@ -194,7 +194,7 @@ pub fn parse_fragment(
     return Err(InvalidContext)
   }
   let raw = match context {
-    Some(n) => if n.namespace == "" { n.atom } else { "" }
+    Some(n) => if n.namespace_uri == "" { n.atom } else { "" }
     None => ""
   }
   let p = new_parser(

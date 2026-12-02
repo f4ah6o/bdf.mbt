@@ -253,7 +253,7 @@ fn HpglConverter::character_instruction(
         let key = values[index].to_int()
         let value = values[index + 1]
         match key {
-          1 => font.symbol_set = value.to_int()
+          1 => font._symbol_set = value.to_int()
           2 => font.spacing = value.to_int()
           3 => if value > 0.0 { font.pitch = value }
           4 => if value > 0.0 { font.height = value }
@@ -274,9 +274,9 @@ fn HpglConverter::character_instruction(
     "SA" => self.gl.label.use_alt = true
     "CS" | "CA" => {
       if name == "CA" {
-        self.gl.label.alt.symbol_set = 277
+        self.gl.label.alt._symbol_set = 277
       } else {
-        self.gl.label.std.symbol_set = 277
+        self.gl.label.std._symbol_set = 277
       }
     }
     "DI" | "DR" => {
@@ -325,9 +325,9 @@ fn HpglConverter::character_instruction(
     "TD" => self.gl.label.td = !values.is_empty() && values[0] == 1.0
     "LM" => {
       self.gl.label.mode16 = !values.is_empty() && values[0] == 1.0
-      self.gl.label.row = 0
+      self.gl.label._row = 0
       if values.length() > 1 && values[1] >= 0.0 && values[1] <= 255.0 {
-        self.gl.label.row = values[1].to_int()
+        self.gl.label._row = values[1].to_int()
       }
       self.gl.symbol = None
     }

@@ -1,10 +1,4 @@
 ///|
-/// The current bytes of the plot.
-fn HpglConverter::data(self : HpglConverter) -> Bytes {
-  self.data
-}
-
-///|
 fn HpglConverter::skip_blank(self : HpglConverter) -> Unit {
   let data = self.data
   while self.offset < data.length() {
@@ -238,7 +232,7 @@ fn HpglConverter::quoted(self : HpglConverter) -> String {
     self.offset += 1
   }
   if self.offset >= data.length() || data[self.offset] != 34 {
-    let start = self.offset
+    let _start = self.offset
     while self.offset < data.length() && data[self.offset] != 59 {
       self.offset += 1
     }
@@ -425,18 +419,8 @@ fn HpglConverter::instruction_values(
 }
 
 ///|
-fn HpglConverter::warn(self : HpglConverter, message : String) -> Unit {
-  self.gl.warn(message)
-}
-
-///|
 fn HpglConverter::warn_once(self : HpglConverter, key : String, message : String) -> Unit {
   self.gl.warn_once(key, message)
-}
-
-///|
-fn HpglConverter::budget(self : HpglConverter) -> Bool {
-  self.gl.budget()
 }
 
 ///|
@@ -701,7 +685,7 @@ fn HpglConverter::end_page(self : HpglConverter) -> Unit {
     drawing,
     hard,
     view,
-    marked: false,
+    _marked: false,
   })
   gl.page_advanced()
   gl.open_window()

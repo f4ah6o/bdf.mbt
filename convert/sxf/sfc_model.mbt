@@ -1,13 +1,13 @@
 ///|
 priv struct SfcLayer {
-  name : String
+  _name : String
   visible : Bool
 }
 
 ///|
 priv struct SfcSfig {
-  name : String
-  flag : Int
+  _name : String
+  _flag : Int
   items : Array[SfcFeature]
 }
 
@@ -163,7 +163,7 @@ fn sfc_background_attribute(name : String) -> UInt32? {
       let r = @string.parse_int(rgb[0]) catch { _ => return None }
       let g = @string.parse_int(rgb[1]) catch { _ => return None }
       let b = @string.parse_int(rgb[2]) catch { _ => return None }
-      return Some(((r & 255) << 24).to_uint() | ((g & 255) << 16).to_uint() | ((b & 255) << 8).to_uint() | 255U)
+      return Some(((r & 255) << 24).reinterpret_as_uint() | ((g & 255) << 16).reinterpret_as_uint() | ((b & 255) << 8).reinterpret_as_uint() | 255U)
     }
     index += 1
   }
@@ -192,11 +192,11 @@ fn build_sfc_model(features : Array[SfcFeature]) -> SfcModel {
         let red = feature.int(0)
         let green = feature.int(1)
         let blue = feature.int(2)
-        model.colors[17 + model.colors.size()] =
-          (((red & 255) << 24) | ((green & 255) << 16) | ((blue & 255) << 8) | 255).to_uint()
+        model.colors[17 + model.colors.length()] =
+          (((red & 255) << 24) | ((green & 255) << 16) | ((blue & 255) << 8) | 255).reinterpret_as_uint()
       }
       "user_defined_font_feature" => {
-        model.types[17 + model.types.size()] = sfc_list(feature.args[2].text)
+        model.types[17 + model.types.length()] = sfc_list(feature.args[2].text)
       }
       "width_feature" => {
         let value = feature.num(0)
@@ -207,12 +207,12 @@ fn build_sfc_model(features : Array[SfcFeature]) -> SfcModel {
           }
         }
         if !predefined {
-          model.widths[11 + model.widths.size()] = value
+          model.widths[11 + model.widths.length()] = value
         }
       }
       "text_font_feature" => model.fonts.push(sfc_trim(feature.str(0)))
       "layer_feature" => model.layers.push({
-        name: feature.str(0),
+        _name: feature.str(0),
         visible: feature.int(1) != 0,
       })
       "drawing_attribute_feature" => {
@@ -228,8 +228,8 @@ fn build_sfc_model(features : Array[SfcFeature]) -> SfcModel {
       "sfig_org_feature" => {
         let name = feature.str(0)
         model.sfigs[name] = {
-          name,
-          flag: feature.int(1),
+          _name: name,
+          _flag: feature.int(1),
           items: pending.copy(),
         }
         match sfc_background_attribute(name) {

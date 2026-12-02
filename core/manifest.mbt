@@ -24,36 +24,40 @@ pub(all) struct Page {
 
 ///|
 /// A page's body rectangle, in page coordinates.
+#derive(Eq, Debug)
 pub(all) struct PageRect {
   x : Double
   y : Double
   width : Double
   height : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// A sheet tile's coordinates and referenced object.
+#derive(Eq, Debug)
 pub(all) struct Tile {
   x : Int32
   y : Int32
   object : String
-} derive(Eq, Debug)
+}
 
 ///|
 /// A run of rows or columns with the same size; zero size means hidden.
+#derive(Eq, Debug)
 pub(all) struct SheetRun {
   count : Int32
   size : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// References to a view's MIDI sequence or audio recording and optional cues.
+#derive(Eq, Debug)
 pub(all) struct Play {
   seq : String?
   audio : String?
   media_type : String
   cues : String?
-} derive(Eq, Debug)
+}
 
 ///|
 pub(all) struct View {

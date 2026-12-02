@@ -242,7 +242,7 @@ fn run_ai(data : Bytes) -> Outcome raise AllError {
 ///|
 fn normalize_tiff(message : String) -> String {
   if message.has_prefix("TIFF: ") {
-    "tiff: " + message[6:].to_string()
+    "tiff: " + message[6:].to_owned()
   } else if message.has_prefix("tiff: ") {
     message
   } else {
@@ -709,4 +709,3 @@ pub fn convert(
     warnings: result.warnings,
   }
 }
-

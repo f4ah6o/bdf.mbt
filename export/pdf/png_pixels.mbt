@@ -35,7 +35,7 @@ fn png_pixels(data : Bytes) -> Result[PngPixels, String] {
 fn png_pixels_from_chunks(png : PngData) -> Result[PngPixels, String] {
   let row = png.width * png.channels
   let expected = (row + 1) * png.height
-  let decoded = @png_zlib.decompress(png.compressed[:], max_output=expected) catch {
+  let decoded = @png_zlib.decompress(png.compressed[:], max_output_bytes=expected) catch {
     _ => return Err("invalid or oversized PNG zlib stream")
   }
   if decoded.length() != expected {
@@ -44,11 +44,11 @@ fn png_pixels_from_chunks(png : PngData) -> Result[PngPixels, String] {
   let previous : FixedArray[Byte] = FixedArray::make(row, 0)
   let current : FixedArray[Byte] = FixedArray::make(row, 0)
   let samples = @buffer.Buffer(
-    size_hint=png.width *
+    capacity=png.width *
       png.height *
       (if png.color == 0 || png.color == 4 { 1 } else { 3 }),
   )
-  let alpha = @buffer.Buffer(size_hint=png.width * png.height)
+  let alpha = @buffer.Buffer(capacity=png.width * png.height)
   let mut all_opaque = true
   for y in 0..<png.height {
     let base = y * (row + 1)

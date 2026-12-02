@@ -1,6 +1,6 @@
 ///|
 /// A parsed DrawingML element of a worksheet drawing part.
-struct XlsxDrawNode {
+priv struct XlsxDrawNode {
   name : String
   attrs : Array[(String, String)]
   has_noncanonical_chart_names : Bool
@@ -206,7 +206,7 @@ fn xlsx_checkbox_geometries(source : String) -> Map[String, String] raise {
       xlsx_draw_attr(data, "ObjectType") == "Checkbox" else { continue }
     let id = xlsx_draw_attr(shape, "id")
     if id == "" { continue }
-    let checked = xlsx_draw_child(data, "Checked").map(node => node.text.trim().to_string())
+    let checked = xlsx_draw_child(data, "Checked").map(node => node.text.trim().to_owned())
     match checked {
       None | Some("0") => result[id] = "formCheckbox"
       Some("1") => result[id] = "formCheckboxChecked"
@@ -236,7 +236,7 @@ fn xlsx_checkbox_geometry(
 }
 
 ///|
-struct XlsxPlainDrawing {
+priv struct XlsxPlainDrawing {
   checkbox_geometries : Map[String, String]
   pictures : Array[@sheet.GridPicture]
   hidden : Array[Bool]
@@ -268,8 +268,8 @@ fn XlsxWorkbook::xlsx_plain_drawing(
   chart_options : @drawingml.ChartRenderOptions,
   enable_chart_ex_tiles~ : Bool = false,
   legacy_drawing_target~ : String? = None,
-) -> XlsxPlainDrawing? raise {
-  let bytes = self.package.read(part) catch { _ => return None }
+) -> XlsxPlainDrawing? {
+  let bytes = self.ooxml_package.read(part) catch { _ => return None }
   let source = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if source.contains("<!ENTITY") {
     return None
@@ -278,7 +278,7 @@ fn XlsxWorkbook::xlsx_plain_drawing(
   let checkbox_geometries = match legacy_drawing_target {
     Some(target) =>
       try {
-        let bytes = self.package.read(target)
+        let bytes = self.ooxml_package.read(target)
         xlsx_checkbox_geometries(@utf8.decode_lossy(bytes[:], ignore_bom=true))
       } catch { _ => Map([]) }
     None => Map([])
@@ -349,7 +349,7 @@ fn xlsx_draw_parse_int(value : String) -> Int64 {
 
 ///|
 fn xlsx_draw_int_text(node : XlsxDrawNode) -> Int64 {
-  xlsx_draw_parse_int(node.text.trim().to_string())
+  xlsx_draw_parse_int(node.text.trim().to_owned())
 }
 
 ///|
@@ -484,7 +484,7 @@ fn XlsxWorkbook::xlsx_draw_picture(
   width : Double,
   height : Double,
   drawing : XlsxPlainDrawing,
-) -> Unit raise {
+) -> Unit {
   let blip_fill = match xlsx_draw_child(pic, "blipFill") {
     Some(value) => value
     None => return
@@ -498,7 +498,7 @@ fn XlsxWorkbook::xlsx_draw_picture(
     return
   }
   let mut target = ""
-  for rel in self.package.relationships(part) {
+  for rel in self.ooxml_package.relationships(part) {
     if rel.id == id {
       target = rel.target
     }
@@ -506,7 +506,7 @@ fn XlsxWorkbook::xlsx_draw_picture(
   if target == "" {
     return
   }
-  let image = self.package.read(target) catch { _ => return }
+  let image = self.ooxml_package.read(target) catch { _ => return }
   let mut description = ""
   match xlsx_draw_child(pic, "nvPicPr") {
     Some(nv) =>
@@ -557,9 +557,9 @@ fn xlsx_draw_node_color(
       Some(color) => color
       None => return None
     }
-    let red = (color.red * 255.0 + 0.5).to_int().to_uint()
-    let green = (color.green * 255.0 + 0.5).to_int().to_uint()
-    let blue = (color.blue * 255.0 + 0.5).to_int().to_uint()
+    let red = (color.red * 255.0 + 0.5).to_int().reinterpret_as_uint()
+    let green = (color.green * 255.0 + 0.5).to_int().reinterpret_as_uint()
+    let blue = (color.blue * 255.0 + 0.5).to_int().reinterpret_as_uint()
     let alpha = Double::max(
       0.0, Double::min(1.0, alphas.get(slot).unwrap_or(1.0)),
     )
@@ -617,7 +617,7 @@ fn xlsx_draw_shape_style(
   sp_pr : XlsxDrawNode,
   theme : Map[Int32, XlsxRgb],
   alphas : Map[Int32, Double],
-) -> (UInt32?, Bool, (UInt32, Double)?, String, String, Int64?, Map[String, Int64]) raise {
+) -> (UInt32?, Bool, (UInt32, Double)?, String, String, Int64?, Map[String, Int64]) {
   let mut fill : UInt32? = None
   let mut no_fill = false
   let mut stroke : (UInt32, Double)? = None
@@ -690,7 +690,7 @@ fn xlsx_draw_shape_style(
 
 ///|
 fn XlsxWorkbook::xlsx_draw_shape(
-  self : XlsxWorkbook,
+  _self : XlsxWorkbook,
   part : String,
   sp : XlsxDrawNode,
   kind : Int32,
@@ -710,7 +710,7 @@ fn XlsxWorkbook::xlsx_draw_shape(
   theme_alphas : Map[Int32, Double],
   drawing : XlsxPlainDrawing,
   events : Array[(String, String)],
-) -> Unit raise {
+) -> Unit {
   let _ = part
   let mut description = ""
   match xlsx_draw_child(sp, "nvSpPr") {
@@ -881,7 +881,7 @@ fn xlsx_chart_preview_number(
 
 ///|
 fn xlsx_chart_preview_offset(raw : String) -> Double? {
-  let text = raw.trim().to_string()
+  let text = raw.trim().to_owned()
   let mut number = text
   let mut points_per_unit = None
   for (unit, factor) in [
@@ -953,21 +953,21 @@ fn XlsxWorkbook::xlsx_load_chart_preview(
   pic : XlsxDrawNode,
   events : Array[(String, String)],
   enable_chart_ex_tiles : Bool,
-) -> XlsxChartPreview? raise {
+) -> XlsxChartPreview? {
   guard xlsx_draw_child(pic, "blipFill") is Some(fill) &&
     xlsx_draw_child(fill, "blip") is Some(blip) else {
     return None
   }
   let embed = xlsx_draw_attr(blip, "embed")
   let id = if embed != "" { embed } else { xlsx_draw_attr(blip, "link") }
-  guard id != "" && self.package.target(part, id) is Some(rel) else {
+  guard id != "" && self.ooxml_package.target(part, id) is Some(rel) else {
     return None
   }
   if rel.external {
     events.push(("extimg", "linked (external) images are not embedded"))
     return None
   }
-  let image = self.package.read(rel.target) catch {
+  let image = self.ooxml_package.read(rel.target) catch {
     @ooxml.InvalidOoxml(message) => {
       events.push(
         ("image:" + rel.target, "image " + rel.target + ": " + message),
@@ -1125,7 +1125,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
   } else {
     guard xlsx_draw_child(data, "chart") is Some(chart) else { return }
     let id = xlsx_draw_attr(chart, "id")
-    guard id != "" && self.package.target(part, id) is Some(rel) else { return }
+    guard id != "" && self.ooxml_package.target(part, id) is Some(rel) else { return }
     rel.target
   }
   // Fixed Go includes the declared drawing anchor in the worksheet extent,
@@ -1172,7 +1172,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
     // Keep the anchor's extent without creating an empty SVG image part.
     None if chart_ex => preview.map(p => p.image).unwrap_or(b"")
     None => {
-      let svg = self.xlsx_chart_svg(target, width, height) catch { _ => return }
+      let svg = self.xlsx_chart_svg(target, width, height)
       @utf8.encode(svg)
     }
   }
@@ -1215,7 +1215,7 @@ fn XlsxWorkbook::xlsx_draw_chart_frame(
       Some(pic) => {
         let description = xlsx_draw_child(frame, "nvGraphicFramePr")
           .bind(meta => xlsx_draw_child(meta, "cNvPr"))
-          .map(meta => xlsx_draw_attr(meta, "descr").trim().to_string())
+          .map(meta => xlsx_draw_attr(meta, "descr").trim().to_owned())
           .unwrap_or("")
         if description == "" {
           pic.description
@@ -1292,11 +1292,11 @@ fn xlsx_shape_run_child(
 fn XlsxWorkbook::xlsx_shape_font_theme(
   self : XlsxWorkbook,
 ) -> XlsxDrawNode? raise {
-  guard self.package.relationship_of_type(self.part, "/theme") is Some(rel) &&
+  guard self.ooxml_package.relationship_of_type(self.part, "/theme") is Some(rel) &&
     !rel.external else {
     return None
   }
-  let bytes = self.package.read(rel.target)
+  let bytes = self.ooxml_package.read(rel.target)
   let xml = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if xml.contains("<!ENTITY") {
     return None
@@ -1364,7 +1364,7 @@ fn xlsx_draw_shape_text(
   body : XlsxDrawNode,
   events : Array[(String, String)],
   theme~ : XlsxDrawNode? = None,
-) -> (@sheet.GridShapeTextFrame, Bool)? raise {
+) -> (@sheet.GridShapeTextFrame, Bool)? {
   let properties = xlsx_draw_child(body, "bodyPr")
   let inset = fn(name : String, fallback : Double) {
     let value = properties.map(node => xlsx_draw_attr(node, name)).unwrap_or("")
@@ -1494,7 +1494,7 @@ fn xlsx_draw_math_size(node : XlsxDrawNode) -> Double {
 ///|
 fn xlsx_draw_math_runs(
   node : XlsxDrawNode,
-) -> Array[@sheet.GridShapeTextRun] raise {
+) -> Array[@sheet.GridShapeTextRun] {
   let runs : Array[@sheet.GridShapeTextRun] = []
   for child in node.children {
     if child.name == "oMathPara" || child.name == "oMath" {
@@ -1582,7 +1582,7 @@ fn xlsx_math_group(text : String, tokens : Int32) -> String {
 ///|
 fn xlsx_omml_linear(node : XlsxDrawNode) -> String {
   let (text, _) = xlsx_omml_inline(node)
-  text.trim().to_string()
+  text.trim().to_owned()
 }
 
 ///|

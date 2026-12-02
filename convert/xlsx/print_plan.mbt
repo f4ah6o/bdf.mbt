@@ -1,7 +1,7 @@
 // Print semantics ported from shibukawa/bdf a5e4d7a (MIT), converter/xlsx/print.go.
 
 ///|
-struct XlsxPrintAxis {
+priv struct XlsxPrintAxis {
   positions : Array[Double]
   default_size : Double
 }
@@ -22,7 +22,7 @@ fn XlsxPrintAxis::at(self : XlsxPrintAxis, index : Int32) -> Double {
 }
 
 ///|
-struct XlsxPrintNames {
+priv struct XlsxPrintNames {
   areas : Array[XlsxRange]
   title_rows : (Int32, Int32)?
   title_columns : (Int32, Int32)?
@@ -31,14 +31,14 @@ struct XlsxPrintNames {
 }
 
 ///|
-struct XlsxPrintArea {
-  range : XlsxRange
+priv struct XlsxPrintArea {
+  _range : XlsxRange
   rows : Array[(Int32, Int32)]
   columns : Array[(Int32, Int32)]
 }
 
 ///|
-struct XlsxPrintPlan {
+priv struct XlsxPrintPlan {
   setup : XlsxPrintSetup
   rows : XlsxPrintAxis
   columns : XlsxPrintAxis
@@ -379,13 +379,13 @@ fn xlsx_plan_print(
       if room < nc {
         break
       }
-      cut_rows[:room / nc].to_array()
+      cut_rows[:room / nc].to_owned()
     } else {
       cut_rows
     }
     room -= kept_rows.length() * nc
     let index = result.areas.length()
-    result.areas.push({ range: rg, rows: kept_rows, columns: cut_columns, })
+    result.areas.push({ _range: rg, rows: kept_rows, columns: cut_columns, })
     if setup.over_then_down {
       for i in 0..<kept_rows.length() {
         for j in 0..<nc {

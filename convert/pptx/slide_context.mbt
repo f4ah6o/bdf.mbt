@@ -5,8 +5,8 @@ priv struct PptxSlideContext {
   master_part : String
   draw_layout : Bool
   draw_master : Bool
-  color_map : Array[(String, String)]
-} derive(Debug, Eq)
+  _color_map : Array[(String, String)]
+}
 
 ///|
 fn pptx_read_slide_source(
@@ -110,7 +110,7 @@ fn pptx_slide_context(
   {
     layout_part,
     master_part,
-    color_map,
+    _color_map: color_map,
     draw_layout: show && layout_ok,
     draw_master: show && layout_ok && layout_show && master_ok,
   }

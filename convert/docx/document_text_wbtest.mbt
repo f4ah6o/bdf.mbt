@@ -48,7 +48,7 @@ fn check_docx_document_text(
       p.props.after,
       p.props.keep_next,
       p.props.snap_to_grid,
-      p.items.map(fn(item) { (item.kind, item.text, item.clear) }),
+      p.items.map(fn(item) { (item.kind, item.text, item._clear) }),
     )
     assert_eq(actual, expected[i], msg="paragraph \{i}")
   }
@@ -123,7 +123,7 @@ fn check_docx_styled_text(
       p.props.before,
       p.props.after,
       p.mark,
-      p.items.map(fn(item) { (item.kind, item.text, item.clear, item.props) }),
+      p.items.map(fn(item) { (item.kind, item.text, item._clear, item.props) }),
     )
     assert_eq(actual, expected[i], msg="styled paragraph \{i}")
   }

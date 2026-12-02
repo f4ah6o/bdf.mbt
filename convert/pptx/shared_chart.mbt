@@ -1,18 +1,18 @@
 ///|
 // Chart defaults follow DrawingML, without changing the legacy slide-text defaults.
 fn pptx_shared_chart_family(
-  package : @ooxml.OoxmlPackage,
+  ooxml_package : @ooxml.OoxmlPackage,
   major : Bool,
 ) -> String {
   let fallback = if major { "Calibri Light" } else { "Calibri" }
-  let part = match package.relationship_of_type("", "/theme") {
+  let part = match ooxml_package.relationship_of_type("", "/theme") {
     Some(rel) => rel.target
     None => "ppt/theme/theme1.xml"
   }
-  if !package.has(part) {
+  if !ooxml_package.has(part) {
     return fallback
   }
-  let root = pptx_read_xml(package, part) catch { _ => return fallback }
+  let root = pptx_read_xml(ooxml_package, part) catch { _ => return fallback }
   let latin = pptx_child(
     pptx_child(
       pptx_child(pptx_child(Some(root), "themeElements"), "fontScheme"),
@@ -173,12 +173,12 @@ fn pptx_shared_chart_runs(
   object : @core.ObjectBuilder,
   st : @drawingml.ChartTextStyle,
   text : String,
-) -> Array[(Int32, String, Double)] raise {
+) -> Array[(Int32, String, Double)] {
   let runs : Array[(Int32, String, Double)] = []
   let run = StringBuilder()
   let mut advance = 0.0
   let mut current : PptxFontMetrics? = None
-  fn flush() -> Unit raise {
+  fn flush() -> Unit {
     if current is Some(metrics) && !run.is_empty() {
       let value = run.to_string()
       let font = pptx_font_ref(
@@ -390,7 +390,7 @@ fn pptx_emit_shared_chart(
         120,
       ).desc
     },
-    label: fn(obj, st, text, x, y, ha, va) {
+    label: (obj, st, text, x, y, ha, va) => {
       pptx_shared_chart_label(
         ctx.font_ctx,
         obj,
@@ -419,7 +419,7 @@ fn pptx_emit_shared_chart(
       )
       (glyph.asc, glyph.desc)
     },
-    title_runs: fn(obj, st, text) {
+    title_runs: (obj, st, text) => {
       pptx_shared_chart_runs(ctx.font_ctx, obj, resolved(st), text)
     },
     figure,

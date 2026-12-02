@@ -1,12 +1,12 @@
 ///|
-struct Compact {
+priv struct Compact {
   out : @buffer.Buffer
   last : Array[Int32]
 }
 
 ///|
 fn Compact::new() -> Compact {
-  { out: @buffer.new(), last: [0], }
+  { out: Buffer(), last: [0], }
 }
 
 ///|
@@ -64,7 +64,7 @@ fn Compact::binary(self : Compact, id : Int32, text : String) -> Unit {
   self.field(id, 8)
   let bytes = @utf8.encode(text)
   uvarint(self.out, bytes.length().to_uint64())
-  self.out.write_bytes(bytes)
+  self.out.write_bytesview(bytes)
 }
 
 ///|

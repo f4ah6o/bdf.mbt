@@ -79,26 +79,20 @@ pub const K_SIGNATURE : Int64 = 0x8043
 const K_BINDER : Int64 = 0xc014
 
 ///|
-const K_BINDER_LIST : Int64 = 0x1401
-
-///|
-const K_BINDER_ITEM : Int64 = 0x1402
-
-///|
 /// The UTF-16 name of a binder document.
 const A_NAME_W : Int = 70
 
 ///|
 /// A UTF-16 NUL-terminated LE name.
 fn xdw_name_w(v : Bytes) -> String {
-  let out = StringBuilder::new()
+  let out = StringBuilder::StringBuilder()
   let mut i = 0
   while i + 2 <= v.length() {
-    let u = (v[i].to_int() | v[i + 1].to_int() << 8)
+    let u = v[i].to_int() | (v[i + 1].to_int() << 8)
     if u == 0 {
       break
     }
-    out.write_string(Char::from_int(u).to_string())
+    out.write_string(Int::unsafe_to_char(u).to_string())
     i += 2
   }
   out.to_string()
@@ -170,7 +164,7 @@ pub fn xdw_kind_name(k : Int64) -> String {
 ///|
 priv struct XdwObject {
   /// Index of the placement record (1302).
-  place : Int
+  _place : Int
   /// Index of the object record.
   record : Int
   kind : Int64
@@ -188,7 +182,7 @@ priv struct XdwObject {
 ///|
 priv struct XdwPage {
   /// Index of the page record (1301).
-  record : Int
+  _record : Int
   w : Int64
   h : Int64
   objects : Array[XdwObject]
@@ -196,7 +190,7 @@ priv struct XdwPage {
 
 ///|
 priv struct XdwDocument {
-  size : Int
+  _size : Int
   b : Bytes
   container : XdwContainer
   records : Array[PropRecord]
@@ -216,26 +210,20 @@ priv struct XdwDocument {
 }
 
 ///|
-/// Open a document with the default [`Limits`].
-fn xdw_open(b : Bytes) -> XdwDocument raise XdwError {
-  xdw_open_with(b, Limits::default())
-}
-
-///|
 /// Open a document; reading it and drawing its pages stay within `limits`.
 fn xdw_open_with(b : Bytes, limits : Limits) -> XdwDocument raise XdwError {
   let container = xdw_container_parse(b, limits)
   let records = xdw_props_parse(container.properties(b, limits))
   let entries = container.entries(b, limits)
   let doc : XdwDocument = {
-    size: b.length(),
+    _size: b.length(),
     b,
     container,
     records,
     deferred_entries: None,
     entries,
     pages: [],
-    ext_defs: Map::new(),
+    ext_defs: Map([]),
     limits,
     include_hidden: false,
   }
@@ -250,7 +238,7 @@ fn xdw_open_with(b : Bytes, limits : Limits) -> XdwDocument raise XdwError {
 
 ///|
 /// Re-read pages and definitions after the records changed.
-fn xdw_refresh(doc : XdwDocument) -> Unit raise XdwError {
+fn xdw_refresh(doc : XdwDocument) -> Unit {
   doc.ext_defs.clear()
   for i in 0..<doc.records.length() {
     let a = doc.records[i].get(A_DEFS)
@@ -344,13 +332,6 @@ fn XdwDocument::entry_data(self : XdwDocument, n : Int) -> Bytes? raise XdwError
 }
 
 ///|
-/// The data of entry `n` as the program uses it: expanded when compressed.
-fn XdwDocument::entry_expanded(self : XdwDocument, n : Int) -> Bytes? raise {
-  guard self.entry(n) is Some(entry) else { return None }
-  Some(entry.expanded(self.b, self.limits))
-}
-
-///|
 /// UTF-16LE text, lossy; trailing NULs are cut.
 fn xdw_utf16(v : Bytes) -> String {
   let s = try @utf16.decode(v, ignore_bom=true, endianness=@utf16.Little) catch {
@@ -376,55 +357,6 @@ fn xdw_upto_nul(b : Bytes) -> Bytes {
     }
   }
   b
-}
-
-///|
-/// The documents of a binder, in order (empty for a plain document).
-fn XdwDocument::binder_docs(self : XdwDocument) -> Array[(Int, String, Int, Int)] {
-  if self.records.length() == 0 || self.records[0].kind_num() != K_BINDER {
-    return []
-  }
-  let r = self.records
-  let out : Array[(Int, String, Int, Int)] = []
-  for i in 0..<r.length() {
-    if r[i].kind_num() != K_ROOT || i == 0 {
-      continue
-    }
-    // the end of this document's subtree: the next record at this depth
-    let mut end = r.length()
-    let mut k = i + 1
-    while k < r.length() {
-      if r[k].depth < r[i].depth {
-        end = k
-        break
-      }
-      k += 1
-    }
-    let mut first : Int? = None
-    let mut n = 0
-    for p in 0..<self.pages.length() {
-      let rec = self.pages[p].record
-      if rec > i && rec < end {
-        if first is None {
-          first = Some(p)
-        }
-        n += 1
-      }
-    }
-    let start = match first {
-      Some(f) => f
-      None => {
-        let mut carry = 0
-        if out.length() > 0 {
-          let last = out[out.length() - 1]
-          carry = last.2 + last.3
-        }
-        carry
-      }
-    }
-    out.push((i, xdw_doc_name(r[i]), start, n))
-  }
-  out
 }
 
 ///|
@@ -504,7 +436,7 @@ fn xdw_find_pages(doc : XdwDocument) -> Array[XdwPage] {
               None => None
             }
             objects.push({
-              place: j,
+              _place: j,
               record: k,
               kind,
               x: match pos.get(0) {
@@ -546,7 +478,7 @@ fn xdw_find_pages(doc : XdwDocument) -> Array[XdwPage] {
       j += 1
     }
     pages.push({
-      record: i,
+      _record: i,
       w: match size.get(0) {
         Some(v) => v
         None => 21000L

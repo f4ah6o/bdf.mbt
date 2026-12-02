@@ -15,7 +15,7 @@ fn xdw_is_annotation(kind : Int64) -> Bool {
 /// run per drawn line, so a stored text becomes one run with single spaces: a
 /// phrase that spans a line stays searchable.
 fn xdw_annotation_text(text : String) -> String {
-  let out = StringBuilder::new()
+  let out = StringBuilder::StringBuilder()
   let mut space = false
   let mut wrote = false
   for ch in text {
@@ -51,6 +51,6 @@ fn XdwDocument::xdw_annotation_drawn_text(
   self.xdw_draw_object(obj, object, writer, ignored)
   let encoded = object.encode()
   let resources = @core.decode_object_resources(encoded)
-  let content = @render.extract_text(resources, xdw_no_external_object)
+  let content = @render.extract_text(resources, _ => None)
   @render.join_text(content.runs)
 }

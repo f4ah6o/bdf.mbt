@@ -1,5 +1,6 @@
 ///|
 /// A Parquet-backed table listed in the BDF manifest.
+#derive(Debug, Eq)
 pub(all) struct Table {
   id : String
   title : String
@@ -8,13 +9,14 @@ pub(all) struct Table {
   columns : Array[TableColumn]
   view : String
   page : Int64
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct TableColumn {
   name : String
   kind : String
-} derive(Debug, Eq)
+}
 
 ///|
 fn table_integer(json : Json, name : String) -> Int64 raise {

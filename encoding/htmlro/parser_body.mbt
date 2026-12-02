@@ -368,7 +368,7 @@ fn in_body_im(p : Parser) -> Bool {
           }
           adjust_foreign_attributes(p.tok.attrs)
           p.add_element()
-          p.top().namespace = p.tok.data
+          p.top().namespace_uri = p.tok.data
           if p.has_self_closing_token {
             ignore(p.oe.pop())
             p.acknowledge_self_closing_tag()
@@ -626,7 +626,7 @@ fn Parser::in_body_end_tag_other(
   let mut i = p.oe.length() - 1
   while i >= 0 {
     let n = p.oe[i]
-    if n.namespace == "" &&
+    if n.namespace_uri == "" &&
       n.atom == tag_atom &&
       (tag_atom != "" || n.data == tag_name) {
       truncate(p.oe, i)

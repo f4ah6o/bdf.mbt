@@ -10,7 +10,7 @@ priv struct DrawioCell {
   target : String
   visible : Bool
   mut layer : String
-  order : Int
+  _order : Int
   node : DrawioNode
 }
 
@@ -19,7 +19,7 @@ priv struct DrawioModel {
   cells : Array[DrawioCell]
   indexes : Map[String, Int]
   layers : Array[DrawioCell]
-  attrs : Map[String, String]
+  _attrs : Map[String, String]
 }
 
 ///|
@@ -43,7 +43,7 @@ fn drawio_cell_from_node(outer : DrawioNode, inner : DrawioNode, order : Int) ->
     target: drawio_attr(inner, "target", ""),
     visible: drawio_attr(inner, "visible", "1") != "0",
     layer: "",
-    order,
+    _order: order,
     node: inner,
   }
 }
@@ -97,7 +97,7 @@ fn drawio_model(diagram : DrawioNode) -> DrawioModel {
   let layers : Array[DrawioCell] = []
   for index, cell in cells {
     let parent_is_root = cell.parent == "" || cell.parent == "0"
-    let parent = indexes.get(cell.parent)
+    let _parent = indexes.get(cell.parent)
     if parent_is_root && !cell.vertex && !cell.edge {
       layers.push(cell)
     }
@@ -115,7 +115,7 @@ fn drawio_model(diagram : DrawioNode) -> DrawioModel {
       target: "",
       visible: true,
       layer: "",
-      order: 0,
+      _order: 0,
       node: root,
     })
   }
@@ -140,7 +140,7 @@ fn drawio_model(diagram : DrawioNode) -> DrawioModel {
     }
     cells[index].layer = layer
   }
-  { cells, indexes, layers, attrs }
+  { cells, indexes, layers, _attrs: attrs }
 }
 
 ///|

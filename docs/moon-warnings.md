@@ -1,5 +1,12 @@
 # MoonBit warning baseline
 
+The npm release workflow requires warning-free JS and Wasm GC bundle builds.
+It uses `moon build --deny-warn` for compiler diagnostics and checks the
+build output for Moon's package configuration warnings before packaging.
+Use a fresh target directory to verify this gate locally. Structural
+trait implementations retained for white-box test comparisons are marked
+on the corresponding type declarations.
+
 On 2026-11-15 the retained `convert/all` dependency graph was checked on JS
 and wasm-gc using `moon 0.1.20261029` and `moonc v0.10.19+97801ee1b`.
 Both targets emitted 1,443 repository compiler warnings, with no errors.

@@ -151,7 +151,7 @@ pub async fn SealingPlan::seal_single(
   let inner = self.inner_manifest(encrypted)
   let sealed_manifest = seal(inner.data, "manifest")
   let split = self.finish(encrypted, inner, sealed_manifest, keys)
-  let parts : Map[String, Bytes] = {}
+  let parts : Map[String, Bytes] = Map([])
   for part in split.parts {
     parts[part.hash] = part.data
   }

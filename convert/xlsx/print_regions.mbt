@@ -1,9 +1,9 @@
 ///|
 // A page-region in sheet coordinates. Creation is lazy, in drawing encounter
 // order, so repeated titles can share an object without retaining empty regions.
-struct XlsxPrintRegion {
+priv struct XlsxPrintRegion {
   id : Int32
-  key : String
+  _key : String
   x : Double
   y : Double
   width : Double
@@ -11,7 +11,7 @@ struct XlsxPrintRegion {
 }
 
 ///|
-struct XlsxPrintRegions {
+priv struct XlsxPrintRegions {
   plan : XlsxPrintPlan
   regions : Array[XlsxPrintRegion]
   keys : Map[String, Int32]
@@ -31,7 +31,7 @@ fn XlsxPrintRegions::get(
     None => {
       let region : XlsxPrintRegion = {
         id: self.regions.length(),
-        key,
+        _key: key,
         x,
         y,
         width,

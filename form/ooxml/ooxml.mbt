@@ -57,8 +57,8 @@ pub fn stored_zip(entries : Array[(String, Bytes)]) -> Bytes raise OoxmlError {
     zip_u16(out, 0)
     zip_u16(out, 0x21)
     zip_u32(out, crc)
-    zip_u32(out, data.length().to_uint())
-    zip_u32(out, data.length().to_uint())
+    zip_u32(out, data.length().reinterpret_as_uint())
+    zip_u32(out, data.length().reinterpret_as_uint())
     zip_u16(out, name_bytes.length())
     zip_u16(out, 0)
     for byte in name_bytes {
@@ -75,15 +75,15 @@ pub fn stored_zip(entries : Array[(String, Bytes)]) -> Bytes raise OoxmlError {
     zip_u16(central, 0)
     zip_u16(central, 0x21)
     zip_u32(central, crc)
-    zip_u32(central, data.length().to_uint())
-    zip_u32(central, data.length().to_uint())
+    zip_u32(central, data.length().reinterpret_as_uint())
+    zip_u32(central, data.length().reinterpret_as_uint())
     zip_u16(central, name_bytes.length())
     zip_u16(central, 0)
     zip_u16(central, 0)
     zip_u16(central, 0)
     zip_u16(central, 0)
     zip_u32(central, 0U)
-    zip_u32(central, offset.to_uint())
+    zip_u32(central, offset.reinterpret_as_uint())
     for byte in name_bytes {
       central.push(byte)
     }
@@ -98,8 +98,8 @@ pub fn stored_zip(entries : Array[(String, Bytes)]) -> Bytes raise OoxmlError {
   zip_u16(out, 0)
   zip_u16(out, count)
   zip_u16(out, count)
-  zip_u32(out, central.length().to_uint())
-  zip_u32(out, directory_offset.to_uint())
+  zip_u32(out, central.length().reinterpret_as_uint())
+  zip_u32(out, directory_offset.reinterpret_as_uint())
   zip_u16(out, 0)
   Bytes::from_array(out)
 }
@@ -162,7 +162,7 @@ fn xml_number(digits : String, base : Int) -> Int? {
       return None
     }
   }
-  Some(@string.parse_int(digits, base~) catch { _ => -1 })
+  Some(@string.parse_int(digits, radix=base) catch { _ => -1 })
 }
 
 ///|

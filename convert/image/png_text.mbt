@@ -1,5 +1,5 @@
 ///|
-struct PngTextBudget {
+priv struct PngTextBudget {
   mut remaining : Int32
 }
 
@@ -24,7 +24,7 @@ fn png_inflate(data : BytesView, budget : PngTextBudget) -> Bytes? {
     } else {
       budget.remaining
     }
-    out.write_bytes(Bytes::from_array(chunk[:take]))
+    out.write_bytesview(Bytes::from_array(chunk[:take]))
     budget.remaining -= take
     offset += consumed
     if budget.remaining == 0 || status is Done {
@@ -99,7 +99,7 @@ fn png_text(
     guard png_inflate(data[start:], budget) is Some(value) else { return None }
     value
   } else {
-    data[start:].to_bytes()
+    data[start:].to_owned()
   }
   Some((key, metadata_valid_utf8(raw)))
 }

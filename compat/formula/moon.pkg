@@ -1,6 +1,6 @@
 import {
   "f4ah6o/bdf/core",
-  "f4ah6o/bdf/image/formula",
+  "f4ah6o/bdf/image/formula" @formula_layout,
 }
 
 supported_targets = "js"

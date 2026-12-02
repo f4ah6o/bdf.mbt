@@ -225,7 +225,7 @@ fn hpgl_job(data : Bytes, start : Int32) -> Bool {
         let parts = line.split("LANGUAGE").to_array()
         let mut lang = hpgl_trim(parts[1].to_owned())
         if lang.has_prefix("=") {
-          lang = hpgl_trim(lang.substring(start=1))
+          lang = hpgl_trim(lang[1:].to_owned())
         }
         if lang.has_prefix("HPGL") || lang.has_prefix("RTL") {
           return true

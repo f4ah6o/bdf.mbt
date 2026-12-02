@@ -1,5 +1,5 @@
 ///|
-struct XmpState {
+priv struct XmpState {
   dc : Map[String, Array[String]]
   tiff : Map[String, Array[String]]
   created : Array[String]
@@ -8,7 +8,7 @@ struct XmpState {
 
 ///|
 fn xmp_clean(value : String) -> String {
-  xmp_trim_space(value.trim(chars="\x00").to_string())
+  xmp_trim_space(value.trim(chars="\u{0}").to_owned())
 }
 
 ///|
@@ -113,7 +113,7 @@ fn XmpState::property(
       "Artist" =>
         for value in values {
           for part in value.split(";") {
-            xmp_add(self.tiff, "creator", [part.to_string()])
+            xmp_add(self.tiff, "creator", [part.to_owned()])
           }
         }
       _ => ()

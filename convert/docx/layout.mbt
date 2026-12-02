@@ -104,7 +104,7 @@ priv struct DocxTableCellLayout {
   mar_bottom : Double
   mar_right : Double
   blocks : Array[DocxCellBlockLayout]
-  notes : Array[(String, String)]
+  _notes : Array[(String, String)]
 }
 
 ///|
@@ -121,28 +121,6 @@ priv struct DocxTableLayout {
   col_x : Array[Double]
   rows : Array[DocxTableRowLayout]
   notes : Array[(String, String)]
-}
-
-///|
-fn docx_paragraph_natural(
-  items : Array[DocxLineItem],
-  images : Array[DocxPlacedImage],
-) -> Double {
-  let mut natural = 0.0
-  for item in items {
-    if item.kind != "field" && item.size * 1.2 > natural {
-      natural = item.size * 1.2
-    }
-    if item.kind == "field" && item.size * 1.2 > natural {
-      natural = item.size * 1.2
-    }
-  }
-  for image in images {
-    if image.height > natural {
-      natural = image.height
-    }
-  }
-  natural
 }
 
 ///|
@@ -713,10 +691,10 @@ fn docx_layout_paragraph(
               if last_source_space >= source_start && last_source_space + 1 < end {
                 source_end = last_source_space + 1
               }
-              let resume = source_end
+              let resume_index = source_end
               flush()
-              source_start = resume
-              for k in resume..<end {
+              source_start = resume_index
+              for k in resume_index..<end {
                 let part = items[k]
                 let size = if part.props.size > 0.0 { part.props.size } else { 10.0 }
                 for ch in part.text {
@@ -1762,17 +1740,6 @@ fn docx_emit_para_line(
 }
 
 ///|
-fn docx_para_line_available(line : DocxParaLine) -> Double {
-  let mut right = 0.0
-  for item in line.items {
-    if item.x + item.advance > right {
-      right = item.x + item.advance
-    }
-  }
-  right
-}
-
-///|
 fn docx_default_margin(value : Double?, fallback : Double) -> Double {
   match value {
     Some(inner) => inner
@@ -1980,7 +1947,7 @@ fn docx_layout_table(
           mar_bottom,
           mar_right,
           blocks: [],
-          notes: [],
+          _notes: [],
         })
         continue
       }
@@ -2012,7 +1979,7 @@ fn docx_layout_table(
         mar_bottom,
         mar_right,
         blocks,
-        notes,
+        _notes: notes,
       })
       if cell.row_span == 1 && height > row_height {
         row_height = height
@@ -2400,9 +2367,9 @@ fn docx_emit_table_rows(
   layout : DocxTableLayout,
   x_origin : Double,
   y_origin : Double,
-  cut0 : Double,
-  cut1 : Double,
-  partial : Bool,
+  _cut0 : Double,
+  _cut1 : Double,
+  _partial : Bool,
 ) -> Unit raise {
   let mut y = y_origin
   for row_index, row_layout in layout.rows {
@@ -2553,63 +2520,11 @@ fn docx_emit_table_row(
 }
 
 ///|
-fn docx_story_part_height(
-  document : DocxTextDocument,
-  part : String,
-  width : Double,
-  pitch : Double,
-) -> Double {
-  let paragraphs = match document.stories.get(part) {
-    Some(value) => value
-    None => []
-  }
-  let tables = match document.story_tables.get(part) {
-    Some(value) => value
-    None => []
-  }
-  if paragraphs.is_empty() && tables.is_empty() {
-    return 0.0
-  }
-  let mut height = 0.0
-  for paragraph in paragraphs {
-    if docx_para_before(paragraph.props) > 0.0 {
-      height += docx_para_before(paragraph.props)
-    }
-    let mark_size = if paragraph.mark.size > 0.0 {
-      paragraph.mark.size
-    } else {
-      10.0
-    }
-    let layout = docx_layout_paragraph(
-      paragraph.items,
-      paragraph.props,
-      width,
-      pitch,
-      mark_size,
-      false,
-    )
-    for line in layout.lines {
-      height += line.height
-    }
-    if docx_para_after(paragraph.props) > 0.0 {
-      height += docx_para_after(paragraph.props)
-    }
-  }
-  for table in tables {
-    let layout = docx_layout_table(table, width, pitch)
-    for row in layout.rows {
-      height += row.height
-    }
-  }
-  height
-}
-
-///|
 priv struct DocxPageNote {
   kind : String
   id : String
   layout : DocxTableCellLayout
-  height : Double
+  _height : Double
 }
 
 ///|
@@ -2646,7 +2561,7 @@ priv struct DocxFlow {
   mut next_number : Int32
   mut section : DocxSection
   mut section_index : Int32
-  mut section_start : Int32
+  mut _section_start : Int32
   mut story_kind : String
   language : Ref[String]
   mut col : Int32
@@ -2708,7 +2623,7 @@ fn docx_letters(number : Int32) -> String {
   let mut rest = number
   while rest > 0 {
     let index = (rest - 1) % 26
-    out.write_char(Char::from_int('A'.to_int() + index))
+    out.write_char(Int::unsafe_to_char('A'.to_int() + index))
     rest = (rest - 1) / 26
   }
   // The letters are produced from right to left.
@@ -2725,7 +2640,7 @@ fn docx_full_width_digits(number : Int32) -> String {
   let out = StringBuilder()
   for c in number.to_string() {
     if c >= '0' && c <= '9' {
-      out.write_char(Char::from_int(c.to_int() - '0'.to_int() + 0xff10))
+      out.write_char(Int::unsafe_to_char(c.to_int() - '0'.to_int() + 0xff10))
     } else {
       out.write_char(c)
     }
@@ -2749,7 +2664,7 @@ fn docx_format_number(number : Int32, format : String) -> String {
     "decimalFullWidth" | "decimalFullWidth2" => docx_full_width_digits(number)
     "decimalEnclosedCircle" | "decimalEnclosedCircleChinese" =>
       if number >= 1 && number <= 20 {
-        Char::from_int(0x2460 + number - 1).to_string()
+        Int::unsafe_to_char(0x2460 + number - 1).to_string()
       } else {
         number.to_string()
       }
@@ -3655,11 +3570,11 @@ fn docx_flow_add_note(flow : DocxFlow, kind : String, id : String) -> Unit {
     mar_bottom: 0.0,
     mar_right: 0.0,
     blocks,
-    notes: [],
+    _notes: [],
   }
   let height = 4.0 + content_height
   flow.note_height += height
-  flow.page_notes.push({ kind, id, layout, height, })
+  flow.page_notes.push({ kind, id, layout, _height: height, })
 }
 
 ///|
@@ -3745,9 +3660,9 @@ fn docx_append_page_index(
 ///|
 fn docx_page_border_color(border : DocxBorder) -> UInt32 {
   if border.color.length() == 6 {
-    let parsed = @string.parse_int(border.color, base=16) catch { _ => -1 }
+    let parsed = @string.parse_int(border.color, radix=16) catch { _ => -1 }
     if parsed >= 0 {
-      return (parsed.to_uint() << 8) | 0xffU
+      return (parsed.reinterpret_as_uint() << 8) | 0xffU
     }
   }
   if border.theme_color != "" {
@@ -4627,7 +4542,7 @@ fn docx_flow_section(flow : DocxFlow, index : Int32) -> Unit raise {
     } else {
       Int32::max(flow.next_number, 1)
     }
-    flow.section_start = start
+    flow._section_start = start
     flow.next_number = start
     flow.page_in_section = 0
     flow.col_bottom = section.top
@@ -4639,7 +4554,7 @@ fn docx_flow_section(flow : DocxFlow, index : Int32) -> Unit raise {
       docx_flow_flush_page(flow)
       content_start = start + 1
     }
-    flow.section_start = content_start
+    flow._section_start = content_start
     flow.next_number = content_start
     docx_flow_new_page(flow)
   }
@@ -4716,7 +4631,7 @@ fn docx_layout_document(
     next_number: start,
     section,
     section_index: 0,
-    section_start: start,
+    _section_start: start,
     story_kind: "default",
     language: Ref(""),
     col: 0,

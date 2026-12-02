@@ -26,7 +26,7 @@ fn char_to_nibble(c : Char) -> Int? {
 ///|
 /// Convert byte array to lowercase hex string.
 pub fn bytes_to_hex(data : Array[Int]) -> String {
-  let sb = StringBuilder::new()
+  let sb = StringBuilder::StringBuilder()
   for b in data {
     let hi = (b >> 4) & 0x0F
     let lo = b & 0x0F

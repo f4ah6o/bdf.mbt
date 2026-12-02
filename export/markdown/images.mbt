@@ -1,6 +1,6 @@
 ///|
 /// An image drawn by a BDF object, with its bounds in page coordinates.
-struct ImagePlacement {
+priv struct ImagePlacement {
   hash : String
   alt : String
   origin : Array[Int32]?

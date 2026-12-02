@@ -6,12 +6,12 @@
 fn XlsxWorkbook::xlsx_plain_notes(
   self : XlsxWorkbook,
   part : String,
-) -> Array[(Int32, Int32)] raise {
-  let rel = match self.package.relationship_of_type(part, "/comments") {
+) -> Array[(Int32, Int32)] {
+  let rel = match self.ooxml_package.relationship_of_type(part, "/comments") {
     Some(rel) => rel
     None => return []
   }
-  let data = self.package.read(rel.target) catch { _ => return [] }
+  let data = self.ooxml_package.read(rel.target) catch { _ => return [] }
   let text = @utf8.decode(data, ignore_bom=true) catch { _ => return [] }
   let reader = @xml.NamespaceReader::from_string(text)
   let mut depth = 0

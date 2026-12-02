@@ -236,11 +236,11 @@ fn XlsxWorkbook::xlsx_shared_run_texts(
   self : XlsxWorkbook,
 ) -> Array[XlsxPlainRun?] {
   let rel = match
-    self.package.relationship_of_type(self.part, "/sharedStrings") {
+    self.ooxml_package.relationship_of_type(self.part, "/sharedStrings") {
     Some(rel) => rel
     None => return []
   }
-  let bytes = self.package.read(rel.target) catch { _ => return [] }
+  let bytes = self.ooxml_package.read(rel.target) catch { _ => return [] }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   let reader = @xml.NamespaceReader::from_string(text)
   let result : Array[XlsxPlainRun?] = []
@@ -292,11 +292,11 @@ fn XlsxWorkbook::load_shared_strings(self : XlsxWorkbook) -> Array[String] {
 ///|
 fn XlsxWorkbook::parse_shared_strings(self : XlsxWorkbook) -> Array[String] {
   let rel = match
-    self.package.relationship_of_type(self.part, "/sharedStrings") {
+    self.ooxml_package.relationship_of_type(self.part, "/sharedStrings") {
     Some(rel) => rel
     None => return []
   }
-  let data = self.package.read(rel.target) catch { _ => return [] }
+  let data = self.ooxml_package.read(rel.target) catch { _ => return [] }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return []

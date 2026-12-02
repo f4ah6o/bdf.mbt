@@ -13,16 +13,16 @@ fn tree_oracle_dump(n : Node, level : Int, out : StringBuilder, seen : Array[Nod
   match n.kind() {
     Element => {
       out.write_string("<")
-      if n.namespace() != "" { out.write_string(n.namespace()); out.write_string(" ") }
+      if n.namespace_uri() != "" { out.write_string(n.namespace_uri()); out.write_string(" ") }
       out.write_string(n.data()); out.write_string(">")
       let attrs = n.attributes()
       attrs.sort_by(fn(a, b) { tree_oracle_key_compare(a.key, b.key) })
       for a in attrs {
         out.write_string("\n"); tree_oracle_indent(out, child_level)
-        if a.namespace != "" { out.write_string(a.namespace); out.write_string(" ") }
+        if a.namespace_uri != "" { out.write_string(a.namespace_uri); out.write_string(" ") }
         out.write_string(a.key); out.write_string("=\""); out.write_string(a.value); out.write_string("\"")
       }
-      if n.namespace() == "" && n.data() == "template" {
+      if n.namespace_uri() == "" && n.data() == "template" {
         out.write_string("\n"); tree_oracle_indent(out, child_level); out.write_string("content")
         child_level = child_level + 1
       }
@@ -69,7 +69,7 @@ fn tree_oracle_check(input : Bytes, context : String?, fragment : Bool, scriptin
       None => None
       Some(s) => {
         let pieces = s.split(" ").map(x => x.to_owned()).collect()
-        if pieces.length() == 2 { Some(Node::element(pieces[1], namespace=pieces[0])) } else { Some(Node::element(s)) }
+        if pieces.length() == 2 { Some(Node::element(pieces[1], namespace_uri=pieces[0])) } else { Some(Node::element(s)) }
       }
     }
     let parsed = parse_fragment(input, context=ctx, max_depth=depth, max_token_bytes=limit, no_scripting=!scripting)

@@ -1,5 +1,5 @@
 ///|
-struct XlsxPrintText {
+priv struct XlsxPrintText {
   object : @core.ObjectBuilder
   face : @sfnt.Font?
   hash : String?

@@ -7,6 +7,7 @@ pub const FIELD_IMAGE : String = "image"
 ///|
 /// What the tags of a template say of a name: how a filler finds it, where
 /// it is in sections, and what a program that asks for it needs to know.
+#derive(Debug, Eq)
 pub(all) struct Field {
   name : String
   mut kind : String
@@ -25,7 +26,7 @@ pub(all) struct Field {
   mut default : Json
   mut max_len : Int
   mut multiline : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 fn field_new(name : String, kind : String, in_sections : Array[String]) -> Field {
@@ -53,8 +54,8 @@ fn field_new(name : String, kind : String, in_sections : Array[String]) -> Field
 ///|
 priv struct FieldFrame {
   name : String
-  mode : String
-  inverted : Bool
+  _mode : String
+  _inverted : Bool
 }
 
 ///|
@@ -131,8 +132,8 @@ pub fn fields_at(
         field_put(out, index, field, place)
         stack.push({
           name: token.name,
-          mode: token.mode,
-          inverted: token.kind == TagKind::Inverted,
+          _mode: token.mode,
+          _inverted: token.kind == TagKind::Inverted,
         })
       }
       TagKind::Close => {

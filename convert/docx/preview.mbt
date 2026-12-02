@@ -57,7 +57,7 @@ fn docx_preview_node(
       return false
     }
   }
-  let seen : Map[String, Bool] = {}
+  let seen : Map[String, Bool] = Map([])
   for child in node.children {
     let key = child.name()
     if key != "p" && key != "r" && seen.contains(key) {
@@ -295,16 +295,16 @@ pub fn DocxPreview::page(self : DocxPreview, index : Int32) -> Bytes raise {
   }
   let start = self.starts[physical]
   let end = self.starts[physical + 1]
-  let blocks = self.document.blocks[start:end].to_array()
+  let blocks = self.document.blocks[start:end].to_owned()
   let paragraphs = []
   for block in blocks {
     if block is DocxParaBlock(paragraph) {
       paragraphs.push(paragraph)
     }
   }
-  let local = { ..self.document, blocks, paragraphs, }
+  let local_document = { ..self.document, blocks, paragraphs, }
   docx_render_document(
-    local,
+    local_document,
     self.title,
     self.data,
     "pages",
@@ -562,7 +562,7 @@ fn docx_preview_emit_line(
   let size = if p.mark.size > 0.0 { p.mark.size } else { 10.0 }
   // Source bounds already include the wrap decision. Materialize just this line.
   let layout = docx_layout_paragraph(
-    p.items[source.start:source.end].to_array(),
+    p.items[source.start:source.end].to_owned(),
     props,
     flow.width,
     flow.line_pitch,

@@ -25,7 +25,7 @@ fn print_audit_sample_stats(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{@debug.to_string(preview)}",
   )
 }
 
@@ -70,7 +70,7 @@ fn print_audit_sample_stats_float_exact(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{@debug.to_string(preview)}",
   )
 }
 
@@ -101,7 +101,7 @@ fn print_audit_sample_stats_float_f32bits(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{@debug.to_string(preview)}",
   )
 }
 
@@ -136,6 +136,6 @@ fn print_audit_cblk_stats(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} r=\{res} sb=\{sb} cbx=\{cbx} cby=\{cby} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} r=\{res} sb=\{sb} cbx=\{cbx} cby=\{cby} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{@debug.to_string(preview)}",
   )
 }

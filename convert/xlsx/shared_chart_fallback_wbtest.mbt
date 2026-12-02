@@ -31,7 +31,7 @@ test "XLSX long embedded chart title wraps into native BDF text" {
   let docs = [
     convert_plain_no_fonts(data, pages="2").bdf,
     convert_plain_with_font(
-      data, font, pages="2", no_subset=true, no_woff2=true,
+      data, font, pages="2",
     ).bdf,
   ]
   let title = Array::make(8, "Units per category and quarter").join(" ")

@@ -1,5 +1,6 @@
 ///|
 /// Text and span of a table cell. Rows and columns are zero-based.
+#derive(Eq, Debug)
 pub(all) struct CellText {
   row : Int32
   col : Int32
@@ -7,31 +8,34 @@ pub(all) struct CellText {
   cols : Int32
   text : String
   scope : String?
-} derive(Eq, Debug)
+}
 
 ///|
 /// A cell value and whether it is complete, rather than reconstructed from runs.
 /// Complete values include authoritative empty strings.
+#derive(Eq, Debug)
 pub(all) struct CellValue {
   cell : CellText
   complete : Bool
-} derive(Eq, Debug)
+}
 
 ///|
 /// Inclusive bounds of a rectangular cell selection.
+#derive(Eq, Debug)
 pub(all) struct CellRange {
   row0 : Int32
   col0 : Int32
   row1 : Int32
   col1 : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 /// Spreadsheet clipboard representations of a cell selection.
+#derive(Eq, Debug)
 pub(all) struct CellClipboard {
   text : String
   html : String
-} derive(Eq, Debug)
+}
 
 ///|
 fn is_table_cell(nodes : Array[TextNode], i : Int32, table : Int32) -> Bool {
@@ -63,8 +67,8 @@ pub fn table_cell_values(
   table~ : Int32 = -1,
 ) -> Array[CellValue] {
   let nodes = content.nodes
-  let owners : Map[Int32, Int32] = {}
-  let texts : Map[Int32, StringBuilder] = {}
+  let owners : Map[Int32, Int32] = Map([])
+  let texts : Map[Int32, StringBuilder] = Map([])
   for run in content.runs {
     if run.text == "" {
       continue
@@ -110,7 +114,7 @@ pub fn table_cell_values(
     }
   }
   let result : Array[CellValue] = []
-  let positions : Map[(Int32, Int32), Int32] = {}
+  let positions : Map[(Int32, Int32), Int32] = Map([])
   for i, n in nodes {
     if !is_table_cell(nodes, i, table) {
       continue
@@ -379,8 +383,8 @@ pub fn cell_clipboard(
     }
     planned.push({ row: ri, col: ci, rows: rn, cols: cn, cell: clip.cell, })
   }
-  let placed : Map[Int32, PlacedCell] = {}
-  let covered : Map[Int32, Bool] = {}
+  let placed : Map[Int32, PlacedCell] = Map([])
+  let covered : Map[Int32, Bool] = Map([])
   for item in planned {
     placed[item.row * n + item.col] = {
       cell: item.cell,

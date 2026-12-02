@@ -1,10 +1,13 @@
 ///|
 // PDF cross-reference entries include free, ordinary and object-stream items.
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv enum PdfXRefEntry {
-  XRefFree(Int64)
+  XRefFree(_generation~ : Int64)
   XRefOffset(Int64, Int64)
   XRefCompressed(Int64, Int64)
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct PdfFile {
@@ -14,7 +17,6 @@ priv struct PdfFile {
   loading : Map[Int64, Bool]
   object_streams : Map[Int64, PdfObjectStream]
   trailers : Array[PdfObject]
-  mut trailer : PdfObject
   font_cache : Map[(Int64, Int64), PdfSimpleFont]
   mut default_font : PdfSimpleFont?
   mut encryption : PdfEncryption?
@@ -24,7 +26,7 @@ priv struct PdfFile {
 priv struct PdfLoaded {
   value : PdfObject
   stream : Bytes?
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct PdfObjectStream {

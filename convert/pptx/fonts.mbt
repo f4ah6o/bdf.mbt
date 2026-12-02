@@ -107,33 +107,6 @@ fn pptx_font_metrics(
 }
 
 ///|
-/// Measure a whole string with the metrics of one run style (bullets, chart
-/// labels and other text drawn outside the paragraph layout).
-fn pptx_measure_text(
-  ctx : PptxFontContext,
-  family : String,
-  east_asian : String,
-  weight : Int32,
-  style : Int32,
-  size : Double,
-  text : String,
-) -> Double {
-  let mut width = 0.0
-  for character in text {
-    width += pptx_font_metrics(
-        ctx,
-        family,
-        east_asian,
-        weight,
-        style,
-        size,
-        character.to_int(),
-      ).advance
-  }
-  width
-}
-
-///|
 /// The font reference for a run, adding a slot and keeping the characters
 /// used for its embedded subset. face is empty for estimated-metrics mode.
 fn pptx_font_ref(

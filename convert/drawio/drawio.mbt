@@ -107,16 +107,6 @@ fn drawio_find(node : DrawioNode, name : String) -> DrawioNode? {
 }
 
 ///|
-fn drawio_all(node : DrawioNode, name : String, output : Array[DrawioNode]) -> Unit {
-  for child in node.children {
-    if child.name == name {
-      output.push(child)
-    }
-    drawio_all(child, name, output)
-  }
-}
-
-///|
 fn drawio_style(style : String, key : String, default : String) -> String {
   for part in style.split(";") {
     let item = sfc_drawio_trim(part)
@@ -173,7 +163,7 @@ fn drawio_color(value : String, default : UInt32) -> UInt32 {
     }
     number = (number << 4) | digit
   }
-  ((number << 8) | 255).to_uint()
+  ((number << 8) | 255).reinterpret_as_uint()
 }
 
 ///|

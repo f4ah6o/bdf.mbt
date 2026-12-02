@@ -523,7 +523,7 @@ fn schema_root(
   if fields.length() > MAX_SCHEMA_NODES {
     raise SchemaError("form: the schema has more than 65536 fields")
   }
-  let budget : Ref[Int] = Ref::new(1)
+  let budget : Ref[Int] = Ref::Ref(1)
   let root = match sample {
     Some(value) => schema_node("", 0, 0, budget, value, true)
     None => schema_node("", 0, 0, budget, Json::null(), false)

@@ -11,7 +11,7 @@ fn svg_decode(data : Bytes, lossy : Bool) -> (String, Bool)? {
     return Some(
       (
         "\u{feff}" +
-        metadata_utf16_raw(data[2:].to_bytes(), data[0] == 0xff, false),
+        metadata_utf16_raw(data[2:].to_owned(), data[0] == 0xff, false),
         true,
       ),
     )
@@ -26,7 +26,7 @@ fn svg_decode(data : Bytes, lossy : Bool) -> (String, Bool)? {
 ///|
 fn svg_candidate(data : Bytes) -> Bool {
   let size = if data.length() < 65536 { data.length() } else { 65536 }
-  guard svg_decode(data[:size].to_bytes(), true) is Some((text, _)) else {
+  guard svg_decode(data[:size].to_owned(), true) is Some((text, _)) else {
     return false
   }
   let reader = @xml.NamespaceReader::from_string(text)
@@ -180,7 +180,6 @@ fn svg_is_truncated(text : String) -> Bool {
               )
           _ => return false
         }
-      _ => return false
     }
     if event.kind is Eof {
       return false

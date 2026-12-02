@@ -1,5 +1,6 @@
 ///|
 /// Types of columns stored in a CSV document's table.
+#derive(Debug, Eq)
 pub(all) enum ColumnType {
   TextColumn
   NumberColumn
@@ -7,17 +8,19 @@ pub(all) enum ColumnType {
   BooleanColumn
   DateColumn
   DateTimeColumn
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct TableColumn {
   name : String
   kind : ColumnType
-} derive(Debug, Eq)
+}
 
 ///|
 /// Dates count days since 1970-01-01; date-times count milliseconds since the
 /// Unix epoch in UTC, matching the Parquet representation.
+#derive(Debug, Eq)
 pub(all) enum TableValue {
   NullValue
   TextValue(String)
@@ -26,13 +29,14 @@ pub(all) enum TableValue {
   BooleanValue(Bool)
   DateValue(Int64)
   DateTimeValue(Int64)
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct Table {
   columns : Array[TableColumn]
   rows : Array[Array[TableValue]]
-} derive(Debug, Eq)
+}
 
 ///|
 let csv_int_re : @string.Regex = @string.Regex::unsafe_from_string(

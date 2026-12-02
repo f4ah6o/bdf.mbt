@@ -2,7 +2,7 @@
 /// A split document loads stored part bytes on demand through its host.
 /// The loader receives a validated hash and the maximum stored byte count.
 pub struct SplitDocument {
-  pub manifest : Manifest
+   manifest : Manifest
   priv load : (String, Int32) -> Bytes raise
 }
 

@@ -124,3 +124,52 @@ test "xdw samples: container, entries, properties and pages" {
     }
   }
 }
+
+///|
+/// The documents of a binder, in order (empty for a plain document).
+fn XdwDocument::binder_docs(self : XdwDocument) -> Array[(Int, String, Int, Int)] {
+  if self.records.length() == 0 || self.records[0].kind_num() != K_BINDER {
+    return []
+  }
+  let r = self.records
+  let out : Array[(Int, String, Int, Int)] = []
+  for i in 0..<r.length() {
+    if r[i].kind_num() != K_ROOT || i == 0 {
+      continue
+    }
+    // the end of this document's subtree: the next record at this depth
+    let mut end = r.length()
+    let mut k = i + 1
+    while k < r.length() {
+      if r[k].depth < r[i].depth {
+        end = k
+        break
+      }
+      k += 1
+    }
+    let mut first : Int? = None
+    let mut n = 0
+    for p in 0..<self.pages.length() {
+      let rec = self.pages[p]._record
+      if rec > i && rec < end {
+        if first is None {
+          first = Some(p)
+        }
+        n += 1
+      }
+    }
+    let start = match first {
+      Some(f) => f
+      None => {
+        let mut carry = 0
+        if out.length() > 0 {
+          let last = out[out.length() - 1]
+          carry = last.2 + last.3
+        }
+        carry
+      }
+    }
+    out.push((i, xdw_doc_name(r[i]), start, n))
+  }
+  out
+}

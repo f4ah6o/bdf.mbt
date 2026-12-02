@@ -1,5 +1,6 @@
 ///|
 /// A search highlight in page or sheet coordinates.
+#derive(Eq, Debug)
 pub(all) struct HitRect {
   a : Int32
   b : Int32
@@ -7,7 +8,7 @@ pub(all) struct HitRect {
   y : Double
   width : Double
   height : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// Whether the actual drawn width of a run can be measured.

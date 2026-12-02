@@ -21,7 +21,7 @@ priv struct DocxAnchor {
   effect_right : Double
   behind : Bool
   z : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 // This is an internal, deliberately limited model. A rejected element is not
@@ -29,12 +29,12 @@ priv struct DocxAnchor {
 priv struct DocxTextItem {
   kind : String
   text : String
-  clear : Bool
+  _clear : Bool
   props : DocxRunProps
   width : Double
   height : Double
-  draw_width : Double
-  draw_height : Double
+  _draw_width : Double
+  _draw_height : Double
   effect_left : Double
   effect_top : Double
   effect_right : Double
@@ -57,7 +57,7 @@ priv struct DocxTextItem {
   mut shade : UInt32?
   mut border_width : Double
   mut border_color : UInt32?
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct DocxTextParagraph {
@@ -65,16 +65,17 @@ priv struct DocxTextParagraph {
   mark : DocxRunProps
   items : Array[DocxTextItem]
   section_index : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 // A border width of zero means that the side is not drawn.
+#derive(Debug, Eq)
 priv struct DocxLineBorder {
   width : Double
   color : UInt32
   space : Double
   style : String
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct DocxMargins {
@@ -82,7 +83,7 @@ priv struct DocxMargins {
   left : Double?
   bottom : Double?
   right : Double?
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct DocxTableCell {
@@ -351,7 +352,7 @@ fn docx_text_ppr(props : DocxParagraphProps, node : DocxXmlNode) -> Bool raise {
             docx_text_unsupported("tabs")
           }
           if props.tabs.length() >= 200 {
-            props.tabs_truncated = true
+            props._tabs_truncated = true
             break
           }
           props.apply_tab(tab.element)
@@ -402,12 +403,12 @@ fn docx_text_push(
   items.push({
     kind,
     text,
-    clear,
+    _clear: clear,
     props,
     width: 0.0,
     height: 0.0,
-    draw_width: 0.0,
-    draw_height: 0.0,
+    _draw_width: 0.0,
+    _draw_height: 0.0,
     effect_left: 0.0,
     effect_top: 0.0,
     effect_right: 0.0,
@@ -514,7 +515,7 @@ fn docx_crop(node : DocxXmlNode, name : String) -> Double {
 ///|
 fn docx_anchor_align(node : DocxXmlNode, name : String) -> String {
   match node.child(name) {
-    Some(value) => value.text.to_string().trim().to_string()
+    Some(value) => value.text.to_string().trim().to_owned()
     None => ""
   }
 }
@@ -725,13 +726,13 @@ fn docx_text_drawing(
     }
     items.push({
       kind: "figure",
-      text: descr.to_string(),
-      clear: false,
+      text: descr.to_owned(),
+      _clear: false,
       props,
       width,
       height,
-      draw_width: 0.0,
-      draw_height: 0.0,
+      _draw_width: 0.0,
+      _draw_height: 0.0,
       effect_left: 0.0,
       effect_top: 0.0,
       effect_right: 0.0,
@@ -825,12 +826,12 @@ fn docx_text_drawing(
   items.push({
     kind: "image",
     text: embed,
-    clear: false,
+    _clear: false,
     props,
     width,
     height,
-    draw_width: width,
-    draw_height: height,
+    _draw_width: width,
+    _draw_height: height,
     effect_left,
     effect_top,
     effect_right,
@@ -1265,12 +1266,12 @@ fn docx_text_field(
     } else {
       typ
     },
-    clear: false,
+    _clear: false,
     props,
     width: 0.0,
     height: 0.0,
-    draw_width: 0.0,
-    draw_height: 0.0,
+    _draw_width: 0.0,
+    _draw_height: 0.0,
     effect_left: 0.0,
     effect_top: 0.0,
     effect_right: 0.0,
@@ -1514,9 +1515,9 @@ fn docx_text_run_content(
       "delText" => ()
       "sym" => {
         let code = docx_attribute(child.element, "char", "")
-        let value = @string.parse_int(code, base=16) catch { _ => -1 }
+        let value = @string.parse_int(code, radix=16) catch { _ => -1 }
         if value > 0 && value <= 0x10ffff {
-          docx_text_chars(walker, items, Char::from_int(value).to_string(), props)
+          docx_text_chars(walker, items, Int::unsafe_to_char(value).to_string(), props)
         }
       }
       "oMath" | "oMathPara" => docx_text_omml(walker, child, items, props)
@@ -1668,9 +1669,9 @@ fn docx_child_shade(node : DocxXmlNode?) -> UInt32? {
 fn docx_fill_color(element : @xml.NamespaceElement) -> UInt32? {
   let fill = docx_attribute(element, "fill", "")
   if fill.length() == 6 {
-    let number = @string.parse_int(fill, base=16) catch { _ => -1 }
+    let number = @string.parse_int(fill, radix=16) catch { _ => -1 }
     if number >= 0 {
-      Some((number.to_uint() << 8) | 0xffU)
+      Some((number.reinterpret_as_uint() << 8) | 0xffU)
     } else {
       None
     }
@@ -1694,7 +1695,7 @@ fn docx_line_border(node : DocxXmlNode?) -> DocxLineBorder? {
       )
       let color = docx_attribute(value.element, "color", "auto")
       let parsed = if color.length() == 6 {
-        @string.parse_int(color, base=16) catch {
+        @string.parse_int(color, radix=16) catch {
           _ => -1
         }
       } else {
@@ -1704,7 +1705,7 @@ fn docx_line_border(node : DocxXmlNode?) -> DocxLineBorder? {
       Some({
         width,
         color: if parsed >= 0 {
-          (parsed.to_uint() << 8) | 0xffU
+          (parsed.reinterpret_as_uint() << 8) | 0xffU
         } else {
           0x000000ffU
         },
@@ -1890,8 +1891,8 @@ fn docx_text_table(
   }
   let mut style_tbl_pr : DocxXmlNode? = None
   let mut style_tc_pr : DocxXmlNode? = None
-  let cond_tc_prs : Map[String, Array[DocxXmlNode]] = {}
-  let cond_rprs : Map[String, Array[DocxXmlNode]] = {}
+  let cond_tc_prs : Map[String, Array[DocxXmlNode]] = Map([])
+  let cond_rprs : Map[String, Array[DocxXmlNode]] = Map([])
   if table_style_id != "" {
     for style in walker.styles.chain(table_style_id) {
       if style.kind != "table" {
@@ -1941,7 +1942,7 @@ fn docx_text_table(
           let bits = if raw == "" {
             -1
           } else {
-            @string.parse_int(raw, base=16) catch { _ => -1 }
+            @string.parse_int(raw, radix=16) catch { _ => -1 }
           }
           look_first_row = docx_look_bool(
             look.element, "firstRow", 0x20, bits, true,
@@ -2544,9 +2545,9 @@ fn docx_paragraph_shade(props : DocxXmlNode?) -> UInt32? {
     Some(value) => {
       let fill = docx_attribute(value.element, "fill", "")
       if fill.length() == 6 {
-        let number = @string.parse_int(fill, base=16) catch { _ => -1 }
+        let number = @string.parse_int(fill, radix=16) catch { _ => -1 }
         if number >= 0 {
-          Some((number.to_uint() << 8) | 0xffU)
+          Some((number.reinterpret_as_uint() << 8) | 0xffU)
         } else {
           None
         }
@@ -2578,7 +2579,7 @@ fn docx_paragraph_border(props : DocxXmlNode?) -> (Double, UInt32?) {
             if width > 0.0 {
               let color = docx_attribute(border.element, "color", "")
               let parsed = if color.length() == 6 {
-                @string.parse_int(color, base=16) catch {
+                @string.parse_int(color, radix=16) catch {
                   _ => -1
                 }
               } else {
@@ -2587,7 +2588,7 @@ fn docx_paragraph_border(props : DocxXmlNode?) -> (Double, UInt32?) {
               return (
                 width,
                 if parsed >= 0 {
-                  Some((parsed.to_uint() << 8) | 0xffU)
+                  Some((parsed.reinterpret_as_uint() << 8) | 0xffU)
                 } else {
                   Some(0x000000ffU)
                 },
@@ -2803,9 +2804,9 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
     Some(node) => {
       let color = docx_attribute(node.element, "color", "")
       if color.length() == 6 {
-        let number = @string.parse_int(color, base=16) catch { _ => -1 }
+        let number = @string.parse_int(color, radix=16) catch { _ => -1 }
         if number >= 0 {
-          Some((number.to_uint() << 8) | 0xffU)
+          Some((number.reinterpret_as_uint() << 8) | 0xffU)
         } else {
           None
         }
@@ -2912,7 +2913,7 @@ fn docx_document_text(data : Bytes) -> DocxTextDocument raise {
     docx_package, part, "/endnotes", "endnote", styles, numbering, note_stories, warnings,
   )
   let note_order = docx_number_document(walker.blocks, note_stories, numbering, styles.theme_fonts, warnings)
-  let bookmark_text : Map[String, String] = {}
+  let bookmark_text : Map[String, String] = Map([])
   for name, text in walker.bookmarks {
     bookmark_text[name] = text.to_string()
   }
@@ -3046,4 +3047,3 @@ fn docx_pick_language(
 }
 
 ///|
-

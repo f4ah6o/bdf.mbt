@@ -1,20 +1,22 @@
 ///|
 /// Delimiter, enclosing quote and optional backslash escape used by a CSV
 /// reader. Zero disables quote or escape handling.
+#derive(Debug, Eq)
 pub(all) struct Dialect {
   delimiter : Byte
   quote : Byte
   escape : Byte
-} derive(Debug, Eq)
+}
 
 ///|
 /// Parsed records and the nonfatal diagnostics used by dialect detection.
+#derive(Debug, Eq)
 pub(all) struct Records {
   rows : Array[Array[String]]
   bad_quotes : Int32
   quoted_fields : Int32
   unfinished_quote : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 pub suberror CsvError {
@@ -155,14 +157,14 @@ fn Reader::quoted_field(self : Reader, start : Int32) -> (String, Int32) {
       dialect.escape != 0 &&
       pos + 1 < text.length() &&
       (text[pos + 1] == dialect.quote || text[pos + 1] == dialect.escape) {
-      output.write_bytes(text[from:pos])
+      output.write_bytesview(text[from:pos])
       output.write_byte(text[pos + 1])
       pos += 2
       from = pos
     } else if byte != dialect.quote {
       pos += 1
     } else if pos + 1 < text.length() && text[pos + 1] == dialect.quote {
-      output.write_bytes(text[from:pos + 1])
+      output.write_bytesview(text[from:pos + 1])
       pos += 2
       from = pos
     } else {
@@ -176,7 +178,7 @@ fn Reader::quoted_field(self : Reader, start : Int32) -> (String, Int32) {
         text[end] == dialect.delimiter ||
         text[end] == b'\r' ||
         text[end] == b'\n' {
-        output.write_bytes(text[from:pos])
+        output.write_bytesview(text[from:pos])
         return (@utf8.decode_lossy(output.to_bytes()), end)
       }
       self.bad += 1
@@ -184,6 +186,6 @@ fn Reader::quoted_field(self : Reader, start : Int32) -> (String, Int32) {
     }
   }
   self.unfinished = true
-  output.write_bytes(text[from:])
+  output.write_bytesview(text[from:])
   (@utf8.decode_lossy(output.to_bytes()), text.length())
 }

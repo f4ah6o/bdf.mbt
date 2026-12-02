@@ -100,13 +100,14 @@ fn Database::family(self : Database, name : String) -> Array[Int32] {
 ///|
 /// A resolved face and synthetic style flags; face is None when the database
 /// contains no matching or fallback font.
+#derive(Debug, Eq)
 pub(all) struct Resolved {
   face : Int32?
   synth_bold : Bool
   synth_italic : Bool
   exact : Bool
   generic : String
-} derive(Debug, Eq)
+}
 
 ///|
 fn Database::match_face(

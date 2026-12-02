@@ -38,7 +38,7 @@ fn PdfFile::list_children(
 fn PdfFile::list_item_mcid(
   self : PdfFile,
   tree : PdfHeadingTree,
-  ref : PdfObject,
+  reference : PdfObject,
   parent : PdfObject,
   page : PdfObject,
   inherited : Bool,
@@ -49,8 +49,8 @@ fn PdfFile::list_item_mcid(
 ) -> Int64? {
   guard depth > 0 &&
     budget.spend(1) &&
-    ref is PdfRef(_, _) &&
-    self.heading_deref(ref) is Some(element) &&
+    reference is PdfRef(_, _) &&
+    self.heading_deref(reference) is Some(element) &&
     pdf_dict_get(element, b"Type") == Some(PdfName(b"StructElem")) &&
     pdf_dict_get(element, b"P") == Some(parent) &&
     pdf_dict_get(element, b"S") is Some(PdfName(role)) &&
@@ -74,7 +74,7 @@ fn PdfFile::list_item_mcid(
   }
   match child {
     PdfInt(mcid) if mcid >= 0L && mcid < row.length().to_int64() =>
-      if owns_page && row[mcid.to_int()] == ref {
+      if owns_page && row[mcid.to_int()] == reference {
         Some(mcid)
       } else {
         None
@@ -83,7 +83,7 @@ fn PdfFile::list_item_mcid(
       self.list_item_mcid(
         tree,
         child,
-        ref,
+        reference,
         page,
         owns_page,
         false,
@@ -106,17 +106,17 @@ fn PdfFile::list_row(
   row : Array[PdfObject],
   budget : PdfHeadingBudget,
 ) -> Map[Int64, PdfListTarget] {
-  let targets : Map[Int64, PdfListTarget] = {}
+  let targets : Map[Int64, PdfListTarget] = Map([])
   fn walk(
-    ref : PdfObject,
+    reference : PdfObject,
     parent : PdfObject?,
     inherited : Bool,
     depth : Int32,
   ) -> Unit {
     guard depth > 0 &&
       budget.spend(1) &&
-      ref is PdfRef(id, _) &&
-      self.heading_deref(ref) is Some(element) else {
+      reference is PdfRef(id, _) &&
+      self.heading_deref(reference) is Some(element) else {
       return
     }
     let owns_page = match pdf_dict_get(element, b"Pg") {
@@ -143,12 +143,12 @@ fn PdfFile::list_row(
         !items.is_empty() else {
         return
       }
-      let members : Map[Int64, Int32] = {}
+      let members : Map[Int64, Int32] = Map([])
       for i, item in items {
         guard self.list_item_mcid(
             tree,
             item,
-            ref,
+            reference,
             page,
             owns_page,
             true,
@@ -170,7 +170,7 @@ fn PdfFile::list_row(
         b"", b"NonStruct", b"Span", b"Document", b"Part", b"Sect", b"Div",
       ].contains(role) &&
       self.list_children(element, budget) is Some(children) {
-      let seen : Map[Int64, Bool] = {}
+      let seen : Map[Int64, Bool] = Map([])
       for child in children {
         if child is PdfRef(child_id, _) && seen.contains(child_id) {
           return
@@ -183,7 +183,7 @@ fn PdfFile::list_row(
         if budget.interrupted {
           return
         }
-        walk(child, Some(ref), owns_page, depth - 1)
+        walk(child, Some(reference), owns_page, depth - 1)
       }
     }
   }
@@ -197,9 +197,9 @@ fn PdfFile::page_list_rows(
   catalog : PdfObject,
   pages : Array[PdfPageLeaf],
 ) -> Map[Int64, Map[Int64, PdfListTarget]] {
-  let result : Map[Int64, Map[Int64, PdfListTarget]] = {}
+  let result : Map[Int64, Map[Int64, PdfListTarget]] = Map([])
   guard self.heading_tree(catalog) is Some(tree) else { return result }
-  let owners : Map[Int64, Int32] = {}
+  let owners : Map[Int64, Int32] = Map([])
   let budget : PdfHeadingBudget = { remaining: 262144, interrupted: false, }
   for page in pages {
     if pdf_dict_get(page.dict, b"StructParents") is Some(PdfInt(key)) {
@@ -207,8 +207,8 @@ fn PdfFile::page_list_rows(
     }
   }
   for page in pages {
-    guard page.reference is Some(PdfRef(number, _) as ref) &&
-      self.heading_deref(ref) is Some(PdfDict(_)) &&
+    guard page.reference is Some(PdfRef(number, _) as reference) &&
+      self.heading_deref(reference) is Some(PdfDict(_)) &&
       pdf_dict_get(page.dict, b"StructParents") is Some(PdfInt(key)) &&
       owners.get(key) == Some(1) &&
       tree.rows.get(key) is Some(row) &&
@@ -216,7 +216,7 @@ fn PdfFile::page_list_rows(
       entries.length() <= 65536 else {
       continue
     }
-    let targets = self.list_row(tree, tree.root, ref, entries, budget)
+    let targets = self.list_row(tree, tree.root, reference, entries, budget)
     if budget.interrupted {
       return {}
     }
@@ -352,7 +352,7 @@ fn PdfListScan::begin(
     match pdf_heading_mcid(value) {
       Ok(Some(mcid)) => {
         target = self.targets.get(mcid)
-        if target is Some(item) {
+        if target is Some(_item) {
           if self.encountered.contains(mcid) ||
             outer is Some(_) ||
             inherited_actual {
@@ -483,7 +483,7 @@ fn pdf_list_index_matches(
     items == marks.filter(mark => mark.kind == @core.MARK_LIST_ITEM).length() else {
     return false
   }
-  let populated : Map[Int32, Bool] = {}
+  let populated : Map[Int32, Bool] = Map([])
   let mut previous_item = -1
   for i, run in content.runs {
     let source = old[i]

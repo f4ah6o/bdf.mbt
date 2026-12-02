@@ -90,7 +90,7 @@ fn pdf_list_visible_marks(
     alphabetic_left: true,
   }
   let stack : Array[PdfListPaintState] = []
-  let rejected : Map[Int64, Bool] = {}
+  let rejected : Map[Int64, Bool] = Map([])
   let mut next = 0
   let mut active : Int64? = None
   let mut item_has_visible_text : Bool? = None

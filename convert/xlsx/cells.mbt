@@ -244,7 +244,7 @@ fn XlsxWorkbook::xlsx_read_sheet_cells_with_runs(
   part : String,
   shared_runs : Array[XlsxPlainRun?],
 ) -> (XlsxSheetCells, Map[Int32, Map[Int32, XlsxPlainRun]]) raise {
-  let bytes = self.package.read(part) catch {
+  let bytes = self.ooxml_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
   }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)

@@ -1,5 +1,5 @@
 ///|
-fn supplied_glyph(ch : Char) -> @formula.Glyph? {
+fn supplied_glyph(ch : Char) -> @formula_layout.Glyph? {
   let (x, y, width, height) = match ch {
     'x' => (0.0, -0.5, 0.5, 0.5)
     '2' => (0.0, -0.5, 0.5, 0.5)
@@ -44,7 +44,7 @@ fn view_of(id : String, pages : Array[Json]) -> Json {
 #export_name("formula_fixture")
 pub fn formula_fixture() -> Bytes {
   try! ({
-    let formula = @formula.layout_object("x^2+y_1", 32.0, supplied_glyph)
+    let formula = @formula_layout.layout_object("x^2+y_1", 32.0, supplied_glyph)
     let writer = @core.DocumentWriter::new()
     let hash = writer.add_part("obj", formula.bytes)
     let (x, y, w, h) = @core.decode_object(formula.bytes).bbox
@@ -71,7 +71,7 @@ pub fn formula_fixture() -> Bytes {
 }
 
 ///|
-fn extended_glyph(ch : Char) -> @formula.Glyph? {
+fn extended_glyph(ch : Char) -> @formula_layout.Glyph? {
   let (advance, x0, y0, x1, y1) = match ch {
     '+' | '-' | '=' | '\u2264' => (0.65, 0.05, -0.45, 0.55, -0.15)
     '(' | ')' | '[' | ']' | '|' | '\u2211' | '\u220f' | '\u222b' =>
@@ -132,7 +132,7 @@ pub fn formula_extended_fixture() -> Bytes {
     let raw_pages : Array[Json] = []
     for idx, spec in expressions {
       let (tex, size) = spec
-      let formula = @formula.layout_object(tex, size, extended_glyph)
+      let formula = @formula_layout.layout_object(tex, size, extended_glyph)
       let hash = writer.add_part("obj", formula.bytes)
       raw_pages.push(extended_page_of(hash))
       if idx < 6 {

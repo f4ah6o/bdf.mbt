@@ -12,7 +12,7 @@ priv struct PsdRegion {
   y : Int32
   width : Int32
   height : Int32
-  artboard : Bool
+  _artboard : Bool
 }
 
 ///|
@@ -76,7 +76,7 @@ pub fn convert(
   artboards~ : Bool = true,
 ) -> PsdResult raise PsdError {
   let file = psd_read_file(data)
-  if file.layer_error.is_some() {
+  if file.layer_error is Some(_) {
     // The layer records are only needed for artboards; the composite can
     // still be converted.
   }
@@ -117,7 +117,7 @@ pub fn convert(
                 y: y0,
                 width: x1 - x0,
                 height: y1 - y0,
-                artboard: true,
+                _artboard: true,
               })
               artboard_count += 1
             }
@@ -132,7 +132,7 @@ pub fn convert(
       y: 0,
       width: canvas_width,
       height: canvas_height,
-      artboard: false,
+      _artboard: false,
     })
     artboard_count = 0
   }

@@ -1,5 +1,5 @@
 ///|
-struct Chunk {
+priv struct Chunk {
   offset : Int32
   size : Int32
   values : Int32
@@ -25,8 +25,8 @@ pub fn encode(table : Table) -> Bytes raise {
       raise InvalidTable("parquet: row \{i + 1} has too many values")
     }
   }
-  let file = @buffer.new()
-  file.write_bytes(b"PAR1")
+  let file = Buffer()
+  file.write_bytesview(b"PAR1")
   let chunks : Array[Chunk] = []
   let mut offset = 4
   for j, column in table.columns {
@@ -40,7 +40,7 @@ pub fn encode(table : Table) -> Bytes raise {
         table.rows.length()
       }
       let (page, count) = encode_page(column, table.rows, j, start, end)
-      file.write_bytes(page)
+      file.write_bytesview(page)
       offset += page.length()
       values += count
       // The upstream writer advances by 65536 even when the byte limit ends
@@ -114,7 +114,7 @@ pub fn encode(table : Table) -> Bytes raise {
     footer.list(3, 8, 1)
     let name = @utf8.encode(column.name)
     uvarint(footer.out, name.length().to_uint64())
-    footer.out.write_bytes(name)
+    footer.out.write_bytesview(name)
     footer.i32(4, 0)
     footer.i64(5, chunk.values.to_int64())
     footer.i64(6, chunk.size.to_int64())
@@ -128,8 +128,8 @@ pub fn encode(table : Table) -> Bytes raise {
   footer.end()
   footer.binary(6, "bdf")
   let data = footer.bytes()
-  file.write_bytes(data)
-  file.write_uint_le(data.length().to_uint())
-  file.write_bytes(b"PAR1")
+  file.write_bytesview(data)
+  file.write_uint_le(data.length().reinterpret_as_uint())
+  file.write_bytesview(b"PAR1")
   file.to_bytes()
 }

@@ -177,7 +177,7 @@ fn chart_double(node : ChartNode?, key : String, default : Double) -> Double {
 }
 
 ///|
-fn chart_count(cache : ChartNode) -> Int32 raise {
+fn chart_count(cache : ChartNode) -> Int32 {
   let mut count = chart_int(cache.child("ptCount"), "val", 0)
   for pt in cache.children_named("pt") {
     let index = chart_int(Some(pt), "idx", 0)
@@ -191,20 +191,20 @@ fn chart_count(cache : ChartNode) -> Int32 raise {
 }
 
 ///|
-pub fn chart_strings(node : ChartNode?) -> Array[String] raise {
+pub fn chart_strings(node : ChartNode?) -> Array[String] {
   guard node is Some(node) else { return [] }
   if node.child("v") is Some(v) {
     return [v.content()]
   }
   let mut cache : ChartNode? = None
   for name in ["strRef", "numRef", "multiLvlStrRef", "strLit", "numLit"] {
-    if node.child(name) is Some(ref) {
-      cache = Some(ref)
-      if ref.child("strCache") is Some(c) {
+    if node.child(name) is Some(reference) {
+      cache = Some(reference)
+      if reference.child("strCache") is Some(c) {
         cache = Some(c)
-      } else if ref.child("numCache") is Some(c) {
+      } else if reference.child("numCache") is Some(c) {
         cache = Some(c)
-      } else if ref.child("multiLvlStrCache") is Some(c) {
+      } else if reference.child("multiLvlStrCache") is Some(c) {
         cache = c.child("lvl")
       }
       break
@@ -234,7 +234,7 @@ fn chart_cached_numbers(
   fallback_y~ : Bool = false,
 ) -> (Array[Double], String, Bool) raise {
   let cache = match chart_child(node, "numRef") {
-    Some(ref) => ref.child("numCache")
+    Some(reference) => reference.child("numCache")
     None => chart_child(node, "numLit")
   }
   guard cache is Some(cache) else { return ([], "", false) }
@@ -584,7 +584,7 @@ pub fn parse_chart(root : ChartNode) -> ChartModel? raise {
 }
 
 ///|
-pub fn ChartModel::title(self : ChartModel) -> String raise {
+pub fn ChartModel::title(self : ChartModel) -> String {
   if chart_attr(self.chart.child("autoTitleDeleted"), "val", "0") == "1" {
     return ""
   }
@@ -718,7 +718,7 @@ pub fn ChartModel::table(self : ChartModel) -> @parquet.Table? {
 pub fn ChartModel::describe(
   self : ChartModel,
   include_data : Bool,
-) -> String raise {
+) -> String {
   let kind = match self.plots.get(0) {
     Some({ kind: "bar", horizontal: true, .. }) => "Bar chart"
     Some({ kind: "bar", .. }) => "Column chart"

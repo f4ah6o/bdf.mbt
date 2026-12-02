@@ -1,5 +1,6 @@
 // Tier-1 coefficient decoding (code-block level)
 import {
+  "moonbitlang/core/debug",
   "f4ah6o/bdf/convert/pdf/jpx/internal/core" @core,
   "f4ah6o/bdf/convert/pdf/jpx/internal/decoder/a8" @a8,
   "f4ah6o/bdf/convert/pdf/jpx/internal/decoder/geometry" @geometry,

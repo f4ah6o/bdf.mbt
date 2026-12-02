@@ -153,7 +153,7 @@ fn pdf_jpx_rgb(
   if image.num_components < components {
     raise InvalidStream("PDF JPX component count does not match its colour space")
   }
-  let rgb = @buffer.Buffer(size_hint=pixels * 3)
+  let rgb = @buffer.Buffer(capacity=pixels * 3)
   for pixel in 0..<pixels {
     let values : Array[Double] = []
     for component in 0..<components {
@@ -188,15 +188,15 @@ fn pdf_jpx_rgb(
       }
       PdfIndexed(_, _, _) => {
         let color = pdf_device_color(space, values)
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfSeparation(_, _) => {
         let color = pdf_device_color(space, [values[0] / 255.0])
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfDeviceN(_, _, _) => {
         let normalized : Array[Double] = []
@@ -204,9 +204,9 @@ fn pdf_jpx_rgb(
           normalized.push(value / 255.0)
         }
         let color = pdf_device_color(space, normalized)
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfLab => {
         let color = pdf_device_color(
@@ -217,9 +217,9 @@ fn pdf_jpx_rgb(
             -100.0 + values[2] * 200.0 / 255.0,
           ],
         )
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfPattern => raise InvalidStream("PDF JPX image with a pattern colour space")
     }
@@ -246,7 +246,7 @@ fn pdf_jpx_rgba(
   let interleaved = layout.contains("raster") &&
     !layout.contains("planar") &&
     image.data.length() >= plane * 4
-  let rgba = @buffer.Buffer(size_hint=pixels * 4)
+  let rgba = @buffer.Buffer(capacity=pixels * 4)
   for pixel in 0..<pixels {
     for component in 0..<3 {
       let value = pdf_jpx_value(
@@ -291,4 +291,3 @@ fn pdf_jpx_png(
     pdf_png_encode_rgb(width, height, rgb)
   }
 }
-

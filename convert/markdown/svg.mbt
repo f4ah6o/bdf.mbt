@@ -26,7 +26,7 @@ fn md_svg_placeholder_at(text : String) -> (Int, Int)? {
 ///|
 fn md_ascii_lower(c : Char) -> Char {
   if c >= 'A' && c <= 'Z' {
-    Char::from_int(c.to_int() + 32)
+    Int::unsafe_to_char(c.to_int() + 32)
   } else {
     c
   }
@@ -124,7 +124,7 @@ fn md_style_value(style : String, name : String) -> String {
       Some(index) => {
         let key = text[:index].to_owned().trim().to_lower()
         if key == target {
-          return text[index + 1:].to_owned().trim().to_string()
+          return text[index + 1:].to_owned().trim().to_owned()
         }
       }
       None => ()
@@ -155,7 +155,7 @@ fn md_css_length_pt(value : String) -> Double {
     let (suffix, scale) = pair
     if text.has_suffix(suffix) {
       factor = scale
-      text = text[:text.length() - suffix.length()].to_owned().trim().to_string()
+      text = text[:text.length() - suffix.length()].to_owned().trim().to_owned()
       break
     }
   }
@@ -496,7 +496,7 @@ fn md_extract_block_svgs(
                 let (width, height, fill) = md_svg_size(open_tag)
                 svgs.push({
                   markup,
-                  alt: md_svg_alt(markup),
+                  _alt: md_svg_alt(markup),
                   width,
                   height,
                   fill,
@@ -593,7 +593,7 @@ fn md_inline_svg_line(line : String, svgs : Array[MdSvg], sprite : StringBuilder
         let index = svgs.length()
         svgs.push({
           markup,
-          alt: md_svg_alt(markup),
+          _alt: md_svg_alt(markup),
           width,
           height,
           fill,

@@ -35,11 +35,14 @@ fn pdf_matrix_mul(
 }
 
 ///|
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv struct PdfPageGeometry {
   width : Double
   height : Double
   matrix : (Double, Double, Double, Double, Double, Double)
-} derive(Debug, Eq)
+}
 
 ///|
 fn pdf_rect_intersection(

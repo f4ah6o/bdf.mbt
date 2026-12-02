@@ -1,11 +1,12 @@
 ///|
 /// A resolved face and the family and styles requested for a character.
+#derive(Debug, Eq)
 pub(all) struct Choice {
   resolved : Resolved
   requested : String
   bold : Bool
   italic : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 /// Whether a code point uses Office's East Asian font selection.

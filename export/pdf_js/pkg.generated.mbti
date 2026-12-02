@@ -7,8 +7,6 @@ pub fn bdf_pdf_export(Bytes, String, Bytes) -> PdfJsReport
 // Errors
 
 // Types and methods
-type PdfJsOptions
-
 pub(all) struct PdfJsReport {
   ok : Bool
   error : String

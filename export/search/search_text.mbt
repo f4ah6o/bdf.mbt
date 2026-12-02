@@ -27,7 +27,7 @@ fn read_part(document : @core.Document, hash : String) -> Bytes raise {
 
 ///|
 fn page_text(runs : Array[@core.IndexRun]) -> String {
-  @core.index_plain_text(runs).trim().to_string()
+  @core.index_plain_text(runs).trim().to_owned()
 }
 
 ///|
@@ -93,7 +93,7 @@ fn plain_text(view : @core.View, pages : Array[Json]) -> String {
   out.write_string(title)
   out.write_string("\n\n")
   for page in pages {
-    let number = match page.value("page") {
+    let number = match (if page is Object(obj) { obj.get("page") } else { None }) {
       Some(Json::Number(value, ..)) => value.to_int()
       _ => 0
     }
@@ -102,7 +102,7 @@ fn plain_text(view : @core.View, pages : Array[Json]) -> String {
       out.write_string(number.to_string())
       out.write_string("\n\n")
     }
-    match page.value("text") {
+    match (if page is Object(obj) { obj.get("text") } else { None }) {
       Some(Json::String(text)) => {
         out.write_string(text)
         out.write_string("\n\n")
@@ -135,7 +135,7 @@ pub fn search_text(document : @core.Document) -> SearchTextResult raise {
     views.push(view_json(view, pages))
     plain.write_string(plain_text(view, pages))
   }
-  let meta = match @core.manifest_json(document.data).value("meta") {
+  let meta = match (if @core.manifest_json(document.data) is Object(obj) { obj.get("meta") } else { None }) {
     Some(value) => value
     None => Json::empty_object()
   }

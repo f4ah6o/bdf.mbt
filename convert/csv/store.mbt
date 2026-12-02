@@ -1,10 +1,11 @@
 ///|
 /// Controls whether inferred CSV values are attached to the document.
+#derive(Debug, Eq)
 pub(all) enum DataMode {
   DataDefault
   DataAll
   DataNone
-} derive(Debug, Eq)
+}
 
 ///|
 /// Attach CSV values to a BDF writer as a Parquet part and a table manifest

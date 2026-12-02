@@ -9,11 +9,14 @@ priv enum ParquetScalar {
   ScalarDouble(Double)
   ScalarBytes(Bytes)
   ScalarInt96(Int64, Int64)
-} derive(Eq, Debug)
+}
 
 ///|
 /// How the values of a leaf are shown: the logical type when it applies to the
 /// physical type, else the converted type, else the physical type.
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv enum ParquetFormat {
   FormatBool
   FormatInt(Bool, Int) // signed, bit width
@@ -34,7 +37,7 @@ priv enum ParquetFormat {
   FormatBinary // text when it is text, else hexadecimal
   FormatBytes // hexadecimal
   FormatNull
-} derive(Eq, Debug)
+}
 
 ///|
 let parquet_unit_millis : Int = 1
@@ -62,19 +65,6 @@ priv struct ParquetFormatSource {
   logical : ParquetLogicalType
   geo : Bool
   geo_kind : Int
-}
-
-///|
-fn parquet_format_source(meta : ParquetMetaColumn) -> ParquetFormatSource {
-  {
-    physical: meta.physical,
-    converted: meta.converted,
-    type_length: meta.type_length,
-    scale: meta.scale,
-    logical: meta.logical,
-    geo: meta.geo,
-    geo_kind: meta.geo_kind,
-  }
 }
 
 ///|
@@ -498,13 +488,13 @@ fn parquet_interval_text(data : Bytes) -> String {
   }
   let months = (data[0].to_int() | (data[1].to_int() << 8) |
     (data[2].to_int() << 16) |
-    (data[3].to_int() << 24)).to_uint().to_int64()
+    (data[3].to_int() << 24)).reinterpret_as_uint().to_int64()
   let days = (data[4].to_int() | (data[5].to_int() << 8) |
     (data[6].to_int() << 16) |
-    (data[7].to_int() << 24)).to_uint().to_int64()
+    (data[7].to_int() << 24)).reinterpret_as_uint().to_int64()
   let millis = (data[8].to_int() | (data[9].to_int() << 8) |
     (data[10].to_int() << 16) |
-    (data[11].to_int() << 24)).to_uint().to_int64()
+    (data[11].to_int() << 24)).reinterpret_as_uint().to_int64()
   let output = StringBuilder()
   output.write_char('P')
   let years = months / 12L
@@ -934,7 +924,7 @@ fn parquet_scalar_value(
 }
 
 ///|
-fn parquet_format_kind(format : ParquetFormat, physical : Int) -> ColumnType {
+fn parquet_format_kind(format : ParquetFormat, _physical : Int) -> ColumnType {
   match format {
     FormatBool => BooleanColumn
     FormatDate => DateColumn

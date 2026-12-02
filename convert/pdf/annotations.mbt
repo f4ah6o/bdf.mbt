@@ -2,7 +2,7 @@
 fn pdf_annotation_endpoints(
   file : PdfFile,
   dict : PdfObject,
-) -> (Double, Double, Double, Double)? raise PdfStreamError {
+) -> (Double, Double, Double, Double)? {
   let values = match file.page_deref(pdf_dict_get(dict, b"Rect")) {
     PdfArray(values) if values.length() == 4 => values
     _ => return None

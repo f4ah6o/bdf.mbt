@@ -17,7 +17,7 @@ priv struct DocxSection {
   mut page_format : String
   mut grid_type : String
   mut line_pitch : Double
-  mut char_space : Double
+  mut _char_space : Double
   mut vertical : Bool
   mut column_sep : Bool
   mut column_count : Int32
@@ -31,7 +31,7 @@ priv struct DocxSection {
   mut border_from_text : Bool
   mut border_first : Bool
   mut border_not_first : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct DocxBorder {
@@ -40,9 +40,9 @@ priv struct DocxBorder {
   space : Double
   color : String
   theme_color : String
-  theme_tint : String
-  theme_shade : String
-} derive(Debug, Eq)
+  _theme_tint : String
+  _theme_shade : String
+}
 
 ///|
 priv suberror DocxError {
@@ -126,7 +126,7 @@ fn docx_new_section(previous : DocxSection?) -> DocxSection {
     page_format: "decimal",
     grid_type: "",
     line_pitch: 0.0,
-    char_space: 0.0,
+    _char_space: 0.0,
     vertical: false,
     column_sep: false,
     column_count: 1,
@@ -223,7 +223,7 @@ fn docx_section_element(
         docx_attribute(element, "linePitch", ""),
         0.0,
       )
-      section.char_space = docx_number(
+      section._char_space = docx_number(
           docx_attribute(element, "charSpace", ""),
           0.0,
         ) /
@@ -331,8 +331,8 @@ fn docx_page_border(element : @xml.NamespaceElement) -> DocxBorder {
     .to_double(),
     color: docx_attribute(element, "color", "auto"),
     theme_color: docx_attribute(element, "themeColor", ""),
-    theme_tint: docx_attribute(element, "themeTint", ""),
-    theme_shade: docx_attribute(element, "themeShade", ""),
+    _theme_tint: docx_attribute(element, "themeTint", ""),
+    _theme_shade: docx_attribute(element, "themeShade", ""),
   }
 }
 

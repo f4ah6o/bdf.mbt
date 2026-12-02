@@ -360,9 +360,6 @@ fn HpglGl::c_budget_ref(self : HpglGl) -> Bool {
   self.budget()
 }
 
-fn HpglGl::c_drawing_mut(self : HpglGl) -> @cad.Drawing {
-  self.drawing
-}
 
 ///|
 fn HpglGl::stroke_path(self : HpglGl, path : @cad.CadPath, vertices : Array[@cad.Point]) -> Unit {
@@ -378,7 +375,7 @@ fn HpglGl::stroke_path(self : HpglGl, path : @cad.CadPath, vertices : Array[@cad
   }
   let pen = self.pen()
   match self.stroke.path {
-    Some(current) => {
+    Some(_current) => {
       match self.stroke.pen {
         Some(old) =>
           if !HpglGl::same_pen(old, pen) {
@@ -539,7 +536,7 @@ fn HpglGl::arc_path(
 }
 
 ///|
-fn HpglGl::chord_param(self : HpglGl, values : Array[Double], index : Int) -> (Double, Bool) {
+fn HpglGl::chord_param(_self : HpglGl, values : Array[Double], index : Int) -> (Double, Bool) {
   if index < values.length() {
     (values[index].abs(), true)
   } else {
@@ -649,7 +646,7 @@ fn HpglGl::polygon_transform(self : HpglGl, matrix : @canvas.Matrix) -> Unit {
 }
 
 ///|
-fn HpglGl::shaded(self : HpglGl, color : UInt32, level : Double, transparent : Bool) -> UInt32 {
+fn HpglGl::shaded(_self : HpglGl, color : UInt32, level : Double, transparent : Bool) -> UInt32 {
   let k = Double::max(0.0, Double::min(1.0, level / 100.0))
   if transparent {
     let alpha = (255.0 * k).round().to_int()
@@ -815,9 +812,6 @@ fn HpglGl::input_window(self : HpglGl, values : Array[Double]) -> Unit {
 
 // The page drawing accessors are replaced by the converter through the
 // fields below; they keep the state methods testable on their own.
-fn HpglGl::c_drawing_begin(self : HpglGl, clip : @cad.CadPath?) -> Unit {
-  self.drawing.begin(clip)
-}
 
 fn HpglGl::c_drawing_end(self : HpglGl) -> Unit {
   self.drawing.end()

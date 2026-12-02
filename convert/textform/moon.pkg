@@ -1,6 +1,5 @@
 import {
   "f4ah6o/bdf/core",
-  "moonbitlang/core/encoding/utf8" @utf8,
   "f4ah6o/bdf/render",
   "f4ah6o/bdf/convert" @convert,
   "f4ah6o/bdf/form/data" @data,
@@ -9,3 +8,7 @@ import {
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "moonbitlang/core/encoding/utf8" @utf8,
+} for "wbtest"

@@ -46,7 +46,7 @@ fn xmp_date(value : String) -> String {
   let data = @utf8.encode(xmp_trim_space(value))
   guard xmp_digits(data, 0, 4) is Some(year) && year >= 1 else { return "" }
   let out = @buffer.Buffer()
-  out.write_bytes(data[:4])
+  out.write_bytesview(data[:4])
   let mut at = 4
   if at == data.length() {
     return @utf8.decode(out.to_bytes()) catch { _ => "" }
@@ -59,7 +59,7 @@ fn xmp_date(value : String) -> String {
     return ""
   }
   out.write_byte(b'-')
-  out.write_bytes(data[at:at + 2])
+  out.write_bytesview(data[at:at + 2])
   at += 2
   if at == data.length() {
     return @utf8.decode(out.to_bytes()) catch { _ => "" }
@@ -72,7 +72,7 @@ fn xmp_date(value : String) -> String {
     return ""
   }
   out.write_byte(b'-')
-  out.write_bytes(data[at:at + 2])
+  out.write_bytesview(data[at:at + 2])
   at += 2
   if at == data.length() {
     return @utf8.decode(out.to_bytes()) catch { _ => "" }
@@ -83,7 +83,7 @@ fn xmp_date(value : String) -> String {
   at += 1
   guard xmp_digits(data, at, 2) is Some(hour) && hour <= 23 else { return "" }
   out.write_byte(b'T')
-  out.write_bytes(data[at:at + 2])
+  out.write_bytesview(data[at:at + 2])
   at += 2
   if at >= data.length() || data[at] != b':' {
     return ""
@@ -93,7 +93,7 @@ fn xmp_date(value : String) -> String {
     return ""
   }
   out.write_byte(b':')
-  out.write_bytes(data[at:at + 2])
+  out.write_bytesview(data[at:at + 2])
   at += 2
   if at < data.length() && data[at] == b':' {
     at += 1
@@ -101,7 +101,7 @@ fn xmp_date(value : String) -> String {
       return ""
     }
     out.write_byte(b':')
-    out.write_bytes(data[at:at + 2])
+    out.write_bytesview(data[at:at + 2])
     at += 2
     if at < data.length() && data[at] == b'.' {
       out.write_byte(b'.')
@@ -113,7 +113,7 @@ fn xmp_date(value : String) -> String {
       if start == at {
         return ""
       }
-      out.write_bytes(data[start:at])
+      out.write_bytesview(data[start:at])
     }
   }
   while at < data.length() &&
@@ -136,7 +136,7 @@ fn xmp_date(value : String) -> String {
       if xmp_digits(data, at, 2) is None {
         return ""
       }
-      out.write_bytes(data[at:at + 2])
+      out.write_bytesview(data[at:at + 2])
       at += 2
       if at < data.length() && data[at] == b':' {
         at += 1
@@ -145,7 +145,7 @@ fn xmp_date(value : String) -> String {
         return ""
       }
       out.write_byte(b':')
-      out.write_bytes(data[at:at + 2])
+      out.write_bytesview(data[at:at + 2])
       at += 2
     } else {
       return ""

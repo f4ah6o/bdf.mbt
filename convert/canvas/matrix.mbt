@@ -1,5 +1,6 @@
 ///|
 /// An affine transform [a b c d e f] in Canvas order.
+#derive(Eq, Debug)
 pub(all) struct Matrix {
   a : Double
   b : Double
@@ -7,7 +8,7 @@ pub(all) struct Matrix {
   d : Double
   e : Double
   f : Double
-} derive(Eq, Debug)
+}
 
 ///|
 pub fn Matrix::identity() -> Matrix {

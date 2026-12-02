@@ -58,7 +58,7 @@ fn pdf_js_strings(values : Array[String]) -> FixedArray[String] {
 
 ///|
 /// The options of the bridge, the writer's own fields.
-struct PdfJsOptions {
+priv struct PdfJsOptions {
   views : Array[String]
   tagged : Bool
   compress : Bool

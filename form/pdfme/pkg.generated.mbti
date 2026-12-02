@@ -19,10 +19,6 @@ pub suberror PdfmeError {
 }
 
 // Types and methods
-type ExprParser
-
-type FieldPainter
-
 pub(all) struct FillResult {
   bdf : Bytes
   pages : Int32

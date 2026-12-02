@@ -1,5 +1,6 @@
 ///|
 /// General MIDI channel program and controller values.
+#derive(Eq, Debug)
 pub(all) struct ChannelState {
   mut program : Int32
   mut volume : Int32
@@ -8,7 +9,7 @@ pub(all) struct ChannelState {
   mut duty : Int32
   mut sustain : Bool
   mut bend : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 /// Initial General MIDI controller state.
@@ -106,6 +107,7 @@ pub fn pulse_duty(value : Int32) -> Double {
 
 ///|
 /// An oscillator sound, envelope, and optional low-pass filter coefficients.
+#derive(Eq, Debug)
 pub(all) struct SynthPatch {
   wave : String
   gain : Double
@@ -114,7 +116,7 @@ pub(all) struct SynthPatch {
   sustain : Double
   release : Double
   filter : (Double, Double)?
-} derive(Eq, Debug)
+}
 
 ///|
 fn patch(

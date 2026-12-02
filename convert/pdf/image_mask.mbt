@@ -97,7 +97,7 @@ fn pdf_stencil_values(
   if data.length() < row_bytes * height {
     raise InvalidStream("PDF stencil mask samples are truncated")
   }
-  let out = @buffer.Buffer(size_hint=width * height)
+  let out = @buffer.Buffer(capacity=width * height)
   for y in 0..<height {
     for x in 0..<width {
       let bit = (data[y * row_bytes + x / 8].to_int() >> (7 - x % 8)) & 1
@@ -174,7 +174,7 @@ fn pdf_image_rgba_from_rgb(
   if rgb.length() != width * height * 3 {
     raise InvalidStream("invalid PDF image samples")
   }
-  let out = @buffer.Buffer(size_hint=width * height * 4)
+  let out = @buffer.Buffer(capacity=width * height * 4)
   let mut i = 0
   while i < width * height {
     out.write_byte(rgb[i * 3])
@@ -199,7 +199,7 @@ fn pdf_apply_image_mask(
   if mask.width <= 0 || mask.height <= 0 {
     raise InvalidStream("invalid PDF image mask size")
   }
-  let out = @buffer.Buffer(size_hint=rgba.length())
+  let out = @buffer.Buffer(capacity=rgba.length())
   for y in 0..<height {
     for x in 0..<width {
       let source = (y * width + x) * 4
@@ -234,7 +234,7 @@ fn pdf_color_key_alpha(
   if data.length() < needed {
     raise InvalidStream("PDF image samples are truncated")
   }
-  let alpha = @buffer.Buffer(size_hint=width * height)
+  let alpha = @buffer.Buffer(capacity=width * height)
   for pixel in 0..<(width * height) {
     let mut masked = true
     for component in 0..<components {
@@ -270,7 +270,7 @@ fn pdf_color_key_alpha_rgb(
   if rgb.length() != width * height * 3 {
     raise InvalidStream("PDF image samples are truncated")
   }
-  let alpha = @buffer.Buffer(size_hint=width * height)
+  let alpha = @buffer.Buffer(capacity=width * height)
   for pixel in 0..<(width * height) {
     let mut masked = true
     for component in 0..<components {
@@ -291,7 +291,7 @@ fn pdf_rgb_to_rgba(rgb : Bytes) -> Bytes raise PdfStreamError {
   if rgb.length() % 3 != 0 {
     raise InvalidStream("invalid PDF RGB image")
   }
-  let out = @buffer.Buffer(size_hint=rgb.length() / 3 * 4)
+  let out = @buffer.Buffer(capacity=rgb.length() / 3 * 4)
   for offset in 0..<(rgb.length() / 3) {
     out.write_byte(rgb[offset * 3])
     out.write_byte(rgb[offset * 3 + 1])
@@ -310,7 +310,7 @@ fn pdf_apply_image_alpha(
   if rgba.length() != pixels * 4 || alpha.length() != pixels {
     raise InvalidStream("invalid PDF image alpha")
   }
-  let out = @buffer.Buffer(size_hint=rgba.length())
+  let out = @buffer.Buffer(capacity=rgba.length())
   for pixel in 0..<pixels {
     let source = pixel * 4
     out.write_byte(rgba[source])
@@ -332,7 +332,7 @@ fn pdf_soft_mask_rgb(mask : PdfImageMask) -> Bytes raise PdfStreamError {
   if mask.values.length() < pixels {
     raise InvalidStream("PDF soft mask samples are truncated")
   }
-  let rgb = @buffer.Buffer(size_hint=pixels * 3)
+  let rgb = @buffer.Buffer(capacity=pixels * 3)
   for i in 0..<pixels {
     let value = mask.values[i]
     rgb.write_byte(value)
@@ -353,7 +353,7 @@ fn pdf_stencil_mask_rgba(mask : PdfImageMask) -> Bytes raise PdfStreamError {
   if mask.values.length() < pixels {
     raise InvalidStream("PDF stencil mask samples are truncated")
   }
-  let rgba = @buffer.Buffer(size_hint=pixels * 4)
+  let rgba = @buffer.Buffer(capacity=pixels * 4)
   for i in 0..<pixels {
     rgba.write_byte(0xff)
     rgba.write_byte(0xff)

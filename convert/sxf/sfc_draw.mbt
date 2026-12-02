@@ -11,7 +11,7 @@ priv struct SfcRenderer {
   drawing : @cad.Drawing
   fonts : @canvas.Fonts
   light : Bool
-  bg : UInt32
+  _bg : UInt32
   warnings : Array[String]
   mut count : Int
   stack : Array[String]
@@ -56,7 +56,7 @@ fn SfcRenderer::style(self : SfcRenderer, feature : SfcFeature, index : Int) -> 
 }
 
 ///|
-fn SfcRenderer::pen(self : SfcRenderer, style : SfcStyle) -> @cad.Pen {
+fn SfcRenderer::pen(_self : SfcRenderer, style : SfcStyle) -> @cad.Pen {
   let pen = @cad.Pen::new(
     color=style.color,
     width=style.width * 72.0 / 25.4,

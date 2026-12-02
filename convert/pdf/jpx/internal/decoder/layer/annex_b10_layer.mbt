@@ -17,19 +17,19 @@ fn init_tag_tree_node_arrays(
 // Tag-tree state (node_low, node_known) persists across layers for
 // incremental inclusion and ZBP decoding (T.800-2015 B.10.4.1).
 pub(all) struct SubbandLayerStateEntry {
-  pub ncbx : Int
-  pub ncby : Int
-  pub incl_levels : Array[@a8.PktTagTreeLevel]
-  pub incl_low : Array[Int]
-  pub incl_known : Array[Int?]
-  pub zbp_levels : Array[@a8.PktTagTreeLevel]
-  pub zbp_low : Array[Int]
-  pub zbp_known : Array[Int?]
-  pub lblock_by_cb : Array[Int]
-  pub cb_included : Array[Bool]
-  pub seg_numpasses_by_cb : Array[Int]
-  pub seg_maxpasses_by_cb : Array[Int]
-  pub seg_count_by_cb : Array[Int]
+   ncbx : Int
+   ncby : Int
+   incl_levels : Array[@a8.PktTagTreeLevel]
+   incl_low : Array[Int]
+   incl_known : Array[Int?]
+   zbp_levels : Array[@a8.PktTagTreeLevel]
+   zbp_low : Array[Int]
+   zbp_known : Array[Int?]
+   lblock_by_cb : Array[Int]
+   cb_included : Array[Bool]
+   seg_numpasses_by_cb : Array[Int]
+   seg_maxpasses_by_cb : Array[Int]
+   seg_count_by_cb : Array[Int]
 }
 
 ///|
@@ -37,18 +37,18 @@ pub(all) struct SubbandLayerStateEntry {
 // Contains the combined codeword bytes, total coding passes, and ZBP
 // from the first inclusion layer.
 pub(all) struct AccumulatedCB {
-  pub subband_index : Int
-  pub sb_width : Int
-  pub sb_height : Int
-  pub cb_x_offset : Int
-  pub cb_y_offset : Int
-  pub cb_width : Int
-  pub cb_height : Int
-  pub zero_bit_planes : Int
-  pub total_coding_passes : Int
-  pub all_segment_lengths : Array[Int]
-  pub per_segment_passes : Array[Int]
-  pub codeword : Array[Byte]
+   subband_index : Int
+   sb_width : Int
+   sb_height : Int
+   cb_x_offset : Int
+   cb_y_offset : Int
+   cb_width : Int
+   cb_height : Int
+   zero_bit_planes : Int
+   total_coding_passes : Int
+   all_segment_lengths : Array[Int]
+   per_segment_passes : Array[Int]
+   codeword : Array[Byte]
 }
 
 ///|

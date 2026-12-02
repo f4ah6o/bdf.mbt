@@ -103,7 +103,7 @@ fn woff_inflate(input : BytesView, expected : Int32) -> Bytes? {
     if size > expected {
       return None
     }
-    output.write_bytes(Bytes::from_array(chunk[:produced]))
+    output.write_bytesview(Bytes::from_array(chunk[:produced]))
     offset += consumed
     if status is Done {
       return if size == expected { Some(output.to_bytes()) } else { None }

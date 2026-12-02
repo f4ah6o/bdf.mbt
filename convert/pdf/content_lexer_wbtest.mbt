@@ -115,3 +115,13 @@ test "content nesting is limited to 32 levels" {
   assert_eq(value, Integer(7L))
   assert_eq(lexer.next(0), Operand(Integer(8L)))
 }
+
+///|
+// Match upstream's preference for a known length. Without one, choose the
+// first IE-ending candidate whose filtered data actually decodes.
+fn ContentLexer::read_inline_image(
+  self : ContentLexer,
+  length : Int32,
+) -> Bytes {
+  self.read_inline_image_with_filters(length, [])
+}

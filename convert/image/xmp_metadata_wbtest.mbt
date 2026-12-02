@@ -17,3 +17,8 @@ test "XMP uses TIFF fallback after placeholder description" {
   assert_eq(result.get("rights"), Some(["© Ann"]))
   assert_eq(result.get("description"), Some(["A cat"]))
 }
+
+///|
+fn xmp_tree(input : String) -> XmpNode? {
+  xmp_tree_checked(input).0
+}

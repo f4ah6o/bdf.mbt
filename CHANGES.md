@@ -958,6 +958,20 @@
 
 ### Migration
 
+- MoonBit callers should use `XlsxWorkbook.ooxml_package`,
+  `ZipEntry.compression_method`, and `SpecimenNames::localized` in place of
+  the former reserved identifiers. HTML reader callers should use
+  `namespace_uri` for the attribute field, node accessor, and
+  `Node::element` argument.
+- Remove `no_subset` and `no_woff2` arguments from
+  `convert_plain_with_font` calls. The converter did not use these flags.
+  Font specimen and standalone-font helpers and chart title, description,
+  and string helpers now have non-raising signatures.
+- Use `@debug.to_string` for JPEG 2000 diagnostic types that previously
+  derived `Show`. Use `XdwError::to_string` for user-facing DocuWorks errors
+  and `@debug.to_string` for diagnostics. Remove matches on the unused
+  `ReaderInvalid` error variant.
+
 - Rebuild the cached XLSX oracle with the documented pinned Go toolchain before
   running compatibility or visual checks. Old build caches fail the new exact
   identity check; see `compat/xlsx/oracle/README.md`.

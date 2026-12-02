@@ -8,7 +8,7 @@
 ///|
 /// A parsed `<shape>` element of a stencil library.
 priv struct DrawioStencil {
-  name : String
+  _name : String
   w0 : Double
   h0 : Double
   ///| "fixed" keeps the proportions, "variable" stretches.
@@ -122,7 +122,7 @@ fn drawio_stencil_collect(node : DrawioNode, out : Map[String, DrawioStencil]) -
       h0 = drawio_number_js(drawio_attr(child, "h", ""))
     }
     out[registry] = {
-      name: shape_name,
+      _name: shape_name,
       w0,
       h0,
       aspect: drawio_attr(child, "aspect", "variable"),
@@ -297,7 +297,7 @@ priv struct DrawioStencilPainter {
 
 ///|
 fn drawio_stencil_node(
-  st : DrawioStencil,
+  _st : DrawioStencil,
   node : DrawioNode,
   painter : DrawioStencilPainter,
   paint : Bool,

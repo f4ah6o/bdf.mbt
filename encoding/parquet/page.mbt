@@ -6,8 +6,8 @@ fn encode_page(
   start : Int32,
   end : Int32,
 ) -> (Bytes, Int32) raise {
-  let vals = @buffer.new()
-  let defs = @buffer.new()
+  let vals = Buffer()
+  let defs = Buffer()
   let mut run = 0
   let mut level = 1
   let mut bits = 0
@@ -31,8 +31,8 @@ fn encode_page(
       (_, Null) => ()
       (StringColumn, StringValue(s)) => {
         let data = @utf8.encode(s)
-        vals.write_uint_le(data.length().to_uint())
-        vals.write_bytes(data)
+        vals.write_uint_le(data.length().reinterpret_as_uint())
+        vals.write_bytesview(data)
       }
       (NumberColumn, NumberValue(n)) =>
         vals.write_uint64_le(n.reinterpret_as_uint64())
@@ -82,10 +82,10 @@ fn encode_page(
     defs.write_byte(level.to_byte())
   }
   let definition = defs.to_bytes()
-  let body = @buffer.new()
-  body.write_uint_le(definition.length().to_uint())
-  body.write_bytes(definition)
-  body.write_bytes(vals.to_bytes())
+  let body = Buffer()
+  body.write_uint_le(definition.length().reinterpret_as_uint())
+  body.write_bytesview(definition)
+  body.write_bytesview(vals.to_bytes())
   let data = body.to_bytes()
   let header = Compact::new()
   header.i32(1, 0)
@@ -97,8 +97,8 @@ fn encode_page(
   header.i32(3, 3)
   header.i32(4, 3)
   header.end()
-  let page = @buffer.new()
-  page.write_bytes(header.bytes())
-  page.write_bytes(data)
+  let page = Buffer()
+  page.write_bytesview(header.bytes())
+  page.write_bytesview(data)
   (page.to_bytes(), count)
 }

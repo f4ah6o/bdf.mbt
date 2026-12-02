@@ -185,7 +185,7 @@ priv struct MdPainter {
 }
 
 ///|
-fn MdPainter::font(self : MdPainter, style : @drawingml.TextStyle) -> Int32 raise {
+fn MdPainter::font(self : MdPainter, style : @drawingml.TextStyle) -> Int32 {
   let key = style.family +
     "|" +
     (if style.bold { "1" } else { "0" }) +
@@ -217,16 +217,6 @@ fn md_fit_image(image : MdImage, width : Double) -> MdImage {
   } else {
     image
   }
-}
-
-///|
-fn md_fit_runs(runs : Array[MdRun], width : Double) -> Array[MdRun] {
-  runs.map(fn(run) {
-    match run.image {
-      Some(image) => { ..run, image: Some(md_fit_image(image, width)) }
-      None => run
-    }
-  })
 }
 
 ///|
@@ -941,7 +931,7 @@ fn md_cell_name(column : Int, row : Int) -> String {
   let letters = StringBuilder()
   let mut value = column
   while true {
-    letters.write_char(Char::from_int('A'.to_int() + value % 26))
+    letters.write_char(Int::unsafe_to_char('A'.to_int() + value % 26))
     value = value / 26 - 1
     if value < 0 {
       break

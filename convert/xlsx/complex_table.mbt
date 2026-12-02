@@ -30,11 +30,11 @@ fn XlsxWorkbook::xlsx_complex_table_style(
   self : XlsxWorkbook,
   wanted : String,
 ) -> XlsxComplexStyle? raise {
-  let rel = match self.package.relationship_of_type(self.part, "/styles") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
     Some(value) => value
     None => return xlsx_builtin_table_style(wanted)
   }
-  let data = self.package.read(rel.target) catch {
+  let data = self.ooxml_package.read(rel.target) catch {
     _ => return xlsx_builtin_table_style(wanted)
   }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
@@ -365,11 +365,11 @@ fn XlsxWorkbook::xlsx_table_style_defined(
   self : XlsxWorkbook,
   wanted : String,
 ) -> Bool raise {
-  let rel = match self.package.relationship_of_type(self.part, "/styles") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
     Some(value) => value
     None => return false
   }
-  let data = self.package.read(rel.target) catch { _ => return true }
+  let data = self.ooxml_package.read(rel.target) catch { _ => return true }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return true

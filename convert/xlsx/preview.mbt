@@ -16,7 +16,7 @@ fn xlsx_preview_relationships(
   }
   let text = @utf8.decode(pkg.read(rels)[:], ignore_bom=true)
   let reader = @xml.Reader::from_string(text)
-  let ids : Map[String, Bool] = {}
+  let ids : Map[String, Bool] = Map([])
   let mut depth = 0
   let mut rooted = false
   let mut declaration = false
@@ -38,7 +38,7 @@ fn xlsx_preview_relationships(
           rooted = true
         } else {
           guard depth == 1 && el.name == "Relationship" else { return false }
-          let fields : Map[String, String] = {}
+          let fields : Map[String, String] = Map([])
           for attr in el.attributes {
             guard ["Id", "Type", "Target", "TargetMode"].contains(attr.name) &&
               !fields.contains(attr.name) else {
@@ -120,7 +120,7 @@ fn xlsx_preview_numbered_part(
 
 ///|
 fn xlsx_preview_eligible_package(pkg : @ooxml.OoxmlPackage) -> Bool raise {
-  let names : Map[String, Bool] = {}
+  let names : Map[String, Bool] = Map([])
   for entry in pkg.archive.entries {
     let name = entry.name
     if name.has_prefix("/") ||
@@ -183,8 +183,8 @@ fn xlsx_preview_types(pkg : @ooxml.OoxmlPackage) -> Map[String, String]? raise {
     entry.name == "[Content_Types].xml" else {
     return None
   }
-  let types : Map[String, String] = {}
-  let seen : Map[String, Bool] = {}
+  let types : Map[String, String] = Map([])
+  let seen : Map[String, Bool] = Map([])
   let reader = @xml.Reader::from_string(
     @utf8.decode(pkg.read(entry.name)[:], ignore_bom=true),
   )
@@ -307,7 +307,7 @@ fn xlsx_preview_sheet_rels(
     ".rels"
   allowed_rels[path] = true
   guard pkg.files.contains(path.to_lower()) else { return true }
-  let kinds : Map[String, Bool] = {}
+  let kinds : Map[String, Bool] = Map([])
   let office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
   let ok = xlsx_preview_relationships(pkg, sheet.part, path, (
     kind,
@@ -394,8 +394,8 @@ pub fn open_sheet_preview(
       note_parts.push(entry.name)
     }
   }
-  let seen : Map[String, Bool] = {}
-  let owners : Map[String, Bool] = {}
+  let seen : Map[String, Bool] = Map([])
+  let owners : Map[String, Bool] = Map([])
   let allowed_rels : Map[String, Bool] = {
     "_rels/.rels": true,
     "xl/_rels/workbook.xml.rels": true,
@@ -465,13 +465,13 @@ pub fn XlsxSession::pages(self : XlsxSession) -> Int32 {
 ///|
 pub fn XlsxSession::outline(self : XlsxSession) -> Bytes raise {
   let outline = @core.DocumentWriter::new()
-  for ref in self.selected {
+  for reference in self.selected {
     let view : Map[String, Json] = {
-      "id": Json::string("sheet" + (ref.index + 1).to_string()),
-      "title": Json::string(ref.name),
-      "kind": Json::string(if ref.chart { "fixed" } else { "sheet" }),
+      "id": Json::string("sheet" + (reference.index + 1).to_string()),
+      "title": Json::string(reference.name),
+      "kind": Json::string(if reference.chart { "fixed" } else { "sheet" }),
     }
-    if ref.chart {
+    if reference.chart {
       view["pages"] = Json::array([])
     } else {
       view["rows"] = Json::array([])

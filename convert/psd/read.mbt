@@ -233,12 +233,12 @@ fn psd_base_channels(header : PsdHeader) -> Int32 {
 
 ///|
 priv struct PsdLayer {
-  top : Int32
-  left : Int32
-  bottom : Int32
-  right : Int32
+  _top : Int32
+  _left : Int32
+  _bottom : Int32
+  _right : Int32
   hidden : Bool
-  section : Int32
+  _section : Int32
   artboard : (Int32, Int32, Int32, Int32)?
   channel_bytes : Int64
 }
@@ -390,7 +390,7 @@ priv struct PsdLayersResult {
 fn psd_read_layers(
   layer_cursor : PsdCursor,
   psb : Bool,
-  header : PsdHeader,
+  _header : PsdHeader,
 ) -> PsdLayersResult {
   let mut global_alpha = false
   let info_length = layer_cursor.length(psb)
@@ -492,12 +492,12 @@ fn psd_read_layers(
       }
     }
     layers.push({
-      top,
-      left,
-      bottom,
-      right,
+      _top: top,
+      _left: left,
+      _bottom: bottom,
+      _right: right,
       hidden: (flags & 2) != 0,
-      section,
+      _section: section,
       artboard,
       channel_bytes,
     })
@@ -526,10 +526,7 @@ fn psd_read_layers(
 priv enum PsdValue {
   PsdFloat(Double)
   PsdInt(Int64)
-  PsdBool(Bool)
-  PsdText(String)
   PsdObject(PsdDescriptor)
-  PsdList(Array[PsdValue])
   PsdNone
 }
 
@@ -542,6 +539,7 @@ priv struct PsdDescriptor {
 fn PsdDescriptor::float(self : PsdDescriptor, key : String) -> Double? {
   match self.items.get(key) {
     Some(PsdFloat(value)) => Some(value)
+    Some(PsdNone) => None
     Some(PsdInt(value)) => Some(value.to_double())
     _ => None
   }
@@ -613,14 +611,13 @@ fn psd_read_value(cursor : PsdCursor, depth : Int32) -> PsdValue? {
         cursor.failed = true
         return None
       }
-      let values : Array[PsdValue] = []
       for _ in 0..<count.to_int() {
         match psd_read_value(cursor, depth + 1) {
-          Some(value) => values.push(value)
+          Some(_) => ()
           None => return None
         }
       }
-      Some(PsdList(values))
+      Some(PsdNone)
     }
     "doub" => Some(PsdFloat(cursor.f64()))
     "UntF" => {
@@ -629,15 +626,17 @@ fn psd_read_value(cursor : PsdCursor, depth : Int32) -> PsdValue? {
     }
     "long" => Some(PsdInt(cursor.i32().to_int64()))
     "comp" => Some(PsdInt(cursor.u64()))
-    "bool" => Some(PsdBool(cursor.u8() != 0))
-    "TEXT" => Some(PsdText(cursor.unicode()))
+    "bool" => { ignore(cursor.u8()); Some(PsdNone) }
+    "TEXT" => { ignore(cursor.unicode()); Some(PsdNone) }
     "enum" => {
       ignore(psd_descriptor_id(cursor))
-      Some(PsdText(psd_descriptor_id(cursor)))
+      ignore(psd_descriptor_id(cursor))
+      Some(PsdNone)
     }
     "type" | "GlbC" => {
       ignore(cursor.unicode())
-      Some(PsdText(psd_descriptor_id(cursor)))
+      ignore(psd_descriptor_id(cursor))
+      Some(PsdNone)
     }
     "alis" | "tdta" => {
       let length = cursor.u32()

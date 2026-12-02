@@ -1,5 +1,5 @@
 import {
-  "f4ah6o/bdf/conformance",
+  "f4ah6o/bdf/conformance" @reference,
   "f4ah6o/bdf/fixture",
 }
 supported_targets = "js"

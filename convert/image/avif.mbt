@@ -1,11 +1,11 @@
 ///|
-struct AvifItem {
+priv struct AvifItem {
   kind : Bytes
   content_type : Bytes
 }
 
 ///|
-struct AvifMetadata {
+priv struct AvifMetadata {
   mut width : Int64
   mut height : Int64
   exif : Array[Bytes]
@@ -59,7 +59,7 @@ fn avif_items(meta : Array[IsoBox]) -> Map[UInt64, AvifItem] {
     let entry = iso_reader(box.data[4:])
     let id = entry.uint(if box.data[0] == 2 { 2 } else { 4 })
     ignore(entry.uint(2))
-    let kind = entry.take(4).to_bytes()
+    let kind = entry.take(4).to_owned()
     ignore(entry.cstring())
     let content_type = if kind == b"mime" { entry.cstring() } else { b"" }
     if !entry.bad || kind != b"mime" {
@@ -100,8 +100,8 @@ fn avif_properties(
           index <= properties.length().to_uint64() {
           let property = properties[(index - 1).to_int()]
           if property.kind == b"ispe" && property.data.length() >= 12 {
-            picture.width = iso_u32(property.data, 4).to_int64()
-            picture.height = iso_u32(property.data, 8).to_int64()
+            picture.width = iso_u32(property.data, 4).reinterpret_as_int64()
+            picture.height = iso_u32(property.data, 8).reinterpret_as_int64()
           } else if property.kind == b"irot" {
             rotated = property.data.length() >= 1 &&
               (property.data[0].to_int() & 1) != 0
@@ -181,7 +181,7 @@ fn avif_extents(
           xmp = false
         } else {
           room -= length
-          output.write_bytes(src[offset.to_int():(offset + length).to_int()])
+          output.write_bytesview(src[offset.to_int():(offset + length).to_int()])
         }
       }
       extents -= 1
@@ -190,7 +190,7 @@ fn avif_extents(
     if exif && bytes.length() >= 4 {
       let start = metadata_be32(bytes, 0) + 4
       if start < bytes.length().to_int64() {
-        picture.exif.push(bytes[start.to_int():].to_bytes())
+        picture.exif.push(bytes[start.to_int():].to_owned())
       }
     } else if xmp && bytes.length() > 0 {
       picture.xmp.push(bytes)
@@ -231,8 +231,8 @@ fn read_avif(data : Bytes) -> Picture raise {
     if tkhd.length() >= 84 {
       let at = if tkhd[0] == 1 { 88 } else { 76 }
       if tkhd.length() >= at + 8 {
-        picture.width = (iso_u32(tkhd, at) >> 16).to_int64()
-        picture.height = (iso_u32(tkhd, at + 4) >> 16).to_int64()
+        picture.width = (iso_u32(tkhd, at) >> 16).reinterpret_as_int64()
+        picture.height = (iso_u32(tkhd, at + 4) >> 16).reinterpret_as_int64()
       }
     }
   }

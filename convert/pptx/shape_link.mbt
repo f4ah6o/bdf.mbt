@@ -124,10 +124,10 @@ fn pptx_emit_shape_link(
     let dy = py - cy
     let rx = cx + dx * cosine - dy * sine
     let ry = cy + dx * sine + dy * cosine
-    min_x = @math.minimum(min_x, rx)
-    min_y = @math.minimum(min_y, ry)
-    max_x = @math.maximum(max_x, rx)
-    max_y = @math.maximum(max_y, ry)
+    min_x = @cmp.minimum(min_x, rx)
+    min_y = @cmp.minimum(min_y, ry)
+    max_x = @cmp.maximum(max_x, rx)
+    max_y = @cmp.maximum(max_y, ry)
   }
   object.link(
     Float::from_double(min_x),

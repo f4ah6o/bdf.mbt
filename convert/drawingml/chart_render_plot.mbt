@@ -260,7 +260,7 @@ fn ChartRenderer::lines(
     }
     if p.kind == "area" {
       let path = CrPath::new()
-      path.move(pts[0].0, pts[0].1)
+      path.move_to(pts[0].0, pts[0].1)
       for i in 1..<pts.length() {
         path.line(pts[i].0, pts[i].1)
       }
@@ -291,7 +291,7 @@ fn ChartRenderer::lines(
     }
     if self.series_line(p, se, -1) is Some(line) && pts.length() > 1 {
       let path = CrPath::new()
-      path.move(pts[0].0, pts[0].1)
+      path.move_to(pts[0].0, pts[0].1)
       for i in 1..<pts.length() {
         path.line(pts[i].0, pts[i].1)
       }
@@ -339,7 +339,7 @@ fn ChartRenderer::scatter_plot(
     }
     if line is Some(line) && points.length() > 1 {
       let path = CrPath::new()
-      path.move(points[0].0, points[0].1)
+      path.move_to(points[0].0, points[0].1)
       for i in 1..<points.length() {
         path.line(points[i].0, points[i].1)
       }
@@ -401,14 +401,14 @@ fn ChartRenderer::marker(
   match symbol {
     "circle" | "dot" => path.ellipse(x, y, r, 0, 2 * @math.PI, false)
     "diamond" => {
-      path.move(x, y - r)
+      path.move_to(x, y - r)
       path.line(x + r, y)
       path.line(x, y + r)
       path.line(x - r, y)
       path.close()
     }
     "triangle" => {
-      path.move(x, y - r)
+      path.move_to(x, y - r)
       path.line(x + r, y + r)
       path.line(x - r, y + r)
       path.close()
@@ -416,31 +416,31 @@ fn ChartRenderer::marker(
     "x" | "star" | "plus" => {
       stroke = true
       if symbol != "plus" {
-        path.move(x - r, y - r)
+        path.move_to(x - r, y - r)
         path.line(x + r, y + r)
-        path.move(x - r, y + r)
+        path.move_to(x - r, y + r)
         path.line(x + r, y - r)
       }
       if symbol != "x" {
-        path.move(x, y - r)
+        path.move_to(x, y - r)
         path.line(x, y + r)
-        path.move(x - r, y)
+        path.move_to(x - r, y)
         path.line(x + r, y)
       }
     }
     "dash" => path.rect(x - r, y - r / 4, 2 * r, r / 2)
     _ => path.rect(x - r, y - r, 2 * r, 2 * r)
   }
-  let ref = path.add(self.obj)
+  let reference = path.add(self.obj)
   self.obj.save()
   if fill is Some(color) {
     if stroke {
       self.obj.line(1, 0, 0, 10)
       self.obj.stroke_color(color)
-      self.obj.stroke_path(ref)
+      self.obj.stroke_path(reference)
     } else {
       self.obj.fill_color(color)
-      self.obj.fill_path(ref, 0)
+      self.obj.fill_path(reference, 0)
     }
   }
   self.obj.restore()
@@ -505,7 +505,7 @@ fn ChartRenderer::pie(
       path.ellipse(cx, cy, radius, angle, end, false)
       path.ellipse(cx, cy, radius * p.hole, end, angle, true)
     } else {
-      path.move(cx, cy)
+      path.move_to(cx, cy)
       path.ellipse(cx, cy, radius, angle, end, false)
     }
     path.close()
@@ -532,15 +532,15 @@ fn ChartRenderer::pie(
         self.set_line(l)
       }
     } else {
-      let ref = path.add(self.obj)
+      let reference = path.add(self.obj)
       self.obj.save()
       if fill is Some(c) {
         self.obj.fill_color(c)
-        self.obj.fill_path(ref, 0)
+        self.obj.fill_path(reference, 0)
       }
       if line is Some(l) {
         self.set_line(l)
-        self.obj.stroke_path(ref)
+        self.obj.stroke_path(reference)
       }
       self.obj.restore()
     }

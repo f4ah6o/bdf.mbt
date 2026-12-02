@@ -16,11 +16,11 @@ priv struct XlsxConditionalBlock {
 
 ///|
 fn XlsxWorkbook::xlsx_conditional_dxf_count(self : XlsxWorkbook) -> Int32 raise {
-  let rel = match self.package.relationship_of_type(self.part, "/styles") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
     Some(value) => value
     None => return 0
   }
-  let bytes = self.package.read(rel.target) catch { _ => return 0 }
+  let bytes = self.ooxml_package.read(rel.target) catch { _ => return 0 }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return -1
@@ -74,7 +74,7 @@ fn XlsxWorkbook::xlsx_apply_plain_conditionals(
   row_count : Int32,
   col_count : Int32,
 ) -> Array[XlsxRow] raise {
-  let bytes = self.package.read(part) catch {
+  let bytes = self.ooxml_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
   }
   let reader = @xml.NamespaceReader::from_string(
@@ -84,7 +84,7 @@ fn XlsxWorkbook::xlsx_apply_plain_conditionals(
   let mut conditional_depth = -1
   let mut rule_depth = -1
   let mut formula_depth = -1
-  let mut rule_count = 0
+
   let mut formula_count = 0
   let mut formula = StringBuilder()
   let mut threshold = 0.0
@@ -130,7 +130,7 @@ fn XlsxWorkbook::xlsx_apply_plain_conditionals(
             xlsx_reject_conditional()
           }
           conditional_depth = depth + 1
-          rule_count = 0
+
           ranges = []
           let text = StringBuilder()
           for ch in xlsx_attr(element, "sqref", "") {
@@ -167,7 +167,7 @@ fn XlsxWorkbook::xlsx_apply_plain_conditionals(
             // nothing here; it is left unpainted.
             continue
           }
-          rule_count += 1
+
           block_room = room
           matched = Map([])
           blank_positions = Map([])

@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/cmp",
   "f4ah6o/bdf/convert/drawingml" @drawingml,
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/convert/raster",
@@ -11,10 +12,13 @@ import {
   "f4ah6o/bdf/font/woff2",
   "f4ah6o/bdf/convert/metafile",
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/string",
-  "gaato/deflate/gzip",
   "Milky2018/xml",
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "moonbitlang/core/encoding/base64",
+  "gaato/deflate/gzip",
+} for "wbtest"

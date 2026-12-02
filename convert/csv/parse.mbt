@@ -1,13 +1,15 @@
 ///|
 /// Whether the first record is a header, or should be guessed from the data.
+#derive(Debug, Eq)
 pub(all) enum Header {
   HeaderAuto
   HeaderYes
   HeaderNo
-} derive(Debug, Eq)
+}
 
 ///|
 /// CSV records and the encoding, dialect and header information found.
+#derive(Debug, Eq)
 pub(all) struct ParseResult {
   rows : Array[Array[String]]
   columns : Int32
@@ -16,7 +18,7 @@ pub(all) struct ParseResult {
   dialect : Dialect
   header : Bool
   warnings : Array[String]
-} derive(Debug, Eq)
+}
 
 ///|
 /// Decode and read CSV bytes using the upstream record-reading rules. A BOM

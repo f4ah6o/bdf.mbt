@@ -1,12 +1,13 @@
 ///|
 /// Vertical metrics of a font face in ems.
+#derive(Debug, Eq)
 pub(all) struct TextMetrics {
   asc : Double
   desc : Double
   cap : Double
   ul_pos : Double
   ul_thick : Double
-} derive(Debug, Eq)
+}
 
 ///|
 /// The fonts one document measures text with. The database may be empty:

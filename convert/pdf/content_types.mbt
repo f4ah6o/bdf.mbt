@@ -1,6 +1,7 @@
 ///|
 // Values produced by the PDF content-stream lexer. Strings and names hold
 // bytes rather than text: PDF names and strings may use arbitrary encodings.
+#derive(Debug, Eq)
 priv enum ContentValue {
   Integer(Int64)
   Real(Double)
@@ -11,14 +12,17 @@ priv enum ContentValue {
   Hex(Bytes)
   ArrayValue(Array[ContentValue])
   Dictionary(Array[(Bytes, ContentValue)])
-} derive(Debug, Eq)
+}
 
 ///|
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv enum ContentToken {
   End
   Operand(ContentValue)
   Operator(Bytes)
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct ContentLexer {

@@ -60,10 +60,10 @@ fn jpeg_exif_orientation(data : Bytes, start : Int32, end : Int32) -> String? {
     return Some("malformed EXIF TIFF header")
   }
   let offset = exif_u32(data, base + 4, little)
-  if offset < 8U || offset > (end - base - 2).to_uint() {
+  if offset < 8U || offset > (end - base - 2).reinterpret_as_uint() {
     return Some("out-of-bounds EXIF directory")
   }
-  let at = base + offset.to_int()
+  let at = base + offset.reinterpret_as_int()
   let count = exif_u16(data, at, little)
   if end - at < 6 || count > (end - at - 6) / 12 {
     return Some("truncated EXIF directory")

@@ -1,11 +1,14 @@
 import {
-  "f4ah6o/bdf/core",
+  "moonbitlang/core/encoding/utf8",
   "f4ah6o/bdf/convert/raster",
   "moonbitlang/core/buffer",
-  "moonbitlang/core/encoding/base64",
-  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
   "gaato/deflate/zlib",
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "moonbitlang/core/encoding/base64",
+  "f4ah6o/bdf/core",
+} for "wbtest"

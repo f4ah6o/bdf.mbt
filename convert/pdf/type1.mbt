@@ -6,8 +6,8 @@ priv struct Type1Font {
   mut bbox : Array[Double]
   encoding : Map[Int, String]
   info : Map[String, String]
-  mut italic : Double
-  mut fixed_pitch : Bool
+  mut _italic : Double
+  mut _fixed_pitch : Bool
   mut len_iv : Int
   subrs : Array[Bytes]
   names : Array[String]
@@ -208,8 +208,8 @@ fn parse_type1(data : Bytes) -> Type1Font raise {
     bbox: [],
     encoding: Map([]),
     info: Map([]),
-    italic: 0.0,
-    fixed_pitch: false,
+    _italic: 0.0,
+    _fixed_pitch: false,
     len_iv: 4,
     subrs: [],
     names: [],
@@ -277,12 +277,12 @@ fn parse_type1(data : Bytes) -> Type1Font raise {
           }
         } else if token == "/ItalicAngle" {
           match scanner.number() {
-            Some(value) => font.italic = value
+            Some(value) => font._italic = value
             None => ()
           }
         } else if token == "/isFixedPitch" {
           match scanner.next() {
-            Some(value) => font.fixed_pitch = value == "true"
+            Some(value) => font._fixed_pitch = value == "true"
             None => ()
           }
         }

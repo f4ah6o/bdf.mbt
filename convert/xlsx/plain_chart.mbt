@@ -1,6 +1,6 @@
 
 ///|
-struct XlsxChartModel {
+priv struct XlsxChartModel {
   title : String
   title_size : Double
   title_color : String
@@ -51,7 +51,7 @@ fn XlsxWorkbook::xlsx_chart_cells(
   self : XlsxWorkbook,
   formula : String,
   shared~ : Bool = false,
-) -> Array[(String, Double)] raise {
+) -> Array[(String, Double)] {
   let text = formula.trim().to_owned()
   let mut separator = -1
   for i in 0..<text.length() {
@@ -176,7 +176,7 @@ fn xlsx_chart_series(
       Some(ref_node) =>
         match xlsx_draw_child(ref_node, "f") {
           Some(formula) => {
-            let cells = workbook.xlsx_chart_cells(formula.text) catch { _ => [] }
+            let cells = workbook.xlsx_chart_cells(formula.text)
             return cells.map(cell => cell.0)
           }
           None => ()
@@ -202,7 +202,7 @@ fn xlsx_chart_numbers(
       Some(ref_node) =>
         match xlsx_draw_child(ref_node, "f") {
           Some(formula) => {
-            let cells = workbook.xlsx_chart_cells(formula.text) catch { _ => [] }
+            let cells = workbook.xlsx_chart_cells(formula.text)
             return cells.map(cell => cell.1)
           }
           None => ()
@@ -217,8 +217,8 @@ fn xlsx_chart_numbers(
 fn XlsxWorkbook::xlsx_chart_model(
   self : XlsxWorkbook,
   part : String,
-) -> XlsxChartModel? raise {
-  let bytes = self.package.read(part) catch { _ => return None }
+) -> XlsxChartModel? {
+  let bytes = self.ooxml_package.read(part) catch { _ => return None }
   let root = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true)) catch {
     _ => return None
   }
@@ -230,7 +230,7 @@ fn XlsxWorkbook::xlsx_chart_model(
   let mut title_size = 14.0
   let mut title_color = "#000000"
   match xlsx_draw_child(chart, "title") {
-    Some(title_node) => title = xlsx_draw_all_text(title_node).trim().to_string()
+    Some(title_node) => title = xlsx_draw_all_text(title_node).trim().to_owned()
     None => ()
   }
   match xlsx_draw_child(chart, "title") {
@@ -283,7 +283,7 @@ fn XlsxWorkbook::xlsx_chart_model(
       match xlsx_draw_child(area, "valAx") {
         Some(axis) =>
           match xlsx_draw_child(axis, "title") {
-            Some(value) => xlsx_draw_all_text(value).trim().to_string()
+            Some(value) => xlsx_draw_all_text(value).trim().to_owned()
             None => ""
           }
         None => ""
@@ -295,7 +295,7 @@ fn XlsxWorkbook::xlsx_chart_model(
       match xlsx_draw_child(area, "catAx") {
         Some(axis) =>
           match xlsx_draw_child(axis, "title") {
-            Some(value) => xlsx_draw_all_text(value).trim().to_string()
+            Some(value) => xlsx_draw_all_text(value).trim().to_owned()
             None => ""
           }
         None => ""
@@ -336,7 +336,7 @@ fn XlsxWorkbook::xlsx_chart_model(
           Some(ref_node) =>
             match xlsx_draw_child(ref_node, "f") {
               Some(formula) => {
-                let cells = self.xlsx_chart_cells(formula.text) catch { _ => [] }
+                let cells = self.xlsx_chart_cells(formula.text)
                 if !cells.is_empty() {
                   series_name = cells[0].0
                 }
@@ -596,7 +596,7 @@ fn xlsx_chart_ticks(maximum : Double) -> (Array[Double], Double) {
 fn XlsxWorkbook::xlsx_chart_labels(
   self : XlsxWorkbook,
   part : String,
-) -> Array[@sheet.GridShapeTextLine] raise {
+) -> Array[@sheet.GridShapeTextLine] {
   let lines : Array[@sheet.GridShapeTextLine] = []
   let model = match self.xlsx_chart_model(part) {
     Some(value) => value
@@ -649,7 +649,7 @@ fn XlsxWorkbook::xlsx_chart_svg(
   part : String,
   width : Double,
   height : Double,
-) -> String raise {
+) -> String {
   let model = match self.xlsx_chart_model(part) {
     Some(value) => value
     None => return "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"
@@ -929,7 +929,7 @@ fn XlsxWorkbook::xlsx_chart_svg(
   } else if model.kind == "areaChart" {
     let count = model.values.length()
     if count > 0 {
-      let peak = Double::max(top, 0.000001)
+      let _peak = Double::max(top, 0.000001)
       let points = StringBuilder()
       points.write_string(
         left.to_string() + "," + (plot_top + plot_height).to_string(),
@@ -1277,8 +1277,8 @@ fn XlsxWorkbook::xlsx_chart_svg(
 fn XlsxWorkbook::xlsx_chart_sheet_parts(
   self : XlsxWorkbook,
   part : String,
-) -> (Double, Double, String?) raise {
-  let bytes = self.package.read(part) catch { _ => return (720.0, 540.0, None) }
+) -> (Double, Double, String?) {
+  let bytes = self.ooxml_package.read(part) catch { _ => return (720.0, 540.0, None) }
   let root = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true)) catch {
     _ => return (720.0, 540.0, None)
   }
@@ -1288,7 +1288,7 @@ fn XlsxWorkbook::xlsx_chart_sheet_parts(
   }
   let mut drawing_part = ""
   if drawing_id != "" {
-    for rel in self.package.relationships(part) {
+    for rel in self.ooxml_package.relationships(part) {
       if rel.id == drawing_id {
         drawing_part = rel.target
       }
@@ -1297,7 +1297,7 @@ fn XlsxWorkbook::xlsx_chart_sheet_parts(
   if drawing_part == "" {
     return (720.0, 540.0, None)
   }
-  let drawing_bytes = self.package.read(drawing_part) catch {
+  let drawing_bytes = self.ooxml_package.read(drawing_part) catch {
     _ => return (720.0, 540.0, None)
   }
   let drawing = xlsx_draw_parse(
@@ -1346,7 +1346,7 @@ fn XlsxWorkbook::xlsx_chart_sheet_parts(
   }
   let mut chart_part = ""
   if chart_id != "" {
-    for rel in self.package.relationships(drawing_part) {
+    for rel in self.ooxml_package.relationships(drawing_part) {
       if rel.id == chart_id {
         chart_part = rel.target
       }
@@ -1378,9 +1378,9 @@ fn xlsx_chart_circle_path(
 fn xlsx_chart_color_uint(value : String) -> UInt32 {
   match xlsx_theme_hex(value) {
     Some(color) => {
-      let red = (color.red * 255.0 + 0.5).to_int().to_uint()
-      let green = (color.green * 255.0 + 0.5).to_int().to_uint()
-      let blue = (color.blue * 255.0 + 0.5).to_int().to_uint()
+      let red = (color.red * 255.0 + 0.5).to_int().reinterpret_as_uint()
+      let green = (color.green * 255.0 + 0.5).to_int().reinterpret_as_uint()
+      let blue = (color.blue * 255.0 + 0.5).to_int().reinterpret_as_uint()
       (red << 24) | (green << 16) | (blue << 8) | 0xffU
     }
     None => 0x4472c4ffU
@@ -2022,9 +2022,7 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
     xlsx_draw_child(node, "numCache") is None {
     let values = match xlsx_draw_child(node, "f") {
       Some(formula) =>
-        self.xlsx_chart_cells(formula.text, shared=true) catch {
-          _ => []
-        }
+        self.xlsx_chart_cells(formula.text, shared=true)
       None => []
     }
     if !values.is_empty() && values.all(cell => cell.1.is_nan()) {
@@ -2059,9 +2057,7 @@ fn XlsxWorkbook::xlsx_shared_chart_copy(
     }
     if !populated {
       if xlsx_draw_child(node, "f") is Some(formula) {
-        let cells = self.xlsx_chart_cells(formula.text, shared=true) catch {
-          _ => []
-        }
+        let cells = self.xlsx_chart_cells(formula.text, shared=true)
         if !cells.is_empty() {
           budget[0] -= cells.length() * 2 + 2
           if budget[0] < 0 { raise InvalidXlsxInput("xlsx: materialized chart node budget") }
@@ -2114,7 +2110,7 @@ fn XlsxWorkbook::xlsx_shared_chart_model(
   part : String,
   embedded~ : Bool = false,
 ) -> @drawingml.ChartModel? raise {
-  let bytes = self.package.read(part)
+  let bytes = self.ooxml_package.read(part)
   if bytes.length() > 8388608 { raise InvalidXlsxInput("xlsx: chart part byte limit") }
   let node = xlsx_draw_parse(@utf8.decode_lossy(bytes[:], ignore_bom=true))
   let root = self.xlsx_shared_chart_node(node)
@@ -2442,14 +2438,14 @@ fn xlsx_shared_chart_theme(colors : Map[Int32, XlsxRgb]) -> Map[String, UInt32] 
     }
   }
   for
-    (alias, base) in [
+    (color_alias, base) in [
       ("bg1", "lt1"),
       ("bg2", "lt2"),
       ("tx1", "dk1"),
       ("tx2", "dk2"),
     ] {
     if result.get(base) is Some(color) {
-      result[alias] = color
+      result[color_alias] = color
     }
   }
   result

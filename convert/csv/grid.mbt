@@ -1,16 +1,18 @@
 ///|
 /// A CSV value prepared for sheet layout, including its numeric alignment.
+#derive(Debug, Eq)
 pub(all) struct GridCell {
   text : String
   number : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 /// The values and header count that the CSV converter passes to sheet layout.
+#derive(Debug, Eq)
 pub(all) struct Grid {
   rows : Array[Array[GridCell]]
   header_rows : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct DigitStat {

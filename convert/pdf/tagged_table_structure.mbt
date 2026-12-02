@@ -11,7 +11,7 @@ priv struct PdfTablePlan {
 fn PdfFile::table_element(
   self : PdfFile,
   tree : PdfHeadingTree,
-  ref : PdfObject,
+  reference : PdfObject,
   parent : PdfObject,
   page : PdfObject,
   inherited : Bool,
@@ -19,8 +19,8 @@ fn PdfFile::table_element(
   budget : PdfHeadingBudget,
 ) -> (PdfObject, Bytes, Bool)? {
   guard budget.spend(1) &&
-    ref is PdfRef(_, _) &&
-    self.heading_deref(ref) is Some(element) &&
+    reference is PdfRef(_, _) &&
+    self.heading_deref(reference) is Some(element) &&
     pdf_dict_get(element, b"Type") == Some(PdfName(b"StructElem")) &&
     pdf_dict_get(element, b"P") == Some(parent) &&
     pdf_dict_get(element, b"S") is Some(PdfName(role)) &&
@@ -79,7 +79,7 @@ fn PdfFile::table_cell_headers(
 ) -> Bytes?? {
   let mut scope = false
   let mut column : Bytes? = None
-  let used : Map[Bytes, Bool] = {}
+  let used : Map[Bytes, Bool] = Map([])
   let declarations = match pdf_dict_get(element, b"A") {
     Some(source) =>
       match self.heading_deref(source) {
@@ -126,7 +126,7 @@ fn PdfFile::table_cell_headers(
 fn PdfFile::table_cell_mcid(
   self : PdfFile,
   tree : PdfHeadingTree,
-  ref : PdfObject,
+  reference : PdfObject,
   parent : PdfObject,
   page : PdfObject,
   row : Array[PdfObject],
@@ -137,7 +137,7 @@ fn PdfFile::table_cell_mcid(
   guard depth > 0 &&
     self.table_element(
       tree,
-      ref,
+      reference,
       parent,
       page,
       inherited,
@@ -150,13 +150,13 @@ fn PdfFile::table_cell_mcid(
   }
   match kid {
     PdfInt(mcid) if mcid >= 0L && mcid < row.length().to_int64() =>
-      if owns && row[mcid.to_int()] == ref {
+      if owns && row[mcid.to_int()] == reference {
         Some(mcid)
       } else {
         None
       }
     PdfRef(_, _) =>
-      self.table_cell_mcid(tree, kid, ref, page, row, owns, budget, depth - 1)
+      self.table_cell_mcid(tree, kid, reference, page, row, owns, budget, depth - 1)
     _ => None
   }
 }
@@ -165,14 +165,14 @@ fn PdfFile::table_cell_mcid(
 fn pdf_table_decoration(
   plan : PdfTablePlan,
   row : Array[PdfObject],
-  ref : PdfObject,
+  reference : PdfObject,
   mcid : Int64,
   owns : Bool,
 ) -> Bool {
   guard owns &&
     mcid >= 0L &&
     mcid < row.length().to_int64() &&
-    row[mcid.to_int()] == ref &&
+    row[mcid.to_int()] == reference &&
     plan.decoration.length() < 32 &&
     !plan.decoration.contains(mcid) &&
     !plan.targets.contains(mcid) else {
@@ -227,10 +227,10 @@ fn PdfFile::table_grid(
       cols = cells.length()
     }
     guard cells.length() == cols else { return None }
-    for col, ref in cells {
+    for col, reference in cells {
       let header = rows == 0
       let role = if header { b"TH" } else { b"TD" }
-      guard self.table_element(tree, ref, item, page, row_owns, [role], budget)
+      guard self.table_element(tree, reference, item, page, row_owns, [role], budget)
         is Some((cell, _, cell_owns)) &&
         self.table_cell_headers(cell, header, budget) is Some(headers) &&
         self.table_children(cell, budget) is Some(kids) else {
@@ -257,7 +257,7 @@ fn PdfFile::table_grid(
         if kid is PdfInt(mcid) {
           cell_decoration += 1
           guard cell_decoration <= 4 &&
-            pdf_table_decoration(plan, row, ref, mcid, cell_owns) else {
+            pdf_table_decoration(plan, row, reference, mcid, cell_owns) else {
             return None
           }
         } else {
@@ -265,7 +265,7 @@ fn PdfFile::table_grid(
             self.table_cell_mcid(
               tree,
               kid,
-              ref,
+              reference,
               page,
               row,
               cell_owns,
@@ -308,7 +308,7 @@ fn PdfFile::table_page_plan(
   let mut ambiguous = false
   let mut declared = false
   fn walk(
-    ref : PdfObject,
+    reference : PdfObject,
     parent : PdfObject?,
     inherited : Bool,
     depth : Int32,
@@ -320,14 +320,14 @@ fn PdfFile::table_page_plan(
     let accepted = if parent is Some(value) {
       self.table_element(
         tree,
-        ref,
+        reference,
         value,
         page,
         inherited,
         [b"NonStruct", b"Span", b"Document", b"Part", b"Sect", b"Div", b"Table"],
         budget,
       )
-    } else if self.heading_deref(ref) is Some(root) {
+    } else if self.heading_deref(reference) is Some(root) {
       Some((root, b"", false))
     } else {
       None
@@ -338,13 +338,13 @@ fn PdfFile::table_page_plan(
       if !owns { return }
       if declared { ambiguous = true; return }
       declared = true
-      plan = self.table_grid(tree, ref, elem, page, row, owns, budget, depth)
+      plan = self.table_grid(tree, reference, elem, page, row, owns, budget, depth)
       return
     }
     guard self.table_children(elem, budget) is Some(children) else { return }
     for child in children {
       if child is PdfRef(_, _) && !budget.interrupted && !ambiguous {
-        walk(child, Some(ref), owns, depth - 1)
+        walk(child, Some(reference), owns, depth - 1)
       }
     }
   }
@@ -362,26 +362,26 @@ fn PdfFile::table_page_plans(
   catalog : PdfObject,
   pages : Array[PdfPageLeaf],
 ) -> Map[Int64, PdfTablePlan] {
-  let result : Map[Int64, PdfTablePlan] = {}
+  let result : Map[Int64, PdfTablePlan] = Map([])
   guard pages.length() <= 32 &&
     self.heading_tree(catalog, max_rows=128) is Some(tree) else {
     return result
   }
-  let owners : Map[Int64, Int32] = {}
+  let owners : Map[Int64, Int32] = Map([])
   for page in pages {
     if pdf_dict_get(page.dict, b"StructParents") is Some(PdfInt(key)) {
       owners[key] = owners.get(key).unwrap_or(0) + 1
     }
   }
   for page in pages {
-    guard page.reference is Some(PdfRef(number, _) as ref) &&
-      self.heading_deref(ref) is Some(PdfDict(_)) &&
+    guard page.reference is Some(PdfRef(number, _) as reference) &&
+      self.heading_deref(reference) is Some(PdfDict(_)) &&
       pdf_dict_get(page.dict, b"StructParents") is Some(PdfInt(key)) &&
       owners.get(key) == Some(1) &&
       tree.rows.get(key) is Some(value) &&
       self.heading_deref(value) is Some(PdfArray(row)) &&
       row.length() <= 512 &&
-      self.table_page_plan(tree, ref, row) is Some(plan) else {
+      self.table_page_plan(tree, reference, row) is Some(plan) else {
       continue
     }
     result[number] = plan

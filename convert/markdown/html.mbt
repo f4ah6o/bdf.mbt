@@ -28,9 +28,9 @@ fn md_html_entity(text : String) -> String {
     _ => {
       if text.has_prefix("&#x") || text.has_prefix("&#X") {
         let hex = text[3:text.length() - 1].to_owned()
-        let value = @string.parse_int(hex, base=16) catch { _ => -1 }
+        let value = @string.parse_int(hex, radix=16) catch { _ => -1 }
         if value > 0 && value <= 0x10ffff {
-          Char::from_int(value).to_string()
+          Int::unsafe_to_char(value).to_string()
         } else {
           text
         }
@@ -38,7 +38,7 @@ fn md_html_entity(text : String) -> String {
         let digits = text[2:text.length() - 1].to_owned()
         let value = @string.parse_int(digits) catch { _ => -1 }
         if value > 0 && value <= 0x10ffff {
-          Char::from_int(value).to_string()
+          Int::unsafe_to_char(value).to_string()
         } else {
           text
         }
@@ -64,7 +64,7 @@ fn md_strip_html(html : String) -> String {
           j += 1
         }
         let name = md_tag_name(String::from_array(chars[i + 1:j]))
-        if skip == 1 && name == "script" || skip == 2 && name == "style" {
+        if (skip == 1 && name == "script") || (skip == 2 && name == "style") {
           let closing = j > i + 1 && chars[i + 1] == '/'
           if closing {
             skip = 0
@@ -187,7 +187,7 @@ fn md_html_table(
   formulas : Array[String],
   svgs : Array[MdSvg],
   sprite : StringBuilder,
-  images : Array[(String, String, String)],
+  _images : Array[(String, String, String)],
 ) -> MdBlock? {
   let lower = html.to_lower()
   let start = match lower.find("<table") {
@@ -313,7 +313,7 @@ fn md_html_hex_color(value : String) -> UInt32? {
     if digit < 0 {
       return None
     }
-    value = value * 16U + digit.to_uint()
+    value = value * 16U + digit.reinterpret_as_uint()
   }
   Some((value << 8) | 0xffU)
 }
@@ -463,7 +463,7 @@ fn md_html_link_blocks(
     }
     let at = offset + relative
     if at > offset {
-      let text = md_strip_html(html[offset:at].to_owned()).trim().to_string()
+      let text = md_strip_html(html[offset:at].to_owned()).trim().to_owned()
       if text != "" {
         md_push_text(text, style, "", runs, formulas, svgs, sprite)
       }
@@ -496,7 +496,7 @@ fn md_html_link_blocks(
     offset = close_relative + 4
   }
   if offset < html.length() {
-    let text = md_strip_html(html[offset:].to_owned()).trim().to_string()
+    let text = md_strip_html(html[offset:].to_owned()).trim().to_owned()
     if text != "" {
       md_push_text(text, style, "", runs, formulas, svgs, sprite)
     }
@@ -578,7 +578,7 @@ fn md_block_from_html(
         None => {
           let text = md_strip_html(remaining)
           for paragraph in text.split("\n") {
-            let value = paragraph.trim().to_string()
+            let value = paragraph.trim().to_owned()
             if value != "" {
               let runs : Array[MdRun] = []
               md_push_text(value, md_style(), "", runs, formulas, svgs, sprite)

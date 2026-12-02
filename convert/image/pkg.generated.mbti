@@ -12,12 +12,6 @@ pub suberror ImageError {
 }
 
 // Types and methods
-type AvifItem
-
-type AvifMetadata
-
-type ExifFields
-
 pub(all) struct ImageResult {
   bdf : Bytes
   format : String
@@ -27,22 +21,6 @@ pub(all) struct ImageResult {
   summary : String
   warnings : Array[String]
 }
-
-type IptcDataset
-
-type IsoBox
-
-type IsoReader
-
-type Picture
-
-type PngTextBudget
-
-type XmpAttribute
-
-type XmpNode
-
-type XmpState
 
 // Type aliases
 

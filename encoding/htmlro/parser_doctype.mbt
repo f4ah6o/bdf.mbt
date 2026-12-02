@@ -34,7 +34,7 @@ fn parse_doctype(input : String) -> (Node, Bool) {
     }
     let value = @utf8.decode_lossy(bytes_part(s, 0, i), ignore_bom=false)
     s = if i < s.length() { bytes_part(s, i + 1, s.length()) } else { b"" }
-    n.attrs.push({ namespace: "", key, value, })
+    n.attrs.push({ namespace_uri: "", key, value, })
     key = if key == "public" { "system" } else { "" }
   }
   if key != "" || s.length() > 0 {

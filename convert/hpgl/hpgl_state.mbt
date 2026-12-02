@@ -209,8 +209,8 @@ priv struct HpglFill {
   mut angle : Array[Double]
   mut shade : Double
   mut transparent : Bool
-  mut sv : Int
-  mut sv_shade : Double
+  mut _sv : Int
+  mut _sv_shade : Double
 }
 
 ///|
@@ -221,8 +221,8 @@ fn HpglFill::new() -> HpglFill {
     angle: [0.0, 0.0, 0.0, 0.0, 0.0],
     shade: 50.0,
     transparent: true,
-    sv: 0,
-    sv_shade: 50.0,
+    _sv: 0,
+    _sv_shade: 50.0,
   }
 }
 
@@ -233,13 +233,13 @@ fn HpglFill::defaults(self : HpglFill) -> Unit {
   self.angle = [0.0, 0.0, 0.0, 0.0, 0.0]
   self.shade = 50.0
   self.transparent = true
-  self.sv = 0
-  self.sv_shade = 50.0
+  self._sv = 0
+  self._sv_shade = 50.0
 }
 
 ///|
 priv struct HpglFontDef {
-  mut symbol_set : Int
+  mut _symbol_set : Int
   mut spacing : Int
   mut pitch : Double
   mut height : Double
@@ -251,7 +251,7 @@ priv struct HpglFontDef {
 ///|
 fn hpgl_default_font() -> HpglFontDef {
   {
-    symbol_set: 277,
+    _symbol_set: 277,
     spacing: 0,
     pitch: 9.0,
     height: 11.5,
@@ -287,7 +287,7 @@ priv struct HpglLabel {
   mut term_print : Bool
   mut td : Bool
   mut mode16 : Bool
-  mut row : Int
+  mut _row : Int
 }
 
 ///|
@@ -312,7 +312,7 @@ fn HpglLabel::new() -> HpglLabel {
     term_print: false,
     td: false,
     mode16: false,
-    row: 0,
+    _row: 0,
   }
 }
 
@@ -337,7 +337,7 @@ fn HpglLabel::defaults(self : HpglLabel) -> Unit {
   self.term_print = false
   self.td = false
   self.mode16 = false
-  self.row = 0
+  self._row = 0
 }
 
 ///|
@@ -392,7 +392,7 @@ priv struct HpglPage {
   drawing : @cad.Drawing
   hard : @cad.Rect
   view : @canvas.Matrix
-  marked : Bool
+  _marked : Bool
 }
 
 ///|
@@ -401,7 +401,7 @@ fn HpglPage::new() -> HpglPage {
     drawing: @cad.Drawing::new(),
     hard: @cad.Rect::empty(),
     view: @canvas.Matrix::identity(),
-    marked: false,
+    _marked: false,
   }
 }
 

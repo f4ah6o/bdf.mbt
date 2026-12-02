@@ -15,7 +15,7 @@ test "PDF cross references match upstream Go 0" {
     ],
     Some(PdfRef(24L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefCompressed(11L, 0L)),
       (2L, XRefCompressed(11L, 2L)),
       (3L, XRefOffset(297L, 0L)),
@@ -78,7 +78,7 @@ test "PDF cross references match upstream Go 1" {
     ],
     Some(PdfRef(29L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefCompressed(12L, 0L)),
       (2L, XRefCompressed(12L, 2L)),
       (3L, XRefOffset(301L, 0L)),
@@ -186,7 +186,7 @@ test "PDF cross references match upstream Go 2" {
     ],
     Some(PdfRef(85L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(15L, 0L)),
       (2L, XRefOffset(5612L, 0L)),
       (3L, XRefOffset(278L, 0L)),
@@ -413,7 +413,7 @@ test "PDF cross references match upstream Go 3" {
     ],
     Some(PdfRef(93L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(15L, 0L)),
       (2L, XRefOffset(75794L, 0L)),
       (3L, XRefOffset(296L, 0L)),
@@ -630,7 +630,7 @@ test "PDF cross references match upstream Go 4" {
     ],
     Some(PdfRef(89L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(15L, 0L)),
       (2L, XRefOffset(31036L, 0L)),
       (3L, XRefOffset(281L, 0L)),
@@ -839,7 +839,7 @@ test "PDF cross references match upstream Go 5" {
     ],
     Some(PdfRef(20L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(15L, 0L)),
       (2L, XRefOffset(373L, 0L)),
       (3L, XRefOffset(739L, 0L)),
@@ -898,7 +898,7 @@ test "PDF cross references match upstream Go 6" {
     ],
     Some(PdfRef(11L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(15L, 0L)),
       (2L, XRefOffset(2306L, 0L)),
       (3L, XRefOffset(8288L, 0L)),
@@ -959,7 +959,7 @@ test "PDF cross references match upstream Go 7" {
     ],
     Some(PdfRef(11L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(61L, 0L)),
       (2L, XRefOffset(115L, 0L)),
       (3L, XRefOffset(222L, 0L)),
@@ -1063,7 +1063,7 @@ test "PDF cross references match upstream Go 8" {
     ],
     Some(PdfRef(21L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(61L, 0L)),
       (2L, XRefOffset(161L, 0L)),
       (3L, XRefOffset(268L, 0L)),
@@ -1152,7 +1152,7 @@ test "PDF cross references match upstream Go 9" {
     ],
     Some(PdfRef(7L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(61L, 0L)),
       (2L, XRefOffset(102L, 0L)),
       (3L, XRefOffset(209L, 0L)),
@@ -1201,7 +1201,7 @@ test "PDF cross references match upstream Go 10" {
     ],
     Some(PdfRef(2L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefCompressed(34L, 0L)),
       (2L, XRefCompressed(34L, 1L)),
       (3L, XRefCompressed(34L, 2L)),

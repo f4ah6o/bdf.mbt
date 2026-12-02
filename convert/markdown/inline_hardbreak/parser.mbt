@@ -63,7 +63,7 @@ fn InlineParser::new(
 
 ///|
 fn InlineParser::parse(self : InlineParser) -> Array[@types.Inline] {
-  let inlines = Array::new(capacity=8)
+  let inlines = Array(capacity=8)
   let mut buf = ""
   while self.pos < self.len {
     let c = self.text[self.pos]
@@ -290,7 +290,7 @@ fn InlineParser::try_emphasis(
             @types.Inline::Strong([@types.Inline::Emphasis(inner_inlines)])
           }
           self.pos = close_pos + count
-          let result = Array::new(capacity=1)
+          let result = Array(capacity=1)
           result.push(node)
           return Some(result)
         }
@@ -350,7 +350,7 @@ fn InlineParser::finish_inline_link(
     self.refs,
   )
   self.pos = url_end + 1
-  let result = Array::new(capacity=1)
+  let result = Array(capacity=1)
   result.push(@types.Inline::Link(children, final_url, title))
   Some(result)
 }
@@ -382,7 +382,7 @@ fn InlineParser::finish_reference_link(
   match find_reference(self.refs, normalize_label(label)) {
     Some((url, title)) => {
       self.pos = end_pos
-      let result = Array::new(capacity=1)
+      let result = Array(capacity=1)
       let children = parse_inlines_with_refs(
         self.text[start + 1:text_end].to_owned(),
         self.options,
@@ -509,7 +509,7 @@ fn InlineParser::try_strikethrough(
         self.refs,
       )
       self.pos = end + 2
-      let result = Array::new(capacity=1)
+      let result = Array(capacity=1)
       result.push(@types.Inline::Strikethrough(inlines))
       return Some(result)
     }

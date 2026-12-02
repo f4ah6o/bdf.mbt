@@ -2,7 +2,7 @@
 // Copyright and permission notice: ../../compat/shared_chart/UPSTREAM-LICENSE.
 
 ///|
-struct CrLine {
+priv struct CrLine {
   color : UInt32
   width : Double
   cap : Byte
@@ -136,7 +136,7 @@ fn ChartRenderer::solid(
           if digit < 0 {
             valid = false
           } else {
-            value = (value << 4) | digit.to_uint()
+            value = (value << 4) | digit.reinterpret_as_uint()
           }
         }
         if valid {
@@ -355,7 +355,7 @@ fn ChartRenderer::stroke(
 ) -> Unit raise {
   if line is Some(l) {
     let path = CrPath::new()
-    path.move(x0, y0)
+    path.move_to(x0, y0)
     path.line(x1, y1)
     if self.validate_only {
       self.set_line(l)
@@ -412,18 +412,18 @@ fn ChartRenderer::rect(
   self.obj.translate(Float::from_double(x), Float::from_double(y))
   let path = CrPath::new()
   path.rect(0, 0, w, h)
-  let ref = path.add(self.obj)
+  let reference = path.add(self.obj)
   if gradient is Some(gradient) {
     self.set_gradient_fill(gradient, w, h)
-    self.obj.fill_path(ref, 0)
+    self.obj.fill_path(reference, 0)
   } else if fill is Some(c) {
     self.obj.fill_color(c)
-    self.obj.fill_path(ref, 0)
+    self.obj.fill_path(reference, 0)
   }
   if line is Some(l) {
     self.obj.save()
     self.set_line(l)
-    self.obj.stroke_path(ref)
+    self.obj.stroke_path(reference)
     self.obj.restore()
   }
   self.obj.restore()

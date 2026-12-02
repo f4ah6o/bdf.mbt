@@ -14,8 +14,8 @@ fn nw7_pattern(c : Char) -> String? {
 ///|
 fn nw7_bits(value : String) -> String raise PdfmeError {
   let text = if value.length() >= 2 &&
-    nw7_pattern(value[0].to_char().unwrap()).is_some() &&
-    nw7_pattern(value[value.length() - 1].to_char().unwrap()).is_some() {
+    nw7_pattern(value[0].to_char().unwrap()) is Some(_) &&
+    nw7_pattern(value[value.length() - 1].to_char().unwrap()) is Some(_) {
     value
   } else {
     "A" + value + "A"
@@ -71,4 +71,3 @@ fn FieldPainter::draw_nw7(
     }
   }
 }
-

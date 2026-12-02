@@ -7,7 +7,7 @@ pub fn zip_read(data : Bytes) -> String {
       let content = Some(archive.read(entry, 1048576)) catch { _ => None }
       Json::array([
         Json::string(entry.name),
-        Json::number(entry.method.to_double()),
+        Json::number(entry.compression_method.to_double()),
         Json::number(entry.flags.to_double()),
         Json::number(entry.compressed_size.to_double()),
         Json::number(entry.size.to_double()),

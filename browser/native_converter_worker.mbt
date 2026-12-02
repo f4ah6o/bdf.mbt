@@ -168,7 +168,6 @@ extern "js" fn native_converter_request_page(
 ///|
 priv struct NativeStream {
   bdf : Bytes
-  pages : Int32
   format : String
   summary : String
   warnings : Array[String]
@@ -957,7 +956,7 @@ fn native_stream_multipage(
   if opened && pages > 0 {
     let id = state.next_stream
     state.next_stream += 1
-    state.streams[id] = { bdf, pages, format, summary, warnings, }
+    state.streams[id] = { bdf, format, summary, warnings, }
     native_converter_stream_open(request, bdf, format, summary, warnings, pages, id)
   } else {
     native_converter_result(request, bdf, format, summary, warnings, opened)
@@ -992,7 +991,7 @@ fn native_convert_ai(
 ///|
 fn native_tiff_message(message : String) -> String {
   if message.has_prefix("TIFF: ") {
-    "tiff: " + message[6:].to_string()
+    "tiff: " + message[6:].to_owned()
   } else if message.has_prefix("tiff: ") {
     message
   } else {
@@ -1347,9 +1346,7 @@ fn native_select_pages_spec(spec : String, bdf : Bytes, count : Int) -> (Bytes, 
     return (bdf, count)
   }
   let spans = @convert.parse_pages(spec) catch { _ => return (bdf, count) }
-  let numbers = @convert.page_numbers(spans, count.to_int64()) catch {
-    _ => return (bdf, count)
-  }
+  let numbers = @convert.page_numbers(spans, count.to_int64())
   match numbers {
     Some(values) if !values.is_empty() => {
       let selected = @core.select_pages(bdf, values) catch {
@@ -1546,7 +1543,7 @@ fn native_convert_pdf(
       if kept < count {
         let spans = @convert.parse_pages(native_converter_option(request, "pages"))
         if @convert.page_numbers(spans, count.to_int64()) is Some(numbers) {
-          let selected : Map[Int64, Bool] = {}
+          let selected : Map[Int64, Bool] = Map([])
           for n in numbers { selected[n] = true }
           indices = indices.filter(i => selected.contains(i.to_int64() + 1L))
         }
@@ -1581,7 +1578,6 @@ fn native_convert_pdf(
     state.next_stream += 1
     state.streams[id] = {
       bdf,
-      pages,
       format: "pdf",
       summary: result.summary,
       warnings: result.warnings,
@@ -1675,7 +1671,6 @@ fn native_convert_docx(
     state.next_stream += 1
     state.streams[id] = {
       bdf,
-      pages,
       format: "docx",
       summary: result.summary,
       warnings: result.warnings,
@@ -1768,7 +1763,6 @@ fn native_convert_pptx(
     state.next_stream += 1
     state.streams[id] = {
       bdf,
-      pages,
       format: "pptx",
       summary: result.summary,
       warnings: result.warnings,
@@ -1835,16 +1829,7 @@ fn native_convert_xlsx(
       // SFNT. Never hand the whole collection to XLSX, which would embed the
       // unselected faces too.
       if selected && font.data().has_prefix(b"ttcf") {
-        Some(font.standalone_program() catch {
-          _ => {
-            native_converter_error(
-              request,
-              "xlsx: selected collection face cannot be embedded as a standalone font",
-              "",
-            )
-            return
-          }
-        })
+        Some(font.standalone_program())
       } else {
         Some(font.data())
       }

@@ -1,9 +1,9 @@
 ///|
 fn pdf_png_write_u32(out : @buffer.Buffer, value : UInt32) -> Unit {
-  out.write_byte(((value >> 24) & 0xffU).to_int().to_byte())
-  out.write_byte(((value >> 16) & 0xffU).to_int().to_byte())
-  out.write_byte(((value >> 8) & 0xffU).to_int().to_byte())
-  out.write_byte((value & 0xffU).to_int().to_byte())
+  out.write_byte(((value >> 24) & 0xffU).reinterpret_as_int().to_byte())
+  out.write_byte(((value >> 16) & 0xffU).reinterpret_as_int().to_byte())
+  out.write_byte(((value >> 8) & 0xffU).reinterpret_as_int().to_byte())
+  out.write_byte((value & 0xffU).reinterpret_as_int().to_byte())
 }
 
 ///|
@@ -28,13 +28,8 @@ fn pdf_png_crc32_update(crc : UInt32, data : Bytes) -> UInt32 {
 }
 
 ///|
-fn pdf_png_crc32(data : Bytes) -> UInt32 {
-  pdf_png_crc32_update(0xffffffffU, data) ^ 0xffffffffU
-}
-
-///|
 fn pdf_png_chunk(out : @buffer.Buffer, kind : Bytes, data : Bytes) -> Unit {
-  pdf_png_write_u32(out, data.length().to_uint())
+  pdf_png_write_u32(out, data.length().reinterpret_as_uint())
   out.write_bytesview(kind[:])
   out.write_bytesview(data[:])
   let crc = pdf_png_crc32_update(
@@ -60,14 +55,14 @@ fn pdf_png_encode_rgb(
   if rgb.length() != row_size * height {
     raise InvalidStream("invalid PDF image samples")
   }
-  let scanlines = @buffer.Buffer(size_hint=(row_size + 1) * height)
+  let scanlines = @buffer.Buffer(capacity=(row_size + 1) * height)
   for y in 0..<height {
     scanlines.write_byte(0)
     scanlines.write_bytesview(rgb[y * row_size:y * row_size + row_size])
   }
-  let header = @buffer.Buffer(size_hint=13)
-  pdf_png_write_u32(header, width.to_uint())
-  pdf_png_write_u32(header, height.to_uint())
+  let header = @buffer.Buffer(capacity=13)
+  pdf_png_write_u32(header, width.reinterpret_as_uint())
+  pdf_png_write_u32(header, height.reinterpret_as_uint())
   header.write_byte(8)
   header.write_byte(2)
   header.write_byte(0)
@@ -97,7 +92,7 @@ fn pdf_image_rgb_samples(
   if data.length() < needed {
     raise InvalidStream("PDF image samples are truncated")
   }
-  let rgb = @buffer.Buffer(size_hint=width * height * 3)
+  let rgb = @buffer.Buffer(capacity=width * height * 3)
   let mut i = 0
   while i < needed {
     match space {
@@ -123,18 +118,18 @@ fn pdf_image_rgb_samples(
       }
       PdfIndexed(_, _, _) => {
         let color = pdf_device_color(space, [data[i].to_double()])
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfSeparation(_, _) => {
         let color = pdf_device_color(
           space,
           [data[i].to_double() / 255.0],
         )
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfDeviceN(_, _, _) => {
         let values : Array[Double] = []
@@ -142,18 +137,18 @@ fn pdf_image_rgb_samples(
           values.push(data[i + c].to_double() / 255.0)
         }
         let color = pdf_device_color(space, values)
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfLab => {
         let l = data[i].to_double() * 100.0 / 255.0
         let a = -100.0 + data[i + 1].to_double() * 200.0 / 255.0
         let b = -100.0 + data[i + 2].to_double() * 200.0 / 255.0
         let color = pdf_device_color(space, [l, a, b])
-        rgb.write_byte(((color >> 24) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 16) & 0xffU).to_int().to_byte())
-        rgb.write_byte(((color >> 8) & 0xffU).to_int().to_byte())
+        rgb.write_byte(((color >> 24) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 16) & 0xffU).reinterpret_as_int().to_byte())
+        rgb.write_byte(((color >> 8) & 0xffU).reinterpret_as_int().to_byte())
       }
       PdfPattern => raise InvalidStream("PDF image with a pattern colour space")
     }
@@ -177,14 +172,14 @@ fn pdf_png_encode_rgba(
   if rgba.length() != row_size * height {
     raise InvalidStream("invalid PDF image samples")
   }
-  let scanlines = @buffer.Buffer(size_hint=(row_size + 1) * height)
+  let scanlines = @buffer.Buffer(capacity=(row_size + 1) * height)
   for y in 0..<height {
     scanlines.write_byte(0)
     scanlines.write_bytesview(rgba[y * row_size:y * row_size + row_size])
   }
-  let header = @buffer.Buffer(size_hint=13)
-  pdf_png_write_u32(header, width.to_uint())
-  pdf_png_write_u32(header, height.to_uint())
+  let header = @buffer.Buffer(capacity=13)
+  pdf_png_write_u32(header, width.reinterpret_as_uint())
+  pdf_png_write_u32(header, height.reinterpret_as_uint())
   header.write_byte(8)
   header.write_byte(6)
   header.write_byte(0)
@@ -215,10 +210,10 @@ fn pdf_image_mask_rgba(
   if data.length() < row_bytes * height {
     raise InvalidStream("PDF image mask samples are truncated")
   }
-  let red = ((fill >> 24) & 0xffU).to_int().to_byte()
-  let green = ((fill >> 16) & 0xffU).to_int().to_byte()
-  let blue = ((fill >> 8) & 0xffU).to_int().to_byte()
-  let rgba = @buffer.Buffer(size_hint=width * height * 4)
+  let red = ((fill >> 24) & 0xffU).reinterpret_as_int().to_byte()
+  let green = ((fill >> 16) & 0xffU).reinterpret_as_int().to_byte()
+  let blue = ((fill >> 8) & 0xffU).reinterpret_as_int().to_byte()
+  let rgba = @buffer.Buffer(capacity=width * height * 4)
   for y in 0..<height {
     for x in 0..<width {
       let bit = (data[y * row_bytes + x / 8].to_int() >> (7 - x % 8)) & 1

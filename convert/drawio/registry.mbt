@@ -5,6 +5,9 @@
 /// diagrams, and the stencils that can be approximated by one of them.
 /// Everything else falls back to a labelled rectangle (with a warning for
 /// unknown stencil names).
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv enum DrawioShapeKind {
   DkRect
   DkRoundedRect
@@ -47,7 +50,7 @@ priv enum DrawioShapeKind {
   ///| A `mxgraph.*` stencil drawn from the embedded stencil library.
   DkStencil
   DkText
-} derive(Eq, Debug)
+}
 
 ///|
 /// The `shape=` value of the style, or the bare keyword that draw.io uses

@@ -1,17 +1,9 @@
 ///|
 priv struct VisioRenderState {
-  warned : Map[String, Bool]
+  _warned : Map[String, Bool]
   fonts : Map[String, Int32]
   page_number : Int32
   index_runs : Array[@core.IndexRun]
-}
-
-///|
-fn VisioRenderState::warn(self : VisioRenderState, message : String, warnings : Array[String]) -> Unit {
-  if !self.warned.contains(message) {
-    self.warned[message] = true
-    warnings.push(message)
-  }
 }
 
 ///|
@@ -317,13 +309,13 @@ fn visio_draw_shape(
         coordinates.push(2.0 * 3.141592653589793)
         coordinates.push(0.0)
         drew = true
-      } else if kind.ends_with("MoveTo") {
+      } else if kind.has_suffix("MoveTo") {
         let (px, py) = visio_transform(shape, master, x, y, page_height)
         verbs.write_byte(if verbs.length() == 0 { 0 } else { 0 })
         coordinates.push(px)
         coordinates.push(py)
         drew = true
-      } else if kind.ends_with("LineTo") {
+      } else if kind.has_suffix("LineTo") {
         let (px, py) = visio_transform(shape, master, x, y, page_height)
         if verbs.length() == 0 {
           verbs.write_byte(0)
@@ -421,7 +413,7 @@ fn visio_page_object(
   warnings : Array[String],
 ) -> (String, Array[@core.IndexRun]) raise VisioError {
   let state : VisioRenderState = {
-    warned: Map([]),
+    _warned: Map([]),
     fonts: Map([]),
     page_number,
     index_runs: [],

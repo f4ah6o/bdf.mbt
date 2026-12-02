@@ -14,7 +14,7 @@ fn drawio_parse_color(text : String) -> UInt32? {
   }
   let low = s.to_lower()
   if low.has_prefix("light-dark(") && low.has_suffix(")") {
-    let args = drawio_split_args(s[11:s.length() - 1].to_string())
+    let args = drawio_split_args(s[11:s.length() - 1].to_owned())
     if args.length() > 0 {
       return drawio_parse_color(args[0])
     }
@@ -64,7 +64,7 @@ fn drawio_parse_color(text : String) -> UInt32? {
     let close = low.find(")")
     match (open, close) {
       (Some(o), Some(c)) if c > o => {
-        let inner = low[o + 1:c].to_string().replace_all(old="/", new=",")
+        let inner = low[o + 1:c].to_owned().replace_all(old="/", new=",")
         let args = drawio_split_args(inner)
         if args.length() < 3 {
           return None
@@ -103,7 +103,7 @@ fn drawio_parse_color(text : String) -> UInt32? {
 
 ///|
 fn drawio_rgba(r : Int, g : Int, b : Int, a : Int) -> UInt32 {
-  (((r & 0xff) << 24) | ((g & 0xff) << 16) | ((b & 0xff) << 8) | (a & 0xff)).to_uint()
+  (((r & 0xff) << 24) | ((g & 0xff) << 16) | ((b & 0xff) << 8) | (a & 0xff)).reinterpret_as_uint()
 }
 
 ///|
@@ -158,8 +158,8 @@ fn drawio_split_args(s : String) -> Array[String] {
 ///|
 /// The alpha byte of a packed color multiplied by f (0-1).
 fn drawio_color_alpha_mul(color : UInt32, f : Double) -> UInt32 {
-  let a = (((color & 0xffU).to_int()).to_double() * f.max(0.0).min(1.0)).round().to_int()
-  (color & 0xffffff00U) | (a.max(0).min(255)).to_uint()
+  let a = (((color & 0xffU).reinterpret_as_int()).to_double() * f.max(0.0).min(1.0)).round().to_int()
+  (color & 0xffffff00U) | (a.max(0).min(255)).reinterpret_as_uint()
 }
 
 ///|

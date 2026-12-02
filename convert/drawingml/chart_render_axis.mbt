@@ -2,7 +2,7 @@
 // Copyright and permission notice: ../../compat/shared_chart/UPSTREAM-LICENSE.
 
 ///|
-struct CrAxis {
+priv struct CrAxis {
   lo : Double
   hi : Double
   step : Double
@@ -164,7 +164,7 @@ fn chart_render_number(value : Double, code : String) -> String {
     let scale = @math.pow(10, 5 - exp)
     return ((value * scale).round() / scale).to_string()
   }
-  let section = code.split(";").to_array()[0].to_string()
+  let section = code.split(";").to_array()[0].to_owned()
   let percent = section.contains("%")
   let v = if percent { value * 100 } else { value }
   let mut decimals = 0
@@ -602,11 +602,11 @@ fn ChartRenderer::axis_titles(
     spacing: 0,
   }
   let value = match chart_child(value_axis, "title") {
-    Some(n) => n.content().trim().to_string()
+    Some(n) => n.content().trim().to_owned()
     None => ""
   }
   let category = match chart_child(category_axis, "title") {
-    Some(n) => n.content().trim().to_string()
+    Some(n) => n.content().trim().to_owned()
     None => ""
   }
   // Keep legacy XLSX chart-local positions, independent of the new shared

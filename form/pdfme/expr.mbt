@@ -49,7 +49,7 @@ fn expr_function(name : String, args : Array[Double]) -> Double? {
 }
 
 ///|
-struct ExprParser {
+priv struct ExprParser {
   chars : Array[Char]
   mut pos : Int
   values : Json
@@ -282,4 +282,3 @@ fn format_expr_number(value : Double) -> String {
     value.to_string()
   }
 }
-

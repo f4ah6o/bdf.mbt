@@ -9,9 +9,9 @@ fn exif_user_comment(data : Bytes, little : Bool) -> String {
     return ""
   }
   if data[:8] == b"ASCII\x00\x00\x00"[:] {
-    metadata_text(data[8:].to_bytes())
+    metadata_text(data[8:].to_owned())
   } else if data[:8] == b"UNICODE\x00"[:] {
-    metadata_utf16(data[8:].to_bytes(), little)
+    metadata_utf16(data[8:].to_owned(), little)
   } else {
     ""
   }
@@ -21,7 +21,7 @@ fn exif_user_comment(data : Bytes, little : Bool) -> String {
 fn exif_list(value : String) -> Array[String] {
   let result : Array[String] = []
   for part in value.split(";") {
-    let item = xmp_clean(part.to_string())
+    let item = xmp_clean(part.to_owned())
     if item != "" {
       result.push(item)
     }
@@ -63,7 +63,7 @@ fn exif_metadata(fields : ExifFields) -> Map[String, Array[String]] {
   let mut start = 0
   for i in 0..<=copyright.length() {
     if i == copyright.length() || copyright[i] == 0 {
-      xmp_add(dc, "rights", [metadata_text(copyright[start:i].to_bytes())])
+      xmp_add(dc, "rights", [metadata_text(copyright[start:i].to_owned())])
       start = i + 1
     }
   }

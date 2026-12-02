@@ -14,9 +14,9 @@ pub(all) struct PptxResult {
 ///|
 priv struct PptxLineItem {
   text : String
-  family : String
-  weight : Int32
-  style : Int32
+  _family : String
+  _weight : Int32
+  _style : Int32
   size : Double
   color : UInt32
   x : Double
@@ -39,15 +39,6 @@ priv struct PptxPlacement {
   rotation : Double
   cx : Double
   cy : Double
-}
-
-///|
-priv struct PptxPlaceholderDefaults {
-  size : Double?
-  color : UInt32?
-  bold : Bool?
-  italic : Bool?
-  family : String?
 }
 
 ///|
@@ -218,26 +209,8 @@ fn pptx_node_color(
 }
 
 ///|
-fn pptx_node_alpha(node : PptxXmlNode?, key : String) -> Double? {
-  let solid = pptx_child(node, key)
-  let color = match pptx_child(solid, "srgbClr") {
-    Some(value) => Some(value)
-    None => pptx_child(solid, "schemeClr")
-  }
-  match pptx_child(color, "alpha") {
-    Some(value) =>
-      match pptx_attribute(value.element, "val", "") {
-        "" => None
-        text =>
-          Some((@string.parse_double(text) catch { _ => 100000.0 }) / 100000.0)
-      }
-    None => None
-  }
-}
-
-///|
 fn pptx_theme_colors(pptx_package : @ooxml.OoxmlPackage) -> Map[String, UInt32] {
-  let colors : Map[String, UInt32] = {}
+  let colors : Map[String, UInt32] = Map([])
   let part = match pptx_package.relationship_of_type("", "/theme") {
     Some(rel) => rel.target
     None => "ppt/theme/theme1.xml"
@@ -370,163 +343,6 @@ fn pptx_theme_style_lists(
 }
 
 ///|
-fn pptx_run_family(
-  run : PptxXmlNode,
-  fonts : PptxThemeFonts,
-  inherited : PptxPlaceholderDefaults?,
-) -> String {
-  let major = fonts.major
-  let minor = fonts.minor
-  let rpr = pptx_child(Some(run), "rPr")
-  let latin = match rpr {
-    Some(value) => pptx_child(Some(value), "latin")
-    None => None
-  }
-  match latin {
-    Some(value) =>
-      match pptx_attribute(value.element, "typeface", "") {
-        "" => minor
-        "+mj-lt" => major
-        "+mn-lt" => minor
-        name => name
-      }
-    None =>
-      match inherited {
-        Some(value) =>
-          match value.family {
-            Some(name) => name
-            None => minor
-          }
-        None => minor
-      }
-  }
-}
-
-///|
-fn pptx_paragraph_defrpr(paragraph : PptxXmlNode) -> PptxXmlNode? {
-  pptx_child(pptx_child(Some(paragraph), "pPr"), "defRPr")
-}
-
-///|
-fn pptx_run_size(
-  run : PptxXmlNode,
-  paragraph : PptxXmlNode,
-  inherited : PptxPlaceholderDefaults?,
-) -> Double {
-  let rpr = pptx_child(Some(run), "rPr")
-  match rpr {
-    Some(value) =>
-      match pptx_attribute(value.element, "sz", "") {
-        "" => ()
-        text => return (@string.parse_double(text) / 100.0) catch { _ => 18.0 }
-      }
-    None => ()
-  }
-  match pptx_paragraph_defrpr(paragraph) {
-    Some(value) =>
-      match pptx_attribute(value.element, "sz", "") {
-        "" => ()
-        text => return (@string.parse_double(text) / 100.0) catch { _ => 18.0 }
-      }
-    None => ()
-  }
-  match inherited {
-    Some(value) =>
-      match value.size {
-        Some(size) => size
-        None => 18.0
-      }
-    None => 18.0
-  }
-}
-
-///|
-fn pptx_toggle(
-  run : PptxXmlNode,
-  paragraph : PptxXmlNode,
-  key : String,
-  inherited : Bool?,
-) -> Bool {
-  let rpr = pptx_child(Some(run), "rPr")
-  match rpr {
-    Some(value) =>
-      if pptx_attribute(value.element, key, "") != "" {
-        return pptx_bool(value.element, key, false)
-      }
-    None => ()
-  }
-  match pptx_paragraph_defrpr(paragraph) {
-    Some(value) =>
-      if pptx_attribute(value.element, key, "") != "" {
-        return pptx_bool(value.element, key, false)
-      }
-    None => ()
-  }
-  inherited.unwrap_or(false)
-}
-
-///|
-fn pptx_run_bold(
-  run : PptxXmlNode,
-  paragraph : PptxXmlNode,
-  inherited : PptxPlaceholderDefaults?,
-) -> Bool {
-  pptx_toggle(
-    run,
-    paragraph,
-    "b",
-    match inherited {
-      Some(value) => value.bold
-      None => None
-    },
-  )
-}
-
-///|
-fn pptx_run_italic(
-  run : PptxXmlNode,
-  paragraph : PptxXmlNode,
-  inherited : PptxPlaceholderDefaults?,
-) -> Bool {
-  pptx_toggle(
-    run,
-    paragraph,
-    "i",
-    match inherited {
-      Some(value) => value.italic
-      None => None
-    },
-  )
-}
-
-///|
-fn pptx_run_color(
-  run : PptxXmlNode,
-  paragraph : PptxXmlNode,
-  theme : Map[String, UInt32],
-  inherited : PptxPlaceholderDefaults?,
-) -> UInt32 {
-  let rpr = pptx_child(Some(run), "rPr")
-  match pptx_node_color(rpr, "solidFill", theme) {
-    Some(value) => value
-    None =>
-      match
-        pptx_node_color(pptx_paragraph_defrpr(paragraph), "solidFill", theme) {
-        Some(value) => value
-        None =>
-          match inherited {
-            Some(value) =>
-              match value.color {
-                Some(color) => color
-                None => 0x000000ffU
-              }
-            None => 0x000000ffU
-          }
-      }
-  }
-}
-
-///|
 fn pptx_char_width_code(code : Int32, size : Double) -> Double {
   if code == 0x20 || code == 0xa0 {
     size * 0.25
@@ -572,117 +388,6 @@ fn pptx_has_placeholder(shape : PptxXmlNode) -> Bool {
   // Through any shape container, the way upstream PlaceholderOf finds it:
   // a cxnSp holds its placeholder in nvCxnSpPr.
   pptx_placeholder_element(shape) is Some(_)
-}
-
-///|
-fn pptx_placeholder_key(shape : PptxXmlNode) -> String? {
-  let container = if shape.element.name.local_name == "pic" {
-    "nvPicPr"
-  } else {
-    "nvSpPr"
-  }
-  let placeholder = pptx_child(
-    pptx_child(pptx_child(Some(shape), container), "nvPr"),
-    "ph",
-  )
-  match placeholder {
-    Some(value) => {
-      let idx = pptx_attribute(value.element, "idx", "0")
-      let kind = pptx_attribute(value.element, "type", "body")
-      Some(idx + "|" + kind)
-    }
-    None => None
-  }
-}
-
-///|
-fn pptx_placeholder_transforms(
-  root : PptxXmlNode,
-) -> Map[String, PptxTransform] {
-  let result : Map[String, PptxTransform] = Map([])
-  let tree = pptx_child(pptx_child(Some(root), "cSld"), "spTree")
-  for shape in pptx_children(tree) {
-    let kind = shape.element.name.local_name
-    if kind != "sp" && kind != "pic" {
-      continue
-    }
-    let key = match pptx_placeholder_key(shape) {
-      Some(value) => value
-      None => continue
-    }
-    let transform = pptx_transform_node(
-      pptx_child(pptx_child(Some(shape), "spPr"), "xfrm"),
-    )
-    match transform {
-      Some(value) => result[key] = value
-      None => ()
-    }
-  }
-  result
-}
-
-///|
-fn pptx_placeholder_defaults(
-  root : PptxXmlNode,
-  theme : Map[String, UInt32],
-) -> Map[String, PptxPlaceholderDefaults] {
-  let result : Map[String, PptxPlaceholderDefaults] = Map([])
-  let tree = pptx_child(pptx_child(Some(root), "cSld"), "spTree")
-  for shape in pptx_children(tree) {
-    let key = match pptx_placeholder_key(shape) {
-      Some(value) => value
-      None => continue
-    }
-    let body = match pptx_child(Some(shape), "txBody") {
-      Some(value) => value
-      None => continue
-    }
-    let mut rpr = match pptx_child(Some(body), "p") {
-      Some(paragraph) =>
-        pptx_child(pptx_child(Some(paragraph), "pPr"), "defRPr")
-      None => None
-    }
-    if rpr is None {
-      rpr = pptx_child(
-        pptx_child(pptx_child(Some(body), "lstStyle"), "lvl1pPr"),
-        "defRPr",
-      )
-    }
-    let rpr = match rpr {
-      Some(value) => value
-      None => continue
-    }
-    let size = match pptx_attribute(rpr.element, "sz", "") {
-      "" => None
-      text => Some((@string.parse_double(text) / 100.0) catch { _ => 18.0 })
-    }
-    let bold = if pptx_attribute(rpr.element, "b", "") != "" {
-      Some(pptx_bool(rpr.element, "b", false))
-    } else {
-      None
-    }
-    let italic = if pptx_attribute(rpr.element, "i", "") != "" {
-      Some(pptx_bool(rpr.element, "i", false))
-    } else {
-      None
-    }
-    let family = match pptx_child(Some(rpr), "latin") {
-      Some(value) =>
-        match pptx_attribute(value.element, "typeface", "") {
-          "" => None
-          name => Some(name)
-        }
-      None => None
-    }
-    result[key] = {
-      size,
-      color: pptx_node_color(Some(rpr), "solidFill", theme),
-      bold,
-      italic,
-      family,
-    }
-  }
-  result
 }
 
 ///|
@@ -1047,65 +752,6 @@ fn pptx_cell_italic(cell : PptxXmlNode) -> Int32 {
 }
 
 ///|
-fn pptx_line_spacing(paragraph : PptxXmlNode) -> Double {
-  let spacing = pptx_child(pptx_child(Some(paragraph), "pPr"), "lnSpc")
-  match pptx_child(spacing, "spcPct") {
-    Some(value) =>
-      (@string.parse_double(pptx_attribute(value.element, "val", "100000")) catch {
-        _ => 100000.0
-      }) /
-      100000.0
-    None =>
-      match pptx_child(spacing, "spcPts") {
-        Some(value) =>
-          (@string.parse_double(pptx_attribute(value.element, "val", "0")) catch {
-            _ => 0.0
-          }) /
-          100.0
-        None => 0.0
-      }
-  }
-}
-
-///|
-fn pptx_paragraph_spacing(paragraph : PptxXmlNode, name : String) -> Double {
-  let spacing = pptx_child(pptx_child(Some(paragraph), "pPr"), name)
-  match pptx_child(spacing, "spcPts") {
-    Some(value) =>
-      (@string.parse_double(pptx_attribute(value.element, "val", "0")) catch {
-        _ => 0.0
-      }) /
-      100.0
-    None => 0.0
-  }
-}
-
-///|
-fn pptx_body_anchor(body : PptxXmlNode) -> String {
-  match pptx_child(Some(body), "bodyPr") {
-    Some(props) =>
-      match pptx_attribute(props.element, "anchor", "") {
-        "ctr" => "center"
-        "b" => "bottom"
-        _ => "top"
-      }
-    None => "top"
-  }
-}
-
-///|
-fn pptx_body_inset(body : PptxXmlNode, name : String) -> Double {
-  match pptx_child(Some(body), "bodyPr") {
-    Some(props) =>
-      match pptx_attribute(props.element, name, "") {
-        "" => 0.0
-        value => (@string.parse_double(value) catch { _ => 0.0 }) / 12700.0
-      }
-    None => 0.0
-  }
-}
-
-///|
 fn pptx_cell_text_size(cell : PptxXmlNode) -> Double {
   for paragraph in pptx_children(pptx_child(Some(cell), "txBody")) {
     if paragraph.element.name.local_name != "p" {
@@ -1213,25 +859,6 @@ fn pptx_gradient_node(
       [center_x - dx, center_y - dy, center_x + dx, center_y + dy],
       stops,
     ),
-  )
-}
-
-///|
-fn pptx_gradient_paint(
-  shape : PptxXmlNode,
-  x : Double,
-  y : Double,
-  width : Double,
-  height : Double,
-  theme : Map[String, UInt32],
-) -> @core.Paint? {
-  pptx_gradient_node(
-    pptx_child(pptx_child(Some(shape), "spPr"), "gradFill"),
-    x,
-    y,
-    width,
-    height,
-    theme,
   )
 }
 
@@ -2066,25 +1693,6 @@ fn pptx_rotated_rect_path_at(
 }
 
 ///|
-fn pptx_rotated_rect_path(
-  x : Double,
-  y : Double,
-  width : Double,
-  height : Double,
-  rotation : Double,
-) -> @core.Path {
-  pptx_rotated_rect_path_at(
-    x,
-    y,
-    width,
-    height,
-    rotation,
-    x + width / 2.0,
-    y + height / 2.0,
-  )
-}
-
-///|
 fn pptx_rotate_path(
   path : @core.Path,
   cx : Double,
@@ -2644,7 +2252,7 @@ fn pptx_draw_bar_border(
   y : Double,
   width : Double,
   height : Double,
-) -> Unit raise {
+) -> Unit {
   if item.border_width > 0.0 {
     object.line(Float::from_double(item.border_width), 0, 0, 8.0F)
     pptx_apply_chart_dash(object, item.border_dash)
@@ -4301,7 +3909,7 @@ fn pptx_emit_chart(
   let cat_axis_title = pptx_chart_title_text(cat_axis)
   let val_axis_title = pptx_chart_title_text(val_axis)
   let data_table = pptx_child(chart_space, "dTable")
-  let show_data_table = data_table is Some && !categories.is_empty()
+  let show_data_table = data_table is Some(_) && !categories.is_empty()
   let mut show_cat = true
   let mut show_ser = true
   let mut show_val = true
@@ -5496,7 +5104,7 @@ fn pptx_table_cell_ref(row : Int32, col : Int32) -> String {
   let mut name = ""
   while column > 0 {
     let digit = (column - 1) % 26
-    name = Char::from_int(65 + digit).to_string() + name
+    name = Int::unsafe_to_char(65 + digit).to_string() + name
     column = (column - 1) / 26
   }
   name + (row + 1).to_string()

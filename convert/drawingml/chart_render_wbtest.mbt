@@ -280,7 +280,7 @@ test "shared chart rejects invalid ranges and nonfinite output before BDF serial
     assert_true(rejected)
   }
   let path = CrPath::new()
-  path.move(0.0 / 0.0, 0)
+  path.move_to(0.0 / 0.0, 0)
   let rejected = try {
     ignore(path.add(@core.ObjectBuilder::new()))
     false

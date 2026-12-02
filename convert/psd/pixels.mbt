@@ -3,7 +3,7 @@ priv struct PsdPlaneSpec {
   width : Int32
   height : Int32
   depth : Int32
-  psb : Bool
+  _psb : Bool
   linear : Bool
 }
 
@@ -68,7 +68,7 @@ fn psd_decode_rows(spec : PsdPlaneSpec, raw : Bytes) -> Bytes {
             (raw[at + 2].to_int64() << 8) |
             raw[at + 3].to_int64()
           psd_float_sample(
-            Float::reinterpret_from_uint(bits.to_int().to_uint()).to_double(),
+            Float::reinterpret_from_uint(bits.to_int().reinterpret_as_uint()).to_double(),
             spec.linear,
           )
         }
@@ -201,7 +201,7 @@ fn psd_read_planes(file : PsdFile) -> Array[Bytes] raise PsdError {
       width: header.width,
       height: header.height,
       depth: header.depth,
-      psb: header.psb,
+      _psb: header.psb,
       linear: index < base && header.mode != PSD_MODE_INDEXED,
     }
   }
@@ -273,7 +273,7 @@ fn psd_read_planes(file : PsdFile) -> Array[Bytes] raise PsdError {
         raise PsdInvalid("psd: the image is too large to decompress")
       }
       let data = cursor.bytes(cursor.left())
-      let raw = psd_inflate(data, want.to_int()) catch { _ => None }
+      let raw = psd_inflate(data, want.to_int())
       let raw = match raw {
         Some(value) => value
         None => raise PsdInvalid("psd: malformed ZIP image data")

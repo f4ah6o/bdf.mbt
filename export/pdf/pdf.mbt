@@ -25,7 +25,7 @@ pub(all) struct PdfResult {
 }
 
 ///|
-struct PageInfo {
+priv struct PageInfo {
   page_ref : Int32
   content_ref : Int32
   annots : Array[Int32]
@@ -92,7 +92,7 @@ fn pdf_string(text : String) -> String {
 /// A string of the metadata of a document: the converters of forms write
 /// theirs at the top of the metadata, the ones of documents under "dc".
 fn meta_string(meta : Json, key : String) -> String {
-  match meta.value(key) {
+  match (if meta is Object(obj) { obj.get(key) } else { None }) {
     Some(Json::String(text)) => text
     _ => metadata_string(meta, key)
   }
@@ -100,11 +100,11 @@ fn meta_string(meta : Json, key : String) -> String {
 
 ///|
 fn metadata_string(meta : Json, key : String) -> String {
-  let dc = match meta.value("dc") {
+  let dc = match (if meta is Object(obj) { obj.get("dc") } else { None }) {
     Some(value) => value
     None => return ""
   }
-  match dc.value(key) {
+  match (if dc is Object(obj) { obj.get(key) } else { None }) {
     Some(Json::String(text)) => text
     Some(Json::Array(items)) => {
       for item in items {
@@ -167,12 +167,12 @@ pub fn write_document(
   }
   // The text of a form sits on a grid of fixed cells: its runs are drawn as
   // wide as the cells they fill, so that the columns and the lines meet.
-  let meta = match @core.manifest_json(document.data).value("meta") {
+  let meta = match (if @core.manifest_json(document.data) is Object(obj) { obj.get("meta") } else { None }) {
     Some(value) => value
     None => Json::empty_object()
   }
   let grid_text = meta_string(meta, "source") == "text"
-  let ambiguous = match meta.value("ambiguousWide") {
+  let ambiguous = match (if meta is Object(obj) { obj.get("ambiguousWide") } else { None }) {
     Some(Json::True) => true
     _ => false
   }

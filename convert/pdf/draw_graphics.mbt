@@ -236,7 +236,7 @@ fn pdf_image_decode_samples(
   if components <= 0 || decode.length() < components * 2 {
     return data
   }
-  let out = @buffer.Buffer(size_hint=data.length())
+  let out = @buffer.Buffer(capacity=data.length())
   for i, byte in data {
     let component = i % components
     let low = decode[component * 2]
@@ -887,7 +887,6 @@ fn PdfGraphics::draw_xobject(
       }
       self.draw_image_xobject(file, loaded.value, raw, cache_key~) catch {
         InvalidStream(message) => self.warnings.push("image: " + message)
-        _ => self.warnings.push("image: the image could not be decoded")
       }
     }
     PdfName(b"Form") => {
@@ -1386,7 +1385,7 @@ fn PdfFile::graphics_page_parts(
   if !graphics.rejected_headings.is_empty() {
     // Use the same plain-output fallback for interrupted, mixed or
     // out-of-order headings, before any of their MARKs are written.
-    let remaining : Map[Int64, PdfHeading] = {}
+    let remaining : Map[Int64, PdfHeading] = Map([])
     for mcid, heading in admitted {
       if !graphics.rejected_headings.contains(heading.id) {
         remaining[mcid] = heading
@@ -1436,21 +1435,4 @@ fn PdfFile::graphics_page_parts(
     list_marks,
     table_marks,
   )
-}
-
-///|
-fn PdfFile::graphics_page(
-  self : PdfFile,
-  page : PdfPageLeaf,
-  which : String,
-) -> (PdfPageGeometry, Bytes) raise PdfStreamError {
-  let (geometry, encoded, children, _, images, fonts, _, _, _) = self.graphics_page_parts(
-    page, which,
-  )
-  if !children.is_empty() || !images.is_empty() || !fonts.is_empty() {
-    raise InvalidStream(
-      "PDF page contains child objects and requires document context",
-    )
-  }
-  (geometry, encoded)
 }

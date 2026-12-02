@@ -154,10 +154,10 @@ fn ht_slice_bytes(
 
 ///|
 pub struct HtSelectedSet {
-  pub cleanup_segment : Bytes
-  pub refinement_segment : Bytes
-  pub z_blk : Int
-  pub skipped_ht_sets : Int
+   cleanup_segment : Bytes
+   refinement_segment : Bytes
+   z_blk : Int
+   skipped_ht_sets : Int
 }
 
 ///|
@@ -176,7 +176,7 @@ pub fn htj2k_select_active_set(
     }
     return Ok({
       cleanup_segment: codeword,
-      refinement_segment: Bytes::new(0),
+      refinement_segment: Bytes::make(0, b'\x00'),
       z_blk: 1,
       skipped_ht_sets: 0,
     })
@@ -212,13 +212,13 @@ pub fn htj2k_select_active_set(
   let mut byte_offset = 0
   let mut slot_index = 0
   let mut have_current = false
-  let mut current_cleanup = Bytes::new(0)
-  let mut current_refinement = Bytes::new(0)
+  let mut current_cleanup = Bytes::make(0, b'\x00')
+  let mut current_refinement = Bytes::make(0, b'\x00')
   let mut current_z_blk = 0
   let mut current_skipped_ht_sets = 0
   let mut have_selected = false
-  let mut selected_cleanup = Bytes::new(0)
-  let mut selected_refinement = Bytes::new(0)
+  let mut selected_cleanup = Bytes::make(0, b'\x00')
+  let mut selected_refinement = Bytes::make(0, b'\x00')
   let mut selected_z_blk = 0
   let mut selected_skipped_ht_sets = 0
   for i in 0..<count {
@@ -248,7 +248,7 @@ pub fn htj2k_select_active_set(
       }
       have_current = true
       current_cleanup = segment
-      current_refinement = Bytes::new(0)
+      current_refinement = Bytes::make(0, b'\x00')
       current_z_blk = if seg_len == 0 { 0 } else { 1 }
       current_skipped_ht_sets = completed_sets
     } else {

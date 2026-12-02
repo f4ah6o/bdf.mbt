@@ -501,7 +501,7 @@ test "ooxml rejects an omitted print-title row copied with a repeated block" {
   let before = [1, 3, 4]
   let after = [1, 3, 1, 3, 4]
   let (numbers, map) = ooxml_row_numbers_after(before, after)
-  let rows : RowMap = { changed: true, before, after, numbers, map, dropped: Map([]) }
+  let rows : RowMap = { changed: true, _before: before, after, numbers, map, dropped: Map([]) }
   let error = try {
     ignore(ooxml_map_print_title_row(2, rows))
     ""

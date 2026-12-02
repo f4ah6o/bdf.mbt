@@ -2,7 +2,7 @@
 /// A ZIP entry's central-directory metadata.
 pub(all) struct ZipEntry {
   name : String
-  method : Int32
+  compression_method : Int32
   flags : Int32
   crc32 : UInt32
   compressed_size : Int32
@@ -40,7 +40,7 @@ fn zip_small_u64(b : Bytes, p : Int32) -> Int32 raise ZipError {
   if zip_u32(b, p + 4) != 0U || zip_u32(b, p) > 2147483647U {
     raise InvalidZip("zip: invalid archive")
   }
-  zip_u32(b, p).to_int()
+  zip_u32(b, p).reinterpret_as_int()
 }
 
 ///|
@@ -103,7 +103,7 @@ pub fn open_zip(data : Bytes) -> ZipArchive raise ZipError {
       break
     }
     let flags = zip_u16(data, pos + 8)
-    let method = zip_u16(data, pos + 10)
+    let compression_method = zip_u16(data, pos + 10)
     let crc32 = zip_u32(data, pos + 16)
     let mut compressed = zip_u32(data, pos + 20).to_int64()
     let mut uncompressed = zip_u32(data, pos + 24).to_int64()
@@ -164,7 +164,7 @@ pub fn open_zip(data : Bytes) -> ZipArchive raise ZipError {
     }
     entries.push({
       name,
-      method,
+      compression_method,
       flags,
       crc32,
       compressed_size: compressed.to_int(),
@@ -256,7 +256,7 @@ pub fn ZipArchive::read(
   if start < 0L || end > data.length().to_int64() {
     raise InvalidZip("zip: not a valid zip file")
   }
-  let result = match entry.method {
+  let result = match entry.compression_method {
     0 => data[start.to_int():end.to_int()].to_owned()
     8 => {
       let decoder = @deflate.Decoder(until=EndOfMember)
@@ -273,7 +273,7 @@ pub fn ZipArchive::read(
         if written > limit - output.length() {
           raise InvalidZip("zip: entry exceeds limit")
         }
-        output.write_bytes(Bytes::from_array(chunk[:written]))
+        output.write_bytesview(Bytes::from_array(chunk[:written]))
         pos += used
         if state is Done {
           break
@@ -343,7 +343,7 @@ pub fn ZipArchive::read_prefix(
   if limit == 0 {
     return b""
   }
-  match entry.method {
+  match entry.compression_method {
     0 => data[start:start + Int32::min(available, limit)].to_owned()
     8 => {
       let decoder = @deflate.Decoder(until=EndOfMember)
@@ -366,7 +366,7 @@ pub fn ZipArchive::read_prefix(
         }
         let used = decoder.last_consumed()
         let written = decoder.last_produced()
-        output.write_bytes(Bytes::from_array(target[:written]))
+        output.write_bytesview(Bytes::from_array(target[:written]))
         cursor += used
         if output.length() == limit {
           return output.to_bytes()

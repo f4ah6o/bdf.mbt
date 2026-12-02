@@ -1,13 +1,14 @@
 ///|
 /// The @bdfkit/convert Worker message envelope, kept independent of its
 /// TinyGo Wasm payload and browser-specific postMessage transport.
+#derive(Debug, Eq)
 pub(all) enum Action {
   Convert
   Open
   Page(Int, Int)
   Finish(Int)
   Close(Int)
-} derive(Debug, Eq)
+}
 
 ///|
 pub(all) struct ConvertOptions {
@@ -32,11 +33,12 @@ pub(all) struct Request {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum PendingStatus {
   Waiting
   Completed
   Failed(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub(all) struct Client {

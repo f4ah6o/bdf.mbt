@@ -49,7 +49,7 @@ fn specimen_variation(tag : String) -> Bool {
 /// Build the upstream font specimen's glyph program. Each nonzero glyph is
 /// mapped to a private-use character and shaping tables are removed. The
 /// caller must check whether embedding is permitted before using the program.
-pub fn Font::glyph_program(self : Font) -> Bytes raise {
+pub fn Font::glyph_program(self : Font) -> Bytes {
   let tables = self.specimen_tables(drop_layout=true)
   let cmap : Map[Int32, Int32] = Map([])
   for glyph in 1..<self.metrics.glyph_count {
@@ -75,7 +75,7 @@ pub fn Font::glyph_program(self : Font) -> Bytes raise {
   }
   match tables.get("post") {
     Some(post) if post.length() >= 32 => {
-      let trimmed = post[:32].to_array()
+      let trimmed = post[:32].to_owned()
       put32(trimmed, 0, 0x00030000U)
       tables["post"] = trimmed
     }
@@ -108,7 +108,7 @@ fn Font::specimen_tables(
 /// Build a whole specimen sample font, preserving shaping tables. `size` is
 /// the face's standalone SFNT size; return None when upstream would omit a
 /// large whole font or large color bitmap tables. The caller checks licensing.
-pub fn Font::specimen_whole_sample(self : Font, size : Int64) -> Bytes? raise {
+pub fn Font::specimen_whole_sample(self : Font, size : Int64) -> Bytes? {
   if self.specimen_large_bitmap() || size > 4194304L {
     return None
   }
@@ -176,7 +176,7 @@ pub fn Font::specimen_pruned_truetype(
   self : Font,
   glyphs : Array[Int32],
   size : Int64,
-) -> Bytes? raise {
+) -> Bytes? {
   let whole = self.tables.contains("morx") ||
     self.tables.contains("mort") ||
     self.tables.contains("Silf")
@@ -194,7 +194,7 @@ pub fn Font::specimen_pruned(
   self : Font,
   glyphs : Array[Int32],
   size : Int64,
-) -> Bytes? raise {
+) -> Bytes? {
   if self.specimen_large_bitmap() {
     return None
   }
@@ -363,7 +363,7 @@ pub fn Font::specimen_sample_truetype(
   self : Font,
   text : String,
   size : Int64,
-) -> Bytes? raise {
+) -> Bytes? {
   if self.specimen_large_bitmap() ||
     self.tables.contains("morx") ||
     self.tables.contains("mort") ||
@@ -381,7 +381,7 @@ pub fn Font::specimen_sample(
   self : Font,
   text : String,
   size : Int64,
-) -> Bytes? raise {
+) -> Bytes? {
   if self.specimen_large_bitmap() ||
     self.tables.contains("morx") ||
     self.tables.contains("mort") ||

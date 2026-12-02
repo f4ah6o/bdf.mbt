@@ -1,5 +1,5 @@
 ///|
-struct XlsxConditionalValue {
+priv struct XlsxConditionalValue {
   number : Double
   text : String?
   valid : Bool

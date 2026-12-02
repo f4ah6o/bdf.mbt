@@ -23,7 +23,7 @@ fn pptx_collect_diagram_text(
   texts : Array[String],
 ) -> Unit {
   if node.element.name.local_name == "t" {
-    let text = node.text.to_string().trim().to_string()
+    let text = node.text.to_string().trim().to_owned()
     if text != "" {
       texts.push(text)
     }
@@ -38,7 +38,7 @@ fn pptx_smartart_texts(
   pptx_package : @ooxml.OoxmlPackage,
   part : String,
   data_id : String,
-) -> Array[String] raise {
+) -> Array[String] {
   let mut target = ""
   let mut external = false
   for rel in pptx_package.relationships(part) {

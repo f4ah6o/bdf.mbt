@@ -1,6 +1,6 @@
 ///|
 fn DrawTile::set_language(self : DrawTile, raw : String) -> Unit {
-  let candidate = raw.trim().to_string()
+  let candidate = raw.trim().to_owned()
   let lower = candidate.to_lower()
   let doc = self.document_language.to_lower()
   let lang = if lower == "x-none" ||

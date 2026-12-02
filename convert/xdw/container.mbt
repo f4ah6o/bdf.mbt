@@ -42,23 +42,23 @@ const T_ENTRY_PROTECTED : Int = 0x67
 priv struct Trailer {
   /// Offset of the trailer's tag byte.
   at : Int
-  tag : Int
+  _tag : Int
   /// Number of entries in effect (0x80).
-  count : Int64
+  _count : Int64
   /// Absolute offsets of the entries in effect (0x81, u32 LE each).
   offsets : Array[Int]
   /// 0x8d: (entry index, check value) pairs kept by some writers.
-  checks : Array[(Int, Int)]
+  _checks : Array[(Int, Int)]
   /// 0x82, meaning unknown; kept as stored.
-  unknown82 : Bytes
+  _unknown82 : Bytes
   /// Size of the properties block once expanded (0x83).
   props_expanded : Int64
   /// Stored size of the properties block (0x84).
   props_stored : Int64
   /// 0x85: check value of the stored properties block.
-  check : Int64
+  _check : Int64
   /// Every field as stored: (tag, value bytes).
-  fields : Array[(Int, Bytes)]
+  _fields : Array[(Int, Bytes)]
 }
 
 /// How an entry stores its data.
@@ -74,12 +74,12 @@ priv enum Body {
 ///|
 /// One entry (0x64): `0x81` check value and the `0x82` body.
 priv struct Entry {
-  at : Int
-  len : Int
-  check : Int64?
+  _at : Int
+  _len : Int
+  _check : Int64?
   /// The `0x82` value: (offset, length). The check value is computed
   /// over these bytes.
-  body_range : (Int, Int)
+  _body_range : (Int, Int)
   body : Body
 }
 
@@ -128,15 +128,15 @@ fn Entry::expanded(self : Entry, b : Bytes, limits : Limits) -> Bytes raise XdwE
 }
 ///|
 priv struct XdwContainer {
-  size : Int
+  _size : Int
   generation : Int64?
   /// The header's raw value.
-  header : (Int, Int)
+  _header : (Int, Int)
   trailer : Trailer
 }
 
 ///|
-fn xdw_container_parse(b : Bytes, limits : Limits) -> XdwContainer raise XdwError {
+fn xdw_container_parse(b : Bytes, _limits : Limits) -> XdwContainer raise XdwError {
   if b.length() < 24 || b[0].to_int() != T_HEADER {
     raise XdwNotFile("does not start with the DocuWorks header")
   }
@@ -148,9 +148,9 @@ fn xdw_container_parse(b : Bytes, limits : Limits) -> XdwContainer raise XdwErro
     raise XdwProtected
   }
   {
-    size: b.length(),
+    _size: b.length(),
     generation,
-    header: (header.value, header.len),
+    _header: (header.value, header.len),
     trailer,
   }
 }
@@ -353,8 +353,8 @@ fn xdw_parse_trailer(b : Bytes, t : Tlv) -> Trailer raise XdwError {
   }
   {
     at: t.start,
-    tag: t.tag,
-    count: match tlv_find_uint(f, b, 0x80) {
+    _tag: t.tag,
+    _count: match tlv_find_uint(f, b, 0x80) {
       Some(v) => v
       None => 0L
     },
@@ -362,8 +362,8 @@ fn xdw_parse_trailer(b : Bytes, t : Tlv) -> Trailer raise XdwError {
       Some(x) => le32s(x)
       None => []
     },
-    checks,
-    unknown82: match tlv_find(f, 0x82) {
+    _checks: checks,
+    _unknown82: match tlv_find(f, 0x82) {
       Some(x) => x.bytes(b)
       None => b[0 : 0].to_owned()
     },
@@ -375,17 +375,17 @@ fn xdw_parse_trailer(b : Bytes, t : Tlv) -> Trailer raise XdwError {
       Some(v) => v
       None => 0L
     },
-    check: match tlv_find_uint(f, b, 0x85) {
+    _check: match tlv_find_uint(f, b, 0x85) {
       Some(v) => v
       None => 0L
     },
-    fields,
+    _fields: fields,
   }
 }
 
 
 ///|
-fn xdw_parse_entry(b : Bytes, at : Int, limits : Limits) -> Entry raise XdwError {
+fn xdw_parse_entry(b : Bytes, at : Int, _limits : Limits) -> Entry raise XdwError {
   let t : Tlv = match tlv_try_read(b, at, b.length()) {
     Some(t) => t
     None => raise XdwCorrupt("no entry at \{at}")
@@ -428,10 +428,10 @@ fn xdw_parse_entry(b : Bytes, at : Int, limits : Limits) -> Entry raise XdwError
     None => Raw(body.value, body.len)
   }
   {
-    at,
-    len: t.end() - at,
-    check,
-    body_range: (body.value, body.len),
+    _at: at,
+    _len: t.end() - at,
+    _check: check,
+    _body_range: (body.value, body.len),
     body: parsed,
   }
 }

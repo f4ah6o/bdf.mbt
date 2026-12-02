@@ -1,10 +1,11 @@
 ///|
 /// The pages carried by a segment of a document.
+#derive(Eq, Debug)
 pub(all) struct Segment {
   view : String
   from : Int32
   to : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 /// Read a segment declaration from a manifest, if one is present.

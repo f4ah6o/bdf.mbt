@@ -1,18 +1,20 @@
 ///|
 /// Positions and total extent of the bodies in a continuous view.
+#derive(Debug)
 pub(all) struct ContinuousLayout {
   offsets : Array[Double]
   width : Double
   height : Double
-} derive(Debug)
+}
 
 ///|
 /// A page body placed in continuous-view coordinates.
+#derive(Debug, Eq)
 pub(all) struct ContinuousBand {
   index : Int32
   offset : Double
   body : @core.PageRect
-} derive(Debug, Eq)
+}
 
 ///|
 /// The body rectangle, or the full page when the document omits one.

@@ -1,7 +1,7 @@
 // Header/footer syntax follows shibukawa/bdf a5e4d7a (MIT), headerfooter.go.
 
 ///|
-struct XlsxPrintHeaderFooter {
+priv struct XlsxPrintHeaderFooter {
   mut odd : (String, String)
   mut even : (String, String)
   mut first : (String, String)
@@ -263,10 +263,10 @@ fn xlsx_print_hf_sections(
           if j < chars.length() {
             flush()
             let parts = name.to_string().split(",").collect()
-            let family = xlsx_trim(parts[0].to_string())
+            let family = xlsx_trim(parts[0].to_owned())
             let style_parts : Array[String] = []
             for index in 1..<parts.length() {
-              style_parts.push(parts[index].to_string())
+              style_parts.push(parts[index].to_owned())
             }
             let desc = style_parts.join(",").to_lower()
             style = {
@@ -305,7 +305,7 @@ fn xlsx_print_hf_sections(
               if digit < 0 {
                 valid = false
               } else {
-                color = color * 16U + digit.to_uint()
+                color = color * 16U + digit.reinterpret_as_uint()
               }
             }
           }

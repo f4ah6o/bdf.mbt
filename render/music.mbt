@@ -1,5 +1,6 @@
 ///|
 /// A playing position on a score system or across an audio cue's whole line.
+#derive(Eq, Debug)
 pub(all) struct MusicCursor {
   page : UInt32
   system : UInt32
@@ -7,7 +8,7 @@ pub(all) struct MusicCursor {
   y : Double
   height : Double
   width : Double?
-} derive(Eq, Debug)
+}
 
 ///|
 fn cue_at(cues : @core.Cues, tick : Double) -> Int32 {
@@ -35,7 +36,7 @@ pub fn cursor_at_tick(cues : @core.Cues, tick : Double) -> MusicCursor? {
   if cue.system.to_uint64() >= cues.systems.length().to_uint64() {
     return None
   }
-  let system = cues.systems[cue.system.to_int()]
+  let system = cues.systems[cue.system.reinterpret_as_int()]
   let mut x = cue.x
   if index + 1 < cues.cues.length() {
     let next = cues.cues[index + 1]
@@ -111,7 +112,7 @@ pub fn line_at_time(cues : @core.Cues, milliseconds : Double) -> MusicCursor? {
   if cue.system.to_uint64() >= cues.systems.length().to_uint64() {
     return None
   }
-  let system = cues.systems[cue.system.to_int()]
+  let system = cues.systems[cue.system.reinterpret_as_int()]
   Some({
     page: system.page,
     system: cue.system,

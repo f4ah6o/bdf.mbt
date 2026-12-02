@@ -1,7 +1,10 @@
 import {
   "f4ah6o/bdf/core",
   "f4ah6o/bdf/render",
-  "moonbitlang/core/json",
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "moonbitlang/core/json",
+} for "wbtest"

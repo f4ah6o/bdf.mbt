@@ -52,9 +52,9 @@ fn read_webp(data : Bytes) -> Picture raise {
     } else if kind == b"ANMF"[:] {
       frames += 1
     } else if kind == b"EXIF"[:] {
-      exif.push(data[start:start + length].to_bytes())
+      exif.push(data[start:start + length].to_owned())
     } else if kind == b"XMP "[:] {
-      xmp.push(data[start:start + length].to_bytes())
+      xmp.push(data[start:start + length].to_owned())
     }
   }
   if width == 0 || height == 0 {

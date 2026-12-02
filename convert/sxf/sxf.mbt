@@ -76,7 +76,7 @@ pub fn convert(
     drawing,
     fonts,
     light,
-    bg: background,
+    _bg: background,
     warnings,
     count: 0,
     stack: [],

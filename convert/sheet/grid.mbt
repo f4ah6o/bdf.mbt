@@ -1,9 +1,10 @@
 ///|
 /// An unformatted cell displayed in a sheet.
+#derive(Debug, Eq)
 pub(all) struct Cell {
   text : String
   number : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 /// The upstream font fallback's character width in points at size 11.
@@ -129,6 +130,7 @@ pub fn fit_columns(
 }
 
 ///|
+#derive(Debug)
 pub suberror SheetError {
   InvalidArgument(String)
-} derive(Debug)
+}

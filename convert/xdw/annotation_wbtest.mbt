@@ -91,7 +91,7 @@ fn x_annotation_object(
   rotation : Int64,
   text : String?,
 ) -> XdwObject {
-  { place: 0, record, kind, x, y, w, h, rotation, text }
+  { _place: 0, record, kind, x, y, w, h, rotation, text }
 }
 
 ///|
@@ -104,7 +104,7 @@ fn x_annotation_doc(
   let base = x_doc(records, [])
   {
     ..base,
-    pages: [{ record: 0, w: 21000L, h: 29700L, objects }],
+    pages: [{ _record: 0, w: 21000L, h: 29700L, objects }],
   }
 }
 

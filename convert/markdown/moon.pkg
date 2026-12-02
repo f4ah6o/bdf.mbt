@@ -5,14 +5,16 @@ import {
   "f4ah6o/bdf/convert/drawingml",
   "f4ah6o/bdf/image/formula",
   "f4ah6o/bdf/font/sfnt",
-  "moonbitlang/core/buffer",
   "moonbitlang/core/string",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/encoding/base64",
-  "gaato/deflate/gzip",
   "oilleelssq-wq/moonmarkdown/inline" @mdinline,
   "f4ah6o/bdf/convert/markdown/inline_hardbreak" @mdhardinline,
   "oilleelssq-wq/moonmarkdown/types" @mmtypes,
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "gaato/deflate/gzip",
+} for "wbtest"

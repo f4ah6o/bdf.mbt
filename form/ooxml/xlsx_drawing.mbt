@@ -38,12 +38,12 @@ fn xlsx_drawing_targets(
   sheet : @xlsx.XlsxSheetRef,
 ) -> Array[String] {
   if sheet.chart ||
-    !book.package
+    !book.ooxml_package
     .relationships(sheet.part)
     .any(fn(rel) { xlsx_drawing_relationship(rel.kind, rel.external) }) {
     return []
   }
-  let bytes = book.package.read(sheet.part) catch { _ => return [] }
+  let bytes = book.ooxml_package.read(sheet.part) catch { _ => return [] }
   let reader = @xml.NamespaceReader::from_string(@utf8.decode_lossy(bytes[:]))
   let targets : Array[String] = []
   let mut depth = 0
@@ -59,9 +59,9 @@ fn xlsx_drawing_targets(
                 "officeDocument/2006/relationships",
                 "id",
               ) &&
-              book.package.target(sheet.part, attr.value) is Some(rel) &&
+              book.ooxml_package.target(sheet.part, attr.value) is Some(rel) &&
               xlsx_drawing_relationship(rel.kind, rel.external) &&
-              book.package.has(rel.target) &&
+              book.ooxml_package.has(rel.target) &&
               !targets.contains(rel.target) {
               targets.push(rel.target)
             }
@@ -322,7 +322,7 @@ fn drawing_render_paragraph(
   let (sections, starts_at) = ooxml_sections(tokens, layout, strict, warnings)
   let ctx = {
     tokens,
-    layout,
+    _layout: layout,
     sections,
     starts_at,
     strict,
@@ -391,7 +391,7 @@ pub fn inspect_xlsx_drawings(
 ) -> Array[@tag.Field] raise OoxmlError {
   let fields : Array[@tag.Field] = []
   for target in xlsx_drawing_targets(book, sheet) {
-    let bytes = book.package.read(target) catch {
+    let bytes = book.ooxml_package.read(target) catch {
       _ => raise OoxmlError(sheet.name + ": cannot read " + target)
     }
     let paragraphs = xlsx_drawing_paragraphs(@utf8.decode_lossy(bytes[:])) catch {
@@ -419,7 +419,7 @@ fn xlsx_drawings_by_part(data : Bytes) -> Map[String, String?] {
   let drawings : Map[String, String?] = Map([])
   let book = @xlsx.read_xlsx_workbook(data) catch { _ => return drawings }
   for sheet in book.sheets {
-    for rel in book.package.relationships(sheet.part) {
+    for rel in book.ooxml_package.relationships(sheet.part) {
       if xlsx_drawing_relationship(rel.kind, rel.external) &&
         !drawings.contains(rel.target) {
         drawings[rel.target] = None

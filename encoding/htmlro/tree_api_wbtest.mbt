@@ -1,6 +1,6 @@
 ///|
 test "tree handles expose copies and retain context ancestry without mutation" {
-  let attrs = [{ namespace: "", key: "id", value: "original", }]
+  let attrs = [{ namespace_uri: "", key: "id", value: "original", }]
   let context = Node::element("div", attributes=attrs)
   attrs.clear()
   assert_eq(context.attributes().length(), 1)

@@ -86,11 +86,11 @@ fn markdown_sheet_grid(cells : Array[MarkdownSheetCell]) -> String? {
       write_table_header_separator(output, count)
     }
   }
-  Some(output.to_string().trim_end().to_string())
+  Some(output.to_string().trim_end().to_owned())
 }
 
 ///|
-suberror SheetTileReadError {
+priv suberror SheetTileReadError {
   SheetTileReadError(String)
 }
 
@@ -239,13 +239,13 @@ fn markdown_sheet_blocks(
   let track_list_edges = tiles.length() > 1
   let mut previous_tile_list : (Int, MarkdownListEdge)? = None
   let mut has_positioned_table = false
-  let table_text_covered = Ref::new(true)
+  let table_text_covered = Ref::Ref(true)
   let text_order : MarkdownSheetTextOrder = {
     previous: None,
     empty_separator: false,
   }
   let drawn_index : Array[@core.IndexRun] = []
-  let table_rendered = Ref::new(false)
+  let table_rendered = Ref::Ref(false)
   let budget = @render.TextExtractionBudget::new()
   let plan_sheet_data = related is Some(writer) &&
     !writer.files_only &&
@@ -358,7 +358,7 @@ fn markdown_sheet_blocks(
       let list_edges : MarkdownLayerListEdges = { first: None, last: None, }
       let index = MarkdownTextIndex::new(outside)
       let structured_selected = if plan_sheet_data || sheet_alt is Some(_) {
-        Some(Ref::new(false))
+        Some(Ref::Ref(false))
       } else {
         None
       }

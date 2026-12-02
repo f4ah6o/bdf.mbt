@@ -1,6 +1,6 @@
 ///|
 /// An embedded font and the PDF objects that describe it.
-struct PdfFont {
+priv struct PdfFont {
   name : String
   font_ref : Int32
   desc_ref : Int32
@@ -16,7 +16,7 @@ struct PdfFont {
 /// The resources of a PDF document. The page dictionary includes all fonts and
 /// shadings of the document, which keeps the page writer independent of the
 /// order in which resources are discovered.
-struct PdfResources {
+priv struct PdfResources {
   writer : PdfWriter
   fonts : Array[PdfFont]
   images : Array[PdfImage]
@@ -111,7 +111,7 @@ fn PdfFont::code(self : PdfFont, glyph : Int32) -> Int32 {
 }
 
 ///|
-suberror UnsupportedPdfFont {
+priv suberror UnsupportedPdfFont {
   UnsupportedPdfFont(String)
 }
 
@@ -222,16 +222,6 @@ fn unicode_hex(value : Int32) -> String {
   } else {
     hex4(value)
   }
-}
-
-///|
-fn PdfResources::text(
-  self : PdfResources,
-  document : @core.Document,
-  run : @render.TextRun,
-) -> (String, String) {
-  let (name, encoded, _, _) = self.encode_text(document, run.font, run.text)
-  (name, encoded)
 }
 
 ///|
@@ -617,9 +607,9 @@ fn encode_ones(count : Int32) -> String {
 ///|
 fn color_text(color : Int32) -> String {
   let value = color.reinterpret_as_uint()
-  let r = ((value >> 24) & 0xffU).to_int()
-  let g = ((value >> 16) & 0xffU).to_int()
-  let b = ((value >> 8) & 0xffU).to_int()
+  let r = ((value >> 24) & 0xffU).reinterpret_as_int()
+  let g = ((value >> 16) & 0xffU).reinterpret_as_int()
+  let b = ((value >> 8) & 0xffU).reinterpret_as_int()
   num(r.to_double() / 255.0) +
   " " +
   num(g.to_double() / 255.0) +
@@ -793,13 +783,13 @@ fn PdfResources::finish(self : PdfResources) -> String {
 ///|
 fn stream_body(extra : String, data : Bytes) -> Bytes {
   let out = @buffer.Buffer()
-  out.write_bytes(@utf8.encode("<< /Length " + data.length().to_string()))
+  out.write_bytesview(@utf8.encode("<< /Length " + data.length().to_string()))
   if extra != "" {
-    out.write_bytes(@utf8.encode(" " + extra))
+    out.write_bytesview(@utf8.encode(" " + extra))
   }
-  out.write_bytes(@utf8.encode(" >>\nstream\n"))
+  out.write_bytesview(@utf8.encode(" >>\nstream\n"))
   out.write_bytesview(data[:])
-  out.write_bytes(@utf8.encode("\nendstream"))
+  out.write_bytesview(@utf8.encode("\nendstream"))
   out.to_bytes()
 }
 

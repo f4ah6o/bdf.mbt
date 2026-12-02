@@ -11,5 +11,5 @@ fn BrowserDocument::part(self : BrowserDocument, hash : String) -> Bytes raise {
 
 ///|
 fn single_document(doc : @core.Document) -> BrowserDocument {
-  { manifest: doc.manifest, load: fn(hash) { doc.part(hash) }, }
+  { manifest: doc.manifest, load: (hash) => { doc.part(hash) }, }
 }

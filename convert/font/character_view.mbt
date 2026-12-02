@@ -160,7 +160,7 @@ pub fn FileFace::character_view(
       } else {
         gap = false
         let hex = chart_hex(row)
-        let label = hex[:hex.length() - 1].to_string() + "x"
+        let label = hex[:hex.length() - 1].to_owned() + "x"
         bands.push(
           ChartRow(texter.line(label, 7.5, false), row, block.first, block.last),
         )

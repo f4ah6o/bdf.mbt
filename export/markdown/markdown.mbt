@@ -114,7 +114,7 @@ fn selected_views(
 
 ///|
 fn clean_text(text : String) -> String {
-  text.replace(old="\n", new=" ").trim().to_string()
+  text.replace(old="\n", new=" ").trim().to_owned()
 }
 
 ///|
@@ -1060,27 +1060,27 @@ fn structured_blocks(
       code_lines.push(line)
       continue
     }
-    let override = overrides.get(index)
+    let list_override = overrides.get(index)
     let root_list = node.kind == "list" && node.quote == 0
-    let marked = if root_list && override is None {
+    let marked = if root_list && list_override is None {
       render_marked_list(text_index, index, options)
     } else {
       None
     }
-    let mut rendered = match (override, marked) {
+    let mut rendered = match (list_override, marked) {
       (Some(blocks), _) => blocks
       (_, Some(list)) => [list]
       _ if text_only_figures && node.kind == "figure" =>
         render_text_only_figure(text_index, index, options)
       _ => render_node(text_index, index, options, table_rendered~)
     }
-    if override is None && is_root_prose_paragraph(node) &&
+    if list_override is None && is_root_prose_paragraph(node) &&
       rendered.length() == 1 && escaped_list_marker(rendered[0]) is Some(literal) {
       rendered[0] = literal
     }
     // Check both actual neighboring root blocks before changing the item
     // separators. Empty or overridden blocks cannot prove a list boundary.
-    previous_separates = override is None &&
+    previous_separates = list_override is None &&
       separates_compact_list(text_index, index, rendered)
     if previous_separates && pending is Some((start, lines)) {
       while entries.length() > start {
@@ -1088,7 +1088,7 @@ fn structured_blocks(
       }
       entries.push((0, lines.join("\n")))
     }
-    if before_separates && root_list && override is None && marked is None &&
+    if before_separates && root_list && list_override is None && marked is None &&
       compact_list_lines(text_index, index, rendered) {
       pending_list = Some((entries.length(), rendered))
     }
@@ -1111,7 +1111,7 @@ fn structured_blocks(
             let legacy = render_node(text_index, root, options)
             entries[entry] = (0, legacy.join("\n\n"))
             if first_list is Some(first) && first.normalized == Some((root, entry)) {
-              first_list = Some({ ..first, normalized: None, })
+              first_list = Some({ normalized: None, })
             }
           }
           if marked is Some(_) {
@@ -1138,17 +1138,17 @@ fn structured_blocks(
     for block in rendered {
       if block != "" {
         if standalone is Some(image) && image.node == index &&
-          override is None && pending is None && rendered.length() == 1 &&
+          list_override is None && pending is None && rendered.length() == 1 &&
           separates_compact_list(text_index, index, rendered) &&
           entries.last() is Some((0, previous)) && previous != "" {
           standalone_at = Some((entries.length(), image))
         }
-        if override is None && bold_candidates.contains(index) {
+        if list_override is None && bold_candidates.contains(index) {
           bold_paragraphs.push((entries.length(), index))
         }
         // Only the committed page pass has an embedded-font context. Keep
         // the probe and sheet outputs, and the LIST decisions above, intact.
-        let block = if embedded_bold is Some(_) && override is None &&
+        let block = if embedded_bold is Some(_) && list_override is None &&
           is_root_prose_paragraph(node) {
           root_alt_text_with_lf(text_index, index, options).unwrap_or(block)
         } else {
@@ -1464,13 +1464,13 @@ fn yaml_scalar(text : String) -> String {
 
 ///|
 fn front_matter(meta : Json) -> String {
-  let dc = match meta.value("dc") {
+  let dc = match (if meta is Object(obj) { obj.get("dc") } else { None }) {
     Some(value) => value
     None => return ""
   }
   let fields : Array[String] = []
   for key in ["title", "creator", "contributor", "publisher", "subject", "description", "date", "created", "modified", "language", "identifier", "rights"] {
-    let values : Array[String] = match dc.value(key) {
+    let values : Array[String] = match (if dc is Object(obj) { obj.get(key) } else { None }) {
       Some(Json::String(text)) => [text]
       Some(Json::Array(items)) => {
         let parts : Array[String] = []
@@ -1559,7 +1559,7 @@ fn view_blocks(
       hash => read_part(document, hash),
       resolve,
     )
-    let text = @core.index_plain_text(runs).trim().to_string()
+    let text = @core.index_plain_text(runs).trim().to_owned()
     if text != "" {
       blocks.push(text)
     }
@@ -1604,8 +1604,8 @@ fn view_blocks(
       )
       layer_index += 1
       let images : Array[ImagePlacement] = []
-      let root_commands : Ref[Array[@render.Command]?] = Ref::new(None)
-      let outside_figures = Ref::new(0)
+      let root_commands : Ref[Array[@render.Command]?] = Ref::Ref(None)
+      let outside_figures = Ref::Ref(0)
       let image_warnings = collect_images(
         document,
         resources,
@@ -1731,12 +1731,12 @@ pub fn write_document(
     }
   }
   embedded_bold.finish_spaced_paragraphs(blocks, options)
-  let meta = match @core.manifest_json(document.data).value("meta") {
+  let meta = match (if @core.manifest_json(document.data) is Object(obj) { obj.get("meta") } else { None }) {
     Some(value) => value
     None => Json::empty_object()
   }
   let front = front_matter(meta)
-  let body = blocks.join("\n\n").trim().to_string()
+  let body = blocks.join("\n\n").trim().to_owned()
   let content = if front == "" {
     body
   } else if body == "" {

@@ -21,7 +21,7 @@ pub fn chart_numbers(ChartNode?) -> (Array[Double], String) raise
 
 pub fn chart_path(ChartNode?, Array[String]) -> ChartNode?
 
-pub fn chart_strings(ChartNode?) -> Array[String] raise
+pub fn chart_strings(ChartNode?) -> Array[String]
 
 pub fn flow(TextBody, Array[TextRect]) -> (Array[Array[TextLine]], Bool)
 
@@ -51,10 +51,10 @@ pub(all) struct ChartModel {
   base : ChartNode?
   warnings : Array[String]
 }
-pub fn ChartModel::describe(Self, Bool) -> String raise
+pub fn ChartModel::describe(Self, Bool) -> String
 pub fn ChartModel::has_drawable_plot(Self) -> Bool
 pub fn ChartModel::table(Self) -> @parquet.Table?
-pub fn ChartModel::title(Self) -> String raise
+pub fn ChartModel::title(Self) -> String
 
 pub(all) struct ChartNode {
   name : String
@@ -97,8 +97,6 @@ pub(all) struct ChartRenderOptions {
   table_id : String
 }
 
-type ChartRenderer
-
 pub(all) struct ChartSeries {
   idx : Int32
   name : String
@@ -120,14 +118,6 @@ pub(all) struct ChartTextStyle {
   color : UInt32
   spacing : Double
 }
-
-type CrAxis
-
-type CrLegend
-
-type CrLine
-
-type CrPath
 
 pub(all) struct TextBody {
   paragraphs : Array[TextParagraph]

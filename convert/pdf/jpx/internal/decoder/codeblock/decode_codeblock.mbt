@@ -338,7 +338,7 @@ pub fn decode_single_codeblock_coefficients(
   }
   if packet_audit {
     println(
-      "recon-audit:cblk-segs:label=\{audit_label} c=\{audit_comp} r=\{audit_res} sb=\{audit_sb} cbx=\{audit_cbx} cby=\{audit_cby} cblksty=\{code_block_style} contrib_lens=\{segment_lengths} contrib_passes=\{per_segment_passes} final_lens=\{effective_segment_lengths} final_passes=\{effective_segment_passes}",
+      "recon-audit:cblk-segs:label=\{audit_label} c=\{audit_comp} r=\{audit_res} sb=\{audit_sb} cbx=\{audit_cbx} cby=\{audit_cby} cblksty=\{code_block_style} contrib_lens=\{@debug.to_string(segment_lengths)} contrib_passes=\{@debug.to_string(per_segment_passes)} final_lens=\{@debug.to_string(effective_segment_lengths)} final_passes=\{@debug.to_string(effective_segment_passes)}",
     )
   }
   if code_block_style_is_ht(code_block_style) {
@@ -359,7 +359,7 @@ pub fn decode_single_codeblock_coefficients(
             bytes_dbg.push(b.to_int())
           }
           println(
-            "recon-audit:ht-codeword-error:label=\{audit_label} c=\{audit_comp} r=\{audit_res} sb=\{audit_sb} cbx=\{audit_cbx} cby=\{audit_cby} len=\{codeword.length()} bytes=\{bytes_dbg} msg=\{msg}",
+            "recon-audit:ht-codeword-error:label=\{audit_label} c=\{audit_comp} r=\{audit_res} sb=\{audit_sb} cbx=\{audit_cbx} cby=\{audit_cby} len=\{codeword.length()} bytes=\{@debug.to_string(bytes_dbg)} msg=\{msg}",
           )
         }
         return Err(msg)
@@ -382,7 +382,7 @@ pub fn decode_single_codeblock_coefficients(
   // For non-TERMALL multi-segment: re-init MQ at each final segment boundary.
   // For non-TERMALL single-segment: single segment containing all passes.
   let has_termall = (code_block_style & 0x04) != 0
-  let has_multi_segments = not(has_termall) &&
+  let has_multi_segments = !(has_termall) &&
     effective_segment_lengths.length() > 1 &&
     effective_segment_passes.length() > 1
   let pass_segments : Array[Bytes] = []
@@ -400,7 +400,7 @@ pub fn decode_single_codeblock_coefficients(
         pass_segments.push(Bytes::from_iter(seg_bytes.iter()))
       } else {
         // Empty segment (zero-length pass)
-        pass_segments.push(Bytes::new(0))
+        pass_segments.push(Bytes::make(0, b'\x00'))
       }
       offset += slen
     }
@@ -422,12 +422,12 @@ pub fn decode_single_codeblock_coefficients(
         }
         pass_segments.push(Bytes::from_iter(seg_bytes.iter()))
       } else {
-        pass_segments.push(Bytes::new(0))
+        pass_segments.push(Bytes::make(0, b'\x00'))
       }
       // Remaining passes in this segment: empty (no re-init)
       for _ in 1..<seg_passes {
         pass_segment_starts.push(false)
-        pass_segments.push(Bytes::new(0))
+        pass_segments.push(Bytes::make(0, b'\x00'))
       }
       byte_offset += seg_len
     }
@@ -810,7 +810,7 @@ pub fn decode_single_codeblock_coefficients(
         byte_preview_parts.push("\{off}=\{byte_v}")
       }
       println(
-        "recon-audit:cblk-bytes:label=\{audit_label} c=\{audit_comp} r=\{audit_res} sb=\{audit_sb} cbx=\{audit_cbx} cby=\{audit_cby} \{byte_preview_parts}",
+        "recon-audit:cblk-bytes:label=\{audit_label} c=\{audit_comp} r=\{audit_res} sb=\{audit_sb} cbx=\{audit_cbx} cby=\{audit_cby} \{@debug.to_string(byte_preview_parts)}",
       )
       let pass_v = @t1.tier1_fixedpoint_sample_values_mini_block_pass_snapshots(
         cb_w,

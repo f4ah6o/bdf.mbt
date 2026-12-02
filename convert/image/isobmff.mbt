@@ -1,5 +1,5 @@
 ///|
-struct IsoBox {
+priv struct IsoBox {
   kind : Bytes
   data : BytesView
 }
@@ -36,7 +36,7 @@ fn iso_boxes(data : BytesView) -> Array[IsoBox] {
     }
     let end = offset + size.to_int()
     boxes.push({
-      kind: data[offset + 4:offset + 8].to_bytes(),
+      kind: data[offset + 4:offset + 8].to_owned(),
       data: data[offset + header:end],
     })
     offset = end
@@ -55,7 +55,7 @@ fn iso_find(boxes : Array[IsoBox], kind : Bytes) -> BytesView {
 }
 
 ///|
-struct IsoReader {
+priv struct IsoReader {
   data : BytesView
   mut pos : Int32
   mut bad : Bool
@@ -108,7 +108,7 @@ fn IsoReader::cstring(self : IsoReader) -> Bytes {
     self.bad = true
     return b""
   }
-  let value = self.data[start:self.pos].to_bytes()
+  let value = self.data[start:self.pos].to_owned()
   self.pos += 1
   value
 }

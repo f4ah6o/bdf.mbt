@@ -1,12 +1,14 @@
 ///|
 /// One positioned path in a FILL_PATH_RUN instruction.
+#derive(Debug)
 pub(all) struct PathPlacement {
   path : Int32
   x : Double
   y : Double
-} derive(Debug)
+}
 
 ///|
+#derive(Debug)
 pub(all) enum Command {
   Save
   Restore
@@ -58,7 +60,7 @@ pub(all) enum Command {
   Link(Double, Double, Double, Double, String)
   Mark(Int32, String)
   Ext(Bytes)
-} derive(Debug)
+}
 
 ///|
 pub suberror RenderError {

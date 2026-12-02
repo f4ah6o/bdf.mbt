@@ -74,7 +74,7 @@ func TestCodexIncrementalPDF(t *testing.T) {
 			if e.Generation != nil {
 				gen = *e.Generation
 			}
-			fmt.Fprintf(out, "(%dL,XRefFree(%dL)),\n", key, gen)
+			fmt.Fprintf(out, "(%dL,XRefFree(_generation=%dL)),\n", key, gen)
 		} else if e.Offset != nil {
 			gen := 0
 			if e.Generation != nil {

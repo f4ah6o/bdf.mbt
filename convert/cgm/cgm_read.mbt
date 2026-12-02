@@ -26,7 +26,7 @@ fn cgm_u32(data : Bytes, offset : Int) -> Int {
 
 ///|
 fn cgm_float(data : Bytes, offset : Int) -> Double {
-  Float::reinterpret_from_uint(cgm_u32(data, offset).to_uint()).to_double()
+  Float::reinterpret_from_uint(cgm_u32(data, offset).reinterpret_as_uint()).to_double()
 }
 
 ///|
@@ -205,12 +205,15 @@ fn cgm_is_clear_text(data : Bytes) -> Bool {
 ///|
 /// One token of a clear-text metafile: a command name, a number, a
 /// delimiter or a string.
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv enum CgmToken {
   Word(String)
   Number(Double)
   Delim(Char)
   Quoted(String)
-} derive(Eq, Debug)
+}
 
 ///|
 /// Split a clear-text metafile into tokens. Strings are single-quoted with

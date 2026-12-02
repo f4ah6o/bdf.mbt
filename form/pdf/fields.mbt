@@ -532,7 +532,7 @@ fn da_color(tokens : Array[String]) -> UInt32? {
         _ => return None
       }
       let value = (gray * 255.0).round().to_int()
-      return Some(((value << 24) | (value << 16) | (value << 8) | 0xff).to_uint())
+      return Some(((value << 24) | (value << 16) | (value << 8) | 0xff).reinterpret_as_uint())
     }
     if tokens[i] == "rg" && i >= 3 {
       let r = @string.parse_double(tokens[i - 3]) catch {
@@ -547,7 +547,7 @@ fn da_color(tokens : Array[String]) -> UInt32? {
       let ri = (r * 255.0).round().to_int()
       let gi = (g * 255.0).round().to_int()
       let bi = (b * 255.0).round().to_int()
-      return Some(((ri << 24) | (gi << 16) | (bi << 8) | 0xff).to_uint())
+      return Some(((ri << 24) | (gi << 16) | (bi << 8) | 0xff).reinterpret_as_uint())
     }
   }
   None
@@ -641,8 +641,8 @@ fn find_background_color(text : String, start : Int, limit : Int) -> UInt32? {
   while i < limit && values.length() < 3 {
     i += 1
     let begin = i
-    while i < limit && (text[i].to_char().unwrap() >= '0' &&
-      text[i].to_char().unwrap() <= '9' || text[i].to_char().unwrap() == '.') {
+    while i < limit && ((text[i].to_char().unwrap() >= '0' &&
+      text[i].to_char().unwrap() <= '9') || text[i].to_char().unwrap() == '.') {
       i += 1
     }
     if i > begin {
@@ -658,7 +658,7 @@ fn find_background_color(text : String, start : Int, limit : Int) -> UInt32? {
   let r = (values[0] * 255.0).round().to_int()
   let g = (values[1] * 255.0).round().to_int()
   let b = (values[2] * 255.0).round().to_int()
-  Some(((r << 24) | (g << 16) | (b << 8) | 0xff).to_uint())
+  Some(((r << 24) | (g << 16) | (b << 8) | 0xff).reinterpret_as_uint())
 }
 
 ///|
@@ -680,8 +680,8 @@ fn find_border_color(text : String, start : Int, limit : Int) -> UInt32? {
   while i < limit && values.length() < 3 {
     i += 1
     let begin = i
-    while i < limit && (text[i].to_char().unwrap() >= '0' &&
-      text[i].to_char().unwrap() <= '9' || text[i].to_char().unwrap() == '.') {
+    while i < limit && ((text[i].to_char().unwrap() >= '0' &&
+      text[i].to_char().unwrap() <= '9') || text[i].to_char().unwrap() == '.') {
       i += 1
     }
     if i > begin {
@@ -697,7 +697,7 @@ fn find_border_color(text : String, start : Int, limit : Int) -> UInt32? {
   let r = (values[0] * 255.0).round().to_int()
   let g = (values[1] * 255.0).round().to_int()
   let b = (values[2] * 255.0).round().to_int()
-  Some(((r << 24) | (g << 16) | (b << 8) | 0xff).to_uint())
+  Some(((r << 24) | (g << 16) | (b << 8) | 0xff).reinterpret_as_uint())
 }
 
 ///|
@@ -713,8 +713,8 @@ fn find_border_width(text : String, start : Int, limit : Int) -> Double? {
   }
   let mut i = skip_spaces(text, w + 2)
   let begin = i
-  while i < limit && (text[i].to_char().unwrap() >= '0' &&
-    text[i].to_char().unwrap() <= '9' || text[i].to_char().unwrap() == '.') {
+  while i < limit && ((text[i].to_char().unwrap() >= '0' &&
+    text[i].to_char().unwrap() <= '9') || text[i].to_char().unwrap() == '.') {
     i += 1
   }
   if i == begin {

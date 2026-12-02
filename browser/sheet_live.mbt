@@ -57,15 +57,15 @@ priv type SheetPreparation
 
 ///|
 extern "js" fn sheet_preparation(
-  paint : (Array[@core.Tile]) -> @js_async.Promise[Unit],
-  text : (Array[@core.Tile]) -> @js_async.Promise[Unit],
+  paint : (FixedArray[@core.Tile]) -> @js_async.Promise[Unit],
+  text : (FixedArray[@core.Tile]) -> @js_async.Promise[Unit],
 ) -> SheetPreparation =
   #|(paint,text) => {let pending=Promise.resolve();return {run(tiles,isText){const result=pending.then(()=>isText?text(tiles):paint(tiles));pending=result.catch(()=>{});return result}}}
 
 ///|
 extern "js" fn prepare_sheet_tiles(
   preparation : SheetPreparation,
-  tiles : Array[@core.Tile],
+  tiles : FixedArray[@core.Tile],
   text : Bool,
 ) -> @js_async.Promise[Unit] =
   #|(preparation,tiles,text) => preparation.run(tiles,text)
@@ -102,7 +102,10 @@ async fn mount_live_sheet(
 ) -> Int32 {
   let mut handed_off = false
   defer (if !handed_off { dispose_resources(resources) })
-  let preparation = sheet_preparation(prepare, prepare_search)
+  let preparation = sheet_preparation(
+    tiles => prepare(Array::from_iter(tiles.iter())),
+    tiles => prepare_search(Array::from_iter(tiles.iter())),
+  )
   let request = begin_sheet_request(host)
   defer end_sheet_request(host, request)
   // Prepare the first viewport before replacing an existing mounted document.
@@ -115,7 +118,7 @@ async fn mount_live_sheet(
   )
   prepare_sheet_tiles(
     preparation,
-    visible_sheet_tiles(view, tiles, initial),
+    FixedArray::from_array(visible_sheet_tiles(view, tiles, initial)[:]),
     false,
   ).wait()
   if !current_sheet_request(host, request) {
@@ -144,7 +147,7 @@ async fn mount_live_sheet(
       @js_async.Promise::from_async(() => {
         let viewport = sheet_viewport(x, y, w, h, scale)
         let visible = visible_sheet_tiles(view, tiles, viewport)
-        prepare_sheet_tiles(preparation, visible, false).wait()
+        prepare_sheet_tiles(preparation, FixedArray::from_array(visible[:]), false).wait()
         if interactive {
           for tile in visible {
             let key = tile.x.to_string() + "," + tile.y.to_string()
@@ -287,7 +290,7 @@ async fn mount_live_sheet(
       tiles,
       load_text,
       load_index,
-      selected => prepare_sheet_tiles(preparation, selected, true),
+      selected => prepare_sheet_tiles(preparation, FixedArray::from_array(selected[:]), true),
       () => current_sheet_record(host, record),
       () => search_tasks += 1,
       () => {
