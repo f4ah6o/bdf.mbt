@@ -2,7 +2,7 @@
 /// Emit complete spreadsheet display text after a CELL mark. This versioned
 /// extension is ignored by older readers; it never contains formula source.
 pub fn ObjectBuilder::cell_value(self : ObjectBuilder, value : String) -> Unit raise {
-  let payload = @utf8.encode("bdf:cell-value:1\x00" + value)
+  let payload = @utf8.encode("bdf:cell-value:1\u{0}" + value)
   if payload.length() > 1048593 {
     raise BadFormat("cell display value exceeds 1 MiB")
   }
@@ -12,7 +12,7 @@ pub fn ObjectBuilder::cell_value(self : ObjectBuilder, value : String) -> Unit r
 ///|
 /// Decode the version-one cell display extension; unknown extensions are absent.
 pub fn decode_cell_value(payload : Bytes) -> String? raise {
-  let prefix = @utf8.encode("bdf:cell-value:1\x00")
+  let prefix = @utf8.encode("bdf:cell-value:1\u{0}")
   if payload.length() < prefix.length() {
     return None
   }
@@ -28,5 +28,5 @@ pub fn decode_cell_value(payload : Bytes) -> String? raise {
   let text = @utf8.decode(payload) catch {
     _ => raise BadFormat("invalid cell display value UTF-8")
   }
-  Some(text.substring(start=prefix.length()).to_string())
+  Some(text[prefix.length():].to_owned())
 }

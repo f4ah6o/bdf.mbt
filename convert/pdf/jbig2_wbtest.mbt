@@ -274,3 +274,8 @@ test "PDF JBIG2 image renders through the graphics document" {
   let document = pdf_graphics_document(Bytes::from_array(out), no_text_index=true)
   assert_true(document.length() > 0, msg="JBIG2 document bytes")
 }
+
+///|
+fn pdf_jbig2_decode(data : Bytes) -> (Int32, Int32, Bytes) raise PdfStreamError {
+  pdf_jbig2_decode_with_globals(data, b"")
+}

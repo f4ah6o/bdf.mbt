@@ -137,7 +137,7 @@ fn xlsx_color(element : @xml.NamespaceElement) -> XlsxColor {
           valid = false
           break
         }
-        rgb = rgb * 16U + n.to_uint()
+        rgb = rgb * 16U + n.reinterpret_as_uint()
       }
       if valid {
         kind = 1
@@ -402,11 +402,11 @@ fn xlsx_parse_styles(data : Bytes) -> XlsxStyles raise {
 ///|
 /// Load the workbook's fonts, custom number formats and cell formats.
 pub fn XlsxWorkbook::styles(self : XlsxWorkbook) -> XlsxStyles {
-  let rel = match self.package.relationship_of_type(self.part, "/styles") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
     Some(rel) => rel
     None => return xlsx_styles_default()
   }
-  let data = self.package.read(rel.target) catch {
+  let data = self.ooxml_package.read(rel.target) catch {
     _ => return xlsx_styles_default()
   }
   xlsx_parse_styles(data) catch {

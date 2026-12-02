@@ -19,7 +19,7 @@ pub fn ZipArchive::read_prefix(Self, ZipEntry, Int32) -> Bytes raise ZipError
 
 pub(all) struct ZipEntry {
   name : String
-  method : Int32
+  compression_method : Int32
   flags : Int32
   crc32 : UInt32
   compressed_size : Int32

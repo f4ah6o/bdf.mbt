@@ -14,7 +14,7 @@ pub enum NodeKind {
 ///|
 #derive(Eq, Debug)
 pub(all) struct Attribute {
-  namespace : String
+  namespace_uri : String
   key : String
   value : String
 }
@@ -24,7 +24,7 @@ struct Node {
   node_type : NodeKind
   atom : String
   mut data : String
-  mut namespace : String
+  mut namespace_uri : String
   attrs : Array[Attribute]
   mut parent_node : Node?
   mut first_child : Node?
@@ -43,14 +43,14 @@ fn new_node(
   node_type : NodeKind,
   data~ : String = "",
   atom~ : String = "",
-  namespace~ : String = "",
+  namespace_uri~ : String = "",
   attrs~ : Array[Attribute] = [],
 ) -> Node {
   {
     node_type,
     data,
     atom,
-    namespace,
+    namespace_uri,
     attrs: attrs.copy(),
     parent_node: None,
     first_child: None,
@@ -63,14 +63,14 @@ fn new_node(
 ///|
 pub fn Node::element(
   name : String,
-  namespace~ : String = "",
+  namespace_uri~ : String = "",
   attributes~ : Array[Attribute] = [],
 ) -> Node {
   new_node(
     Element,
     data=name,
     atom=atom_lookup(name),
-    namespace~,
+    namespace_uri~,
     attrs=attributes,
   )
 }
@@ -86,8 +86,8 @@ pub fn Node::data(n : Node) -> String {
 }
 
 ///|
-pub fn Node::namespace(n : Node) -> String {
-  n.namespace
+pub fn Node::namespace_uri(n : Node) -> String {
+  n.namespace_uri
 }
 
 ///|
@@ -197,7 +197,7 @@ fn stack_remove(s : Array[Node], n : Node) -> Unit {
 
 ///|
 fn stack_contains(s : Array[Node], atom : String) -> Bool {
-  s.any(n => n.atom == atom && n.namespace == "")
+  s.any(n => n.atom == atom && n.namespace_uri == "")
 }
 
 ///|

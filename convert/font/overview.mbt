@@ -37,7 +37,7 @@ fn overview_name(
     if value != "" {
       overview_add(rows, label, value)
       if use_local_names {
-        for record in names.local(id) {
+        for record in names.localized(id) {
           rows.push({
             label: label + " (" + record.lang + ")",
             value: record.text,

@@ -517,7 +517,7 @@ fn ht_cleanup_only_decode_raw_values(
       preview.push(codeword[i].to_int())
     }
     return Err(
-      "ht cleanup: initial MEL run missing (lcup=\{lcup} scup=\{scup} mel_size=\{mel.size} mel_bits=\{mel.bits} preview=\{preview})",
+      "ht cleanup: initial MEL run missing (lcup=\{lcup} scup=\{scup} mel_size=\{mel.size} mel_bits=\{mel.bits} preview=\{@debug.to_string(preview)})",
     )
   }
   let mut run = run0

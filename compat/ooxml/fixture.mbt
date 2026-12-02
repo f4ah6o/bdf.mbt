@@ -88,7 +88,7 @@ pub fn ooxml_package(data : Bytes) -> String {
 pub fn ooxml_theme_fonts(data : Bytes) -> String {
   try {
     let workbook = @xlsx.read_xlsx_workbook(data)
-    let theme = workbook.package.theme_fonts(workbook.part)
+    let theme = workbook.ooxml_package.theme_fonts(workbook.part)
     let values : Array[Json] = []
     for
       font_ref in [

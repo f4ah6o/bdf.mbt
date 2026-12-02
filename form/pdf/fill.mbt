@@ -56,9 +56,9 @@ fn pdf_hex_value(text : String) -> String {
 ///|
 fn hex_char(value : Int) -> Char {
   if value < 10 {
-    Char::from_int('0'.to_int() + value)
+    Int::unsafe_to_char('0'.to_int() + value)
   } else {
-    Char::from_int('A'.to_int() + value - 10)
+    Int::unsafe_to_char('A'.to_int() + value - 10)
   }
 }
 

@@ -21,7 +21,7 @@ fn trailing_bytes_are_fill(data : Bytes, start : Int) -> Bool {
 ///|
 fn copy_bytes_from(data : Bytes, start : Int) -> Bytes {
   if start >= data.length() {
-    return Bytes::new(0)
+    return Bytes::make(0, b'\x00')
   }
   let len = data.length() - start
   Bytes::makei(len, fn(i) { data[start + i] })
@@ -41,7 +41,7 @@ fn parse_codestream_impl(
   }
 
   let segments : Array[MarkerSegment] = []
-  segments.push({ code: MARKER_SOC, payload: Bytes::new(0), position: 0 })
+  segments.push({ code: MARKER_SOC, payload: Bytes::make(0, b'\x00'), position: 0 })
 
   let mut i = 2
   let mut seen_sot = false
@@ -110,10 +110,10 @@ fn parse_codestream_impl(
     }
 
     if code == MARKER_EOC {
-      segments.push({ code, payload: Bytes::new(0), position: i })
+      segments.push({ code, payload: Bytes::make(0, b'\x00'), position: i })
       i += 2
       let trailing_bytes = if i == data.length() {
-        Bytes::new(0)
+        Bytes::make(0, b'\x00')
       } else {
         copy_bytes_from(data, i)
       }
@@ -237,7 +237,7 @@ fn parse_codestream_impl(
     if !has_explicit_length(code) {
       // Spec (Annex A.1.3): reserved markers are marker-only and decoder-skippable.
       if is_reserved_jpeg_marker(code) {
-        segments.push({ code, payload: Bytes::new(0), position: i })
+        segments.push({ code, payload: Bytes::make(0, b'\x00'), position: i })
         i += 2
         continue
       }
@@ -668,7 +668,7 @@ fn parse_codestream_impl(
         tile_cod: tile_cod_metadata,
         tile_qcd: tile_qcd_metadata,
       },
-      trailing_bytes: Bytes::new(0),
+      trailing_bytes: Bytes::make(0, b'\x00'),
     })
   }
   Err("EOC marker missing")

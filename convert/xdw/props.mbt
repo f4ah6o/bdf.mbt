@@ -45,7 +45,7 @@ priv struct PropRecord {
 /// One attribute definition from attribute 51.
 priv struct PropAttrDef {
   tag : Int
-  ty : Int64
+  _ty : Int64
   /// -1, or a position in a list ("#pd" 101 = the 101st picture).
   index : Int64
   name : String
@@ -62,7 +62,7 @@ fn xdw_parse_defs(v : Bytes) -> Array[PropAttrDef] {
   while i + 5 <= items.length() {
     out.push({
       tag: xdw_num(items[i]).to_int(),
-      ty: xdw_num(items[i + 1]),
+      _ty: xdw_num(items[i + 1]),
       index: xdw_num(items[i + 2]),
       name: xdw_trim_nul(xdw_lossy(items[i + 4])),
     })
@@ -100,20 +100,6 @@ fn PropRecord::defs(self : PropRecord) -> Array[PropAttrDef] {
 }
 
 ///|
-/// The attribute named `name` (through the definitions).
-fn PropRecord::named(self : PropRecord, name : String) -> PropAttr? {
-  for d in self.defs() {
-    if d.name == name {
-      let a = self.get(d.tag)
-      if a is Some(_) {
-        return a
-      }
-    }
-  }
-  None
-}
-
-///|
 ///|
 /// The numbers stored in attribute `tag`.
 fn PropRecord::ints(self : PropRecord, tag : Int) -> Array[Int64] {
@@ -132,15 +118,6 @@ fn PropRecord::int(self : PropRecord, tag : Int) -> Int64? {
         None => None
       }
     None => None
-  }
-}
-
-///|
-/// The numbers stored in the attribute named `name`.
-fn PropRecord::named_ints(self : PropRecord, name : String) -> Array[Int64] {
-  match self.named(name) {
-    Some(a) => xdw_value_ints(a.value)
-    None => []
   }
 }
 
@@ -188,13 +165,13 @@ fn xdw_depth(b : Bytes, at : Int, end : Int) -> (Int, Int, Int, Int) raise XdwEr
 fn xdw_trim_nul(s : String) -> String {
   let n = s.length()
   let mut end = n
-  while end > 0 && s[end - 1] == '\x00' {
+  while end > 0 && s[end - 1] == '\u{0}' {
     end -= 1
   }
   if end == n {
     s
   } else {
-    s.substring(start=0, end=end)
+    s[0:end].to_owned()
   }
 }
 

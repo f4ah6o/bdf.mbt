@@ -13,7 +13,7 @@ fn XlsxWorkbook::xlsx_icon_set_rules(
   self : XlsxWorkbook,
   part : String,
 ) -> Array[XlsxIconSetRule] raise {
-  let bytes = self.package.read(part) catch { _ => return [] }
+  let bytes = self.ooxml_package.read(part) catch { _ => return [] }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return []

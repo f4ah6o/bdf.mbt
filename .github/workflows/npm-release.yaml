@@ -64,12 +64,23 @@ jobs:
         uses: hustcer/setup-moonbit@v1
       - name: Resolve MoonBit dependencies
         run: moon update
-      - name: Build public JS bundles
-        run: >-
-          moon build browser render_worker native_converter_worker form_page
-          export/pdf_js plugin/moonbit/docuworks_js bridge/wasm --target js --release
-      - name: Build public Wasm GC bundle
-        run: moon build bridge/wasm --target wasm-gc --release
+      - name: Build public JS and Wasm GC bundles without warnings
+        shell: bash
+        run: |
+          set -euo pipefail
+          build() {
+            local log
+            log=$(mktemp)
+            moon build --release --deny-warn "$@" 2>&1 | tee "$log"
+            # Moon also reports package configuration warnings outside the compiler.
+            if grep -q '^Warning:' "$log"; then
+              echo '::error::The release build reported MoonBit warnings.'
+              return 1
+            fi
+          }
+          build --target js browser render_worker native_converter_worker form_page \
+            export/pdf_js plugin/moonbit/docuworks_js bridge/wasm
+          build --target wasm-gc bridge/wasm
       - name: Pack release artifact
         env:
           VERSION: ${{ steps.release_version.outputs.version }}

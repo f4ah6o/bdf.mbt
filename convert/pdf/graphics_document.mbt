@@ -10,52 +10,6 @@ fn pdf_dc_value(
 }
 
 ///|
-// A bounded internal path for evaluating the graphics renderer end to end.
-// It rejects features whose appearance or content is not implemented yet.
-fn pdf_graphics_document(
-  data : Bytes,
-  box~ : String = "crop",
-  kind~ : String = "fixed",
-  title~ : String = "",
-  no_text_index~ : Bool = false,
-  no_share_prefix~ : Bool = false,
-  password~ : String = "",
-) -> Bytes raise PdfStreamError {
-  let (document, _) = pdf_graphics_document_result(
-    data,
-    box~,
-    kind~,
-    title~,
-    no_text_index~,
-    no_share_prefix~,
-    password~,
-  )
-  document
-}
-
-///|
-fn pdf_graphics_document_result(
-  data : Bytes,
-  box~ : String = "crop",
-  kind~ : String = "fixed",
-  title~ : String = "",
-  no_text_index~ : Bool = false,
-  no_share_prefix~ : Bool = false,
-  password~ : String = "",
-) -> (Bytes, Array[String]) raise PdfStreamError {
-  let (data, warnings, _, _) = pdf_graphics_document_full(
-    data,
-    box~,
-    kind~,
-    title~,
-    no_text_index~,
-    no_share_prefix~,
-    password~,
-  )
-  (data, warnings)
-}
-
-///|
 fn pdf_graphics_document_full(
   data : Bytes,
   box~ : String = "crop",
@@ -85,7 +39,7 @@ fn pdf_graphics_document_full(
 }
 
 ///|
-priv type PdfPageParts = (
+type PdfPageParts = (
   PdfPageGeometry,
   Bytes,
   Array[Bytes],
@@ -300,8 +254,8 @@ fn PdfSession::assemble(
   let bodies : Array[Int32] = []
   let geometry : Array[PdfPageGeometry] = []
   let heading_pages : Array[Bool] = []
-  let pending_lists : Map[Int32, Array[PdfListMark]] = {}
-  let pending_tables : Map[Int32, Array[PdfTableMark]] = {}
+  let pending_lists : Map[Int32, Array[PdfListMark]] = Map([])
+  let pending_tables : Map[Int32, Array[PdfTableMark]] = Map([])
   let added_images : Map[String, Bool] = Map([])
   let added_fonts : Map[String, Bool] = Map([])
   for i in indices {
@@ -387,7 +341,7 @@ fn PdfSession::assemble(
   }
   let original_count = pending.length()
   let mut selected_bodies = bodies.copy()
-  let mut replaced : Map[Int32, Bool] = {}
+  let mut replaced : Map[Int32, Bool] = Map([])
   let mut shared_count = 0
   let mut shared_bytes = 0L
   if !no_share_prefix && bodies.length() >= 2 {
@@ -406,7 +360,7 @@ fn PdfSession::assemble(
       error => warnings.push("prefix sharing: " + error.to_string())
     }
   }
-  let objects : Map[String, @core.ObjectResources] = {}
+  let objects : Map[String, @core.ObjectResources] = Map([])
   // Resolve original resources and their index first. Candidate structures
   // only alter page bodies, so child hashes remain valid.
   let staged = !pending_lists.is_empty() || !pending_tables.is_empty()
@@ -418,7 +372,7 @@ fn PdfSession::assemble(
     ignore(pdf_finalize_pending(pending, i, object_writer, objects))
   }
   let index : Array[@core.IndexRun] = []
-  let structured_objects : Map[Int32, @core.ObjectResources] = {}
+  let structured_objects : Map[Int32, @core.ObjectResources] = Map([])
   let mut index_error : String? = None
   for i, body in selected_bodies {
     let item = pending[body]

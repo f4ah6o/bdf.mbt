@@ -1,12 +1,13 @@
 ///|
 /// The style of a run of label text (draw.io's inline HTML formatting).
+#derive(Eq)
 priv struct DrawioRunStyle {
   bold : Bool
   italic : Bool
   underline : Bool
   color : UInt32
   size : Double
-} derive(Eq)
+}
 
 ///|
 priv struct DrawioRun {
@@ -538,7 +539,7 @@ fn drawio_text_matrix(
 /// spacingRight/Top/Bottom alike); the base spacing defaults to 2.
 /// `block` covers `blockSpacing=1`, which suppresses the base paddings
 /// (upstream label.go passes blockSpacing=="1" as noBase to getSpacing).
-struct DrawioLabelSpacing {
+priv struct DrawioLabelSpacing {
   left : Double
   right : Double
   top : Double

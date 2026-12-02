@@ -248,7 +248,7 @@ pub fn SpecimenNames::best(self : SpecimenNames, id : Int32) -> String {
 
 ///|
 /// Return non-English translations distinct from the preferred name.
-pub fn SpecimenNames::local(
+pub fn SpecimenNames::localized(
   self : SpecimenNames,
   id : Int32,
 ) -> Array[SpecimenName] {

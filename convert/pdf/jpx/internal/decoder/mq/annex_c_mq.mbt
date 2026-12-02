@@ -113,9 +113,6 @@ const TIER1_CTX_MB_SIGPROP_SIG_FEW : Int = 9
 const TIER1_CTX_MB_SIGPROP_SIG_MANY : Int = 10
 
 ///|
-const TIER1_CTX_MB_MAGREF : Int = 12
-
-///|
 const TIER1_CTX_MB_CLEANUP_SIGN_MIXED : Int = 13
 
 ///|
@@ -267,7 +264,7 @@ pub fn tier1_annex_c_context_trace_debug(
   decisions : Array[Int],
   kinds : Array[String],
 ) -> String {
-  "trace:contexts=\{context_sequence},bits=\{decisions},kinds=\{kinds}"
+  "trace:contexts=\{@debug.to_string(context_sequence)},bits=\{@debug.to_string(decisions)},kinds=\{@debug.to_string(kinds)}"
 }
 
 ///|
@@ -1180,7 +1177,7 @@ fn tier1_spec_neighbor_sig_counts(
     vi += 1
   }
   // V1 (below) — masked by VSC (D.4.1)
-  if not(mask_south) && y + 1 < height && significant[(y + 1) * width + x] {
+  if !(mask_south) && y + 1 < height && significant[(y + 1) * width + x] {
     vi += 1
   }
   // D0 (top-left)
@@ -1192,14 +1189,14 @@ fn tier1_spec_neighbor_sig_counts(
     di += 1
   }
   // D2 (bottom-left) — masked by VSC (D.4.1)
-  if not(mask_south) &&
+  if !(mask_south) &&
     x > 0 &&
     y + 1 < height &&
     significant[(y + 1) * width + (x - 1)] {
     di += 1
   }
   // D3 (bottom-right) — masked by VSC (D.4.1)
-  if not(mask_south) &&
+  if !(mask_south) &&
     x + 1 < width &&
     y + 1 < height &&
     significant[(y + 1) * width + (x + 1)] {
@@ -1245,7 +1242,7 @@ fn tier1_spec_neighbor_sign_contributions(
     }
   }
   // V1 (below) — masked by VSC (D.4.1)
-  if not(mask_south) && y + 1 < height {
+  if !(mask_south) && y + 1 < height {
     let idx = (y + 1) * width + x
     if significant[idx] {
       v += signs[idx]
@@ -1345,7 +1342,7 @@ pub fn tier1_annex_c_decode_mini_block_passes(
     significant_before_bp.push(false)
   }
   let mut raw_reader : Tier1RawBitReader = {
-    source: Bytes::new(0),
+    source: Bytes::make(0, b'\x00'),
     byte_pos: 0,
     c: 0,
     ct: 0,
@@ -1991,7 +1988,7 @@ pub fn tier1_annex_c_decode_mini_block_pass_segments(
   let has_termall = (code_block_style & 0x04) != 0
   if has_termall && pass_segments.length() > 1 {
     // TERMALL: each pass has its own segment with independent MQ init.
-    let mut first_seg : Bytes = Bytes::new(0)
+    let mut first_seg : Bytes = Bytes::make(0, b'\x00')
     for seg in pass_segments {
       if seg.length() > 0 {
         first_seg = seg

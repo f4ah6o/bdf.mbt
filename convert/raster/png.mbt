@@ -12,7 +12,7 @@ let raster_png_signature : Bytes = b"\x89PNG\r\n\x1a\n"
 fn raster_crc_table() -> FixedArray[UInt32] {
   let table : FixedArray[UInt32] = FixedArray::make(256, 0U)
   for i in 0..<256 {
-    let mut c = i.to_uint()
+    let mut c = i.reinterpret_as_uint()
     for _ in 0..<8 {
       c = if (c & 1U) != 0U { (c >> 1) ^ 0xedb88320U } else { c >> 1 }
     }
@@ -28,16 +28,16 @@ let raster_crc : FixedArray[UInt32] = raster_crc_table()
 fn raster_crc_update(crc : UInt32, data : BytesView) -> UInt32 {
   let mut value = crc
   for byte in data {
-    value = raster_crc[(value ^ byte.to_uint()).to_int() & 0xff] ^ (value >> 8)
+    value = raster_crc[(value ^ byte.to_uint()).reinterpret_as_int() & 0xff] ^ (value >> 8)
   }
   value
 }
 
 ///|
 fn raster_write_chunk(out : @buffer.Buffer, kind : Bytes, data : Bytes) -> Unit {
-  out.write_uint_be(data.length().to_uint())
-  out.write_bytes(kind)
-  out.write_bytes(data)
+  out.write_uint_be(data.length().reinterpret_as_uint())
+  out.write_bytesview(kind)
+  out.write_bytesview(data)
   let mut crc = 0xffffffffU
   crc = raster_crc_update(crc, kind)
   crc = raster_crc_update(crc, data)
@@ -69,20 +69,20 @@ pub fn encode_png(
   let mut offset = 0
   for _ in 0..<height {
     raw.write_byte(0)
-    raw.write_bytes(rgba[offset:offset + width * 4])
+    raw.write_bytesview(rgba[offset:offset + width * 4])
     offset += width * 4
   }
   let compressed = @zlib.compress(raw.to_bytes(), level=6)
   let header = @buffer.Buffer()
-  header.write_uint_be(width.to_uint())
-  header.write_uint_be(height.to_uint())
+  header.write_uint_be(width.reinterpret_as_uint())
+  header.write_uint_be(height.reinterpret_as_uint())
   header.write_byte(8) // bit depth
   header.write_byte(6) // RGBA
   header.write_byte(0) // compression
   header.write_byte(0) // filter
   header.write_byte(0) // interlace
   let out = @buffer.Buffer()
-  out.write_bytes(raster_png_signature)
+  out.write_bytesview(raster_png_signature)
   raster_write_chunk(out, b"IHDR", header.to_bytes())
   raster_write_chunk(out, b"IDAT", compressed)
   raster_write_chunk(out, b"IEND", b"")

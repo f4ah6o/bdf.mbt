@@ -6,13 +6,13 @@ fn format_meta(
   logical : ParquetLogicalType,
 ) -> ParquetMetaColumn {
   {
-    name: "c",
+    _name: "c",
     physical,
     converted,
     optional: true,
     values: 0L,
     codec: 0,
-    encodings: [],
+    _encodings: [],
     data_offset: 0L,
     dictionary_offset: 0L,
     has_dictionary: false,
@@ -270,4 +270,17 @@ test "Markdown UTC uses signed INT96 years without changing the standard project
     parquet_scalar_value(FormatInt96, ScalarInt96(0L, 1721060L)),
     StringValue("0000-01-01 00:00:00"),
   )
+}
+
+///|
+fn parquet_format_source(meta : ParquetMetaColumn) -> ParquetFormatSource {
+  {
+    physical: meta.physical,
+    converted: meta.converted,
+    type_length: meta.type_length,
+    scale: meta.scale,
+    logical: meta.logical,
+    geo: meta.geo,
+    geo_kind: meta.geo_kind,
+  }
 }

@@ -159,12 +159,12 @@ pub fn DocumentWriter::write_preview(
     _ => None
   }
   let pending = objects.copy()
-  let parts : Map[String, WriterPart] = {}
+  let parts : Map[String, WriterPart] = Map([])
   for part in self.parts { parts[part.hash] = part }
-  let seen : Map[String, Bool] = {}
-  let tables : Map[String, Json] = {}
+  let seen : Map[String, Bool] = Map([])
+  let tables : Map[String, Json] = Map([])
   for table in self.tables { tables[table_string(table, "id")] = table }
-  let used_tables : Map[String, Bool] = {}
+  let used_tables : Map[String, Bool] = Map([])
   if view is { "kind": String("sheet"), "id": String(id), .. } {
     for table in self.tables {
       if table_string(table, "view") == id {
@@ -191,9 +191,9 @@ pub fn DocumentWriter::write_preview(
             // Keep the canonical manifest intact when projecting one slide.
             if single_page_view is Some(id) && table is Object(fields) &&
               table_string(table, "view") == id && table_integer(table, "page") > 0L {
-              let local = fields.copy()
-              local["page"] = Json::number(1)
-              preview.add_table(Json::object(local))
+              let page_fields = fields.copy()
+              page_fields["page"] = Json::number(1)
+              preview.add_table(Json::object(page_fields))
             } else {
               preview.add_table(table)
             }
@@ -265,16 +265,16 @@ pub fn DocumentWriter::write_single(self : DocumentWriter) -> Bytes raise {
     raise BadFormat("document too large")
   }
   let out = @buffer.Buffer()
-  out.write_bytes(b"bdf\x00")
+  out.write_bytesview(b"bdf\x00")
   out.write_uint16_le(1)
   out.write_uint16_le(0)
   out.write_uint64_le(32)
   out.write_uint64_le(encoded_manifest.length().to_uint64())
   out.write_byte(manifest_encoding.to_byte())
-  out.write_bytes(b"\x00\x00\x00\x00\x00\x00\x00")
-  out.write_bytes(encoded_manifest)
+  out.write_bytesview(b"\x00\x00\x00\x00\x00\x00\x00")
+  out.write_bytesview(encoded_manifest)
   for part in stored {
-    out.write_bytes(part)
+    out.write_bytesview(part)
   }
   out.to_bytes()
 }

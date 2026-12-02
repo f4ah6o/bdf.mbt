@@ -32,7 +32,7 @@ pub fn tier1_staged_pass_trace(
     }
     seq.push("\{kind}@bp\{bitplane}")
   }
-  Ok("tier1-pass-trace:n=\{coding_passes},seq=\{seq}")
+  Ok("tier1-pass-trace:n=\{coding_passes},seq=\{@debug.to_string(seq)}")
 }
 
 ///|
@@ -348,7 +348,7 @@ pub fn tier1_normative_preview_sample_values(
 pub fn tier1_normative_preview_sample_values_debug(
   values : Array[Int],
 ) -> String {
-  "tier1-pass-samples:\{values}"
+  "tier1-pass-samples:\{@debug.to_string(values)}"
 }
 
 ///|
@@ -356,32 +356,6 @@ pub struct Tier1MiniCoeffState {
   significant : Bool
   sign : Int
   magnitude : Int
-}
-
-///|
-pub struct Tier1MiniBlockState {
-  width : Int
-  height : Int
-  coeffs : Array[Tier1MiniCoeffState]
-  consumed_bits : Int
-}
-
-///|
-// Spec basis (T.800-2015 Annex D.3):
-// - "decoded in three coding passes" (significance propagation,
-//   magnitude refinement, cleanup).
-fn tier1_mini_block_has_sig_neighbor(
-  state : Tier1MiniBlockState,
-  x : Int,
-  y : Int,
-) -> Bool {
-  tier1_mini_block_has_sig_neighbor_at(
-    state.coeffs,
-    state.width,
-    state.height,
-    x,
-    y,
-  )
 }
 
 ///|
@@ -444,166 +418,6 @@ fn tier1_mini_block_has_sig_neighbor_flags(
     }
   }
   false
-}
-
-///|
-// Spec basis (T.800-2015 Annex D.3):
-// - "decoded in three coding passes" (significance propagation,
-//   magnitude refinement, cleanup).
-fn tier1_mini_block_bump_consumed(
-  state : Tier1MiniBlockState,
-  delta : Int,
-) -> Tier1MiniBlockState {
-  {
-    width: state.width,
-    height: state.height,
-    coeffs: state.coeffs,
-    consumed_bits: state.consumed_bits + delta,
-  }
-}
-
-///|
-// Spec basis (T.800-2015 Annex D.3):
-// - "decoded in three coding passes" (significance propagation,
-//   magnitude refinement, cleanup).
-fn tier1_mini_block_set_coeff(
-  state : Tier1MiniBlockState,
-  index : Int,
-  coeff : Tier1MiniCoeffState,
-) -> Tier1MiniBlockState {
-  let coeffs = state.coeffs
-  coeffs[index] = coeff
-  {
-    width: state.width,
-    height: state.height,
-    coeffs,
-    consumed_bits: state.consumed_bits,
-  }
-}
-
-///|
-// Spec basis (T.800-2015 Annex D.3):
-// - "decoded in three coding passes" (significance propagation,
-//   magnitude refinement, cleanup).
-fn tier1_apply_cleanup_pass_2x2(
-  state : Tier1MiniBlockState,
-  cursor : Tier1StagedBitCursor,
-) -> Result[(Tier1MiniBlockState, Tier1StagedBitCursor), String] {
-  let mut next = state
-  let mut c = cursor
-  for y in 0..<next.height {
-    for x in 0..<next.width {
-      let i = @math.grid_index_2d(next.width, x, y)
-      if next.coeffs[i].significant {
-        continue
-      }
-      let sig_v = tier1_next_decision_bit(c)
-      guard sig_v is Ok((sig, c1)) else {
-        return Err("failed to read cleanup significance bit")
-      }
-      next = tier1_mini_block_bump_consumed(next, 1)
-      c = c1
-      if sig == 0 {
-        continue
-      }
-      let sign_v = tier1_next_decision_bit(c)
-      guard sign_v is Ok((sbit, c2)) else {
-        return Err("failed to read cleanup sign bit")
-      }
-      next = tier1_mini_block_bump_consumed(next, 1)
-      c = c2
-      next = tier1_mini_block_set_coeff(next, i, {
-        significant: true,
-        sign: if sbit == 0 {
-          1
-        } else {
-          -1
-        },
-        magnitude: 1,
-      })
-    }
-  }
-  Ok((next, c))
-}
-
-///|
-// Spec basis (T.800-2015 Annex D.3):
-// - "decoded in three coding passes" (significance propagation,
-//   magnitude refinement, cleanup).
-fn tier1_apply_sigprop_pass_2x2_normative(
-  state : Tier1MiniBlockState,
-  cursor : Tier1StagedBitCursor,
-) -> Result[(Tier1MiniBlockState, Tier1StagedBitCursor), String] {
-  let mut next = state
-  let mut c = cursor
-  for y in 0..<next.height {
-    for x in 0..<next.width {
-      let i = @math.grid_index_2d(next.width, x, y)
-      if next.coeffs[i].significant {
-        continue
-      }
-      if !tier1_mini_block_has_sig_neighbor(next, x, y) {
-        continue
-      }
-      let sig_v = tier1_next_decision_bit(c)
-      guard sig_v is Ok((sig, c1)) else {
-        return Err("failed to read sigprop significance bit")
-      }
-      next = tier1_mini_block_bump_consumed(next, 1)
-      c = c1
-      if sig == 0 {
-        continue
-      }
-      let sign_v = tier1_next_decision_bit(c)
-      guard sign_v is Ok((sbit, c2)) else {
-        return Err("failed to read sigprop sign bit")
-      }
-      next = tier1_mini_block_bump_consumed(next, 1)
-      c = c2
-      next = tier1_mini_block_set_coeff(next, i, {
-        significant: true,
-        sign: if sbit == 0 {
-          1
-        } else {
-          -1
-        },
-        magnitude: 1,
-      })
-    }
-  }
-  Ok((next, c))
-}
-
-///|
-// Spec basis (T.800-2015 Annex D.3):
-// - "decoded in three coding passes" (significance propagation,
-//   magnitude refinement, cleanup).
-fn tier1_apply_magref_pass_2x2(
-  state : Tier1MiniBlockState,
-  cursor : Tier1StagedBitCursor,
-) -> Result[(Tier1MiniBlockState, Tier1StagedBitCursor), String] {
-  let mut next = state
-  let mut c = cursor
-  for i in 0..<next.coeffs.length() {
-    if !next.coeffs[i].significant {
-      continue
-    }
-    let bit_v = tier1_next_decision_bit(c)
-    guard bit_v is Ok((bit, c1)) else {
-      return Err("failed to read magref bit")
-    }
-    next = tier1_mini_block_bump_consumed(next, 1)
-    c = c1
-    // Spec basis (T.800-2015 D.3.4):
-    // Magnitude refinement shifts existing magnitude left and adds new bit as LSB.
-    let old = next.coeffs[i]
-    next = tier1_mini_block_set_coeff(next, i, {
-      significant: old.significant,
-      sign: old.sign,
-      magnitude: (old.magnitude << 1) | bit,
-    })
-  }
-  Ok((next, c))
 }
 
 ///|

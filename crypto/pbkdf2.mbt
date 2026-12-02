@@ -60,5 +60,5 @@ pub fn pbkdf2_sha256(
     }
     block += 1
   }
-  Bytes::from_array(output[:length].to_array())
+  Bytes::from_array(output[:length].to_owned())
 }

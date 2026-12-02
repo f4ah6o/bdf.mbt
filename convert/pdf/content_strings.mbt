@@ -144,16 +144,6 @@ fn ContentLexer::read_inline_image_with_filters(
 }
 
 ///|
-// Match upstream's preference for a known length. Without one, choose the
-// first IE-ending candidate whose filtered data actually decodes.
-fn ContentLexer::read_inline_image(
-  self : ContentLexer,
-  length : Int32,
-) -> Bytes {
-  self.read_inline_image_with_filters(length, [])
-}
-
-///|
 fn ContentLexer::inline_end(self : ContentLexer, pos : Int32) -> Bool {
   pos + 1 < self.data.length() &&
   self.data[pos] == b'E' &&

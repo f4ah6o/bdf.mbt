@@ -384,19 +384,6 @@ fn pdf_jbig2_decode_with_globals(
 }
 
 ///|
-fn pdf_jbig2_decode(data : Bytes) -> (Int32, Int32, Bytes) raise PdfStreamError {
-  pdf_jbig2_decode_with_globals(data, b"")
-}
-
-///|
-fn pdf_jbig2_rgb(
-  data : Bytes,
-  invert : Bool,
-) -> (Int32, Int32, Bytes) raise PdfStreamError {
-  pdf_jbig2_rgb_with_globals(data, invert, b"")
-}
-
-///|
 fn pdf_jbig2_rgb_with_globals(
   data : Bytes,
   invert : Bool,

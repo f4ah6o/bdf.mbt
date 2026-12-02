@@ -398,7 +398,7 @@ priv struct PptxBullet {
   kind : String // "none", "char" or "auto"
   text : String
   start : Int32
-  font : String
+  _font : String
   color_node : PptxXmlNode?
   size_pct : Double
   size_pts : Double
@@ -442,7 +442,7 @@ fn pptx_paragraph_bullet(chain : Array[PptxXmlNode]) -> PptxBullet {
       let kind = value.element.name.local_name
       if kind == "buNone" {
         {
-          kind: "none", text: "", start: 1, font: "", color_node, size_pct,
+          kind: "none", text: "", start: 1, _font: "", color_node, size_pct,
           size_pts, blip,
         }
       } else if kind == "buAutoNum" {
@@ -454,7 +454,7 @@ fn pptx_paragraph_bullet(chain : Array[PptxXmlNode]) -> PptxBullet {
           ) catch {
             _ => 1
           },
-          font: "",
+          _font: "",
           color_node,
           size_pct,
           size_pts,
@@ -471,12 +471,12 @@ fn pptx_paragraph_bullet(chain : Array[PptxXmlNode]) -> PptxBullet {
           None => ""
         }
         {
-          kind: "char", text, start: 1, font, color_node, size_pct, size_pts, blip,
+          kind: "char", text, start: 1, _font: font, color_node, size_pct, size_pts, blip,
         }
       }
     }
     None => {
-      { kind: "none", text: "", start: 1, font: "", color_node, size_pct, size_pts, blip, }
+      { kind: "none", text: "", start: 1, _font: "", color_node, size_pct, size_pts, blip, }
     }
   }
 }
@@ -489,9 +489,9 @@ fn pptx_auto_number(scheme : String, value : Int32) -> String {
     "arabicParenBoth" => "(" + value.to_string() + ")"
     "arabicPlain" => value.to_string()
     "lowerLetter" | "lowerLetterParenR" | "lowerLetterParenBoth" =>
-      String::from_array([Char::from_int('a'.to_int() + (value - 1) % 26)])
+      String::from_array([Int::unsafe_to_char('a'.to_int() + (value - 1) % 26)])
     "upperLetter" | "upperLetterParenR" | "upperLetterParenBoth" =>
-      String::from_array([Char::from_int('A'.to_int() + (value - 1) % 26)])
+      String::from_array([Int::unsafe_to_char('A'.to_int() + (value - 1) % 26)])
     _ => value.to_string() + "."
   }
   match scheme {

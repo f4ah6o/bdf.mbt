@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/string",
   "moonbitlang/x/crypto" @xcrypto,
   "moonbitlang/core/bigint",
 }

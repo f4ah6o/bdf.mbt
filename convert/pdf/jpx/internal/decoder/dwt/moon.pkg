@@ -1,5 +1,6 @@
 // T.800-2015 Annex F: Discrete Wavelet Transform
 import {
+  "moonbitlang/core/debug",
   "f4ah6o/bdf/convert/pdf/jpx/internal/core" @core,
   "f4ah6o/bdf/convert/pdf/jpx/internal/decoder/quant" @quant,
   "f4ah6o/bdf/convert/pdf/jpx/internal/decoder/subband" @subband,

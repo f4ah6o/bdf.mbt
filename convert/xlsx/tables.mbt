@@ -87,7 +87,7 @@ pub fn XlsxWorkbook::read_sheet_tables(
   self : XlsxWorkbook,
   part : String,
 ) -> Array[XlsxListTable] raise {
-  let data = self.package.read(part) catch {
+  let data = self.ooxml_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
   }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
@@ -145,11 +145,11 @@ fn XlsxWorkbook::xlsx_load_list_tables(
 ) -> Array[XlsxListTable] {
   let out : Array[XlsxListTable] = []
   for id in refs {
-    let rel = match self.package.target(part, id) {
+    let rel = match self.ooxml_package.target(part, id) {
       Some(r) => r
       None => continue
     }
-    let bytes = self.package.read(rel.target) catch { _ => continue }
+    let bytes = self.ooxml_package.read(rel.target) catch { _ => continue }
     let table = xlsx_read_list_table(bytes) catch { _ => None }
     match table {
       Some(table) => out.push(table)

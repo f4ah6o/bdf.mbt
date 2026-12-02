@@ -326,7 +326,7 @@ fn dw_band_image_command(
 fn x_object_kind(kind : Int64, rotation : Int64) -> XdwObject {
   let obj = x_object(rotation)
   {
-    place: obj.place,
+    _place: obj._place,
     record: obj.record,
     kind,
     x: obj.x,

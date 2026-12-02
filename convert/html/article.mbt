@@ -7,7 +7,7 @@ priv struct ArticleNode {
   parent : Int32
   start : Int32
   open_end : Int32
-  mut close_start : Int32
+  mut _close_start : Int32
   mut end : Int32
   boundary : Bool
   excluded : Bool
@@ -40,7 +40,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       parent: -1,
       start: 0,
       open_end: 0,
-      close_start: chars.length(),
+      _close_start: chars.length(),
       end: chars.length(),
       boundary: false,
       excluded: false,
@@ -142,7 +142,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       if match_at > 0 {
         while stack.length() > match_at {
           let index = stack.pop().unwrap()
-          nodes[index].close_start = i
+          nodes[index]._close_start = i
           nodes[index].end = if nodes[index].tag == tag { end + 1 } else { i }
         }
       }
@@ -152,7 +152,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       if (tag == "p" && nodes[parent].tag == "p") ||
         (tag == "li" && nodes[parent].tag == "li") {
         let old = stack.pop().unwrap()
-        nodes[old].close_start = i
+        nodes[old]._close_start = i
         nodes[old].end = i
       }
       let parent = stack[stack.length() - 1]
@@ -171,14 +171,14 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       ).split(" ")
       let positive = words.any(fn(s) {
         ["article", "content", "entry", "post", "story", "main"].contains(
-          s.to_string(),
+          s.to_owned(),
         )
       })
       let negative = words.any(fn(s) {
         [
           "comment", "comments", "sidebar", "advert", "advertisement", "social",
           "related", "menu", "nav", "footer", "ad", "ads",
-        ].contains(s.to_string())
+        ].contains(s.to_owned())
       })
       let style = article_attr(attrs, "style")
         .replace(old=" ", new="")
@@ -211,7 +211,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
         parent,
         start: i,
         open_end: end + 1,
-        close_start: chars.length(),
+        _close_start: chars.length(),
         end: chars.length(),
         boundary: tag == "article" || tag == "main" || positive,
         excluded,
@@ -222,7 +222,7 @@ fn article_nodes(chars : Array[Char]) -> Array[ArticleNode] {
       })
       let index = nodes.length() - 1
       if void_tags.contains(tag) {
-        nodes[index].close_start = end + 1
+        nodes[index]._close_start = end + 1
         nodes[index].end = end + 1
       } else if stack.length() < 512 {
         stack.push(index)
@@ -417,5 +417,5 @@ fn article_attr(token : String, name : String) -> String {
 
 ///|
 fn article_has_attribute(token : String, name : String) -> Bool {
-  article_attribute(token, name).is_some()
+  article_attribute(token, name) is Some(_)
 }

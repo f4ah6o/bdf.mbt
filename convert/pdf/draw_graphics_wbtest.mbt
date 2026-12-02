@@ -445,3 +445,66 @@ fn check_pdf_shared_document(
     )
   }
 }
+
+///|
+fn PdfFile::graphics_page(
+  self : PdfFile,
+  page : PdfPageLeaf,
+  which : String,
+) -> (PdfPageGeometry, Bytes) raise PdfStreamError {
+  let (geometry, encoded, children, _, images, fonts, _, _, _) = self.graphics_page_parts(
+    page, which,
+  )
+  if !children.is_empty() || !images.is_empty() || !fonts.is_empty() {
+    raise InvalidStream(
+      "PDF page contains child objects and requires document context",
+    )
+  }
+  (geometry, encoded)
+}
+
+///|
+// A bounded internal path for evaluating the graphics renderer end to end.
+// It rejects features whose appearance or content is not implemented yet.
+fn pdf_graphics_document(
+  data : Bytes,
+  box~ : String = "crop",
+  kind~ : String = "fixed",
+  title~ : String = "",
+  no_text_index~ : Bool = false,
+  no_share_prefix~ : Bool = false,
+  password~ : String = "",
+) -> Bytes raise PdfStreamError {
+  let (document, _) = pdf_graphics_document_result(
+    data,
+    box~,
+    kind~,
+    title~,
+    no_text_index~,
+    no_share_prefix~,
+    password~,
+  )
+  document
+}
+
+///|
+fn pdf_graphics_document_result(
+  data : Bytes,
+  box~ : String = "crop",
+  kind~ : String = "fixed",
+  title~ : String = "",
+  no_text_index~ : Bool = false,
+  no_share_prefix~ : Bool = false,
+  password~ : String = "",
+) -> (Bytes, Array[String]) raise PdfStreamError {
+  let (data, warnings, _, _) = pdf_graphics_document_full(
+    data,
+    box~,
+    kind~,
+    title~,
+    no_text_index~,
+    no_share_prefix~,
+    password~,
+  )
+  (data, warnings)
+}

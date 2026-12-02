@@ -237,7 +237,7 @@ fn drawio_parse_style(style_str : String, edge~ : Bool) -> Map[String, String] {
           s[key] = value
         }
       }
-      None => match drawio_named_styles(tok.to_string()) {
+      None => match drawio_named_styles(tok.to_owned()) {
         Some(named) => for k, v in named { s[k] = v }
         None => ()
       }
@@ -245,47 +245,6 @@ fn drawio_parse_style(style_str : String, edge~ : Bool) -> Map[String, String] {
   }
   drawio_replace_default_colors(s)
   s
-}
-
-///|
-/// Style lookup with a default, on the resolved style.
-fn drawio_rstyle_get(s : Map[String, String], key : String, default : String) -> String {
-  match s.get(key) {
-    Some(v) => v
-    None => default
-  }
-}
-
-///|
-/// Numeric style value (parseFloat semantics: a leading number is enough).
-fn drawio_rstyle_num(s : Map[String, String], key : String, default : Double) -> Double {
-  match s.get(key) {
-    Some(v) =>
-      match drawio_leading_float(v) {
-        Some(f) => f
-        None => default
-      }
-    None => default
-  }
-}
-
-///|
-/// Flag style value: "1"/"true"/nonzero number.
-fn drawio_rstyle_flag(s : Map[String, String], key : String, default~ : Bool) -> Bool {
-  match s.get(key) {
-    Some(v) => {
-      let t = sfc_drawio_trim(v)
-      if t == "true" {
-        true
-      } else {
-        match drawio_leading_float(v) {
-          Some(f) => f != 0.0
-          None => default
-        }
-      }
-    }
-    None => default
-  }
 }
 
 ///|

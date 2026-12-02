@@ -1,15 +1,16 @@
 ///|
 /// A glyph outline operation in font units, with the y-axis pointing up.
+#derive(Eq, Debug)
 pub(all) enum OutlineCommand {
   Move(Double, Double)
   Line(Double, Double)
   Quad(Double, Double, Double, Double)
   Cubic(Double, Double, Double, Double, Double, Double)
   Close
-} derive(Eq, Debug)
+}
 
 ///|
-struct OutlineMatrix {
+priv struct OutlineMatrix {
   a : Double
   b : Double
   c : Double

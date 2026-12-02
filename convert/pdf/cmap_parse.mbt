@@ -105,7 +105,7 @@ fn pdf_parse_cmap(data : Bytes, parent : PdfCMap?) -> PdfCMap {
             let cid = pdf_cmap_number(items[i + 2]).unwrap_or(0.0).to_int64() &
               0xffffffffL
             result.cid_ranges.push({
-              size: low.length(),
+              _size: low.length(),
               low: pdf_code(low),
               high: pdf_code(high),
               cid,

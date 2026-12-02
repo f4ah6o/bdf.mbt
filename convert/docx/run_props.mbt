@@ -2,6 +2,9 @@
 // Run properties are retained independently of the text reader until style
 // inheritance and rendering can consume them. Colors and shading are rejected
 // here until theme color resolution is available.
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv struct DocxRunProps {
   fonts : Array[String]
   themes : Array[String]
@@ -27,7 +30,7 @@ priv struct DocxRunProps {
   mut rtl : Bool
   mut tcy : Bool
   mut tcy_fit : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 fn docx_default_run_props() -> DocxRunProps {
@@ -148,9 +151,9 @@ fn DocxRunProps::apply_node(
           if !self.auto_color {
             let hex = docx_attribute(element, "val", "")
             if hex.length() == 6 {
-              let parsed = @string.parse_int(hex, base=16) catch { _ => -1 }
+              let parsed = @string.parse_int(hex, radix=16) catch { _ => -1 }
               if parsed >= 0 {
-                self.color = (parsed.to_uint() << 8) | 0xffU
+                self.color = (parsed.reinterpret_as_uint() << 8) | 0xffU
               }
             }
           }
@@ -209,13 +212,4 @@ fn DocxRunProps::apply_node(
       _ => ()
     }
   }
-}
-
-///|
-fn DocxRunProps::apply_xml(self : DocxRunProps, xml : String) -> Unit raise {
-  let node = docx_text_xml(xml)
-  if node.name() != "rPr" {
-    raise InvalidDocx("expected run properties")
-  }
-  self.apply_node(node)
 }

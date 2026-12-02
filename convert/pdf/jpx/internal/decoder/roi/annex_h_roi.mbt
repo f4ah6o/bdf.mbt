@@ -29,11 +29,11 @@ fn parse_rgn_component_and_shift(
 pub fn extract_roi_shift_per_tile_component(
   stream : @core.Codestream,
 ) -> Map[Int, Map[Int, Int]] {
-  let result : Map[Int, Map[Int, Int]] = {}
+  let result : Map[Int, Map[Int, Int]] = Map([])
   // First, apply main-header RGN markers (stored under tile -1)
   for rgn in stream.metadata.rgn {
     if rgn.in_main_header && rgn.shift > 0 {
-      if not(result.contains(-1)) {
+      if !(result.contains(-1)) {
         result[-1] = {}
       }
       if result.get(-1) is Some(m) {
@@ -65,7 +65,7 @@ pub fn extract_roi_shift_per_tile_component(
       }
       if parse_rgn_component_and_shift(payload_arr, csiz) is Some((comp, shift)) {
         if shift > 0 {
-          if not(result.contains(current_tile)) {
+          if !(result.contains(current_tile)) {
             result[current_tile] = {}
           }
           if result.get(current_tile) is Some(m) {

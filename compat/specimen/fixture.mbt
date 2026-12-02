@@ -174,7 +174,7 @@ pub fn specimen_names(data : Bytes) -> String {
   let locals : Array[Json] = []
   for id in 0..<30 {
     best.push(Json::string(names.best(id)))
-    locals.push(Json::array(names.local(id).map(name_json)))
+    locals.push(Json::array(names.localized(id).map(name_json)))
   }
   Json::object({
     "records": Json::array(names.records.map(name_json)),

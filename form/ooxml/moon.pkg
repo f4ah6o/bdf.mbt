@@ -3,10 +3,13 @@ import {
   "f4ah6o/bdf/form/tag" @tag,
   "f4ah6o/bdf/convert/xlsx" @xlsx,
   "Milky2018/xml",
-  "moonbitlang/core/json",
   "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "moonbitlang/core/json",
+} for "wbtest"

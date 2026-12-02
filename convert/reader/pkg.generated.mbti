@@ -3,33 +3,38 @@ package "f4ah6o/bdf/convert/reader"
 
 import {
   "f4ah6o/bdf/core",
+  "moonbitlang/core/json",
 }
 
 // Values
+pub fn plain_runs(String) -> Array[ReaderRun]
+
 pub fn render(ReaderDocument, @core.DocumentWriter, options? : ReaderOptions) -> ReaderLayout
+
+pub fn runs_text(Array[ReaderRun]) -> String
 
 // Errors
 pub suberror ReaderError {
-  ReaderInvalid(String)
 }
 
 // Types and methods
 pub(all) enum ReaderBlock {
-  Heading(Int32, String)
-  Paragraph(String)
-  ListItem(Int32, Bool, String)
-  Code(String)
-  Quote(String)
+  Heading(Int32, Array[ReaderRun])
+  Paragraph(Array[ReaderRun], Int32)
+  ListItem(Int32, Bool, Array[ReaderRun])
+  Code(Array[ReaderRun])
+  Quote(Array[ReaderRun])
   Rule
 }
 
 pub(all) struct ReaderDocument {
   title : String
   blocks : Array[ReaderBlock]
+  vertical : Bool
 }
 
 pub(all) struct ReaderLayout {
-  pages : Array[Json]
+  pages : Array[@json.Json]
   index_runs : Array[@core.IndexRun]
   warnings : Array[String]
 }
@@ -41,6 +46,13 @@ pub(all) struct ReaderOptions {
   font_size : Double
 }
 pub fn ReaderOptions::new(width? : Double, height? : Double, margin? : Double, font_size? : Double) -> Self
+
+pub(all) struct ReaderRun {
+  mut text : String
+  upright : Bool
+  tcy : Bool
+  emphasis : Bool
+}
 
 // Type aliases
 

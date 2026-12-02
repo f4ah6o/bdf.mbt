@@ -1,7 +1,7 @@
 // Adapted from bdf-go a5e4d7a6 DrawingML chart.go (MIT).
 // Copyright and permission notice: ../../compat/shared_chart/UPSTREAM-LICENSE.
 ///|
-struct CrLegend {
+priv struct CrLegend {
   text : String
   fill : UInt32?
   gradient : ChartGradient?

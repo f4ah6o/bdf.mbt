@@ -10,7 +10,6 @@ fn check_pdf_simple_encoding(
     loading: {},
     object_streams: {},
     trailers: [],
-    trailer: PdfNull,
     font_cache: Map([]),
     default_font: None,
     encryption: None,

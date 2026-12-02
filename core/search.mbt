@@ -1,5 +1,6 @@
 ///|
 /// A part of a match in one index run. Offsets are UTF-16 code units.
+#derive(Eq, Debug)
 pub(all) struct HitSegment {
   run : Int32
   a : Int32
@@ -7,15 +8,16 @@ pub(all) struct HitSegment {
   ordinal : Int32
   start : Int32
   mut end : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 /// A match with its original text and normalized surrounding context.
+#derive(Eq, Debug)
 pub(all) struct SearchHit {
   segments : Array[HitSegment]
   text : String
   context : String
-} derive(Eq, Debug)
+}
 
 ///|
 /// Fold each normalized character in the same order as the upstream reader.

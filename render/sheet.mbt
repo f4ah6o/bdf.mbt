@@ -1,20 +1,22 @@
 ///|
 /// Bounds of a sheet region in document units.
+#derive(Eq, Debug)
 pub(all) struct SheetViewport {
   x : Double
   y : Double
   width : Double
   height : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// Inclusive tile-coordinate range.
+#derive(Eq, Debug)
 pub(all) struct TileRange {
   x0 : Double
   y0 : Double
   x1 : Double
   y1 : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// Dimensions of a sheet from its run-length encoded columns and rows.

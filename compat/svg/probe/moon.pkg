@@ -1,5 +1,5 @@
 import {
   "f4ah6o/bdf/image/svg",
 }
-options("is-main": true)
+pkgtype(kind: "executable")
 supported_targets = "+js+wasm-gc+native"

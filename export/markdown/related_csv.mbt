@@ -47,7 +47,7 @@ fn RelatedTables::new(
 
 ///|
 fn RelatedTables::filename(self : RelatedTables, id : String) -> String {
-  let first = id.split(".").next().unwrap_or("").to_string().to_lower()
+  let first = id.split(".").next().unwrap_or("").to_owned().to_lower()
   let device = first == "con" ||
     first == "prn" ||
     first == "aux" ||
@@ -222,7 +222,7 @@ fn RelatedTables::read_preview(
   }
   Some(
     (
-      out.to_string().trim_end(chars="\n").to_string(),
+      out.to_string().trim_end(chars="\n").to_owned(),
       bytes - 1,
       decoded.rows.length() > INLINE_TABLE_ROWS,
     ),

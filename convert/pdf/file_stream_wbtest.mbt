@@ -193,7 +193,6 @@ test "PDF cross-reference stream length inside endstream trims the keyword" {
     loading: Map([]),
     object_streams: Map([]),
     trailers: [],
-    trailer: PdfNull,
     font_cache: Map([]),
     default_font: None,
     encryption: None,

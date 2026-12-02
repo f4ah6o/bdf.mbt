@@ -43,7 +43,7 @@ fn drawio_aws_legacy_rewrite(
   target_style : String,
   keep_colors : Bool,
 ) -> String {
-  let toks = style.split(";").map(fn(t) { t.to_string() }).collect()
+  let toks = style.split(";").map(fn(t) { t.to_owned() }).collect()
   let mut own_font = false
   for tok in toks {
     if tok.has_prefix("fontColor=") && tok.length() > "fontColor=".length() {
@@ -58,13 +58,13 @@ fn drawio_aws_legacy_rewrite(
   }
   let add : Array[String] = []
   for kv in target_style.split(";") {
-    let kvs = kv.to_string()
+    let kvs = kv.to_owned()
     if kvs == "" {
       continue
     }
     let eq = kv.find("=")
     let key = match eq {
-      Some(i) => kv[:i].to_string()
+      Some(i) => kv[:i].to_owned()
       None => kvs
     }
     if key == "fontColor" && own_font {
@@ -82,7 +82,7 @@ fn drawio_aws_legacy_rewrite(
     let eq = tok.find("=")
     match eq {
       Some(ei) =>
-        if !drop.contains(tok[:ei].to_string()) {
+        if !drop.contains(tok[:ei].to_owned()) {
           out.push(tok)
         }
       None => out.push(tok)

@@ -5,7 +5,7 @@
 /// Decoding context for a standalone HTML value, not a tokenizer state.
 /// Comment and Doctype follow the pinned upstream Reader, which decodes
 /// character references in them. Literal performs no normalization.
-pub enum Context {
+pub(all) enum Context {
   Literal
   Text
   Attribute

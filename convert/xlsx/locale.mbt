@@ -28,9 +28,9 @@ fn xlsx_language_script(language : String) -> String {
 ///|
 /// Infer a workbook's locale from its metadata, default font and theme.
 pub fn XlsxWorkbook::locale(self : XlsxWorkbook) -> XlsxLocale {
-  let properties = self.package.core_properties()
+  let properties = self.ooxml_package.core_properties()
   let styles = self.styles()
-  let theme = self.package.theme_fonts(self.part)
+  let theme = self.ooxml_package.theme_fonts(self.part)
   let font = if styles.fonts.is_empty() {
     "Calibri"
   } else {

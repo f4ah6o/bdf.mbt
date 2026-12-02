@@ -18,7 +18,7 @@ fn inflate_bounded(data : Bytes, limit : Int32) -> Bytes raise {
     if produced > limit - output.length() {
       raise BadFormat("deflate output exceeds limit")
     }
-    output.write_bytes(Bytes::from_array(chunk[:produced]))
+    output.write_bytesview(Bytes::from_array(chunk[:produced]))
     offset += consumed
     if status is Done {
       return output.to_bytes()

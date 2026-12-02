@@ -9,7 +9,7 @@ priv struct PdfCodeSpace {
 
 ///|
 priv struct PdfCidRange {
-  size : Int32
+  _size : Int32
   low : Int64
   high : Int64
   cid : Int64
@@ -23,11 +23,14 @@ priv struct PdfUnicodeRange {
 }
 
 ///|
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv struct PdfGlyphCode {
   code : Int64
   size : Int32
   cid : Int64
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct PdfCMap {

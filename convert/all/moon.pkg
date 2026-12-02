@@ -1,6 +1,4 @@
 import {
-  "f4ah6o/bdf/core",
-  "f4ah6o/bdf/convert",
   "f4ah6o/bdf/convert/ai",
   "f4ah6o/bdf/convert/audio",
   "f4ah6o/bdf/convert/cgm",
@@ -26,11 +24,12 @@ import {
   "f4ah6o/bdf/convert/xdw",
   "f4ah6o/bdf/convert/xlsx",
   "f4ah6o/bdf/font/db" @fontdb,
-  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
 }
 
 import {
+  "moonbitlang/core/encoding/base64",
+  "f4ah6o/bdf/core",
   "moonbitlang/x/fs",
   "f4ah6o/bdf/form/ooxml" @ooxml,
 } for "wbtest"

@@ -593,7 +593,7 @@ pub fn xlsx_color(
 pub fn xlsx_locale(data : Bytes) -> String {
   try {
     let workbook = @source_xlsx.read_xlsx_workbook(data)
-    let p = workbook.package.core_properties()
+    let p = workbook.ooxml_package.core_properties()
     let locale = workbook.locale()
     let arr = (values : Array[String]) => Json::array(values.map(Json::string))
     Json::array([

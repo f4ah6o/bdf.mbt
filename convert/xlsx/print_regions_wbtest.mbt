@@ -8,7 +8,7 @@ test "XLSX print regions share title and corner objects by identity" {
   let plan = print_test_plan("<worksheet/>", names~, used_column=13)
   let regions : XlsxPrintRegions = { plan, regions: [], keys: Map([]), }
   let first = regions.targets(0, 0, 60, 15)
-  assert_eq(first.map(r => r.key), ["a0:b:0:0", "a0:t:0", "a0:l:0", "corner"])
+  assert_eq(first.map(r => r._key), ["a0:b:0:0", "a0:t:0", "a0:l:0", "corner"])
   let second = regions.targets(1, 1, 59, 14)
   assert_eq(first.map(r => r.id), second.map(r => r.id))
   assert_eq(regions.regions.length(), 4)
@@ -126,9 +126,9 @@ test "XLSX print USE language persists through restore and resets before next re
     object: @core.ObjectBuilder::new(),
     language: "",
   }
-  xlsx_print_place(writer, canvas, regions, layers, target.key, 0, 0)
+  xlsx_print_place(writer, canvas, regions, layers, target._key, 0, 0)
   assert_eq(canvas.language, "en")
-  xlsx_print_place(writer, canvas, regions, layers, target.key, 0, 0)
+  xlsx_print_place(writer, canvas, regions, layers, target._key, 0, 0)
   assert_eq(canvas.language, "en")
   let sequence : Array[String] = []
   for op in @render.compile_object(@core.decode_object(canvas.object.encode())) {

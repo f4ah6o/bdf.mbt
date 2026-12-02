@@ -1,9 +1,10 @@
 ///|
 /// A point or a vector in drawing coordinates.
+#derive(Eq, Debug)
 pub(all) struct Point {
   x : Double
   y : Double
-} derive(Eq, Debug)
+}
 
 ///|
 pub fn Point::new(x : Double, y : Double) -> Point {
@@ -375,11 +376,12 @@ pub fn bulge_arc(
 
 ///|
 /// An axis-aligned rectangle; the default is empty.
+#derive(Eq, Debug)
 pub(all) struct Rect {
   min : Point
   max : Point
   ok : Bool
-} derive(Eq, Debug)
+}
 
 ///|
 pub fn Rect::empty() -> Rect {

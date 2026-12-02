@@ -45,7 +45,7 @@ fn html_clean(text : String, pre : Bool) -> String {
         out.write_char(ch)
       }
     }
-    html_entity(out.to_string()).trim().to_string()
+    html_entity(out.to_string()).trim().to_owned()
   }
 }
 
@@ -139,11 +139,11 @@ fn css_strip_comments(css : String) -> String {
 fn css_parse_decl(css : String) -> Map[String, String] {
   let decls : Map[String, String] = Map([])
   for part in css.split(";") {
-    let piece = part.to_string()
+    let piece = part.to_owned()
     match piece.find(":") {
       Some(colon) => {
-        let key = piece[:colon].trim().to_lower().to_string()
-        let value = piece[colon + 1:].trim().to_string()
+        let key = piece[:colon].trim().to_lower().to_owned()
+        let value = piece[colon + 1:].trim().to_owned()
         if key != "" {
           decls[key] = value
         }
@@ -208,7 +208,7 @@ fn css_parse_compound(text : String) -> CssCompound {
 fn css_parse_selector(selector : String) -> Array[CssCompound] {
   let compounds : Array[CssCompound] = []
   for part in selector.split(" ") {
-    let piece = part.to_string().trim().to_string()
+    let piece = part.to_owned().trim().to_owned()
     if piece != "" {
       compounds.push(css_parse_compound(piece))
     }
@@ -233,7 +233,7 @@ fn css_parse(css : String) -> Array[CssRule] {
       pos = brace + 1
       continue
     }
-    let selector = String::from_array(chars[pos:brace]).trim().to_string()
+    let selector = String::from_array(chars[pos:brace]).trim().to_owned()
     // find matching '}' (one level of nesting for @media etc.)
     let mut depth = 1
     let mut end = brace + 1
@@ -254,7 +254,7 @@ fn css_parse(css : String) -> Array[CssRule] {
       let body = String::from_array(chars[brace + 1:end - 1]).to_string()
       let selectors : Array[Array[CssCompound]] = []
       for sel in selector.split(",") {
-        let s = sel.to_string().trim().to_string()
+        let s = sel.to_owned().trim().to_owned()
         if s != "" {
           selectors.push(css_parse_selector(s))
         }
@@ -350,7 +350,7 @@ fn html_attr(tag_text : String, name : String, decode~ : Bool = true) -> String 
             while p < tag_text.length() && tag_text[p] != quote {
               p += 1
             }
-            let value = tag_text[start:p].to_string()
+            let value = tag_text[start:p].to_owned()
             return if decode { html_entity(value, attribute=true) } else { value }
           }
         }
@@ -370,7 +370,7 @@ fn html_classes(tag_text : String) -> Array[String] {
     return classes
   }
   for part in value.split(" ") {
-    let c = part.to_string().trim().to_string()
+    let c = part.to_owned().trim().to_owned()
     if c != "" {
       classes.push(c)
     }
@@ -460,7 +460,7 @@ fn html_blocks(
     "meta", "param", "source", "track", "wbr",
   ]
   let runs : Array[@reader.ReaderRun] = []
-  let attribute_runs : Map[Int, Bool] = {}
+  let attribute_runs : Map[Int, Bool] = Map([])
   let mut kind = 0 // 0 paragraph, 1 heading, 2 list, 3 code, 4 quote
   let mut level = 0
   let mut ordered = false
@@ -543,7 +543,7 @@ fn html_blocks(
       if end >= chars.length() {
         break
       }
-      let raw_tag = String::from_array(chars[i + 1:end]).trim().to_string()
+      let raw_tag = String::from_array(chars[i + 1:end]).trim().to_owned()
       let tag_text = raw_tag.to_lower()
       let closing = tag_text.has_prefix("/")
       let self_closing = tag_text.has_suffix("/")
@@ -565,7 +565,7 @@ fn html_blocks(
         // script/style content is not reader markup
       } else if name == "title" {
         in_title = !closing
-      } else if closing && name == "rt" || closing && name == "rp" {
+      } else if closing && (name == "rt" || name == "rp") {
         if rt_depth > 0 {
           rt_depth -= 1
         }
@@ -726,7 +726,7 @@ fn html_style_texts(source : String) -> String {
       match tail.find("</style") {
         Some(rel) => {
           let c = content_start + rel
-          out.write_string(source[content_start:c].to_string())
+          out.write_string(source[content_start:c].to_owned())
           pos = c + 8
         }
         None => break

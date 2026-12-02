@@ -32,7 +32,7 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     let group = jww_group()
     group.state = archive.u32()
     ignore(archive.u32())
-    group.scale = archive.f64()
+    group._scale = archive.f64()
     ignore(archive.u32())
     for _ in 0..<16 {
       group.layers.push(archive.u32())
@@ -57,7 +57,7 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     }
   }
   for group in groups {
-    group.name = archive.str()
+    group._name = archive.str()
   }
   archive.skip(2 * 8)
   ignore(archive.u32())
@@ -98,7 +98,7 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     line_types[n] = {
       mask: archive.u32().reinterpret_as_uint(),
       unit: archive.u32(),
-      pitch: archive.u32(),
+      _pitch: archive.u32(),
       prt_pitch: archive.u32(),
     }
   }
@@ -106,7 +106,7 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     let type_ = jww_line_type()
     type_.mask = archive.u32().reinterpret_as_uint()
     ignore(archive.u32())
-    type_.pitch = archive.u32()
+    type_._pitch = archive.u32()
     ignore(archive.u32())
     type_.prt_pitch = archive.u32()
     line_types[n] = type_
@@ -115,7 +115,7 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     line_types[n] = {
       mask: archive.u32().reinterpret_as_uint(),
       unit: archive.u32(),
-      pitch: archive.u32(),
+      _pitch: archive.u32(),
       prt_pitch: archive.u32(),
     }
   }
@@ -161,13 +161,13 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
       line_types[n + 30] = {
         mask: archive.u32().reinterpret_as_uint(),
         unit: archive.u32(),
-        pitch: archive.u32(),
+        _pitch: archive.u32(),
         prt_pitch: archive.u32(),
       }
     }
     for _ in 0..<33 {
       let type_ = jww_ud_line_type()
-      type_.name = archive.str()
+      type_._name = archive.str()
       type_.segments = archive.u32()
       for _ in 0..<10 {
         type_.pitch.push(archive.f64())
@@ -178,10 +178,10 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
   let moji : Array[JwwMojiShu] = []
   for _ in 0..<10 {
     let value = jww_moji_shu()
-    value.w = archive.f64()
-    value.h = archive.f64()
-    value.spacing = archive.f64()
-    value.color = archive.u32()
+    value._w = archive.f64()
+    value._h = archive.f64()
+    value._spacing = archive.f64()
+    value._color = archive.u32()
     moji.push(value)
   }
   archive.skip(3 * 8)
@@ -197,7 +197,7 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     memo,
     paper,
     groups,
-    dimension,
+    _dimension: dimension,
     max_width,
     screen,
     prt_pen,
@@ -206,9 +206,9 @@ fn read_header(archive : JwwArchive) -> JwwHeader raise {
     sxf_types,
     has_sxf,
     draw_prt_ten,
-    color_print,
+    _color_print: color_print,
     dpi,
-    moji,
+    _moji: moji,
   }
 }
 
@@ -301,7 +301,7 @@ fn JwwDataReader::ten(self : JwwDataReader) -> JwwTen {
     rot = self.archive.f64()
     scale = self.archive.f64()
   }
-  { base, p, kari, code, rot, scale, has_sub }
+  { base, p, kari, _code: code, _rot: rot, _scale: scale, _has_sub: has_sub }
 }
 
 ///|
@@ -316,7 +316,7 @@ fn JwwDataReader::moji(self : JwwDataReader) -> JwwMoji {
   let angle = self.archive.f64()
   let font = self.archive.str()
   let s = self.archive.str()
-  { base, a, b, kind, w, h, spacing, angle, font, s }
+  { base, a, _b: b, kind, w, h, spacing, angle, font, s }
 }
 
 ///|
@@ -337,7 +337,7 @@ fn JwwDataReader::sunpou(self : JwwDataReader) -> JwwSunpou {
       points.push(Some(self.ten()))
     }
   }
-  { base, line, text, sxf, has_aux, aux, points }
+  { base, line, text, _sxf: sxf, _has_aux: has_aux, aux, points }
 }
 
 ///|
@@ -370,9 +370,9 @@ fn JwwDataReader::block(self : JwwDataReader) -> JwwBlock {
 fn JwwDataReader::block_def(self : JwwDataReader, index : Int) -> JwwBlockDef {
   let base = jww_base(self.archive, self.header)
   let placeholder : JwwBlockDef = {
-    base,
+    _base: base,
     number: 0,
-    name: "",
+    _name: "",
     figures: [],
   }
   self.archive.objects[index] = BlockDef(placeholder)
@@ -393,7 +393,7 @@ fn JwwDataReader::block_def(self : JwwDataReader, index : Int) -> JwwBlockDef {
   }
   let figures = self.list()
   self.depth -= 1
-  { base, number, name, figures }
+  { _base: base, number, _name: name, figures }
 }
 
 ///|

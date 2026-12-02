@@ -10,7 +10,7 @@ fn metadata_xmp(packet : Bytes) -> Map[String, Array[String]] raise {
     )
   let text = if utf16 {
     "\u{feff}" +
-    metadata_utf16_raw(packet[2:].to_bytes(), packet[0] == 0xff, false)
+    metadata_utf16_raw(packet[2:].to_owned(), packet[0] == 0xff, false)
   } else {
     @utf8.decode(packet, ignore_bom=true) catch {
       _ => raise ImageFailure("image: XMP encoding is not yet supported")

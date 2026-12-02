@@ -1,21 +1,21 @@
 ///|
 #export_name("musicxml_detect_text")
 pub fn musicxml_detect_text(data : Bytes) -> String {
-  let (little, utf16) = @musicxml.musicxml_utf16_order(data)
+  let (little, utf16) = @musicxml_converter.musicxml_utf16_order(data)
   Json::array([
     Json::boolean(little),
     Json::boolean(utf16),
-    Json::string(@musicxml.musicxml_head_text(data)),
-    Json::boolean(@musicxml.detect_musicxml_text(data)),
+    Json::string(@musicxml_converter.musicxml_head_text(data)),
+    Json::boolean(@musicxml_converter.detect_musicxml_text(data)),
   ]).stringify()
 }
 
 ///|
 #export_name("musicxml_text")
 pub fn musicxml_text(data : Bytes) -> String {
-  let (bytes, warning) = @musicxml.musicxml_to_utf8(data)
+  let (bytes, warning) = @musicxml_converter.musicxml_to_utf8(data)
   Json::array([
-    Json::string(@musicxml.musicxml_declared_encoding(data)),
+    Json::string(@musicxml_converter.musicxml_declared_encoding(data)),
     Json::array([ for b in bytes => Json::number(b.to_int().to_double()) ]),
     Json::string(warning),
   ]).stringify()
@@ -25,9 +25,9 @@ pub fn musicxml_text(data : Bytes) -> String {
 #export_name("musicxml_mxl")
 pub fn musicxml_mxl(data : Bytes) -> String {
   let head = data[:Int32::min(data.length(), 1024)].to_owned()
-  let detect = @musicxml.detect_musicxml(head, data)
-  let (bytes, error) = (Some(@musicxml.read_musicxml_input(data)), "") catch {
-    @musicxml.InvalidMusicXmlInput(message) => (None, message)
+  let detect = @musicxml_converter.detect_musicxml(head, data)
+  let (bytes, error) = (Some(@musicxml_converter.read_musicxml_input(data)), "") catch {
+    @musicxml_converter.InvalidMusicXmlInput(message) => (None, message)
   }
   Json::array([
     Json::boolean(detect),
@@ -43,9 +43,9 @@ pub fn musicxml_mxl(data : Bytes) -> String {
 ///|
 #export_name("musicxml_values")
 pub fn musicxml_values(text : String) -> String {
-  let (n, nok) = @musicxml.musicxml_integer(text)
-  let (f, fok) = @musicxml.musicxml_float(text)
-  let (endings, more) = @musicxml.musicxml_ending_numbers(text)
+  let (n, nok) = @musicxml_converter.musicxml_integer(text)
+  let (f, fok) = @musicxml_converter.musicxml_float(text)
+  let (endings, more) = @musicxml_converter.musicxml_ending_numbers(text)
   Json::array([
     Json::number(n.to_double()),
     Json::boolean(nok),
@@ -60,7 +60,7 @@ pub fn musicxml_values(text : String) -> String {
 #export_name("musicxml_numbers")
 pub fn musicxml_numbers(max : Int32, names_json : String) -> String {
   let names = @json.parse(names_json) catch { _ => return "[]" }
-  let numbered = @musicxml.MusicXmlNumbers::new(max)
+  let numbered = @musicxml_converter.MusicXmlNumbers::new(max)
   let out : Array[Json] = []
   match names {
     Array(items) =>
@@ -76,7 +76,7 @@ pub fn musicxml_numbers(max : Int32, names_json : String) -> String {
 }
 
 ///|
-fn musicxml_tree_json(node : @musicxml.MusicXmlNode) -> Json {
+fn musicxml_tree_json(node : @musicxml_converter.MusicXmlNode) -> Json {
   Json::array([
     Json::string(node.name),
     Json::array(
@@ -92,7 +92,7 @@ fn musicxml_tree_json(node : @musicxml.MusicXmlNode) -> Json {
 ///|
 #export_name("musicxml_tree")
 pub fn musicxml_tree(data : Bytes) -> String {
-  musicxml_tree_json(@musicxml.musicxml_read_tree(data)).stringify() catch {
+  musicxml_tree_json(@musicxml_converter.musicxml_read_tree(data)).stringify() catch {
     _ => "null"
   }
 }
@@ -101,7 +101,7 @@ pub fn musicxml_tree(data : Bytes) -> String {
 #export_name("musicxml_header")
 pub fn musicxml_header(data : Bytes) -> String {
   try {
-    let header = @musicxml.musicxml_header(@musicxml.musicxml_read_tree(data))
+    let header = @musicxml_converter.musicxml_header(@musicxml_converter.musicxml_read_tree(data))
     let parts = header.parts.map(fn(p) {
       let inst = p.instruments.map(fn(v) {
         Json::array([
@@ -145,8 +145,8 @@ pub fn musicxml_notation(
   alter : Int32,
 ) -> String {
   try {
-    let root = @musicxml.musicxml_read_tree(data)
-    let time = match @musicxml.musicxml_time_sig(root.child("time").unwrap()) {
+    let root = @musicxml_converter.musicxml_read_tree(data)
+    let time = match @musicxml_converter.musicxml_time_sig(root.child("time").unwrap()) {
       None => Json::null()
       Some(t) =>
         Json::array([
@@ -155,8 +155,8 @@ pub fn musicxml_notation(
           Json::string(t.symbol),
         ])
     }
-    let clef = @musicxml.musicxml_clef(root.child("clef").unwrap())
-    let (kind, dots) = @musicxml.musicxml_infer_type(ticks)
+    let clef = @musicxml_converter.musicxml_clef(root.child("clef").unwrap())
+    let (kind, dots) = @musicxml_converter.musicxml_infer_type(ticks)
     Json::array([
       time,
       Json::array([
@@ -168,7 +168,7 @@ pub fn musicxml_notation(
         Json::number(kind.to_double()),
         Json::number(dots.to_double()),
       ]),
-      Json::number(@musicxml.musicxml_accidental(accidental, alter).to_double()),
+      Json::number(@musicxml_converter.musicxml_accidental(accidental, alter).to_double()),
     ]).stringify()
   } catch {
     _ => "null"
@@ -179,8 +179,8 @@ pub fn musicxml_notation(
 #export_name("musicxml_pitch_note")
 pub fn musicxml_pitch_note(data : Bytes, transpose : Int32) -> String {
   try {
-    let node = @musicxml.musicxml_read_tree(data)
-    match @musicxml.musicxml_pitch_note(node, transpose~) {
+    let node = @musicxml_converter.musicxml_read_tree(data)
+    match @musicxml_converter.musicxml_pitch_note(node, transpose~) {
       None => "null"
       Some(n) =>
         Json::array([
@@ -214,7 +214,7 @@ pub fn musicxml_unpitched_note(
 ) -> String {
   try {
     let items = @json.parse(instruments_json).as_array().unwrap()
-    let instruments : Array[@musicxml.MusicXmlInstrument] = []
+    let instruments : Array[@musicxml_converter.MusicXmlInstrument] = []
     for item in items {
       let fields = item.as_array().unwrap()
       instruments.push({
@@ -226,8 +226,8 @@ pub fn musicxml_unpitched_note(
         pan: -1,
       })
     }
-    let node = @musicxml.musicxml_read_tree(data)
-    match @musicxml.musicxml_pitch_note(node, instruments~) {
+    let node = @musicxml_converter.musicxml_read_tree(data)
+    match @musicxml_converter.musicxml_pitch_note(node, instruments~) {
       None => "null"
       Some(n) =>
         Json::array([
@@ -259,12 +259,12 @@ pub fn musicxml_measure(
   transpose : Int32,
 ) -> String {
   try {
-    let root = @musicxml.musicxml_read_tree(data)
-    let part = @musicxml.MusicXmlPartState::new()
+    let root = @musicxml_converter.musicxml_read_tree(data)
+    let part = @musicxml_converter.MusicXmlPartState::new()
     part.divisions = div
     part.time = { beats, beat_type, symbol: "", }
     part.transpose = transpose
-    let state = @musicxml.MusicXmlMeasureState::new(part)
+    let state = @musicxml_converter.MusicXmlMeasureState::new(part)
     for n in root.children {
       if n.name == "note" {
         state.add_note(n)

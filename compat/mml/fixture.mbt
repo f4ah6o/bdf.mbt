@@ -1,10 +1,10 @@
 ///|
 #export_name("mml_detection")
 pub fn mml_detection(value : String) -> String {
-  let (ok, tokens, notes) = @mml.mml_like(value)
+  let (ok, tokens, notes) = @mml_converter.mml_like(value)
   Json::array([
-    Json::boolean(@mml.detect_mml(@utf8.encode(value))),
-    Json::string(@mml.detect_mml_dialect(value)),
+    Json::boolean(@mml_converter.detect_mml(@utf8.encode(value))),
+    Json::string(@mml_converter.detect_mml_dialect(value)),
     Json::boolean(ok),
     Json::number(tokens.to_double()),
     Json::number(notes.to_double()),
@@ -14,13 +14,13 @@ pub fn mml_detection(value : String) -> String {
 ///|
 #export_name("mml_decode")
 pub fn mml_decode(data : Bytes) -> String {
-  @mml.decode_mml(data)
+  @mml_converter.decode_mml(data)
 }
 
 ///|
 #export_name("mml_source")
 pub fn mml_source(text : String, dialect : String) -> String {
-  let source = @mml.split_mml_source(text, dialect)
+  let source = @mml_converter.split_mml_source(text, dialect)
   let tracks = source.tracks.map(fn(track) {
     Json::array([
       Json::string(track.name),
@@ -37,8 +37,8 @@ pub fn mml_source(text : String, dialect : String) -> String {
     Json::boolean(source.reverse),
     Json::array(tracks),
     Json::array(source.warnings.map(fn(w) { Json::string(w) })),
-    Json::string(@mml.strip_mml_comments(text, false)),
-    Json::string(@mml.strip_mml_comments(text, true)),
+    Json::string(@mml_converter.strip_mml_comments(text, false)),
+    Json::string(@mml_converter.strip_mml_comments(text, true)),
   ]).stringify()
 }
 
@@ -46,11 +46,11 @@ pub fn mml_source(text : String, dialect : String) -> String {
 #export_name("mml_scan")
 pub fn mml_scan(text : String) -> String {
   let b = @utf8.encode(text)
-  let (n, nok, ni) = @mml.mml_number(b, 0)
-  let (sg, sok, si) = @mml.mml_signed(b, 0)
-  let (dec, dok, di) = @mml.mml_decimal(b, 0)
-  let (len, lok, li) = @mml.mml_length_arg(b, 0, 384)
-  let (dot, dit) = @mml.mml_dots(b, 0, 960)
+  let (n, nok, ni) = @mml_converter.mml_number(b, 0)
+  let (sg, sok, si) = @mml_converter.mml_signed(b, 0)
+  let (dec, dok, di) = @mml_converter.mml_decimal(b, 0)
+  let (len, lok, li) = @mml_converter.mml_length_arg(b, 0, 384)
+  let (dot, dit) = @mml_converter.mml_dots(b, 0, 960)
   Json::array([
     Json::number(n.to_double()),
     Json::boolean(nok),
@@ -66,12 +66,12 @@ pub fn mml_scan(text : String) -> String {
     Json::number(li.to_double()),
     Json::number(dot.to_double()),
     Json::number(dit.to_double()),
-    Json::number(@mml.mml_skip_args(b, 0).to_double()),
-    Json::number(@mml.mml_closing(b, 0, b'[', b']').to_double()),
-    Json::number(@mml.mml_closing(b, 0, b'{', b'}').to_double()),
-    Json::number(@mml.mml_closing_slash(b, 0).to_double()),
-    Json::number(@mml.mml_break_at(b, b'[').to_double()),
-    Json::number(@mml.mml_break_at(b, b'/').to_double()),
+    Json::number(@mml_converter.mml_skip_args(b, 0).to_double()),
+    Json::number(@mml_converter.mml_closing(b, 0, b'[', b']').to_double()),
+    Json::number(@mml_converter.mml_closing(b, 0, b'{', b'}').to_double()),
+    Json::number(@mml_converter.mml_closing_slash(b, 0).to_double()),
+    Json::number(@mml_converter.mml_break_at(b, b'[').to_double()),
+    Json::number(@mml_converter.mml_break_at(b, b'/').to_double()),
   ]).stringify()
 }
 
@@ -83,7 +83,7 @@ pub fn mml_play(
   octave : Int32,
   program : Int32,
 ) -> String {
-  let result = @mml.parse_mml(@utf8.encode(text), dialect~, octave~, program~)
+  let result = @mml_converter.parse_mml(@utf8.encode(text), dialect~, octave~, program~)
   let perf = match result.performance {
     None => Json::null()
     Some(perf) => {
@@ -154,7 +154,7 @@ pub fn mml_document(
   tab : Bool,
 ) -> String {
   try {
-    let result = @mml.convert(
+    let result = @mml_converter.convert(
       data,
       @db.Database::new(),
       dialect~,

@@ -91,7 +91,7 @@ fn read_png(data : Bytes) -> Picture raise {
       break
     }
     let length = length64.to_int()
-    let kind = data[offset + 4:offset + 8].to_bytes()
+    let kind = data[offset + 4:offset + 8].to_owned()
     let start = offset + 8
     let chunk = data[start:start + length]
     offset += 12 + length
@@ -131,9 +131,9 @@ fn read_png(data : Bytes) -> Picture raise {
         None => ()
       }
     } else if kind == b"eXIf" {
-      blocks.push(chunk.to_bytes())
+      blocks.push(chunk.to_owned())
     } else if kind == b"tIME" && length == 7 {
-      png_set_text(native, "modified", png_timestamp(chunk.to_bytes()))
+      png_set_text(native, "modified", png_timestamp(chunk.to_owned()))
     } else if kind == b"acTL" {
       animated = length >= 4 && metadata_be32(data, start) > 1
     } else if kind == b"IEND" {

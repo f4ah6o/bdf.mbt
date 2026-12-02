@@ -265,9 +265,9 @@ fn docx_index_without_table_marks(
   let unmarked = @buffer.Buffer()
   let mut start = 0
   for range in ranges {
-    unmarked.write_bytes(ops[start:range.0])
+    unmarked.write_bytesview(ops[start:range.0])
     start = range.1
   }
-  unmarked.write_bytes(ops[start:])
+  unmarked.write_bytesview(ops[start:])
   { ..resources, object: { ..resources.object, ops: unmarked.to_bytes(), }, }
 }

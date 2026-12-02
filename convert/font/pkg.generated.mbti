@@ -96,11 +96,11 @@ pub fn FileFace::kerning(Self) -> String
 pub fn FileFace::outline_painter(Self, @core.ObjectBuilder) -> OutlinePainter
 pub fn FileFace::outlines(Self) -> SpecimenOutlines
 pub fn FileFace::sample_plan(Self, String) -> SamplePlan
-pub fn FileFace::sample_program(Self, String) -> Bytes? raise
-pub fn FileFace::sample_pruned(Self, Array[Int32]) -> Bytes? raise
-pub fn FileFace::sample_pruned_truetype(Self, Array[Int32]) -> Bytes? raise
-pub fn FileFace::sample_truetype(Self, String) -> Bytes? raise
-pub fn FileFace::sample_whole_program(Self) -> Bytes? raise
+pub fn FileFace::sample_program(Self, String) -> Bytes?
+pub fn FileFace::sample_pruned(Self, Array[Int32]) -> Bytes?
+pub fn FileFace::sample_pruned_truetype(Self, Array[Int32]) -> Bytes?
+pub fn FileFace::sample_truetype(Self, String) -> Bytes?
+pub fn FileFace::sample_whole_program(Self) -> Bytes?
 pub fn FileFace::script_counts(Self) -> Array[ScriptCount]
 pub fn FileFace::specimen_glyphs(Self) -> Array[SpecimenGlyph]
 pub fn FileFace::specimen_names(Self) -> SpecimenNames
@@ -273,7 +273,7 @@ pub(all) struct SpecimenNames {
 pub fn SpecimenNames::best(Self, Int32) -> String
 pub fn SpecimenNames::family(Self) -> String
 pub fn SpecimenNames::full(Self) -> String
-pub fn SpecimenNames::local(Self, Int32) -> Array[SpecimenName]
+pub fn SpecimenNames::localized(Self, Int32) -> Array[SpecimenName]
 
 pub(all) struct SpecimenOptions {
   selection : String

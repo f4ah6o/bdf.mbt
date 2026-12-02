@@ -102,7 +102,7 @@ pub fn XlsxWorkbook::read_sheet_geometry(
   self : XlsxWorkbook,
   part : String,
 ) -> XlsxSheetGeometry raise {
-  let bytes = self.package.read(part) catch {
+  let bytes = self.ooxml_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
   }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)

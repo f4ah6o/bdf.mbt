@@ -6,7 +6,6 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/math",
   "moonbitlang/core/string",
-  "moonbitlang/core/encoding/utf8",
 }
 
 supported_targets = "+js+wasm-gc+native"

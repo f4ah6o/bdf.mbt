@@ -563,7 +563,7 @@ pub fn split_sod_accumulate_multi_layer(
         let remaining_header = if header_offset == 0 {
           relocated_packet_headers
         } else {
-          relocated_packet_headers[header_offset:relocated_packet_headers.length()].to_bytes()
+          relocated_packet_headers[header_offset:relocated_packet_headers.length()].to_owned()
         }
         let empty_header_v = consume_empty_packet_header_bytes(
           remaining_header, false,
@@ -577,7 +577,7 @@ pub fn split_sod_accumulate_multi_layer(
         let remaining_payload = if offset == 0 {
           payload
         } else {
-          payload[offset:payload.length()].to_bytes()
+          payload[offset:payload.length()].to_owned()
         }
         let empty_header_v = consume_empty_packet_header_bytes(
           remaining_payload, uses_eph,
@@ -628,7 +628,7 @@ pub fn split_sod_accumulate_multi_layer(
         let remaining_header = if header_offset == 0 {
           relocated_packet_headers
         } else {
-          relocated_packet_headers[header_offset:relocated_packet_headers.length()].to_bytes()
+          relocated_packet_headers[header_offset:relocated_packet_headers.length()].to_owned()
         }
         let empty_header_v = consume_empty_packet_header_bytes(
           remaining_header, false,
@@ -642,7 +642,7 @@ pub fn split_sod_accumulate_multi_layer(
         let remaining_payload = if offset == 0 {
           payload
         } else {
-          payload[offset:payload.length()].to_bytes()
+          payload[offset:payload.length()].to_owned()
         }
         let empty_header_v = consume_empty_packet_header_bytes(
           remaining_payload, uses_eph,
@@ -663,7 +663,7 @@ pub fn split_sod_accumulate_multi_layer(
       packet_end == payload.length() {
       payload
     } else {
-      payload[offset:packet_end].to_bytes()
+      payload[offset:packet_end].to_owned()
     }
     let mut relocated_packet_eph = -1
     if has_relocated_headers &&
@@ -690,7 +690,7 @@ pub fn split_sod_accumulate_multi_layer(
       if header_offset == 0 && header_end == relocated_packet_headers.length() {
         relocated_packet_headers
       } else {
-        relocated_packet_headers[header_offset:header_end].to_bytes()
+        relocated_packet_headers[header_offset:header_end].to_owned()
       }
     } else {
       remaining_payload
@@ -1056,7 +1056,7 @@ pub fn split_sod_accumulate_multi_layer(
         if packet_audit && audit_count < packet_audit_limit {
           let passes_dbg = if info.coding_passes is Some(p) { p } else { 0 }
           println(
-            "pkt-audit:cb label=\{audit_label} idx=\{packet_idx} sb=\{sb_idx} lcx=\{local_cbx} lcy=\{local_cby} gidx=\{global_cb_idx} ncbx=\{sb_ncbx} included=\{info.included} passes=\{passes_dbg} seg_lens=\{info.segment_lengths} seg_passes=\{info.segment_passes} seg_total=\{seg_total} cw_len=\{cw_len}",
+            "pkt-audit:cb label=\{audit_label} idx=\{packet_idx} sb=\{sb_idx} lcx=\{local_cbx} lcy=\{local_cby} gidx=\{global_cb_idx} ncbx=\{sb_ncbx} included=\{info.included} passes=\{passes_dbg} seg_lens=\{@debug.to_string(info.segment_lengths)} seg_passes=\{@debug.to_string(info.segment_passes)} seg_total=\{seg_total} cw_len=\{cw_len}",
           )
           audit_count += 1
         }
@@ -1074,7 +1074,7 @@ pub fn split_sod_accumulate_multi_layer(
             -1
           }
           println(
-            "pkt-audit:target-cblk-body label=\{audit_label} idx=\{packet_idx} ord=\{order_idx} r=\{res} l=\{layer} c=\{comp} p=\{prec} sb=\{sb_idx} lcx=\{local_cbx} lcy=\{local_cby} gidx=\{global_cb_idx} body_cursor=\{body_cursor} avail=\{avail} seg_total=\{seg_total} cw_len=\{cw_len} accum_before=\{accum_before} preview=\{preview_parts}",
+            "pkt-audit:target-cblk-body label=\{audit_label} idx=\{packet_idx} ord=\{order_idx} r=\{res} l=\{layer} c=\{comp} p=\{prec} sb=\{sb_idx} lcx=\{local_cbx} lcy=\{local_cby} gidx=\{global_cb_idx} body_cursor=\{body_cursor} avail=\{avail} seg_total=\{seg_total} cw_len=\{cw_len} accum_before=\{accum_before} preview=\{@debug.to_string(preview_parts)}",
           )
         }
         if valid_cb_idx {

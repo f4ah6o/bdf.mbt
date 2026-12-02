@@ -7,7 +7,7 @@ test "PDF xref streams match upstream Go 0" {
     ],
     Some(PdfRef(1L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(17L, 0L)),
       (2L, XRefOffset(66L, 0L)),
       (3L, XRefOffset(118L, 0L)),
@@ -49,7 +49,7 @@ test "PDF xref streams match upstream Go 1" {
     ],
     Some(PdfRef(1L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(17L, 0L)),
       (2L, XRefOffset(66L, 0L)),
       (3L, XRefOffset(118L, 0L)),
@@ -91,7 +91,7 @@ test "PDF xref streams match upstream Go 2" {
     ],
     Some(PdfRef(1L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(17L, 0L)),
       (2L, XRefOffset(66L, 0L)),
       (3L, XRefOffset(118L, 0L)),
@@ -133,7 +133,7 @@ test "PDF xref streams match upstream Go 3" {
     ],
     Some(PdfRef(1L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(17L, 0L)),
       (2L, XRefOffset(66L, 0L)),
       (3L, XRefOffset(118L, 0L)),

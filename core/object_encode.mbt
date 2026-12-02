@@ -9,7 +9,7 @@ fn object_write_string(out : @buffer.Buffer, value : String) -> Unit {
     start += 3
   }
   out.write_leb128((bytes.length() - start).reinterpret_as_uint())
-  out.write_bytes(bytes[start:])
+  out.write_bytesview(bytes[start:])
 }
 
 ///|
@@ -47,7 +47,7 @@ fn object_check_path(path : Path) -> Unit raise {
 fn object_write_path(out : @buffer.Buffer, path : Path) -> Unit raise {
   object_check_path(path)
   out.write_leb128(path.verbs.length().reinterpret_as_uint())
-  out.write_bytes(path.verbs)
+  out.write_bytesview(path.verbs)
   for coordinate in path.coordinates {
     out.write_float_le(Float::from_double(coordinate))
   }
@@ -116,7 +116,7 @@ fn object_write_font(out : @buffer.Buffer, font : Font) -> Unit raise {
 pub fn encode_object_resources(resources : ObjectResources) -> Bytes raise {
   let object = resources.object
   let out = @buffer.Buffer()
-  out.write_bytes(b"BOBJ\x01\x00\x00\x00")
+  out.write_bytesview(b"BOBJ\x01\x00\x00\x00")
   let (x, y, w, h) = object.bbox
   out.write_float_le(Float::from_double(x))
   out.write_float_le(Float::from_double(y))
@@ -160,7 +160,7 @@ pub fn encode_object_resources(resources : ObjectResources) -> Bytes raise {
     object_write_hash(out, child)
   }
   out.write_leb128(object.ops.length().reinterpret_as_uint())
-  out.write_bytes(object.ops)
+  out.write_bytesview(object.ops)
   out.to_bytes()
 }
 

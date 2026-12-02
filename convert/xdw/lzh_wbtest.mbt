@@ -63,15 +63,15 @@ test "protected documents are refused" {
   let bytes = file.to_bytes()
   let t : Trailer = {
     at: 6,
-    tag: 0x65,
-    count: 1L,
+    _tag: 0x65,
+    _count: 1L,
     offsets: [0],
-    checks: [],
-    unknown82: bytes[0 : 0].to_owned(),
+    _checks: [],
+    _unknown82: bytes[0 : 0].to_owned(),
     props_expanded: 0L,
     props_stored: 4L,
-    check: 0L,
-    fields: [],
+    _check: 0L,
+    _fields: [],
   }
   guard xdw_is_protected(bytes, t) else {
     abort("protected tags were not detected")

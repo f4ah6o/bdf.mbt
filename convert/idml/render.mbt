@@ -421,7 +421,7 @@ fn idml_draw_image(
   object : @core.ObjectBuilder,
   item : IdmlXmlNode,
   matrix : IdmlMatrix,
-  doc : IdmlDocument,
+  _doc : IdmlDocument,
   writer : @core.DocumentWriter,
   state : IdmlRenderState,
   warnings : Array[String],
@@ -534,7 +534,7 @@ fn idml_render_items(
 ///|
 fn idml_master_items(
   doc : IdmlDocument,
-  spread : IdmlSpread,
+  _spread : IdmlSpread,
   page : IdmlPage,
   page_number : Int32,
   writer : @core.DocumentWriter,

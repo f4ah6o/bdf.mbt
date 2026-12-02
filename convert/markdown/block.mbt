@@ -131,10 +131,10 @@ fn md_atx_heading(line : String) -> (Int32, String)? {
   while start < chars.length() && (chars[start] == ' ' || chars[start] == '\t') {
     start += 1
   }
-  let mut text = String::from_array(chars[start:]).trim().to_string()
+  let mut text = String::from_array(chars[start:]).trim().to_owned()
   // Closing sequence of # characters.
   while text.has_suffix("#") {
-    text = text[:text.length() - 1].to_owned().trim_end().to_string()
+    text = text[:text.length() - 1].to_owned().trim_end().to_owned()
   }
   Some((level, text))
 }
@@ -148,7 +148,7 @@ fn md_fence(line : String) -> (String, String)? {
   let trimmed = line.trim()
   if trimmed.has_prefix("\u0060\u0060\u0060") || trimmed.has_prefix("~~~") {
     let marker = trimmed[:3].to_owned()
-    let info = trimmed[3:].to_owned().trim().to_string()
+    let info = trimmed[3:].to_owned().trim().to_owned()
     Some((marker, info))
   } else {
     None
@@ -241,7 +241,7 @@ fn md_split_table_row(line : String) -> Array[String] {
   }
   let cells : Array[String] = []
   for cell in body.split("|") {
-    cells.push(cell.trim().to_string())
+    cells.push(cell.trim().to_owned())
   }
   cells
 }
@@ -587,7 +587,7 @@ fn MdParser::parse_blocks(
                 } else {
                   2
                 },
-                trimmed.to_string(),
+                trimmed.to_owned(),
               ),
             ),
             task_context,
@@ -820,7 +820,7 @@ fn md_footnote_definition(line : String) -> (String, String)? {
   if id.contains("]") {
     return None
   }
-  let body = trimmed[close + 2:].to_owned().trim().to_string()
+  let body = trimmed[close + 2:].to_owned().trim().to_owned()
   Some((id, body))
 }
 
@@ -936,7 +936,7 @@ fn md_footnote_prepare(
             if body != "" {
               body += " "
             }
-            body += current.trim().to_string()
+            body += current.trim().to_owned()
             i += 1
             continue
           }
@@ -1211,24 +1211,24 @@ fn MdParser::emit_block(
       )
     }
     Ready(block) => out.push(block)
-    OrdinaryParagraph(source, protected) =>
+    OrdinaryParagraph(source, is_protected) =>
       if first {
         let allow = match task_context {
           Some((marker, _)) => out.is_empty() && md_task_source_boundary(marker)
           None => false
         }
-        let (block, task) = self.task_paragraph(source, protected, allow)
+        let (block, task) = self.task_paragraph(source, is_protected, allow)
         if task_context is Some((_, flags)) {
           flags.push(task)
         }
         out.push(block)
       } else {
-        let promote_two_spaces = md_promotes_paragraph(source, protected)
+        let promote_two_spaces = md_promotes_paragraph(source, is_protected)
         out.push(
           self.paragraph(
             md_join_paragraph_lines(
               source,
-              source_protected=protected,
+              source_protected=is_protected,
               promotion=Some(promote_two_spaces),
             ),
             promote_two_spaces~,

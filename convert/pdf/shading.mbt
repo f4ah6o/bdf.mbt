@@ -118,7 +118,7 @@ fn pdf_function_eval(function : PdfFunction, input : Double) -> Array[Double] {
       } else {
         0.0
       }
-      let value = Double::pow(t, function.exponent)
+      let value = @math.pow(t, function.exponent)
       let count = if function.c0.length() > function.c1.length() {
         function.c0.length()
       } else {

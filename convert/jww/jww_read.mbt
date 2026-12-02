@@ -176,7 +176,7 @@ fn JwwArchive::object_tag(self : JwwArchive) -> (String, Int, JwwFigure?) {
 
 ///|
 priv struct JwwBase {
-  group : Int
+  _group : Int
   style : Int
   color : Int
   width : Int
@@ -209,17 +209,17 @@ priv struct JwwTen {
   base : JwwBase
   p : @cad.Point
   kari : Bool
-  code : Int
-  rot : Double
-  scale : Double
-  has_sub : Bool
+  _code : Int
+  _rot : Double
+  _scale : Double
+  _has_sub : Bool
 }
 
 ///|
 priv struct JwwMoji {
   base : JwwBase
   a : @cad.Point
-  b : @cad.Point
+  _b : @cad.Point
   kind : Int
   w : Double
   h : Double
@@ -234,8 +234,8 @@ priv struct JwwSunpou {
   base : JwwBase
   line : JwwSen
   text : JwwMoji
-  sxf : Bool
-  has_aux : Bool
+  _sxf : Bool
+  _has_aux : Bool
   aux : Array[JwwSen?]
   points : Array[JwwTen?]
 }
@@ -262,9 +262,9 @@ priv struct JwwBlock {
 
 ///|
 priv struct JwwBlockDef {
-  base : JwwBase
+  _base : JwwBase
   number : Int
-  name : String
+  _name : String
   figures : Array[JwwFigure]
 }
 
@@ -283,9 +283,9 @@ priv enum JwwFigure {
 ///|
 priv struct JwwGroup {
   mut state : Int
-  mut scale : Double
+  mut _scale : Double
   layers : Array[Int]
-  mut name : String
+  mut _name : String
   names : Array[String]
 }
 
@@ -300,23 +300,23 @@ priv struct JwwPen {
 priv struct JwwLineType {
   mut mask : UInt32
   unit : Int
-  mut pitch : Int
+  mut _pitch : Int
   mut prt_pitch : Int
 }
 
 ///|
 priv struct JwwUdLineType {
-  mut name : String
+  mut _name : String
   mut segments : Int
   pitch : Array[Double]
 }
 
 ///|
 priv struct JwwMojiShu {
-  mut w : Double
-  mut h : Double
-  mut spacing : Double
-  mut color : Int
+  mut _w : Double
+  mut _h : Double
+  mut _spacing : Double
+  mut _color : Int
 }
 
 ///|
@@ -325,7 +325,7 @@ priv struct JwwHeader {
   memo : String
   paper : Int
   groups : Array[JwwGroup]
-  dimension : Array[Int]
+  _dimension : Array[Int]
   max_width : Int
   screen : Array[UInt32]
   prt_pen : Array[JwwPen]
@@ -334,14 +334,14 @@ priv struct JwwHeader {
   sxf_types : Array[JwwUdLineType]
   has_sxf : Bool
   draw_prt_ten : Bool
-  color_print : Bool
+  _color_print : Bool
   dpi : Int
-  moji : Array[JwwMojiShu]
+  _moji : Array[JwwMojiShu]
 }
 
 ///|
 fn jww_group() -> JwwGroup {
-  { state: 0, scale: 1.0, layers: [], name: "", names: [] }
+  { state: 0, _scale: 1.0, layers: [], _name: "", names: [] }
 }
 
 ///|
@@ -351,23 +351,23 @@ fn jww_pen() -> JwwPen {
 
 ///|
 fn jww_line_type() -> JwwLineType {
-  { mask: 0U, unit: 0, pitch: 0, prt_pitch: 0 }
+  { mask: 0U, unit: 0, _pitch: 0, prt_pitch: 0 }
 }
 
 ///|
 fn jww_ud_line_type() -> JwwUdLineType {
-  { name: "", segments: 0, pitch: [] }
+  { _name: "", segments: 0, pitch: [] }
 }
 
 ///|
 fn jww_moji_shu() -> JwwMojiShu {
-  { w: 0.0, h: 0.0, spacing: 0.0, color: 0 }
+  { _w: 0.0, _h: 0.0, _spacing: 0.0, _color: 0 }
 }
 
 ///|
 fn jww_base(archive : JwwArchive, header : JwwHeader) -> JwwBase {
   {
-    group: archive.u32(),
+    _group: archive.u32(),
     style: archive.u8().to_int(),
     color: archive.u16(),
     width: if header.version >= 351 { archive.u16() } else { 0 },

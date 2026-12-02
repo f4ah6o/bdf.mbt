@@ -1,7 +1,7 @@
 ///|
 priv struct VisioPage {
   id : String
-  name : String
+  _name : String
   width : Double
   height : Double
   background : Bool
@@ -91,7 +91,7 @@ fn visio_read_pages(
     }
     pages.push({
       id,
-      name: visio_attr(Some(node), "Name", ""),
+      _name: visio_attr(Some(node), "Name", ""),
       width,
       height,
       background: visio_attr(Some(node), "Background", "0") != "0",

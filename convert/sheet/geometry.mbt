@@ -1,17 +1,19 @@
 ///|
 /// Consecutive sheet rows or columns with the same size.
+#derive(Debug, Eq)
 pub(all) struct Run {
   count : Int32
   size : Float
-} derive(Debug, Eq)
+}
 
 ///|
 /// The dimensions and frozen pane of a sheet view.
+#derive(Debug, Eq)
 pub(all) struct GridGeometry {
   columns : Array[Run]
   rows : Array[Run]
   frozen_rows : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 fn append_run(runs : Array[Run], size : Float) -> Unit {

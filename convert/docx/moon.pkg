@@ -7,15 +7,15 @@ import {
   "f4ah6o/bdf/render",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/buffer",
-  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/string",
   "moonbitlang/core/math",
-  "gaato/deflate/gzip",
   "gaato/deflate/zlib",
   "Milky2018/xml",
 }
 
 import {
+  "moonbitlang/core/encoding/base64",
+  "gaato/deflate/gzip",
   "moonbitlang/core/json",
   "f4ah6o/bdf/export/markdown" @mdexport,
   "moonbitlang/core/quickcheck",

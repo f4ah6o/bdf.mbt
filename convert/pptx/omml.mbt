@@ -127,15 +127,6 @@ fn pptx_omml_wrap(text : String) -> String {
 }
 
 ///|
-fn pptx_omml_paren(text : String) -> String {
-  if text.length() >= 2 && text[0] == '(' && text[text.length() - 1] == ')' {
-    text
-  } else {
-    "(" + text + ")"
-  }
-}
-
-///|
 fn pptx_omml_node_text(node : PptxXmlNode?) -> String {
   match node {
     Some(value) => pptx_omml_join(value)
@@ -331,7 +322,7 @@ fn pptx_math_normalize(text : String) -> String {
     let code = c.to_int()
     let mapped = pptx_math_normalized_code(code)
     if mapped >= 0 {
-      out.write_char(Char::from_int(mapped))
+      out.write_char(Int::unsafe_to_char(mapped))
     } else {
       out.write_char(c)
     }

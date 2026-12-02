@@ -134,23 +134,23 @@ fn x_record_with_drawing(
 ///|
 fn x_doc(records : Array[PropRecord], entries : Array[Entry]) -> XdwDocument {
   {
-    size: 0,
+    _size: 0,
     b: b"",
     container: {
-      size: 0,
+      _size: 0,
       generation: Some(10L),
-      header: (0, 0),
+      _header: (0, 0),
       trailer: {
         at: 0,
-        tag: 0x68,
-        count: 0L,
+        _tag: 0x68,
+        _count: 0L,
         offsets: [],
-        checks: [],
-        unknown82: b"",
+        _checks: [],
+        _unknown82: b"",
         props_expanded: 0L,
         props_stored: 0L,
-        check: 0L,
-        fields: [],
+        _check: 0L,
+        _fields: [],
       },
     },
     records,
@@ -173,10 +173,10 @@ test "external picture definitions preserve the slots on both sides of 100" {
   let entries : Array[Entry] = []
   for span in [(0, defs_len), (defs_len, 1), (defs_len + 1, 1)] {
     entries.push({
-      at: span.0,
-      len: span.1,
-      check: None,
-      body_range: span,
+      _at: span.0,
+      _len: span.1,
+      _check: None,
+      _body_range: span,
       body: Raw(span.0, span.1),
     })
   }
@@ -203,7 +203,7 @@ test "external picture definitions preserve the slots on both sides of 100" {
 ///|
 fn x_object(rotation : Int64) -> XdwObject {
   {
-    place: 0,
+    _place: 0,
     record: 0,
     kind: K_TEXT,
     x: 100L,
@@ -334,10 +334,10 @@ test "an entry with 0x8d = 1 is an annotation drawing" {
     x_record(14, x_i32s([0, 0, 0])),
   ])
   let entry : Entry = {
-    at: 0,
-    len: 0,
-    check: None,
-    body_range: (0, emf.length()),
+    _at: 0,
+    _len: 0,
+    _check: None,
+    _body_range: (0, emf.length()),
     body: FieldsBody(
       Some(4L),
       [(0x8d, Some(1L), (0, 0))],

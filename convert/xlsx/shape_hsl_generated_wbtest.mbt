@@ -4103,3 +4103,21 @@ test "HSL colors match the upstream Go reference" {
     assert_eq(xlsx_shape_hsl_color(h, s, l), expected)
   }
 }
+
+///|
+fn xlsx_shape_hsl_color(
+  hue_units : Int64,
+  sat_units : Int64,
+  lum_units : Int64,
+) -> UInt32 {
+  xlsx_shape_hsl_fractions(
+    hue_units.to_double() / 60000.0 / 360.0,
+    sat_units.to_double() / 100000.0,
+    lum_units.to_double() / 100000.0,
+  )
+}
+
+///|
+fn xlsx_shape_hsl_fractions(hue : Double, sat : Double, lum : Double) -> UInt32 {
+  xlsx_shape_pack_rgb(xlsx_shape_hsl_rgb(hue, sat, lum), 255U)
+}

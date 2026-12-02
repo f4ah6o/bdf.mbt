@@ -148,7 +148,7 @@ fn split_sod_payload_sequential_all(
     if offset >= payload.length() {
       break
     }
-    let remaining = payload[offset:payload.length()].to_bytes()
+    let remaining = payload[offset:payload.length()].to_owned()
     let subbands : Array[(Int, Int, Int)] = if res == 0 {
       let (ll_w, ll_h) = @subband.subband_ll_dims(
         c0_width, c0_height, decomp_levels,
@@ -177,7 +177,7 @@ fn split_sod_payload_sequential_all(
     }
     let packet_size = body_offset + body_size
     let end = if packet_size < remaining.length() { packet_size } else { remaining.length() }
-    let pkt_data = remaining[0:end].to_bytes()
+    let pkt_data = remaining[0:end].to_owned()
     if comp < num_components {
       all_packets[comp][res].push((seq, pkt_data))
     }
@@ -237,23 +237,23 @@ pub fn prepare_sod_payloads_for_simple_profile(
 
 ///|
 pub(all) struct SingleCodeblockPacketParts {
-  pub segment_total : Int
-  pub segment_lengths : Array[Int]
-  pub segment_passes : Array[Int]
-  pub non_zero_packet : Bool
-  pub included : Bool
-  pub zero_bit_planes : Int?
-  pub coding_passes : Int?
-  pub codeword : Bytes
+   segment_total : Int
+   segment_lengths : Array[Int]
+   segment_passes : Array[Int]
+   non_zero_packet : Bool
+   included : Bool
+   zero_bit_planes : Int?
+   coding_passes : Int?
+   codeword : Bytes
 }
 
 ///|
 // Spec basis (T.800-2015 B.10):
 // Multi-codeblock packet parts structure for images with multiple code-blocks.
 pub(all) struct MultiCodeblockPacketParts {
-  pub non_zero_packet : Bool
-  pub code_block_count : Int
-  pub parts : Array[SingleCodeblockPacketParts]
+   non_zero_packet : Bool
+   code_block_count : Int
+   parts : Array[SingleCodeblockPacketParts]
 }
 
 ///|
@@ -502,9 +502,9 @@ fn is_plausible_first_packet_fallback(
 
 ///|
 pub(all) struct PacketHeaderShapeCandidate {
-  pub code_block_count : Int
-  pub width : Int
-  pub height : Int
+   code_block_count : Int
+   width : Int
+   height : Int
 }
 
 ///|
@@ -876,7 +876,7 @@ pub fn split_sod_payload_single_codeblock_series(
   let seg_maxpasses_by_cb = [0]
   let seg_count_by_cb = [0]
   while offset < payload.length() {
-    let remaining = payload[offset:payload.length()].to_bytes()
+    let remaining = payload[offset:payload.length()].to_owned()
     let nz_v = @packet.pkt_read_bit(remaining, 0)
     guard nz_v is Ok(non_zero_flag) else {
       return Err("single-codeblock packet header series parse failed")
@@ -932,7 +932,7 @@ pub fn split_sod_payload_single_codeblock_series(
     if packet_size < 0 || offset + packet_size > payload.length() {
       return Err("single-codeblock packet payload truncated")
     }
-    let packet_payload = payload[offset:offset + packet_size].to_bytes()
+    let packet_payload = payload[offset:offset + packet_size].to_owned()
     out.push(packet_payload)
     offset += packet_size
   }
@@ -955,7 +955,7 @@ fn extract_single_codeblock_packet_parts_series(
   let seg_maxpasses_by_cb = [0]
   let seg_count_by_cb = [0]
   while offset < payload.length() {
-    let remaining = payload[offset:payload.length()].to_bytes()
+    let remaining = payload[offset:payload.length()].to_owned()
     let nz_v = @packet.pkt_read_bit(remaining, 0)
     guard nz_v is Ok(non_zero_flag) else {
       return Err("single-codeblock packet header series parse failed")
@@ -1124,7 +1124,7 @@ pub fn extract_multi_codeblock_packet_parts_series(
     seg_count_by_cb.push(0)
   }
   while offset < payload.length() {
-    let remaining = payload[offset:payload.length()].to_bytes()
+    let remaining = payload[offset:payload.length()].to_owned()
     let nz_v = @packet.pkt_read_bit(remaining, 0)
     guard nz_v is Ok(non_zero_flag) else {
       return Err("multi-codeblock packet header series parse failed")

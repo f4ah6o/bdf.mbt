@@ -6,8 +6,8 @@ test "localized name records and priority" {
   assert_eq(names.best(1), "AB")
   assert_eq(names.family(), "AB")
   assert_eq(names.full(), "T")
-  assert_eq(names.local(1).length(), 2)
-  assert_eq(names.local(1)[0].lang, "ja")
+  assert_eq(names.localized(1).length(), 2)
+  assert_eq(names.localized(1)[0].lang, "ja")
 }
 
 ///|

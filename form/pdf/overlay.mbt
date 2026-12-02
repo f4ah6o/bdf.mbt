@@ -328,7 +328,7 @@ fn overlay_lines(value : String, width : Double, size : Double) -> Array[String]
 
 ///|
 fn overlay_mask(value : String) -> String {
-  let result = StringBuilder::new()
+  let result = StringBuilder::StringBuilder()
   for _ in 0..<value.length() {
     result.write_string("*")
   }
@@ -339,7 +339,7 @@ fn overlay_mask(value : String) -> String {
 fn overlay_shade(color : UInt32, factor : Double) -> UInt32 {
   let channel = fn(value : UInt32) -> UInt32 {
     let scaled = value.to_double() * factor
-    (if scaled > 255.0 { 255 } else if scaled < 0.0 { 0 } else { scaled.to_int() }).to_uint()
+    (if scaled > 255.0 { 255 } else if scaled < 0.0 { 0 } else { scaled.to_int() }).reinterpret_as_uint()
   }
   (channel((color >> 24) & 0xffU) << 24) |
   (channel((color >> 16) & 0xffU) << 16) |
@@ -479,9 +479,7 @@ pub fn fill_overlay(
       family: "Helvetica",
       weight: 400,
       style: 0,
-    }) catch {
-      _ => raise PdfFillError("form/pdf: the font cannot be added")
-    }
+    })
     builders.push(builder)
     fonts.push(font)
   }
@@ -652,9 +650,7 @@ pub fn fill_overlay(
         family: field.font_name,
         weight: 400,
         style: 0,
-      }) catch {
-        _ => font
-      }
+      })
     }
     builder.font(field_font, size) catch {
       _ => raise PdfFillError("form/pdf: the font cannot be set")

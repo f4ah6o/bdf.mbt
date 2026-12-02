@@ -118,14 +118,6 @@ fn xlsx_grid_string_compare(a : String, b : String) -> Int32 {
 }
 
 ///|
-fn xlsx_grid_border_color_compare(a : UInt32, b : UInt32) -> Int32 {
-  xlsx_grid_string_compare(
-    xlsx_grid_border_color_key(a),
-    xlsx_grid_border_color_key(b),
-  )
-}
-
-///|
 fn GridDrawContext::draw_grid_edges(
   self : GridDrawContext,
   horizontal : Map[String, GridEdge],

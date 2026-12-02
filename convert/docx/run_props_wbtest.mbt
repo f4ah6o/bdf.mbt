@@ -26,3 +26,12 @@ test "DOCX run properties reject unresolved features" {
     assert_true(rejected, msg=xml)
   }
 }
+
+///|
+fn DocxRunProps::apply_xml(self : DocxRunProps, xml : String) -> Unit raise {
+  let node = docx_text_xml(xml)
+  if node.name() != "rPr" {
+    raise InvalidDocx("expected run properties")
+  }
+  self.apply_node(node)
+}

@@ -1,5 +1,5 @@
 ///|
-struct IptcDataset {
+priv struct IptcDataset {
   record : Int32
   id : Int32
   data : Bytes
@@ -28,7 +28,7 @@ fn photoshop_iptc(data : Bytes) -> Bytes? {
     }
     let end = start + size.to_int()
     if id == 0x0404 {
-      return Some(data[start:end].to_bytes())
+      return Some(data[start:end].to_owned())
     }
     offset = if size % 2 == 1 && end < data.length() { end + 1 } else { end }
   }
@@ -43,22 +43,22 @@ fn iptc_date(date : String, time : String) -> String {
     return ""
   }
   let output = @buffer.Buffer()
-  output.write_bytes(d[:4])
+  output.write_bytesview(d[:4])
   output.write_byte(b'-')
-  output.write_bytes(d[4:6])
+  output.write_bytesview(d[4:6])
   output.write_byte(b'-')
-  output.write_bytes(d[6:])
+  output.write_bytesview(d[6:])
   if t.length() == 6 || t.length() == 11 {
     output.write_byte(b'T')
-    output.write_bytes(t[:2])
+    output.write_bytesview(t[:2])
     output.write_byte(b':')
-    output.write_bytes(t[2:4])
+    output.write_bytesview(t[2:4])
     output.write_byte(b':')
-    output.write_bytes(t[4:6])
+    output.write_bytesview(t[4:6])
     if t.length() == 11 {
-      output.write_bytes(t[6:9])
+      output.write_bytesview(t[6:9])
       output.write_byte(b':')
-      output.write_bytes(t[9:])
+      output.write_bytesview(t[9:])
     }
   }
   let text = @utf8.decode(output.to_bytes()) catch { _ => return "" }
@@ -77,7 +77,7 @@ fn iptc_metadata(data : Bytes) -> Map[String, Array[String]] {
     sets.push({
       record: data[offset + 1].to_int(),
       id: data[offset + 2].to_int(),
-      data: data[offset + 5:offset + 5 + size].to_bytes(),
+      data: data[offset + 5:offset + 5 + size].to_owned(),
     })
     offset += 5 + size
   }

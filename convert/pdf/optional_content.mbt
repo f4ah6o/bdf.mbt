@@ -24,7 +24,7 @@ fn pdf_oc_refs(file : PdfFile, object : PdfObject?) -> Array[Int64] {
 // Default optional-content visibility from /OCProperties. A missing default
 // configuration leaves every layer visible.
 fn pdf_optional_content(file : PdfFile) -> Map[Int64, Bool] {
-  let result : Map[Int64, Bool] = {}
+  let result : Map[Int64, Bool] = Map([])
   let catalog = file.page_deref(file.trailer_entry(b"Root"))
   let properties = file.page_deref(pdf_dict_get(catalog, b"OCProperties"))
   let config = match file.page_deref(pdf_dict_get(properties, b"D")) {
@@ -72,7 +72,7 @@ fn pdf_oc_membership_visible(
   if !(properties is PdfDict(_)) {
     return true
   }
-  let registered : Map[Int64, Bool] = {}
+  let registered : Map[Int64, Bool] = Map([])
   for number in pdf_oc_refs(file, pdf_dict_get(properties, b"OCGs")) {
     registered[number] = true
   }
@@ -88,15 +88,15 @@ fn pdf_oc_membership_visible(
   }
   let mut on = 0
   let mut off = 0
-  for member in members {
-    let number = match member {
+  for group_member in members {
+    let number = match group_member {
       PdfRef(number, _) => number
       _ => return true
     }
     if !registered.get(number).unwrap_or(false) {
       return true
     }
-    let group = file.page_deref(Some(member))
+    let group = file.page_deref(Some(group_member))
     match pdf_dict_get(group, b"Type") {
       Some(PdfName(b"OCG")) => ()
       _ => return true

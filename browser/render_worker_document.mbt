@@ -33,10 +33,6 @@ extern "js" fn render_source_buffer(source : RenderSourceInput) -> Bytes =
   #|(source) => new Uint8Array(source.buffer)
 
 ///|
-extern "js" fn render_source_url(source : RenderSourceInput) -> String =
-  #|(source) => source.kind==='split'?(source.base.endsWith('/')?source.base:source.base+'/')+'manifest.json':source.url
-
-///|
 extern "js" fn render_source_part_loader(
   source : RenderSourceInput,
 ) -> SplitPartLoader =
@@ -124,7 +120,7 @@ fn render_split_source(
   manifest : Bytes,
   source_loader : SplitPartLoader,
 ) -> RenderDocumentSource raise {
-  let cache : Map[String, Bytes] = {}
+  let cache : Map[String, Bytes] = Map([])
   let loader = shared_split_loader(source_loader)
   let split = @core.open_split(manifest, (hash, _) => {
     match cache.get(hash) {

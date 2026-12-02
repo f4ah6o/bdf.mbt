@@ -51,7 +51,7 @@ fn Bits::bit(self : Bits) -> Int {
     Some(v) => v.to_int()
     None => 0
   }
-  let v = (byte.lsr(7 - self.pos % 8)) & 1
+  let v = (byte.reinterpret_as_uint() >> (7 - self.pos % 8)).reinterpret_as_int() & 1
   self.pos += 1
   v
 }

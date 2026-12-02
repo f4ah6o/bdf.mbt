@@ -14,7 +14,7 @@ priv struct CgmState {
   mut interior : Int
   mut text_color : Int
   mut text_height : Double
-  mut text_font : Int
+  mut _text_font : Int
   mut text_align_h : Int
   mut text_align_v : Int
   mut text_path : Int
@@ -45,7 +45,7 @@ fn cgm_state() -> CgmState {
     interior: 0,
     text_color: 1,
     text_height: 5.0,
-    text_font: 0,
+    _text_font: 0,
     text_align_h: 0,
     text_align_v: 0,
     text_path: 0,
@@ -562,7 +562,7 @@ fn CgmInterp::element(self : CgmInterp, element : CgmElement) -> Unit {
     (5, 6) => ignore(params.i16())
     (5, 7) => ignore(params.real())
     (5, 8) => ignore(params.i16())
-    (5, 10) => self.state.text_font = params.i16()
+    (5, 10) => self.state._text_font = params.i16()
     (5, 12) => self.state.char_expansion = params.real()
     (5, 13) => self.state.char_spacing = params.real()
     (5, 14) => self.state.text_color = params.i16()

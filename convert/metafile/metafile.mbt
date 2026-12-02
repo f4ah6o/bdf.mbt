@@ -161,7 +161,7 @@ priv struct Gdi {
   /// Whether a record has already narrowed the clip, by a path or by a
   /// rectangle. The object format only carries a cumulative clip, so a
   /// replacing record first restores to the metafile's clip base.
-  mut clip_active : Bool
+  mut _clip_active : Bool
 }
 
 ///|
@@ -403,7 +403,7 @@ fn Gdi::path_append(
   verbs : Bytes,
   coordinates : Array[Double],
 ) -> Unit {
-  self.path_verbs.write_bytes(verbs)
+  self.path_verbs.write_bytesview(verbs)
   for value in coordinates {
     self.path_coords.push(value)
   }
@@ -496,7 +496,7 @@ fn Gdi::path_clip_mode(self : Gdi, mode : Int32) -> Unit {
   } else {
     self.path_clip()
   }
-  self.clip_active = true
+  self._clip_active = true
 }
 
 ///|
@@ -596,7 +596,7 @@ fn Gdi::bezier(self : Gdi, points : Array[(Double, Double)], to : Bool) -> Unit 
     // POLYBEZIERTO continues the current figure. Inside a path a move
     // would start a new subpath, and a following CLOSEFIGURE would close
     // that one instead of the figure the curve belongs to.
-    if not(self.path_active) {
+    if !(self.path_active) {
       let (x, y) = m.apply(self.state.cur.0, self.state.cur.1)
       verbs.write_byte(0)
       coordinates.push(x)
@@ -905,7 +905,7 @@ priv struct Dib {
   width : Int32
   height : Int32
   rgba : Bytes
-  bits_offset : Int32
+  _bits_offset : Int32
 }
 
 ///|
@@ -1311,7 +1311,7 @@ fn dib_decode_oriented(
       rle4,
     )
     match rgba {
-      Some(value) => return Some({ width, height: rows, rgba: value, bits_offset })
+      Some(value) => return Some({ width, height: rows, rgba: value, _bits_offset: bits_offset })
       None => return None
     }
   }
@@ -1430,7 +1430,7 @@ fn dib_decode_oriented(
       rgba[target + 3] = alpha.to_byte()
     }
   }
-  Some({ width, height: rows, rgba: Bytes::from_array(rgba), bits_offset, })
+  Some({ width, height: rows, rgba: Bytes::from_array(rgba), _bits_offset: bits_offset, })
 }
 
 ///|
@@ -1595,7 +1595,7 @@ pub fn draw_into(
     path_verbs: @buffer.Buffer(),
     path_coords: [],
     path_active: false,
-    clip_active: false,
+    _clip_active: false,
     dw_path: [],
   }
   object.save()

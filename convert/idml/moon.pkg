@@ -6,10 +6,13 @@ import {
   "moonbitlang/core/buffer",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/encoding/base64",
-  "gaato/deflate/gzip",
   "moonbitlang/core/string",
   "moonbitlang/core/math",
   "Milky2018/xml",
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "gaato/deflate/gzip",
+} for "wbtest"

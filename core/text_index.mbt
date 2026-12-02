@@ -1,13 +1,14 @@
 ///|
 /// A run in a BTXT text index. `a` and `b` identify a page and layer,
 /// or a sheet tile; `ordinal` identifies the run in its object.
+#derive(Eq, Debug)
 pub(all) struct IndexRun {
   a : Int32
   b : Int32
   ordinal : Int32
   separator : Int32
   text : String
-} derive(Eq, Debug)
+}
 
 ///|
 /// Decode a BTXT part. A run needs at least five bytes; check the count
@@ -41,7 +42,7 @@ pub fn decode_text_index(data : Bytes) -> Array[IndexRun] raise {
 /// Encode the text index runs of a BDF view.
 pub fn encode_text_index(runs : Array[IndexRun]) -> Bytes raise {
   let out = @buffer.Buffer()
-  out.write_bytes(b"BTXT\x01\x00")
+  out.write_bytesview(b"BTXT\x01\x00")
   out.write_leb128(runs.length().reinterpret_as_uint())
   for run in runs {
     if run.a < 0 ||

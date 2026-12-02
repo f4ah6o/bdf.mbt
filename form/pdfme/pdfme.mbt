@@ -68,17 +68,17 @@ fn color_of(value : Json?, fallback : UInt32) -> UInt32 {
   }
   let hex = text[1:].to_owned()
   if hex.length() == 6 {
-    let number = @string.parse_int(hex, base=16) catch { _ => return fallback }
-    ((number << 8) | 0xff).to_uint()
+    let number = @string.parse_int(hex, radix=16) catch { _ => return fallback }
+    ((number << 8) | 0xff).reinterpret_as_uint()
   } else if hex.length() == 3 {
     let mut out = 0
     for c in hex {
-      let digit = @string.parse_int(c.to_string(), base=16) catch {
+      let digit = @string.parse_int(c.to_string(), radix=16) catch {
         _ => return fallback
       }
       out = (out << 8) | (digit * 17)
     }
-    ((out << 8) | 0xff).to_uint()
+    ((out << 8) | 0xff).reinterpret_as_uint()
   } else {
     fallback
   }
@@ -308,7 +308,7 @@ fn stroke_segment(
 }
 
 ///|
-struct FieldPainter {
+priv struct FieldPainter {
   builder : @core.ObjectBuilder
   writer : @core.DocumentWriter
   fonts : Map[String, Int]
@@ -316,7 +316,7 @@ struct FieldPainter {
 }
 
 ///|
-fn FieldPainter::font(self : FieldPainter, family : String) -> Int raise PdfmeError {
+fn FieldPainter::font(self : FieldPainter, family : String) -> Int {
   match self.fonts.get(family) {
     Some(index) => index
     None => {
@@ -325,9 +325,7 @@ fn FieldPainter::font(self : FieldPainter, family : String) -> Int raise PdfmeEr
         family,
         weight: 400,
         style: 0,
-      }) catch {
-        _ => raise PdfmeError("pdfme: a font cannot be added")
-      }
+      })
       self.fonts[family] = index
       index
     }
@@ -2149,7 +2147,7 @@ fn FieldPainter::draw_table(
     head.length()
   } else if rows.length() > 0 {
     match rows[0] {
-      Json::Object(object) => object.size()
+      Json::Object(object) => object.length()
       _ => 1
     }
   } else {

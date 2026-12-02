@@ -1,6 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "f4ah6o/bdf/convert/xdw"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
 pub const A_DEFS : Int32 = 51
 
@@ -61,7 +65,7 @@ pub fn xdw_kind_name(Int64) -> String
 pub fn xdw_open_preview(Bytes, include_hidden? : Bool) -> XdwSession? raise
 
 // Errors
-#derive(Show)
+#derive(@debug.Debug)
 pub suberror XdwError {
   XdwNotFile(String)
   XdwCorrupt(String)

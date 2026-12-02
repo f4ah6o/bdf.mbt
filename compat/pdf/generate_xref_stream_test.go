@@ -106,7 +106,7 @@ func TestCodexXRefStreams(t *testing.T) {
 				if e.Generation != nil {
 					gen = *e.Generation
 				}
-				fmt.Fprintf(out, "(%dL,XRefFree(%dL)),\n", key, gen)
+				fmt.Fprintf(out, "(%dL,XRefFree(_generation=%dL)),\n", key, gen)
 			case e.Compressed || (e.Offset == nil && e.ObjectStream != nil):
 				fmt.Fprintf(out, "(%dL,XRefCompressed(%dL,%dL)),\n", key, *e.ObjectStream, *e.ObjectStreamInd)
 			case e.Offset != nil:

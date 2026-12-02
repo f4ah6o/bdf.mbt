@@ -285,7 +285,7 @@ fn pdf_table_index_matches(
       return false
     }
   }
-  let populated : Map[Int32, Bool] = {}
+  let populated : Map[Int32, Bool] = Map([])
   for i, run in after.runs {
     let b = before.runs[i]
     let src = old[i]

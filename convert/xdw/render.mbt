@@ -101,7 +101,7 @@ fn XdwDocument::pictures(self : XdwDocument, record : Int32) -> Array[Bytes] {
     Some(a) => xdw_le_num(a.value).clamp(min=0L, max=1000L).to_int()
     None => return out
   }
-  let tags : Map[Int32, Int32] = {}
+  let tags : Map[Int32, Int32] = Map([])
   for def in self.defs(record) {
     if def.name == "#pd" && def.index > 100L && def.index <= n.to_int64() {
       let index = def.index.to_int()
@@ -316,7 +316,7 @@ fn XdwDocument::xdw_draw_body(
   object : @core.ObjectBuilder,
   writer : @core.DocumentWriter,
   warnings : Array[String],
-) -> Unit raise {
+) -> Unit {
   let data = pic.data
   let file_kind = @metafile.kind(data)
   if file_kind != "" {
@@ -385,7 +385,7 @@ fn XdwDocument::xdw_draw_body(
           } else {
             stored
           }
-          bits.write_bytes(part)
+          bits.write_bytesview(part)
         }
         if !readable {
           warnings.push(kind_name_ + ": a bitmap page was not readable")

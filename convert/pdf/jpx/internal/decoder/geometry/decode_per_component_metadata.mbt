@@ -6,13 +6,13 @@
 
 ///|
 pub struct PerComponentTileDimensions {
-  pub per_comp_w : Array[Int]
-  pub per_comp_h : Array[Int]
-  pub per_comp_xrsiz : Array[Int]
-  pub per_comp_yrsiz : Array[Int]
-  pub per_comp_tcx0 : Array[Int]
-  pub per_comp_tcy0 : Array[Int]
-  pub effective_tile_index : Int
+   per_comp_w : Array[Int]
+   per_comp_h : Array[Int]
+   per_comp_xrsiz : Array[Int]
+   per_comp_yrsiz : Array[Int]
+   per_comp_tcx0 : Array[Int]
+   per_comp_tcy0 : Array[Int]
+   effective_tile_index : Int
 }
 
 ///|
@@ -161,11 +161,11 @@ pub fn fill_remaining_component_dimensions(
 
 ///|
 pub struct PerComponentCodecMetadata {
-  pub per_comp_decomp : Array[Int]
-  pub per_comp_cbw : Array[Int]
-  pub per_comp_cbh : Array[Int]
-  pub per_comp_cblk_style : Array[Int]
-  pub per_comp_precinct_size_bytes : Array[Array[Int]]
+   per_comp_decomp : Array[Int]
+   per_comp_cbw : Array[Int]
+   per_comp_cbh : Array[Int]
+   per_comp_cblk_style : Array[Int]
+   per_comp_precinct_size_bytes : Array[Array[Int]]
 }
 
 ///|

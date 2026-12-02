@@ -64,7 +64,7 @@ fn tiff_datetime(value : String) -> String? {
   if value.length() != 19 {
     return None
   }
-  let bytes = value.to_bytes()
+  let bytes = @utf8.encode(value)
   for index in 0..<19 {
     let ch = bytes[index]
     let digit = ch >= b'0' && ch <= b'9'
@@ -90,12 +90,12 @@ fn tiff_datetime(value : String) -> String? {
     bytes[3] == b'0' {
     return None
   }
-  let year = value.substring(start=0, end=4)
-  let month = value.substring(start=5, end=7)
-  let day = value.substring(start=8, end=10)
-  let hour = value.substring(start=11, end=13)
-  let minute = value.substring(start=14, end=16)
-  let second = value.substring(start=17, end=19)
+  let year = value[0:4].to_owned()
+  let month = value[5:7].to_owned()
+  let day = value[8:10].to_owned()
+  let hour = value[11:13].to_owned()
+  let minute = value[14:16].to_owned()
+  let second = value[17:19].to_owned()
   Some("\{year}-\{month}-\{day}T\{hour}:\{minute}:\{second}")
 }
 

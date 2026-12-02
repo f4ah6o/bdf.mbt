@@ -216,13 +216,6 @@ fn xdw_rect_path(
 }
 
 ///|
-/// A DocuWorks page object is self-contained: it never references another
-/// object, so text extraction never has to resolve one.
-fn xdw_no_external_object(_ : String) -> @core.ObjectResources? raise {
-  None
-}
-
-///|
 /// The text runs and opaque fills of one object stream, in drawing order.
 priv struct XdwCoverScan {
   runs : Array[XdwTextRun]
@@ -451,7 +444,7 @@ fn xdw_page_index_runs(
     None => []
   }
   let covered = xdw_covered_ordinals(scan, extra_covers)
-  let content = @render.extract_text(resources, xdw_no_external_object)
+  let content = @render.extract_text(resources, _ => None)
   let out : Array[@core.IndexRun] = []
   for run_index, run in content.runs {
     if !include_hidden && covered.contains(run.ordinal) {

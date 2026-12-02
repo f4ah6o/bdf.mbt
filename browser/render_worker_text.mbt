@@ -59,8 +59,8 @@ async fn render_prepare_text(
   resources : BrowserResources,
   layers : Array[@core.Layer],
 ) -> Unit {
-  let fetched : Map[String, Bool] = {}
-  let prepared : Map[String, Bool] = {}
+  let fetched : Map[String, Bool] = Map([])
+  let prepared : Map[String, Bool] = Map([])
   let browser = doc.browser_document()
   for layer in layers {
     doc.prepare_text_parts(layer.object, fetched, 0)
@@ -580,8 +580,8 @@ async fn render_sheet_clipboard_worker(
   // cap are rejected instead of silently losing merged anchors, and tiles
   // sharing one object part are extracted only once per request.
   let state = sheet_cell_data(view, tiles)
-  let seen : Map[String, Bool] = {}
-  let texts : Map[String, @render.TextContent] = {}
+  let seen : Map[String, Bool] = Map([])
+  let texts : Map[String, @render.TextContent] = Map([])
   let browser = doc.browser_document()
   for tile in tiles {
     doc.prepare_text_parts(tile.object, seen, 0, fonts=false)

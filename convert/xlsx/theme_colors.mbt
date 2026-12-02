@@ -31,7 +31,7 @@ fn xlsx_theme_hex(value : String) -> XlsxRgb? {
     if digit < 0 {
       return None
     }
-    rgb = rgb * 16U + digit.to_uint()
+    rgb = rgb * 16U + digit.reinterpret_as_uint()
   }
   Some(xlsx_rgb_from_uint(rgb))
 }
@@ -154,11 +154,11 @@ fn XlsxWorkbook::xlsx_plain_theme_colors(
   for i, rgb in defaults {
     result[i] = xlsx_rgb_from_uint(rgb)
   }
-  let rel = match self.package.relationship_of_type(self.part, "/theme") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/theme") {
     Some(r) => r
     None => return result
   }
-  let data = self.package.read(rel.target) catch {
+  let data = self.ooxml_package.read(rel.target) catch {
     @ooxml.InvalidOoxml(message) =>
       raise InvalidXlsxInput("xlsx: theme: " + message)
   }

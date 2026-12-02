@@ -10,3 +10,5 @@ import {
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+options("allow-experimental-packages": ["moonbitlang/core/compress/zlib"])

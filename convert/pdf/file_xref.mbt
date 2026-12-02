@@ -32,7 +32,6 @@ fn pdf_open_file(data : Bytes) -> PdfFile raise PdfStreamError {
     loading: Map([]),
     object_streams: Map([]),
     trailers: [],
-    trailer: PdfNull,
     font_cache: Map([]),
     default_font: None,
     encryption: None,
@@ -70,7 +69,6 @@ fn pdf_open_file(data : Bytes) -> PdfFile raise PdfStreamError {
     }
     file.trailers.push(trailer)
     if first {
-      file.trailer = trailer
       first = false
     }
     match pdf_object_int(pdf_dict_get(trailer, b"Prev")) {
@@ -123,7 +121,7 @@ fn PdfFile::read_xref_table(
       }
       if !self.entries.contains(number) {
         if flag == b"f" || (number == 0L && offset == 0L) {
-          self.entries[number] = XRefFree(generation)
+          self.entries[number] = XRefFree(_generation=generation)
         } else if offset >= 9L {
           self.entries[number] = XRefOffset(offset, generation)
         }

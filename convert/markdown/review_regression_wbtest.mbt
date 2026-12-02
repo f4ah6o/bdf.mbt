@@ -185,7 +185,7 @@ test "new hardbreak does not change legacy marker suppression for formatted lite
     }
   }
   let doc = md_parse("- **[x]**  \n  B ![alt](x.png)")
-  assert_eq(doc.images.length(), 1)
+  assert_eq(doc._images.length(), 1)
 }
 
 ///|
@@ -507,7 +507,7 @@ test "link title boundary does not change unrelated emphasis" {
 test "ordinary newline image-like source remains literal without effects" {
   let parsed = md_parse("- [x] *A ![alt\n  *](x.png)\n  C  \n  D")
   assert_eq(parsed.warnings.length(), 0)
-  assert_eq(parsed.images.length(), 0)
+  assert_eq(parsed._images.length(), 0)
   match parsed.blocks[0] {
     MdListItem(_, _, runs) =>
       assert_eq(md_runs_text(runs), "A ![alt ](x.png) C D")
@@ -520,10 +520,10 @@ test "staged task retains other paragraphs and nested item effects exactly once"
   let parsed = md_parse(
     "- [x] *A ![alt\n  *](x.png)\n  C  \n  D\n\n  ![kept](x.png)\n\n  - ![nested](y.png)\n\n![after](x.png)",
   )
-  assert_eq(parsed.images.length(), 3)
-  assert_eq(parsed.images[0].0, "kept")
-  assert_eq(parsed.images[1].0, "nested")
-  assert_eq(parsed.images[2].0, "after")
+  assert_eq(parsed._images.length(), 3)
+  assert_eq(parsed._images[0].0, "kept")
+  assert_eq(parsed._images[1].0, "nested")
+  assert_eq(parsed._images[2].0, "after")
   assert_eq(parsed.warnings.length(), 2)
   assert_true(parsed.warnings[0].contains("x.png"))
   assert_true(parsed.warnings[1].contains("y.png"))
@@ -764,4 +764,33 @@ test "CRLF padded odd backslash keeps legacy hardbreak" {
   assert_eq(md_join_paragraph_lines(["A\\\\\\  \r", "B"]), "A\\\\\\\nB")
   assert_eq(md_join_paragraph_lines(["A\\\\  \r", "B"]), "A\\\\  \r\nB")
   assert_eq(md_join_paragraph_lines(["A\\  \r", "B  \r", "C"]), "A\\\nB  \r\nC")
+}
+
+///|
+fn md_trim_task_marker(
+  runs : Array[MdRun],
+  legacy : Array[MdRun],
+  padded : Bool,
+) -> Array[MdRun] {
+  md_map_task_marker(runs, legacy, padded).unwrap_or_else(() => {
+    md_task_legacy_trim(legacy)
+  })
+}
+
+///|
+/// Conservative all-or-nothing fallback: preserve legacy text and styling when
+/// source transformations changed more than separator whitespace or image anchors.
+fn md_task_legacy_trim(runs : Array[MdRun]) -> Array[MdRun] {
+  let out : Array[MdRun] = []
+  for run in runs {
+    let text = if md_task_old_prefix(run.text) {
+      run.text[4:].to_owned()
+    } else {
+      run.text
+    }
+    if text != "" || run.image is Some(_) {
+      out.push({ ..run, text, })
+    }
+  }
+  out
 }

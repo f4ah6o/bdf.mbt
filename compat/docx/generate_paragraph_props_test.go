@@ -59,14 +59,14 @@ func codexEmitPPr(t *testing.T, out io.Writer, id int, layers []string) {
 	}
 	fmt.Fprint(out, "], {\n")
 	fmt.Fprintf(out, "alignment:%q,left:%#.17g,right:%#.17g,first:%#.17g,left_chars:%#.17g,right_chars:%#.17g,first_chars:%#.17g,\n", p.jc, p.indL, p.indR, p.indFirst, p.indLCh, p.indRCh, p.indFirstCh)
-	fmt.Fprintf(out, "before:%#.17g,after:%#.17g,before_lines:%#.17g,after_lines:%#.17g,before_auto:%t,after_auto:%t,line:%#.17g,line_rule:%q,\n", p.before, p.after, p.beforeLn, p.afterLn, p.beforeAuto, p.afterAuto, p.line, p.lineRule)
+	fmt.Fprintf(out, "before:%#.17g,after:%#.17g,_before_lines:%#.17g,_after_lines:%#.17g,_before_auto:%t,_after_auto:%t,line:%#.17g,line_rule:%q,\n", p.before, p.after, p.beforeLn, p.afterLn, p.beforeAuto, p.afterAuto, p.line, p.lineRule)
 	fmt.Fprintf(out, "contextual:%t,keep_next:%t,keep_lines:%t,page_break_before:%t,widow_control:%t,snap_to_grid:%t,\n", p.contextual, p.keepNext, p.keepLines, p.pageBreakBefore, p.widowCtl, p.snapToGrid)
-	fmt.Fprintf(out, "kinsoku:%t,overflow_punct:%t,auto_space_de:%t,auto_space_dn:%t,bidi:%t,suppress_line_numbers:%t,frame:%t,number_id:%q,level:%d,outline:%d,\n", p.kinsoku, p.overflowPunct, p.autoSpaceDE, p.autoSpaceDN, p.bidi, p.suppressLineNumbers, p.framePr, p.numID, p.ilvl, p.outline)
+	fmt.Fprintf(out, "_kinsoku:%t,_overflow_punct:%t,_auto_space_de:%t,_auto_space_dn:%t,bidi:%t,_suppress_line_numbers:%t,frame:%t,number_id:%q,level:%d,outline:%d,\n", p.kinsoku, p.overflowPunct, p.autoSpaceDE, p.autoSpaceDN, p.bidi, p.suppressLineNumbers, p.framePr, p.numID, p.ilvl, p.outline)
 	fmt.Fprint(out, "tabs:[")
 	for _, tab := range p.tabs {
 		fmt.Fprintf(out, "{position:%#.17g,alignment:%q,leader:%q},", tab.pos, tab.align, tab.leader)
 	}
-	fmt.Fprintf(out, "],tabs_truncated:%t,\n})\n}\n", c.warned["tabs"])
+	fmt.Fprintf(out, "],_tabs_truncated:%t,\n})\n}\n", c.warned["tabs"])
 }
 
 func TestCodexDOCXParagraphProps(t *testing.T) {

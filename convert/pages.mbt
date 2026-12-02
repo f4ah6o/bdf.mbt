@@ -1,10 +1,11 @@
 ///|
 /// An inclusive range of one-based pages. A `to` value of zero means the
 /// range continues to the last page.
+#derive(Debug, Eq)
 pub(all) struct PageSpan {
   from : Int64
   to : Int64
-} derive(Debug, Eq)
+}
 
 ///|
 /// Parse the page-selection syntax shared by upstream conversion engines.

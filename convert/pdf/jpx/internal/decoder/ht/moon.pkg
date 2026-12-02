@@ -1,4 +1,5 @@
 // T.814 HTJ2K block decoding
 import {
+  "moonbitlang/core/debug",
   "moonbitlang/core/encoding/base64" @base64,
 }

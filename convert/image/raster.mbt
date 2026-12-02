@@ -1,5 +1,5 @@
 ///|
-struct Picture {
+priv struct Picture {
   format : String
   width : Double
   height : Double

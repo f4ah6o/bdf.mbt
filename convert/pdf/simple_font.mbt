@@ -404,8 +404,8 @@ fn PdfFile::simple_font(
   match embedded {
     Some(data) =>
       if data.length() >= 4 &&
-        (data[0] == b'\x00' && data[1] == b'\x01' ||
-          data[0] == b't' && data[1] == b'r' && data[2] == b'u' && data[3] == b'e') {
+        ((data[0] == b'\x00' && data[1] == b'\x01') ||
+          (data[0] == b't' && data[1] == b'r' && data[2] == b'u' && data[3] == b'e')) {
         // Only a face with outlines can be rewritten: a program without
         // glyph data is stored exactly as the PDF ships it.
         let rewritten = try Some(@sfnt.parse(data)) catch {

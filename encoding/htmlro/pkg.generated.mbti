@@ -19,12 +19,12 @@ type AttrSpan
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Attribute {
-  namespace : String
+  namespace_uri : String
   key : String
   value : String
 }
 
-pub enum Context {
+pub(all) enum Context {
   Literal
   Text
   Attribute
@@ -50,9 +50,9 @@ type Node
 pub fn Node::attributes(Self) -> Array[Attribute]
 pub fn Node::children(Self) -> Array[Self]
 pub fn Node::data(Self) -> String
-pub fn Node::element(String, namespace? : String, attributes? : Array[Attribute]) -> Self
+pub fn Node::element(String, namespace_uri? : String, attributes? : Array[Attribute]) -> Self
 pub fn Node::kind(Self) -> NodeKind
-pub fn Node::namespace(Self) -> String
+pub fn Node::namespace_uri(Self) -> String
 pub fn Node::parent(Self) -> Self?
 pub impl Eq for Node
 
@@ -74,8 +74,6 @@ pub enum ParseError {
   InvalidUtf8
   InternalError
 }
-
-type Parser
 
 pub struct Reader {
   mut source : Bytes
@@ -113,8 +111,6 @@ pub enum ReaderError {
   EndOfInput
   TokenTooLarge
 }
-
-type Token
 
 pub struct Value {
   source : Bytes

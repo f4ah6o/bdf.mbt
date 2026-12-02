@@ -1,6 +1,6 @@
 ///|
 priv struct IdmlPage {
-  self : String
+  _self : String
   master : String
   width : Double
   height : Double
@@ -43,7 +43,7 @@ fn idml_page(node : IdmlXmlNode) -> IdmlPage {
     792.0
   }
   {
-    self: idml_attr(Some(node), "Self", ""),
+    _self: idml_attr(Some(node), "Self", ""),
     master: idml_attr(Some(node), "AppliedMaster", ""),
     width,
     height,
@@ -160,7 +160,7 @@ fn idml_story_body(story : IdmlXmlNode, fallback : String) -> @drawingml.TextBod
     }
     paragraphs.push({ runs, align: 0 })
   }
-  { paragraphs }
+  { paragraphs, }
 }
 
 ///|

@@ -75,9 +75,9 @@ extern "js" fn segment_ignore(promise : @js_async.Promise[Unit]) -> Unit =
 
 ///|
 extern "js" fn segment_wait_all(
-  promises : Array[@js_async.Promise[Int32]],
-) -> @js_async.Promise[Array[Int32]] =
-  #|(promises) => {const list = promises && promises.buf ? Array.from({length: promises.len}, (_, i) => promises.buf[i]) : promises; return Promise.all(list).then(values => {values.buf = values; values.len = values.length; return values;});}
+  promises : FixedArray[@js_async.Promise[Int32]],
+) -> @js_async.Promise[FixedArray[Int32]] =
+  #|(promises) => Promise.all(promises)
 
 ///|
 extern "js" fn segment_same_promise(
@@ -308,7 +308,7 @@ async fn RenderSegmentLoader::ensure_pages(
       }),
     )
   }
-  for status in segment_wait_all(promises).wait() {
+  for status in segment_wait_all(FixedArray::from_array(promises[:])).wait() {
     if status != 0 {
       raise SegmentHttp(status)
     }

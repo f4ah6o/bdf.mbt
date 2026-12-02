@@ -93,7 +93,7 @@ fn pdf_lab_color(values : Array[Double]) -> UInt32 {
     if v <= 0.0031308 {
       12.92 * v
     } else {
-      1.055 * Double::pow(v, 1.0 / 2.4) - 0.055
+      1.055 * @math.pow(v, 1.0 / 2.4) - 0.055
     }
   }
   pdf_color(gamma(r), gamma(g), gamma(blue))

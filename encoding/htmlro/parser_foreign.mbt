@@ -8,7 +8,7 @@ fn adjust_attribute_names(
   for i in 0..<attrs.length() {
     let a = attrs[i]
     if names.get(a.key) is Some(key) {
-      attrs[i] = { namespace: a.namespace, key, value: a.value, }
+      attrs[i] = { namespace_uri: a.namespace_uri, key, value: a.value, }
     }
   }
 }
@@ -33,8 +33,8 @@ fn adjust_foreign_attributes(attrs : Array[Attribute]) -> Unit {
       ].contains(a.key) {
       let parts = a.key.split(":").to_array()
       attrs[i] = {
-        namespace: parts[0].to_string(),
-        key: parts[1].to_string(),
+        namespace_uri: parts[0].to_owned(),
+        key: parts[1].to_owned(),
         value: a.value,
       }
     }
@@ -46,7 +46,7 @@ fn html_integration_point(n : Node) -> Bool {
   if n.node_type != Element {
     return false
   }
-  match n.namespace {
+  match n.namespace_uri {
     "math" =>
       if n.data == "annotation-xml" {
         n.attrs.any(a => {
@@ -65,12 +65,12 @@ fn html_integration_point(n : Node) -> Bool {
 
 ///|
 fn mathml_text_integration_point(n : Node) -> Bool {
-  n.namespace == "math" && ["mi", "mo", "mn", "ms", "mtext"].contains(n.data)
+  n.namespace_uri == "math" && ["mi", "mo", "mn", "ms", "mtext"].contains(n.data)
 }
 
 ///|
 fn is_special_element(n : Node) -> Bool {
-  match n.namespace {
+  match n.namespace_uri {
     "" | "html" => special_elements.get(n.data).unwrap_or(false)
     "math" =>
       ["mi", "mo", "mn", "ms", "mtext", "annotation-xml"].contains(n.data)
@@ -94,7 +94,7 @@ fn Parser::in_foreign_content(p : Parser) -> Bool {
     return false
   }
   let n = p.adjusted_current_node()
-  if n.namespace == "" {
+  if n.namespace_uri == "" {
     return false
   }
   if mathml_text_integration_point(n) {
@@ -107,7 +107,7 @@ fn Parser::in_foreign_content(p : Parser) -> Bool {
       return false
     }
   }
-  if n.namespace == "math" &&
+  if n.namespace_uri == "math" &&
     n.atom == "annotation-xml" &&
     p.tok.kind == StartTag &&
     p.tok.atom == "svg" {
@@ -142,7 +142,7 @@ fn parse_foreign_content(p : Parser) -> Bool {
         let mut i = p.oe.length() - 1
         while i >= 0 {
           let n = p.oe[i]
-          if n.namespace == "" ||
+          if n.namespace_uri == "" ||
             html_integration_point(n) ||
             mathml_text_integration_point(n) {
             truncate(p.oe, i + 1)
@@ -153,7 +153,7 @@ fn parse_foreign_content(p : Parser) -> Bool {
         return run_mode(p, p.im)
       }
       let current = p.adjusted_current_node()
-      match current.namespace {
+      match current.namespace_uri {
         "math" => adjust_mathml_attributes(p.tok.attrs)
         "svg" => {
           if svg_tag_names.get(p.tok.data) is Some(name) {
@@ -168,9 +168,9 @@ fn parse_foreign_content(p : Parser) -> Bool {
         }
       }
       adjust_foreign_attributes(p.tok.attrs)
-      let ns = current.namespace
+      let ns = current.namespace_uri
       p.add_element()
-      p.top().namespace = ns
+      p.top().namespace_uri = ns
       if ns != "" {
         p.r.next_is_not_raw_text()
       }
@@ -190,7 +190,7 @@ fn parse_foreign_content(p : Parser) -> Bool {
           truncate(p.oe, i)
           return true
         }
-        if i > 0 && p.oe[i - 1].namespace == "" {
+        if i > 0 && p.oe[i - 1].namespace_uri == "" {
           break
         }
         i -= 1

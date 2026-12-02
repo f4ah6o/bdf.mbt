@@ -176,7 +176,7 @@ pub fn xdw_open_preview(
     return None
   }
   let document : XdwDocument = {
-    size: data.length(),
+    _size: data.length(),
     b: data,
     container,
     records: titles,

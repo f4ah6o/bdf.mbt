@@ -5,7 +5,7 @@ priv struct DxfCtx {
   dark : Bool
   plot : Bool
   frozen : Map[String, Bool]
-  ins_layer : String
+  _ins_layer : String
   by_block : UInt32
   fonts : @canvas.Fonts
   depth : Int32
@@ -14,7 +14,7 @@ priv struct DxfCtx {
 
 ///|
 fn DxfCtx::layer(
-  self : DxfCtx,
+  _self : DxfCtx,
   drawing : DxfDrawing,
   name : String,
 ) -> DxfLayer {
@@ -70,7 +70,7 @@ fn DxfCtx::color(
     return (((value & 0xff) << 24) |
     (((value >> 8) & 0xff) << 16) |
     (((value >> 16) & 0xff) << 8) |
-    255).to_uint()
+    255).reinterpret_as_uint()
   }
   if aci == 0 {
     return self.by_block
@@ -149,7 +149,7 @@ fn dxf_ocs(entity : DxfEntity, elevation : Double) -> @canvas.Matrix {
   }
   let vx = ny * uz - nz * uy
   let vy = nz * ux - nx * uz
-  let vz = nx * uy - ny * ux
+  let _vz = nx * uy - ny * ux
   { a: ux, b: uy, c: vx, d: vy, e: nx * elevation, f: ny * elevation, }
 }
 
@@ -623,7 +623,7 @@ fn DxfCtx::insert(
         dark: self.dark,
         plot: self.plot,
         frozen: self.frozen,
-        ins_layer: if entity.str(8) == "" {
+        _ins_layer: if entity.str(8) == "" {
           "0"
         } else {
           entity.str(8)

@@ -366,7 +366,7 @@ fn PdfGraphics::text_operator(
           Hex(value) => pdf_text_hex(value)
           _ => b""
         }
-        if self.emitted_heading is Some(_) || text.run_heading is Some(_) && text.has_run {
+        if self.emitted_heading is Some(_) || (text.run_heading is Some(_) && text.has_run) {
           self.flush_text()
           self.emit_heading(None)
         }

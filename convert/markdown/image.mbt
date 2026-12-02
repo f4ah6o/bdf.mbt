@@ -89,7 +89,7 @@ fn md_png_size(data : Bytes) -> (Double, Double)? {
 
 ///|
 fn md_gif_size(data : Bytes) -> (Double, Double)? {
-  if data.length() < 10 || data[:6] != b"GIF87a"[:] && data[:6] != b"GIF89a"[:] {
+  if data.length() < 10 || (data[:6] != b"GIF87a"[:] && data[:6] != b"GIF89a"[:]) {
     return None
   }
   let width = data[6].to_int() | (data[7].to_int() << 8)
@@ -227,7 +227,7 @@ fn md_image_from_bytes(data : Bytes, mime : String) -> MdImage {
   let text = @utf8.decode_lossy(data[:data.length().min(512)], ignore_bom=true)
     .trim()
     .to_lower()
-  if text.has_prefix("<svg") || text.has_prefix("<?xml") && text.contains("<svg") {
+  if text.has_prefix("<svg") || (text.has_prefix("<?xml") && text.contains("<svg")) {
     match md_svg_image(data) {
       Some(image) => return image
       None => ()

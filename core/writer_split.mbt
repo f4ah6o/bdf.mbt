@@ -167,14 +167,14 @@ pub fn split_to_single(
     raise BadFormat("document too large")
   }
   let output = @buffer.Buffer()
-  output.write_bytes(b"bdf\x00")
+  output.write_bytesview(b"bdf\x00")
   output.write_uint16_le(1)
   output.write_uint16_le(if encrypted { 1 } else { 0 })
   output.write_uint64_le(32)
   output.write_uint64_le(encoded.length().to_uint64())
   output.write_byte(encoding.to_byte())
-  output.write_bytes(b"\x00\x00\x00\x00\x00\x00\x00")
-  output.write_bytes(encoded)
-  for part in parts { output.write_bytes(part) }
+  output.write_bytesview(b"\x00\x00\x00\x00\x00\x00\x00")
+  output.write_bytesview(encoded)
+  for part in parts { output.write_bytesview(part) }
   output.to_bytes()
 }

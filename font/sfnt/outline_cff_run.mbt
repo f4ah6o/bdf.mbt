@@ -1,5 +1,5 @@
 ///|
-struct CffRun {
+priv struct CffRun {
   font : CffOutlines
   local_subrs : Array[BytesView]
   out : Array[OutlineCommand]
@@ -78,7 +78,7 @@ fn CffRun::take_width(self : CffRun, want : Int32, even : Bool) -> Unit {
   self.width_seen = true
   let n = self.stack.length()
   if (even && n % 2 == 1) || (!even && n > want) {
-    self.stack = self.stack[1:].to_array()
+    self.stack = self.stack[1:].to_owned()
   }
 }
 

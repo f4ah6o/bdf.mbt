@@ -214,7 +214,7 @@ pub fn Image::text(self : Image, options : TextOptions) -> String {
           text.write_string(spaces(cell.cols - w))
         }
       }
-      out.write_string(text.to_string().trim_end().to_string())
+      out.write_string(text.to_string().trim_end().to_owned())
       out.write_string(newline)
     }
   }

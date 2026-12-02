@@ -16,9 +16,9 @@ priv struct DrawioStencilState {
   mut stroke_color : String
   mut fill_color : String
   mut gradient_color : String
-  mut gradient_direction : String
-  mut gradient_fill_alpha : Double
-  mut gradient_alpha : Double
+  gradient_direction : String
+  gradient_fill_alpha : Double
+  gradient_alpha : Double
   mut alpha : Double
   mut fill_alpha : Double
   mut stroke_alpha : Double
@@ -62,7 +62,7 @@ priv struct DrawioStencilCanvas {
   mut last_y : Double
   stack : Array[DrawioStencilSaved]
   mut state : DrawioStencilState
-  warn : DrawioWarn
+  _warn : DrawioWarn
 }
 
 ///|
@@ -75,7 +75,7 @@ fn DrawioStencilCanvas::new(drawing : @cad.Drawing, warn : DrawioWarn) -> Drawio
     last_y: 0.0,
     stack: [],
     state: drawio_stencil_state(),
-    warn,
+    _warn: warn,
   }
 }
 
@@ -91,47 +91,6 @@ fn DrawioStencilCanvas::restore(self : DrawioStencilCanvas, base : Int) -> Unit 
     self.matrix = saved.matrix
     self.state = saved.state
   }
-}
-
-///|
-fn DrawioStencilCanvas::translate(self : DrawioStencilCanvas, dx : Double, dy : Double) -> Unit {
-  self.matrix = self.matrix.mul(@canvas.Matrix::translate(dx, dy))
-}
-
-///|
-/// Turn what follows by theta degrees about (cx, cy), after flipping —
-/// mxSvgCanvas2D.rotate as the upstream canvas does.
-fn DrawioStencilCanvas::rotate(
-  self : DrawioStencilCanvas,
-  theta : Double,
-  flip_h : Bool,
-  flip_v : Bool,
-  cx : Double,
-  cy : Double,
-) -> Unit {
-  let mut theta = theta
-  if theta == 0.0 && !flip_h && !flip_v {
-    return
-  }
-  let mut m = @canvas.Matrix::identity()
-  if flip_h && flip_v {
-    theta += 180.0
-  } else if flip_h != flip_v {
-    let (tx, sx) = if flip_h { (cx, -1.0) } else { (0.0, 1.0) }
-    let (ty, sy) = if flip_v { (cy, -1.0) } else { (0.0, 1.0) }
-    m = @canvas.Matrix::translate(tx, ty).mul(@canvas.Matrix::scale(sx, sy)).mul(
-      @canvas.Matrix::translate(-tx, -ty),
-    )
-    theta = -theta
-  }
-  if theta != 0.0 {
-    m = m.mul(
-      @canvas.Matrix::translate(cx, cy).mul(@canvas.Matrix::rotate(theta)).mul(
-        @canvas.Matrix::translate(-cx, -cy),
-      ),
-    )
-  }
-  self.matrix = self.matrix.mul(m)
 }
 
 ///|
@@ -153,26 +112,6 @@ fn DrawioStencilCanvas::set_stroke_alpha(self : DrawioStencilCanvas, v : Double)
 fn DrawioStencilCanvas::set_fill_color(self : DrawioStencilCanvas, v : String) -> Unit {
   self.state.fill_color = if v == "none" { "" } else { v }
   self.state.gradient_color = ""
-}
-
-///|
-fn DrawioStencilCanvas::set_gradient(
-  self : DrawioStencilCanvas,
-  color1 : String,
-  color2 : String,
-  x : Double,
-  y : Double,
-  w : Double,
-  h : Double,
-  direction : String,
-  alpha1 : Double,
-  alpha2 : Double,
-) -> Unit {
-  self.state.fill_color = color1
-  self.state.gradient_fill_alpha = alpha1
-  self.state.gradient_color = color2
-  self.state.gradient_alpha = alpha2
-  self.state.gradient_direction = direction
 }
 
 ///|
@@ -212,7 +151,7 @@ fn DrawioStencilCanvas::set_miter_limit(self : DrawioStencilCanvas, v : Double) 
 }
 
 ///|
-fn DrawioStencilCanvas::set_shadow(self : DrawioStencilCanvas, _ : Bool) -> Unit {
+fn DrawioStencilCanvas::set_shadow(_self : DrawioStencilCanvas, _ : Bool) -> Unit {
   // Shadows are drawn for a whole shape; the draw.io converter does not
   // draw them either.
 }
@@ -553,7 +492,7 @@ fn drawio_dash_segments(_stroke_width : Double, pattern : String, factor : Doubl
     if tok == "" {
       continue
     }
-    let v = drawio_leading_float(tok.to_string())
+    let v = drawio_leading_float(tok.to_owned())
     match v {
       Some(f) => {
         if f < 0.0 {
@@ -658,8 +597,8 @@ fn drawio_arc_to_curves(
     let st = @math.sin(t)
     let ex = rx * ct
     let ey = ry * st
-    let dx = -rx * st
-    let dy = ry * ct
+    let _dx = -rx * st
+    let _dy = ry * ct
     let x = cos_phi * ex - sin_phi * ey
     let y = sin_phi * ex + cos_phi * ey
     (cx + x, cy + y)

@@ -62,7 +62,7 @@ fn pdf_soft_mask_transfer(file : PdfFile, dict : PdfObject) -> Bytes {
       }
       match function {
         Some(function) => {
-          let transfer = @buffer.Buffer(size_hint=256)
+          let transfer = @buffer.Buffer(capacity=256)
           for i in 0..<256 {
             let values = pdf_function_eval(function, i.to_double() / 255.0)
             let value = if values.is_empty() {

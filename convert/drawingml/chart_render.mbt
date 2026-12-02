@@ -3,7 +3,7 @@
 // Ported from shibukawa/bdf a5e4d7a6 converter/internal/ooxml/drawingml/chart.go (MIT).
 
 ///|
-struct ChartRenderer {
+priv struct ChartRenderer {
   model : ChartModel
   obj : @core.ObjectBuilder
   opt : ChartRenderOptions
@@ -278,7 +278,7 @@ fn ChartRenderer::chart_plot(
 }
 
 ///|
-struct CrPath {
+priv struct CrPath {
   verbs : Array[Byte]
   coords : Array[Double]
 }
@@ -289,7 +289,7 @@ fn CrPath::new() -> CrPath {
 }
 
 ///|
-fn CrPath::move(self : CrPath, x : Double, y : Double) -> Unit {
+fn CrPath::move_to(self : CrPath, x : Double, y : Double) -> Unit {
   self.verbs.push(0)
   self.coords.push(x)
   self.coords.push(y)

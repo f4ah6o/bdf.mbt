@@ -171,8 +171,8 @@ async fn render_prepare_layers(
   resources : BrowserResources,
   layers : Array[@core.Layer],
 ) -> Unit {
-  let fetched : Map[String, Bool] = {}
-  let prepared : Map[String, Bool] = {}
+  let fetched : Map[String, Bool] = Map([])
+  let prepared : Map[String, Bool] = Map([])
   let browser = doc.browser_document()
   for layer in layers {
     doc.prepare_object_parts(layer.object, fetched, 0)

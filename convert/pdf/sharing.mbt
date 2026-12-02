@@ -131,7 +131,7 @@ fn pdf_plan_shared(
   let plans = @render.plan_shared_prefixes(sources, 512)
   let staged : Array[PdfPendingObject] = []
   let new_bodies = bodies.copy()
-  let replaced : Map[Int32, Bool] = {}
+  let replaced : Map[Int32, Bool] = Map([])
   let mut saved = 0L
   for plan in plans {
     let first = pending[bodies[plan.source]]

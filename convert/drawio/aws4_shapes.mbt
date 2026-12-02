@@ -85,9 +85,9 @@ fn drawio_aws4_dash(cell : DrawioCell, stroke_width : Double) -> Array[Double]? 
   }
   let out : Array[Double] = []
   for tok in drawio_style(cell.style, "dashPattern", "3 3").split(" ") {
-    let t = tok.to_string().trim()
+    let t = tok.to_owned().trim()
     if t != "" {
-      out.push(drawio_number_js(t.to_string()) * factor)
+      out.push(drawio_number_js(t.to_owned()) * factor)
     }
   }
   if out.is_empty() { None } else { Some(out) }

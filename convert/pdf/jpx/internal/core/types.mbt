@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Debug)
 pub enum MarkerClass {
   Delimiting
   FixedInformation
@@ -7,37 +8,42 @@ pub enum MarkerClass {
   InBitStream
   Informational
   Unknown
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct MarkerSegment {
   code : Int
   payload : Bytes
   position : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct Codestream {
   segments : Array[MarkerSegment]
   metadata : CodestreamMetadata
   trailing_bytes : Bytes
-} derive(Eq, Show)
+}
 
 ///|
 // T.800-2015 A.4.2/A.6.1: Tile-specific COD marker override
+#derive(Eq, Debug)
 pub struct TileCodMetadata {
   tile_index : Int
   cod : CodMetadata
-} derive(Eq, Show)
+}
 
 ///|
 // T.800-2015 A.4.2/A.6.3: Tile-specific QCD marker override
+#derive(Eq, Debug)
 pub struct TileQcdMetadata {
   tile_index : Int
   qcd : QcdMetadata
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct CodestreamMetadata {
   siz : SizMetadata?
   cod : CodMetadata?
@@ -63,17 +69,19 @@ pub struct CodestreamMetadata {
   // T.800-2015 A.4.2: Tile-specific coding/quantization overrides
   tile_cod : Array[TileCodMetadata]
   tile_qcd : Array[TileQcdMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct SizComponentMetadata {
   precision_bits : Int
   is_signed : Bool
   xrsiz : Int
   yrsiz : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct SizMetadata {
   rsiz : Int
   xsiz : Int
@@ -87,9 +95,10 @@ pub struct SizMetadata {
   csiz : Int
   tile_count : Int
   components : Array[SizComponentMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct CodMetadata {
   scod : Int
   progression_order : Int
@@ -104,43 +113,48 @@ pub struct CodMetadata {
   uses_sop : Bool
   uses_eph : Bool
   precinct_size_bytes : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct QcdMetadata {
   sqcd : Int
   guard_bits : Int
   quantization_style : Int
   parameters : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct CocMetadata {
   component : Int
   scoc : Int
   parameters : Array[Int]
   in_main_header : Bool
   tile_index : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct RgnMetadata {
   component : Int
   style : Int
   shift : Int
   in_main_header : Bool
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct QccMetadata {
   component : Int
   sqcc : Int
   parameters : Array[Int]
   in_main_header : Bool
   tile_index : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PocMetadata {
   rspoc : Int
   cspoc : Int
@@ -149,98 +163,113 @@ pub struct PocMetadata {
   cepoc : Int
   ppoc : Int
   in_main_header : Bool
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct TlmEntryMetadata {
   tile : Int?
   length : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct TlmMetadata {
   ztlm : Int
   stlm : Int
   entries : Array[TlmEntryMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PlmChunkMetadata {
   nplm : Int
   packet_lengths : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PlmMetadata {
   zplm : Int
   chunks : Array[PlmChunkMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PltMetadata {
   zplt : Int
   packet_lengths : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PpmChunkMetadata {
   nppm : Int
   ippm : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PpmMetadata {
   zppm : Int
   chunks : Array[PpmChunkMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PptMetadata {
   zppt : Int
   data : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct SopMetadata {
   nsop : Int
   position : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct CrgComponentMetadata {
   xcrg : Int
   ycrg : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct CrgMetadata {
   components : Array[CrgComponentMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct ComMetadata {
   rcom : Int
   ccom : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct ReferenceGridMetadata {
   x0 : Int
   y0 : Int
   x1 : Int
   y1 : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct ComponentGeometryMetadata {
   component : Int
   xrsiz : Int
   yrsiz : Int
   width : Int
   height : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct TileGeometryMetadata {
   tile_index : Int
   tx : Int
@@ -249,9 +278,10 @@ pub struct TileGeometryMetadata {
   y0 : Int
   x1 : Int
   y1 : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct TileComponentGeometryMetadata {
   tile_index : Int
   component : Int
@@ -261,9 +291,10 @@ pub struct TileComponentGeometryMetadata {
   y1 : Int
   width : Int
   height : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct OrderingMetadata {
   reference_grid : ReferenceGridMetadata
   tiles_x : Int
@@ -271,9 +302,10 @@ pub struct OrderingMetadata {
   components : Array[ComponentGeometryMetadata]
   tiles : Array[TileGeometryMetadata]
   tile_components : Array[TileComponentGeometryMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct OrderingCodingMetadata {
   decomposition_levels : Int
   resolution_count : Int
@@ -281,25 +313,28 @@ pub struct OrderingCodingMetadata {
   precincts : Array[PrecinctResolutionMetadata]
   code_blocks : Array[CodeBlockResolutionMetadata]
   packets : Array[PacketUnitMetadata]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PrecinctResolutionMetadata {
   resolution : Int
   ppx : Int
   ppy : Int
   precinct_width : Int
   precinct_height : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct CodeBlockResolutionMetadata {
   resolution : Int
   nominal_width : Int
   nominal_height : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PacketUnitMetadata {
   tile_index : Int
   component : Int
@@ -309,18 +344,20 @@ pub struct PacketUnitMetadata {
   packets_per_layer : Int
   layers : Int
   packets_total : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct ProgressionStepMetadata {
   order_index : Int
   layer : Int
   resolution : Int
   component : Int
   packet_count : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct ProgressionVolumeMetadata {
   source_poc_index : Int
   order_code : Int
@@ -330,17 +367,19 @@ pub struct ProgressionVolumeMetadata {
   resolution_end : Int
   component_start : Int
   component_end : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct ProgressionMetadata {
   order_code : Int
   volumes : Array[ProgressionVolumeMetadata]
   steps : Array[ProgressionStepMetadata]
   total_packets : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PacketHeaderCodeBlockMetadata {
   code_block_index : Int
   included : Bool
@@ -350,18 +389,20 @@ pub struct PacketHeaderCodeBlockMetadata {
   lblock_increment : Int?
   segment_lengths : Array[Int]
   segment_passes : Array[Int]
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct PacketHeaderMetadata {
   zero_length : Bool
   code_blocks : Array[PacketHeaderCodeBlockMetadata]
   consumed_bits : Int
-} derive(Eq, Show)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct TagTreeLevelMetadata {
   width : Int
   height : Int
   offset : Int
-} derive(Eq, Show)
+}

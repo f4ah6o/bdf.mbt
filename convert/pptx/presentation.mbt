@@ -6,19 +6,22 @@ priv suberror PptxError {
 
 ///|
 priv struct PptxPresentation {
-  part : String
+  _part : String
   width : Double
   height : Double
-  first_slide : Int64
+  _first_slide : Int64
   slides : Array[PptxSlide]
   default_text_style : PptxXmlNode?
 }
 
 ///|
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv struct PptxSlide {
   part : String
   hidden : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 fn pptx_attribute(
@@ -151,7 +154,7 @@ fn pptx_presentation(
     (width, height)
   }
   let default_text_style = pptx_child(Some(root), "defaultTextStyle")
-  { part, width, height, first_slide, slides, default_text_style, }
+  { _part: part, width, height, _first_slide: first_slide, slides, default_text_style, }
 }
 
 ///|

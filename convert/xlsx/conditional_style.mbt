@@ -39,14 +39,14 @@ fn XlsxWorkbook::xlsx_conditional_style(
   let text = match source {
     Some(value) => value
     None => {
-      let part = match self.package.relationship_of_type(self.part, "/styles") {
+      let part = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
         Some(rel) => rel.target
         None =>
           raise InvalidXlsxInput(
             "xlsx: plain conversion does not support conditional formatting",
           )
       }
-      let bytes = self.package.read(part) catch {
+      let bytes = self.ooxml_package.read(part) catch {
         _ =>
           raise InvalidXlsxInput(
             "xlsx: plain conversion does not support conditional formatting",

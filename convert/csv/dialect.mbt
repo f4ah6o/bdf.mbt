@@ -1,12 +1,13 @@
 ///|
 /// The selected dialect and its sample's consistency measurements.
+#derive(Debug, Eq)
 pub(all) struct DialectGuess {
   dialect : Dialect
   records : Int32
   fields : Int32
   score : Double
   numbers : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 /// Guess a CSV dialect from at most the first 64 KiB of decoded text. Pass a

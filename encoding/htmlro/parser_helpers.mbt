@@ -10,7 +10,7 @@ fn Parser::index_in_scope(
   while i >= 0 {
     let n = p.oe[i]
     let tag = n.atom
-    if n.namespace == "" {
+    if n.namespace_uri == "" {
       if tags.contains(tag) {
         return i
       }
@@ -26,7 +26,7 @@ fn Parser::index_in_scope(
     }
     match scope {
       DefaultScope | ListItemScope | ButtonScope => {
-        let stops = match n.namespace {
+        let stops = match n.namespace_uri {
           "" =>
             [
               "applet", "caption", "html", "table", "td", "th", "marquee", "object",
@@ -240,8 +240,8 @@ fn Parser::add_element(p : Parser) -> Unit {
 
 ///|
 fn attr_compare(a : Attribute, b : Attribute) -> Int32 {
-  if a.namespace != b.namespace {
-    string_compare_bytes(a.namespace, b.namespace)
+  if a.namespace_uri != b.namespace_uri {
+    string_compare_bytes(a.namespace_uri, b.namespace_uri)
   } else if a.key != b.key {
     string_compare_bytes(a.key, b.key)
   } else {
@@ -263,7 +263,7 @@ fn Parser::add_formatting_element(p : Parser) -> Unit {
       break
     }
     if n.node_type == Element &&
-      n.namespace == "" &&
+      n.namespace_uri == "" &&
       n.atom == atom &&
       n.attrs == attrs {
       identical += 1
@@ -339,7 +339,7 @@ fn Parser::reset_insertion_mode(p : Parser) -> Unit {
       "colgroup" => Some(InColumnGroup)
       "table" => Some(InTable)
       "template" =>
-        if n.namespace != "" {
+        if n.namespace_uri != "" {
           None
         } else {
           p.template_stack.last()

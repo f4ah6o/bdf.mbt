@@ -1,7 +1,7 @@
 ///|
 /// Holds the shared presentation resources and slides converted so far.
 pub struct PptxSession {
-  priv package : @ooxml.OoxmlPackage
+  priv ooxml_package : @ooxml.OoxmlPackage
   priv presentation : PptxPresentation
   priv slides : Array[PptxSlide]
   priv link_pages : Map[String, Int32]
@@ -117,7 +117,7 @@ pub fn open_session(
   }
   let title = if title == "" { core.title.get(0) } else { Some(title) }
   {
-    package: pkg,
+    ooxml_package: pkg,
     presentation,
     slides,
     link_pages,
@@ -192,10 +192,10 @@ fn PptxSession::render_through(self : PptxSession, index : Int32) -> Unit raise 
   // order and the document-wide text-index budget independent of request order.
   for page_index in self.rendered.length()..<=index {
     let slide = self.slides[page_index]
-    let root = pptx_read_xml(self.package, slide.part)
+    let root = pptx_read_xml(self.ooxml_package, slide.part)
     self.rendered.push(
       pptx_render_page(
-        self.package,
+        self.ooxml_package,
         self.writer,
         self.theme,
         self.theme_fonts,

@@ -61,7 +61,7 @@ fn extract_codestream_from_jp2(data : Bytes) -> Result[Bytes, String] {
       if !is_soc_at(data, payload_start) {
         return Err("invalid JP2 jp2c box: SOC not found at payload start")
       }
-      return Ok(data[payload_start:payload_end].to_bytes())
+      return Ok(data[payload_start:payload_end].to_owned())
     }
 
     offset += box_size
@@ -387,10 +387,10 @@ pub fn collect_sod_payloads_by_tile(
   }
   // Group by tile index, preserving order of first appearance
   let tile_order : Array[Int] = []
-  let tile_data : Map[Int, Array[Byte]] = {}
+  let tile_data : Map[Int, Array[Byte]] = Map([])
   for i in 0..<sot_isots.length() {
     let isot = sot_isots[i]
-    if not(tile_data.contains(isot)) {
+    if !(tile_data.contains(isot)) {
       tile_order.push(isot)
       tile_data[isot] = []
     }
@@ -420,9 +420,9 @@ pub fn collect_ppt_payloads_by_tile(
   stream : @core.Codestream,
 ) -> Array[(Int, Bytes)]? {
   let tile_order : Array[Int] = []
-  let tile_data : Map[Int, Array[Byte]] = {}
+  let tile_data : Map[Int, Array[Byte]] = Map([])
   let mut current_isot = -1
-  let mut current_tile_part_ppt : Map[Int, Array[Byte]] = {}
+  let mut current_tile_part_ppt : Map[Int, Array[Byte]] = Map([])
   let mut saw_ppt = false
   for segment in stream.segments {
     if segment.code == 0xFF90 {
@@ -440,7 +440,7 @@ pub fn collect_ppt_payloads_by_tile(
       }
       saw_ppt = true
       let zppt = segment.payload[0].to_int()
-      if not(current_tile_part_ppt.contains(zppt)) {
+      if !(current_tile_part_ppt.contains(zppt)) {
         current_tile_part_ppt[zppt] = []
       }
       if current_tile_part_ppt.get(zppt) is Some(chunk) {
@@ -452,7 +452,7 @@ pub fn collect_ppt_payloads_by_tile(
     } else if segment.code == 0xFF93 {
       // Tile-part header ends at SOD: flush PPT chunks in Zppt order.
       if current_isot >= 0 && current_tile_part_ppt.length() > 0 {
-        if not(tile_data.contains(current_isot)) {
+        if !(tile_data.contains(current_isot)) {
           tile_order.push(current_isot)
           tile_data[current_isot] = []
         }
@@ -502,7 +502,7 @@ fn collect_ppm_chunks_in_order(stream : @core.Codestream) -> Array[Bytes]? {
   if stream.metadata.ppm.length() <= 0 {
     return None
   }
-  let bytes_by_zppm : Map[Int, Array[Byte]] = {}
+  let bytes_by_zppm : Map[Int, Array[Byte]] = Map([])
   let mut saw_ppm = false
   for segment in stream.segments {
     if segment.code == 0xFF90 {
@@ -590,7 +590,7 @@ pub fn collect_ppm_payloads_by_tile(
 ) -> Array[(Int, Bytes)]? {
   let ppm_chunks_v = collect_ppm_chunks_in_order(stream)
   guard ppm_chunks_v is Some(ppm_chunks_in_order) else { return None }
-  let by_tile : Map[Int, Array[Byte]] = {}
+  let by_tile : Map[Int, Array[Byte]] = Map([])
   let tile_order : Array[Int] = []
   let mut chunk_idx = 0
   for segment in stream.segments {

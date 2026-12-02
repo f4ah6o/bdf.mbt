@@ -1,6 +1,6 @@
 ///|
 struct GlyphCellPlan {
-  id : Int32
+  _id : Int32
   id_line : SpecimenTextLine
   class_line : SpecimenTextLine?
   name_line : SpecimenTextLine?
@@ -153,7 +153,7 @@ pub fn FileFace::glyph_view(
       Some(texter.line(glyph.label, 6.5, false))
     }
     cells.push({
-      id,
+      _id: id,
       id_line,
       class_line,
       name_line,

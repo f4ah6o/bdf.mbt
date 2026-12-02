@@ -51,7 +51,7 @@ fn pdf_font_permission(data : Bytes, name : String) -> (Bool, String?) {
       let hex = StringBuilder()
       hex.write_string("0x")
       for shift in [12, 8, 4, 0] {
-        hex.write_char(Char::from_int(digits[(value >> shift) & 15].to_int()))
+        hex.write_char(Int::unsafe_to_char(digits[(value >> shift) & 15].to_int()))
       }
       let reason = if restricted {
         "is Restricted License; using a system font"

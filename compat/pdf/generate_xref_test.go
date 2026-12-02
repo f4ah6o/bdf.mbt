@@ -78,7 +78,7 @@ func TestCodexPDFXRef(t *testing.T) {
 				if entry.Generation != nil {
 					gen = *entry.Generation
 				}
-				expected = fmt.Sprintf("XRefFree(%dL)", gen)
+				expected = fmt.Sprintf("XRefFree(_generation=%dL)", gen)
 			} else if entry.Compressed || (entry.Offset == nil && entry.ObjectStream != nil) {
 				if entry.ObjectStream == nil || entry.ObjectStreamInd == nil {
 					t.Fatal("invalid compressed entry")

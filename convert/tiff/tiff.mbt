@@ -57,9 +57,6 @@ const TIFF_TAG_T4_OPTIONS : Int32 = 292
 const TIFF_TAG_RESOLUTION_UNIT : Int32 = 296
 
 ///|
-const TIFF_TAG_SOFTWARE : Int32 = 305
-
-///|
 const TIFF_TAG_DATE_TIME : Int32 = 306
 
 ///|
@@ -185,16 +182,16 @@ priv struct TiffField {
 
 ///|
 priv struct TiffIfd {
-  offset : Int32
+  _offset : Int32
   big_endian : Bool
   fields : Map[Int32, TiffField]
 }
 
 ///|
 priv struct TiffFile {
-  data : Bytes
-  big_endian : Bool
-  big_tiff : Bool
+  _data : Bytes
+  _big_endian : Bool
+  _big_tiff : Bool
   ifds : Array[TiffIfd]
   chain_error : String?
 }
@@ -208,14 +205,6 @@ fn tiff_type_size(typ : Int32) -> Int32 {
     5 | 10 | 12 | 16 | 17 | 18 => 8
     _ => 0
   }
-}
-
-///|
-fn tiff_byte(data : Bytes, offset : Int32) -> Int32 {
-  if offset < 0 || offset >= data.length() {
-    return 0
-  }
-  data[offset].to_int()
 }
 
 ///|
@@ -349,7 +338,7 @@ fn tiff_read_ifd(
   } else {
     tiff_u32(data, next_at, big_endian)
   }
-  ({ offset: offset.to_int(), big_endian, fields, }, next)
+  ({ _offset: offset.to_int(), big_endian, fields, }, next)
 }
 
 ///|
@@ -399,20 +388,12 @@ fn tiff_open(data : Bytes) -> TiffFile raise TiffError {
   if ifds.is_empty() {
     raise TiffInvalid("TIFF: no IFD")
   }
-  { data, big_endian, big_tiff, ifds, chain_error, }
+  { _data: data, _big_endian: big_endian, _big_tiff: big_tiff, ifds, chain_error, }
 }
 
 ///|
 fn TiffIfd::has(self : TiffIfd, tag : Int32) -> Bool {
   self.fields.contains(tag)
-}
-
-///|
-fn TiffIfd::raw(self : TiffIfd, tag : Int32) -> Bytes? {
-  match self.fields.get(tag) {
-    Some(field) => Some(field.value)
-    None => None
-  }
 }
 
 ///|

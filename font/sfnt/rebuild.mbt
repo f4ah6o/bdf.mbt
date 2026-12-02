@@ -179,7 +179,7 @@ fn rebuild_program(
 fn build_tables(
   tables : Map[String, Array[Byte]],
   is_cff : Bool,
-) -> Bytes raise {
+) -> Bytes {
   let tags = tables.keys().collect()
   tags.sort()
   let count = tags.length()
@@ -227,7 +227,7 @@ fn build_tables(
 ///|
 /// Build a standalone SFNT containing only this face's tables. The source may
 /// be a collection; the result is a single-face font.
-pub fn Font::standalone_program(self : Font) -> Bytes raise {
+pub fn Font::standalone_program(self : Font) -> Bytes {
   let tables : Map[String, Array[Byte]] = Map([])
   for tag, _ in self.tables {
     let bytes = sfnt_table(self.source, self.tables, tag).to_owned().to_array()

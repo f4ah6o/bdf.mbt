@@ -47,7 +47,7 @@ priv struct TextTemplate {
   root : TextSection
   mut grows : Bool
   sections : Map[String, TextSection]
-  warnings : Array[String]
+  _warnings : Array[String]
 }
 
 ///|
@@ -283,7 +283,7 @@ fn parse_template(data : Bytes) -> TextTemplate raise TextFormError {
     root: text_section_new("", [], false, "", 0, lines.length() - 1, 0, 0, ""),
     grows: false,
     sections: Map([]),
-    warnings,
+    _warnings: warnings,
   }
   tpl.sections_of()
   tpl

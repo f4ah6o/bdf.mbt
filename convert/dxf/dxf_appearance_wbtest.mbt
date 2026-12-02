@@ -51,7 +51,7 @@ test "DXF TEXT cap-height conversion and alignment use existing font metrics" {
   let drawing = parse_dxf(read_tags(b"0\nSECTION\n2\nTABLES\n0\nSTYLE\n2\nStandard\n3\nArial.ttf\n40\n7\n0\nENDSEC\n0\nEOF\n"))
   let fonts = @canvas.Fonts::new(None)
   let output = @cad.Drawing::new()
-  let ctx : DxfCtx = {drawing:output, matrix:@canvas.Matrix::identity(), dark:true, plot:false, frozen:Map([]), ins_layer:"", by_block:0xffffffffU,fonts:fonts,depth:0,deferred_points:[]}
+  let ctx : DxfCtx = {drawing:output, matrix:@canvas.Matrix::identity(), dark:true, plot:false, frozen:Map([]), _ins_layer:"", by_block:0xffffffffU,fonts:fonts,depth:0,deferred_points:[]}
   let entity : DxfEntity = {typ:"TEXT", kids:[], tags:[{code:1,s:"AB",f:0.0},{code:10,s:"",f:10.0},{code:20,s:"",f:20.0},{code:11,s:"",f:100.0},{code:21,s:"",f:200.0},{code:72,s:"",f:2.0},{code:73,s:"",f:3.0}]}
   ctx.text(drawing,entity)
   let spec = dxf_font_spec(dxf_style(drawing,""))

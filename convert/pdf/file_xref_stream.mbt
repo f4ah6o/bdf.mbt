@@ -20,7 +20,7 @@ fn pdf_xref_field(
   data : Bytes,
   start : Int32,
   width : Int32,
-) -> Int64 raise PdfStreamError {
+) -> Int64 {
   let mut value = 0L
   for i in 0..<width {
     value = (value << 8) | data[start + i].to_int64()
@@ -102,10 +102,10 @@ fn PdfFile::read_xref_stream(
       let number = start + i.to_int64()
       if !self.entries.contains(number) {
         self.entries[number] = match kind {
-          0L => XRefFree(field2)
+          0L => XRefFree(_generation=field2)
           1L => XRefOffset(field1, field2)
           2L => XRefCompressed(field1, field2)
-          _ => XRefFree(0L)
+          _ => XRefFree(_generation=0L)
         }
       }
       cursor += stride

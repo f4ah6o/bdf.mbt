@@ -1,6 +1,7 @@
 ///|
 // PDF file objects are distinct from content operands: arrays and dictionaries
 // can contain indirect references, and file strings have their own rules.
+#derive(Debug, Eq)
 priv enum PdfObject {
   PdfNull
   PdfBool(Bool)
@@ -12,7 +13,7 @@ priv enum PdfObject {
   PdfArray(Array[PdfObject])
   PdfDict(Array[(Bytes, PdfObject)])
   PdfRef(Int64, Int64)
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct PdfObjectReader {

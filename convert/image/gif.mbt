@@ -14,7 +14,7 @@ fn gif_blocks(data : Bytes, start : Int32, keep : Bool) -> (Bytes?, Int32) {
       } else {
         offset + size
       }
-      out.write_bytes(data[offset:end])
+      out.write_bytesview(data[offset:end])
     }
     offset += size
   }
@@ -77,7 +77,7 @@ fn read_gif(data : Bytes) -> Picture raise {
         if gif_find(data, b"<?xpacket end=", start + 12, end)
           is Some(packet_end) {
           if gif_find(data, b"?>", packet_end, end) is Some(terminator) {
-            packets.push(data[start + 12:terminator + 2].to_bytes())
+            packets.push(data[start + 12:terminator + 2].to_owned())
           }
         }
       }

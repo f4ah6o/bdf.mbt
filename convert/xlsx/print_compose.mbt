@@ -1,5 +1,5 @@
 ///|
-struct XlsxPrintLayer {
+priv struct XlsxPrintLayer {
   region : Int32
   layer : Int32
   object : Bytes
@@ -9,7 +9,7 @@ struct XlsxPrintLayer {
 }
 
 ///|
-struct XlsxPrintCanvas {
+priv struct XlsxPrintCanvas {
   object : @core.ObjectBuilder
   mut language : String
 }
@@ -64,7 +64,7 @@ fn xlsx_print_place(
         )
       }
       xlsx_print_transform(object, regions.plan.scale, x, y)
-      let ref = object.add_object(
+      let reference = object.add_object(
         hash,
         (
           0.0F,
@@ -73,7 +73,7 @@ fn xlsx_print_place(
           Float::from_double(region.height),
         ),
       )
-      object.use_object(ref)
+      object.use_object(reference)
       canvas.language = layer.end_language
       object.restore()
     }

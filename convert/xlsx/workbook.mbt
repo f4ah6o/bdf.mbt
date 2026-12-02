@@ -11,7 +11,7 @@ pub(all) struct XlsxSheetRef {
 ///|
 /// Basic workbook properties and resolved sheet references.
 pub(all) struct XlsxWorkbook {
-  package : @ooxml.OoxmlPackage
+  ooxml_package : @ooxml.OoxmlPackage
   part : String
   date1904 : Bool
   sheets : Array[XlsxSheetRef]
@@ -173,7 +173,7 @@ pub fn read_xlsx_workbook(data : Bytes) -> XlsxWorkbook raise XlsxInputError {
     }
   }
   {
-    package: pkg,
+    ooxml_package: pkg,
     part,
     date1904,
     sheets,

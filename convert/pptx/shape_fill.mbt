@@ -23,10 +23,10 @@ fn pptx_pct5_pixels(fg : UInt32, bg : UInt32) -> Bytes {
   for y in 0..<8 {
     for x in 0..<8 {
       let color = if (x == 0 && y == 0) || (x == 4 && y == 4) { fg } else { bg }
-      pixels.push((color >> 24).to_int().to_byte())
-      pixels.push((color >> 16).to_int().to_byte())
-      pixels.push((color >> 8).to_int().to_byte())
-      pixels.push(color.to_int().to_byte())
+      pixels.push((color >> 24).reinterpret_as_int().to_byte())
+      pixels.push((color >> 16).reinterpret_as_int().to_byte())
+      pixels.push((color >> 8).reinterpret_as_int().to_byte())
+      pixels.push(color.reinterpret_as_int().to_byte())
     }
   }
   Bytes::from_array(pixels)
@@ -41,7 +41,7 @@ fn pptx_pattern_color(
   let color = pptx_solid_color(node, theme).unwrap_or(fallback)
   let alpha = pptx_solid_alpha(node).unwrap_or(1.0)
   let alpha = Double::max(0.0, Double::min(1.0, alpha))
-  (color & 0xffffff00U) | (alpha * 255.0).to_int().to_uint()
+  (color & 0xffffff00U) | (alpha * 255.0).to_int().reinterpret_as_uint()
 }
 
 ///|

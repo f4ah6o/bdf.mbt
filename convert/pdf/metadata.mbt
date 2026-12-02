@@ -1,4 +1,7 @@
 ///|
+// Structural comparisons are used by the white-box tests.
+#warnings("-unused_value")
+#derive(Eq, Debug)
 priv struct PdfMetadata {
   title : String
   creator : String
@@ -6,7 +9,7 @@ priv struct PdfMetadata {
   subjects : Array[String]
   created : String
   modified : String
-} derive(Debug, Eq)
+}
 
 ///|
 fn PdfFile::metadata_text(self : PdfFile, object : PdfObject?) -> String {

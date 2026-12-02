@@ -1,10 +1,11 @@
 ///|
 /// Decoded CSV text and the selected character encoding.
+#derive(Debug, Eq)
 pub(all) struct DecodedText {
   text : String
   charset : String
   bom : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 /// Decode CSV bytes, honoring a BOM before an explicit WHATWG encoding label.
@@ -123,7 +124,7 @@ fn csv_decode_utf32(data : Bytes, little : Bool) -> String {
     if code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) {
       output.write_char('\u{fffd}')
     } else {
-      output.write_char(code.to_int().unsafe_to_char())
+      output.write_char(code.reinterpret_as_int().unsafe_to_char())
     }
     at += 4
   }

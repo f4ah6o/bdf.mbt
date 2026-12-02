@@ -7,7 +7,7 @@ test "incremental PDF cross references match upstream Go" {
     ],
     Some(PdfRef(1L, 0L)),
     [
-      (0L, XRefFree(65535L)),
+      (0L, XRefFree(_generation=65535L)),
       (1L, XRefOffset(22L, 0L)),
       (2L, XRefOffset(71L, 0L)),
       (3L, XRefOffset(300L, 0L)),

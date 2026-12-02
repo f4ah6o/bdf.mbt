@@ -66,7 +66,7 @@ fn docx_numbering_map_symbol(font : String, text : String) -> String {
         0x51 => '✈'
         0x52 => '☼'
         0x54 => '❄'
-        _ => Char::from_int(byte)
+        _ => Int::unsafe_to_char(byte)
       }
     } else {
       match byte {
@@ -93,7 +93,7 @@ fn docx_numbering_map_symbol(font : String, text : String) -> String {
         0x53 => 'Σ'
         0x57 => 'Ω'
         0xe0 => '◊'
-        _ => Char::from_int(byte)
+        _ => Int::unsafe_to_char(byte)
       }
     }
     out.write_char(mapped)

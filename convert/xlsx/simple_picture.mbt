@@ -18,12 +18,12 @@ fn XlsxWorkbook::xlsx_simple_picture(
     Map[String, Int64],
   ),
 ]? {
-  let bytes = self.package.read(part) catch { _ => return None }
+  let bytes = self.ooxml_package.read(part) catch { _ => return None }
   let source = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if source.contains("<!ENTITY") {
     return None
   }
-  for rel in self.package.relationships(part) {
+  for rel in self.ooxml_package.relationships(part) {
     if rel.kind.has_suffix("/chart") {
       return None
     }
@@ -1186,12 +1186,12 @@ fn XlsxWorkbook::xlsx_shape_theme_alphas(
   self : XlsxWorkbook,
 ) -> Map[Int32, Double]? {
   let result : Map[Int32, Double] = Map([])
-  let rel = match self.package.relationship_of_type(self.part, "/theme") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/theme") {
     Some(rel) if !rel.external => rel
     Some(_) => return None
     None => return Some(result)
   }
-  let data = self.package.read(rel.target) catch { _ => return None }
+  let data = self.ooxml_package.read(rel.target) catch { _ => return None }
   let reader = @xml.NamespaceReader::from_string(
     @utf8.decode_lossy(data[:], ignore_bom=true),
   )
@@ -1313,9 +1313,9 @@ fn xlsx_simple_shape_color(
       Some(color) => color
       None => return None
     }
-    let red = (color.red * 255.0 + 0.5).to_int().to_uint()
-    let green = (color.green * 255.0 + 0.5).to_int().to_uint()
-    let blue = (color.blue * 255.0 + 0.5).to_int().to_uint()
+    let red = (color.red * 255.0 + 0.5).to_int().reinterpret_as_uint()
+    let green = (color.green * 255.0 + 0.5).to_int().reinterpret_as_uint()
+    let blue = (color.blue * 255.0 + 0.5).to_int().reinterpret_as_uint()
     return Some(
       (red << 24) |
       (green << 16) |
@@ -1405,7 +1405,7 @@ fn xlsx_simple_shape_color(
     if digit < 0 {
       return None
     }
-    rgb = rgb * 16U + digit.to_uint()
+    rgb = rgb * 16U + digit.reinterpret_as_uint()
   }
   Some((rgb << 8) | 255U)
 }
@@ -1442,24 +1442,6 @@ fn xlsx_shape_parse_hsl(element : @xml.NamespaceElement) -> XlsxRgb? {
     }
   }
   Some(xlsx_shape_hsl_rgb(hue.to_double() / 60000.0 / 360.0, sat, lum))
-}
-
-///|
-fn xlsx_shape_hsl_color(
-  hue_units : Int64,
-  sat_units : Int64,
-  lum_units : Int64,
-) -> UInt32 {
-  xlsx_shape_hsl_fractions(
-    hue_units.to_double() / 60000.0 / 360.0,
-    sat_units.to_double() / 100000.0,
-    lum_units.to_double() / 100000.0,
-  )
-}
-
-///|
-fn xlsx_shape_hsl_fractions(hue : Double, sat : Double, lum : Double) -> UInt32 {
-  xlsx_shape_pack_rgb(xlsx_shape_hsl_rgb(hue, sat, lum), 255U)
 }
 
 ///|
@@ -1608,18 +1590,18 @@ fn XlsxWorkbook::xlsx_finish_simple_picture(
   let image = if is_shape {
     b""
   } else {
-    let rel = match self.package.target(part, image_id) {
+    let rel = match self.ooxml_package.target(part, image_id) {
       Some(rel) if !rel.external => rel
       _ => return None
     }
-    if self.package.part_size(rel.target).unwrap_or(0).to_int64() >
+    if self.ooxml_package.part_size(rel.target).unwrap_or(0).to_int64() >
       remaining_bytes {
       return None
     }
     let image = match images.get(rel.target) {
       Some(image) => image
       None => {
-        let image = self.package.read(rel.target) catch { _ => return None }
+        let image = self.ooxml_package.read(rel.target) catch { _ => return None }
         images[rel.target] = image
         image
       }

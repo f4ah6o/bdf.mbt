@@ -46,7 +46,7 @@ fn read_jpeg(data : Bytes) -> Picture raise {
     }
     let start = offset + 4
     let end = offset + 2 + length
-    let segment = data[start:end].to_bytes()
+    let segment = data[start:end].to_owned()
     offset = end
     if marker == 0xe1 &&
       segment.length() >= 6 &&
@@ -63,12 +63,12 @@ fn read_jpeg(data : Bytes) -> Picture raise {
     } else if marker == 0xe1 &&
       segment.length() >= 29 &&
       segment[:29] == b"http://ns.adobe.com/xap/1.0/\x00"[:] {
-      packets.push(segment[29:].to_bytes())
+      packets.push(segment[29:].to_owned())
     } else if marker == 0xed &&
       segment.length() >= 14 &&
       segment[:14] == b"Photoshop 3.0\x00"[:] &&
       iptc is None {
-      iptc = photoshop_iptc(segment[14:].to_bytes())
+      iptc = photoshop_iptc(segment[14:].to_owned())
     } else if marker >= 0xc0 &&
       marker <= 0xcf &&
       marker != 0xc4 &&

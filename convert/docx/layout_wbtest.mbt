@@ -1681,7 +1681,7 @@ test "DOCX inline drawings keep effect extents outside the image" {
   let doc = docx_document_text(data)
   let item = doc.paragraphs[0].items[0]
   assert_eq(item.effect_right, 72.0)
-  assert_eq(item.draw_width, 72.0)
+  assert_eq(item._draw_width, 72.0)
   assert_eq(item.width, 72.0)
 }
 

@@ -1,5 +1,6 @@
 ///|
 /// A timed MIDI event, with note-on and note-off pairs represented as notes.
+#derive(Eq, Debug)
 pub(all) enum MidiMessage {
   Note(
     channel~ : Int32,
@@ -14,24 +15,27 @@ pub(all) enum MidiMessage {
   Tempo(Int32)
   TimeSignature(numerator~ : Int32, denominator~ : Int32)
   KeySignature(key~ : Int32, minor~ : Bool)
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub(all) struct MidiEvent {
   tick : Double
   time : Double
   track : Int32
   mut message : MidiMessage
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub(all) struct TempoPoint {
   tick : Double
   time : Double
   tempo : Int32
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub(all) struct MidiSequence {
   format : Int32
   division : Double
@@ -41,7 +45,7 @@ pub(all) struct MidiSequence {
   tempos : Array[TempoPoint]
   ticks : Double
   duration : Double
-} derive(Eq, Debug)
+}
 
 ///|
 pub const MAX_MIDI_EVENTS : Int32 = 1048576

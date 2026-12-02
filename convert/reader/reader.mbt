@@ -1,7 +1,6 @@
 ///|
 /// A reader-mode document conversion failure.
 pub suberror ReaderError {
-  ReaderInvalid(String)
 }
 
 ///|
@@ -166,11 +165,11 @@ fn reader_lines(document : ReaderDocument, options : ReaderOptions) -> Array[Rea
         let code_lines = text.split("\n")
         for i, line in code_lines {
           lines.push({
-            text: line.to_string(),
+            text: line.to_owned(),
             size: options.font_size - 1.0,
             indent: 12.0,
             before: if i == 0 { 6.0 } else { 0.0 },
-            after: if i == code_lines.length() - 1 { 8.0 } else { 0.0 },
+            after: if i == code_lines.count() - 1 { 8.0 } else { 0.0 },
             bold: false,
             mono: true,
             rule: false,
@@ -516,7 +515,7 @@ fn reader_vertical_columns(
     col_pitch = 0.0
     y = options.margin
   }
-  let add_item = fn(item : VItem, align : Int32) -> Unit {
+  let add_item = fn(item : VItem, _align : Int32) -> Unit {
     if item.kind == 3 {
       y += item.extent
       return

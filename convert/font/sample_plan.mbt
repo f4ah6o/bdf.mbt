@@ -120,15 +120,15 @@ pub fn FileFace::sample_plan(self : FileFace, text : String) -> SamplePlan {
     }
     if chars.length() > 0 {
       specimen = String::from_array(
-        chars[:Int32::min(2, chars.length())].to_array(),
+        chars[:Int32::min(2, chars.length())].to_owned(),
       )
       waterfall = String::from_array(
-        chars[:Int32::min(24, chars.length())].to_array(),
+        chars[:Int32::min(24, chars.length())].to_owned(),
       )
       for i = 0; i < chars.length() && charset.length() < 4; i = i + 12 {
         charset.push(
           String::from_array(
-            chars[i:Int32::min(i + 12, chars.length())].to_array(),
+            chars[i:Int32::min(i + 12, chars.length())].to_owned(),
           ),
         )
       }

@@ -1,5 +1,6 @@
 ///|
 /// A DocuWorks (`.xdw`) conversion failure.
+#derive(Debug)
 pub suberror XdwError {
   /// Not a DocuWorks file.
   XdwNotFile(String)
@@ -12,7 +13,7 @@ pub suberror XdwError {
   XdwProtected
   /// A conversion parameter has a value the converter cannot use.
   XdwInvalidParam(String)
-} derive(Show)
+}
 
 ///|
 pub fn XdwError::to_string(self : XdwError) -> String {

@@ -9,9 +9,9 @@ fn xlsx_print_split_refs(text : String) -> Array[String] {
       quoted = !quoted
     }
     if c == ',' && !quoted {
-      let ref = xlsx_trim(current.to_string())
-      if ref != "" {
-        result.push(ref)
+      let reference = xlsx_trim(current.to_string())
+      if reference != "" {
+        result.push(reference)
       }
       current.reset()
     } else if c == '!' && !quoted {
@@ -20,9 +20,9 @@ fn xlsx_print_split_refs(text : String) -> Array[String] {
       current.write_char(c)
     }
   }
-  let ref = xlsx_trim(current.to_string())
-  if ref != "" {
-    result.push(ref)
+  let reference = xlsx_trim(current.to_string())
+  if reference != "" {
+    result.push(reference)
   }
   result
 }
@@ -59,8 +59,8 @@ fn xlsx_read_print_names(text : String) -> Map[Int32, XlsxPrintNames] raise {
     let mut title_rows = previous.title_rows
     let mut title_columns = previous.title_columns
     let mut title_scope = previous.title_scope
-    for ref in xlsx_print_split_refs(content.to_string()) {
-      match xlsx_parse_range(ref) {
+    for reference in xlsx_print_split_refs(content.to_string()) {
+      match xlsx_parse_range(reference) {
         None => ()
         Some(rg) =>
           match name {
@@ -91,10 +91,10 @@ fn xlsx_read_print_names(text : String) -> Map[Int32, XlsxPrintNames] raise {
     let event = reader.read_event()
     match event.kind {
       Start(element) | Empty(element) => {
-        let local = element.name.local_name
-        if depth == 1 && local == "definedNames" {
+        let tag_name = element.name.local_name
+        if depth == 1 && tag_name == "definedNames" {
           names_depth = depth + 1
-        } else if depth == names_depth && local == "definedName" {
+        } else if depth == names_depth && tag_name == "definedName" {
           name = xlsx_attr(element, "name", "").to_lower()
           index = @string.parse_int(
             xlsx_trim(xlsx_attr(element, "localSheetId", "")),

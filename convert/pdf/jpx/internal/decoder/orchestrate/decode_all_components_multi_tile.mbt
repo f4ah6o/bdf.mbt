@@ -15,7 +15,7 @@ fn decode_multi_tile_all_components(
   let num_tiles_x = (siz.xsiz - siz.xtosiz + siz.xtsiz - 1) / siz.xtsiz
   let num_tiles_y = (siz.ysiz - siz.ytosiz + siz.ytsiz - 1) / siz.ytsiz
   let num_tiles = num_tiles_x * num_tiles_y
-  let tile_payloads_by_idx : Map[Int, Bytes] = {}
+  let tile_payloads_by_idx : Map[Int, Bytes] = Map([])
   match @input.collect_sod_payloads_by_tile(stream) {
     Some(grouped) =>
       for entry in grouped {
@@ -92,7 +92,7 @@ fn decode_multi_tile_all_components(
       } else if use_relocated_ppm {
         let len = global_ppm_headers.length()
         if ppm_header_cursor < len {
-          global_ppm_headers[ppm_header_cursor:len].to_bytes()
+          global_ppm_headers[ppm_header_cursor:len].to_owned()
         } else {
           b""
         }

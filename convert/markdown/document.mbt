@@ -14,7 +14,7 @@ priv struct MdImage {
 /// the definitions of sprite sheets) when it is drawn.
 priv struct MdSvg {
   markup : String
-  alt : String
+  _alt : String
   width : Double
   height : Double
   fill : Bool
@@ -48,8 +48,8 @@ priv struct MdDocument {
   blocks : Array[MdBlock]
   title : String
   meta : Map[String, Array[String]]
-  formulas : Array[String]
-  images : Array[(String, String, String)]
+  _formulas : Array[String]
+  _images : Array[(String, String, String)]
   warnings : Array[String]
 }
 
@@ -402,7 +402,7 @@ fn md_front_term(key : String) -> String {
 
 ///|
 fn md_front_unquote(value : String) -> String {
-  let trimmed = value.trim().to_string()
+  let trimmed = value.trim().to_owned()
   if trimmed.length() >= 2 &&
     (
       (trimmed[0] == '"' && trimmed[trimmed.length() - 1] == '"') ||
@@ -411,7 +411,7 @@ fn md_front_unquote(value : String) -> String {
     trimmed[1:trimmed.length() - 1].to_owned()
   } else {
     match trimmed.find(" #") {
-      Some(at) => trimmed[:at].to_owned().trim().to_string()
+      Some(at) => trimmed[:at].to_owned().trim().to_owned()
       None => trimmed
     }
   }
@@ -465,14 +465,14 @@ fn md_front_matter(text : String) -> (String, Map[String, Array[String]]) {
       while i < lines.length() {
         let raw = lines[i]
         i += 1
-        let trimmed = raw.trim().to_string()
+        let trimmed = raw.trim().to_owned()
         if trimmed == "" || trimmed.has_prefix("#") {
           continue
         }
         if trimmed.has_prefix("- ") && last_key != "" {
           let item = trimmed[2:].to_owned()
           let value = match item.find(":") {
-            Some(at) if item[:at].trim().to_string() == "name" =>
+            Some(at) if item[:at].trim().to_owned() == "name" =>
               item[at + 1:].to_owned()
             _ => item
           }
@@ -486,9 +486,9 @@ fn md_front_matter(text : String) -> (String, Map[String, Array[String]]) {
         }
         match separator {
           Some(at) => {
-            let raw_key = trimmed[:at].to_owned().trim().to_string().to_lower()
+            let raw_key = trimmed[:at].to_owned().trim().to_owned().to_lower()
             let key = md_front_term(raw_key)
-            let value = trimmed[at + 1:].to_owned().trim().to_string()
+            let value = trimmed[at + 1:].to_owned().trim().to_owned()
             if key == "" {
               last_key = ""
               continue
@@ -506,7 +506,7 @@ fn md_front_matter(text : String) -> (String, Map[String, Array[String]]) {
                       lines[i].has_prefix(" ") ||
                       lines[i].has_prefix("\t")
                     ) {
-                let part = lines[i].trim().to_string()
+                let part = lines[i].trim().to_owned()
                 if part != "" {
                   parts.push(part)
                 }
@@ -542,7 +542,7 @@ fn md_front_matter(text : String) -> (String, Map[String, Array[String]]) {
 fn md_lines(text : String) -> Array[String] {
   let out : Array[String] = []
   for line in text.split("\n") {
-    out.push(line.to_string())
+    out.push(line.to_owned())
   }
   out
 }
@@ -624,7 +624,7 @@ fn md_parse(text : String) -> MdDocument {
   let images : Array[(String, String, String)] = []
   let warnings : Array[String] = []
   let svgs : Array[MdSvg] = []
-  let sprite = StringBuilder::new()
+  let sprite = StringBuilder::StringBuilder()
   let math_text = md_parse_math_before(body, formulas)
   let source_protected : Array[Bool] = [false]
   let svg_text = md_parse_svg_before(math_text, svgs, sprite, source_protected)
@@ -662,7 +662,7 @@ fn md_parse(text : String) -> MdDocument {
   if blocks.is_empty() {
     blocks.push(MdParagraph([]))
   }
-  { blocks, title: parser.title, meta, formulas, images, warnings, }
+  { blocks, title: parser.title, meta, _formulas: formulas, _images: images, warnings, }
 }
 
 ///|
@@ -708,24 +708,6 @@ fn md_task_projection(
 ///|
 fn md_task_old_prefix(text : String) -> Bool {
   text.has_prefix("[ ] ") || text.has_prefix("[x] ") || text.has_prefix("[X] ")
-}
-
-///|
-/// Conservative all-or-nothing fallback: preserve legacy text and styling when
-/// source transformations changed more than separator whitespace or image anchors.
-fn md_task_legacy_trim(runs : Array[MdRun]) -> Array[MdRun] {
-  let out : Array[MdRun] = []
-  for run in runs {
-    let text = if md_task_old_prefix(run.text) {
-      run.text[4:].to_owned()
-    } else {
-      run.text
-    }
-    if text != "" || run.image is Some(_) {
-      out.push({ ..run, text, })
-    }
-  }
-  out
 }
 
 ///|
@@ -802,15 +784,4 @@ fn md_map_task_marker(
     }
   }
   Some(out)
-}
-
-///|
-fn md_trim_task_marker(
-  runs : Array[MdRun],
-  legacy : Array[MdRun],
-  padded : Bool,
-) -> Array[MdRun] {
-  md_map_task_marker(runs, legacy, padded).unwrap_or_else(() => {
-    md_task_legacy_trim(legacy)
-  })
 }

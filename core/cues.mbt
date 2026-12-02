@@ -1,26 +1,29 @@
 ///|
 /// A score system's rectangle in page coordinates.
+#derive(Eq, Debug)
 pub(all) struct CueSystem {
   page : UInt32
   x : Double
   y : Double
   width : Double
   height : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// The horizontal position on a system at a MIDI tick or audio millisecond.
+#derive(Eq, Debug)
 pub(all) struct Cue {
   tick : UInt32
   system : UInt32
   x : Double
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub(all) struct Cues {
   systems : Array[CueSystem]
   cues : Array[Cue]
-} derive(Eq, Debug)
+}
 
 ///|
 // BCUE uses Go's unsigned varints, with the same safe-integer bound as the
@@ -102,7 +105,7 @@ pub fn decode_cues(data : Bytes) -> Cues raise {
 /// Encode a cue index, preserving the upstream unsigned tick delta behavior.
 pub fn encode_cues(cues : Cues) -> Bytes {
   let out = @buffer.Buffer()
-  out.write_bytes(b"BCUE\x01\x00")
+  out.write_bytesview(b"BCUE\x01\x00")
   out.write_leb128(cues.systems.length().reinterpret_as_uint())
   for system in cues.systems {
     out.write_leb128(system.page)

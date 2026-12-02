@@ -21,7 +21,7 @@ fn png_u32(data : Bytes, at : Int32) -> UInt32 {
 
 ///|
 let png_crc_table : FixedArray[UInt32] = FixedArray::makei(256, i => {
-  let mut value = i.to_uint()
+  let mut value = i.reinterpret_as_uint()
   for _ in 0..<8 {
     value = if (value & 1U) != 0U { (value >> 1) ^ 0xedb88320U } else { value >> 1 }
   }
@@ -32,7 +32,7 @@ let png_crc_table : FixedArray[UInt32] = FixedArray::makei(256, i => {
 fn png_crc(data : Bytes, start : Int32, end : Int32) -> UInt32 {
   let mut crc = 0xffffffffU
   for i in start..<end {
-    crc = (crc >> 8) ^ png_crc_table[((crc ^ data[i].to_uint()) & 255U).to_int()]
+    crc = (crc >> 8) ^ png_crc_table[((crc ^ data[i].to_uint()) & 255U).reinterpret_as_int()]
   }
   crc ^ 0xffffffffU
 }
@@ -61,11 +61,11 @@ fn png_chunks(data : Bytes) -> Result[PngData, String] {
       return Err("truncated PNG chunk")
     }
     let size = png_u32(data, pos)
-    if size > (data.length() - pos - 12).to_uint() {
+    if size > (data.length() - pos - 12).reinterpret_as_uint() {
       return Err("out-of-bounds PNG chunk")
     }
     let start = pos + 8
-    let end = start + size.to_int()
+    let end = start + size.reinterpret_as_int()
     for i in (pos + 4)..<start {
       let c = data[i].to_int()
       if !((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {
@@ -109,8 +109,8 @@ fn png_chunks(data : Bytes) -> Result[PngData, String] {
         if w == 0U || h == 0U || w > 16777216U || h > 16777216U / w {
           return Err("PNG dimensions exceed 16 Mi pixels")
         }
-        width = w.to_int()
-        height = h.to_int()
+        width = w.reinterpret_as_int()
+        height = h.reinterpret_as_int()
         color = data[start + 9].to_int()
         channels = match color {
           0 | 3 => 1
@@ -149,7 +149,7 @@ fn png_chunks(data : Bytes) -> Result[PngData, String] {
           (color == 2 && size != 6U) ||
           (
             color == 3 &&
-            (size == 0U || size > (palette.length() / 3).to_uint())
+            (size == 0U || size > (palette.length() / 3).reinterpret_as_uint())
           ) ||
           color == 4 ||
           color == 6 {

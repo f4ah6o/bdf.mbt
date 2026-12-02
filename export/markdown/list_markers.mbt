@@ -183,7 +183,7 @@ fn render_marked_list(
     }
     let head = markdown_inline(
       content,
-      if replace_marker { runs[1:].to_array() } else { runs },
+      if replace_marker { runs[1:].to_owned() } else { runs },
       options,
       heading=content.nodes[lead].kind == "heading",
       protect_links=true,

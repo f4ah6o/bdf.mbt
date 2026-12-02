@@ -39,13 +39,13 @@ priv struct ParquetSchemaNode {
 
 ///|
 priv struct ParquetMetaColumn {
-  name : String
+  _name : String
   physical : Int
   converted : Int
   optional : Bool
   values : Int64
   codec : Int
-  encodings : Array[Int]
+  _encodings : Array[Int]
   mut data_offset : Int64
   dictionary_offset : Int64
   has_dictionary : Bool
@@ -65,11 +65,6 @@ priv struct ParquetCompact {
   data : Bytes
   mut pos : Int
   mut last : Int
-}
-
-///|
-fn ParquetCompact::new(data : Bytes) -> ParquetCompact {
-  { data, pos: 0, last: 0 }
 }
 
 ///|
@@ -393,13 +388,13 @@ fn parquet_schema_leaves(
       node.logical
     }
     output.push({
-      name: node.name,
+      _name: node.name,
       physical: node.physical,
       converted: node.converted,
       optional: node.repetition != 0,
       values: 0L,
       codec: 0,
-      encodings: [],
+      _encodings: [],
       data_offset: 0L,
       dictionary_offset: 0L,
       has_dictionary: false,
@@ -475,13 +470,13 @@ fn parquet_column_metadata(reader : ParquetCompact) -> ParquetMetaColumn {
   }
   reader.last = save
   {
-    name,
+    _name: name,
     physical,
     converted: -1,
     optional: false,
     values,
     codec,
-    encodings,
+    _encodings: encodings,
     data_offset,
     dictionary_offset,
     has_dictionary,
@@ -501,13 +496,13 @@ fn parquet_column_metadata(reader : ParquetCompact) -> ParquetMetaColumn {
 fn parquet_column_chunk(reader : ParquetCompact) -> ParquetMetaColumn {
   let mut file_offset = 0L
   let mut metadata : ParquetMetaColumn = {
-    name: "",
+    _name: "",
     physical: 0,
     converted: -1,
     optional: false,
     values: 0L,
     codec: 0,
-    encodings: [],
+    _encodings: [],
     data_offset: 0L,
     dictionary_offset: 0L,
     has_dictionary: false,
@@ -951,7 +946,7 @@ priv struct ParquetPageHeader {
   mut compressed : Int
   mut num_values : Int
   mut encoding : Int
-  mut def_encoding : Int
+  mut _def_encoding : Int
   mut rep_length : Int
   mut def_length : Int
   mut compressed_values : Bool
@@ -966,7 +961,7 @@ fn parquet_page_header(data : Bytes, offset : Int) -> (ParquetPageHeader, Int) {
     compressed: 0,
     num_values: 0,
     encoding: 0,
-    def_encoding: 3,
+    _def_encoding: 3,
     rep_length: 0,
     def_length: 0,
     compressed_values: true,
@@ -989,7 +984,7 @@ fn parquet_page_header(data : Bytes, offset : Int) -> (ParquetPageHeader, Int) {
         if sub == 1 { header.num_values = reader.zigzag().to_int() } else if sub == 2 {
           header.encoding = reader.zigzag().to_int()
         } else if sub == 3 && id == 5 {
-          header.def_encoding = reader.zigzag().to_int()
+          header._def_encoding = reader.zigzag().to_int()
         } else {
           reader.skip(sub_type)
         }

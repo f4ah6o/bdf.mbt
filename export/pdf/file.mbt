@@ -1,7 +1,7 @@
 ///|
 /// A small PDF object writer: reserve object numbers, fill them, and write the
 /// xref table. Streams are uncompressed unless the caller wraps them.
-struct PdfWriter {
+priv struct PdfWriter {
   objects : Array[Bytes?]
 }
 
@@ -47,13 +47,13 @@ fn PdfWriter::add_stream(
   data : Bytes,
 ) -> Int32 {
   let out = @buffer.Buffer()
-  out.write_bytes(@utf8.encode("<< /Length " + data.length().to_string()))
+  out.write_bytesview(@utf8.encode("<< /Length " + data.length().to_string()))
   if extra != "" {
-    out.write_bytes(@utf8.encode(" " + extra))
+    out.write_bytesview(@utf8.encode(" " + extra))
   }
-  out.write_bytes(@utf8.encode(" >>\nstream\n"))
+  out.write_bytesview(@utf8.encode(" >>\nstream\n"))
   out.write_bytesview(data[:])
-  out.write_bytes(@utf8.encode("\nendstream"))
+  out.write_bytesview(@utf8.encode("\nendstream"))
   self.add(out.to_bytes())
 }
 
@@ -71,24 +71,24 @@ fn pad10(value : Int32) -> String {
 ///|
 fn PdfWriter::write(self : PdfWriter, root : Int32, info : Int32?) -> Bytes {
   let out = @buffer.Buffer()
-  out.write_bytes(@utf8.encode("%PDF-1.7\n%\u{e2}\u{e3}\u{cf}\u{d3}\n"))
+  out.write_bytesview(@utf8.encode("%PDF-1.7\n%\u{e2}\u{e3}\u{cf}\u{d3}\n"))
   let offsets : Array[Int32] = []
   for index, body in self.objects {
     offsets.push(out.length())
-    out.write_bytes(@utf8.encode((index + 1).to_string() + " 0 obj\n"))
+    out.write_bytesview(@utf8.encode((index + 1).to_string() + " 0 obj\n"))
     match body {
       Some(bytes) => out.write_bytesview(bytes[:])
-      None => out.write_bytes(@utf8.encode("null"))
+      None => out.write_bytesview(@utf8.encode("null"))
     }
-    out.write_bytes(@utf8.encode("\nendobj\n"))
+    out.write_bytesview(@utf8.encode("\nendobj\n"))
   }
   let xref = out.length()
-  out.write_bytes(
+  out.write_bytesview(
     @utf8.encode("xref\n0 " + (self.objects.length() + 1).to_string() + "\n"),
   )
-  out.write_bytes(@utf8.encode("0000000000 65535 f \n"))
+  out.write_bytesview(@utf8.encode("0000000000 65535 f \n"))
   for offset in offsets {
-    out.write_bytes(@utf8.encode(pad10(offset) + " 00000 n \n"))
+    out.write_bytesview(@utf8.encode(pad10(offset) + " 00000 n \n"))
   }
   let mut trailer = "<< /Size " +
     (self.objects.length() + 1).to_string() +
@@ -100,7 +100,7 @@ fn PdfWriter::write(self : PdfWriter, root : Int32, info : Int32?) -> Bytes {
     None => ()
   }
   trailer = trailer + " >>"
-  out.write_bytes(
+  out.write_bytesview(
     @utf8.encode(
       "trailer\n" + trailer + "\nstartxref\n" + xref.to_string() + "\n%%EOF\n",
     ),

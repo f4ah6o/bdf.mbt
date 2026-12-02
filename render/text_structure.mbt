@@ -1,11 +1,12 @@
 ///|
 /// A rectangle in the extraction coordinate space.
+#derive(Eq, Debug)
 pub(all) struct TextRect {
   x : Double
   y : Double
   width : Double
   height : Double
-} derive(Eq, Debug)
+}
 
 ///|
 /// Document structure associated with extracted runs and links. A missing
@@ -29,13 +30,14 @@ pub(all) struct TextNode {
 
 ///|
 /// A parsed A1 cell reference or range.
+#derive(Eq, Debug)
 pub(all) struct CellRef {
   row : Int32
   col : Int32
   rows : Int32
   cols : Int32
   scope : String?
-} derive(Eq, Debug)
+}
 
 ///|
 fn node(kind : String) -> TextNode {

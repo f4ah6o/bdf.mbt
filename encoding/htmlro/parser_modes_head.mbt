@@ -138,7 +138,7 @@ fn in_head_im(p : Parser) -> Bool {
         "template" => {
           // Preserve the pinned upstream foreign/template divergence.
           for e in p.oe {
-            if e.namespace != "" {
+            if e.namespace_uri != "" {
               p.im = IgnoreRemaining
               return true
             }
@@ -171,7 +171,7 @@ fn in_head_im(p : Parser) -> Bool {
           let mut i = p.oe.length() - 1
           while i >= 0 {
             let n = p.oe[i]
-            if n.namespace == "" && n.atom == "template" {
+            if n.namespace_uri == "" && n.atom == "template" {
               truncate(p.oe, i)
               break
             }

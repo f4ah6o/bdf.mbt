@@ -1705,7 +1705,7 @@ fn audio_ogg(data : Bytes, tags : AudioTags) -> Unit {
       if at + length > data.length() {
         break
       }
-      packet.write_bytes(data[at:at + length])
+      packet.write_bytesview(data[at:at + length])
       at += length
       if length < 255 {
         packets.push(packet.to_bytes())

@@ -25,7 +25,7 @@ priv struct DxfLayer {
 
 ///|
 priv struct DxfBlock {
-  name : String
+  _name : String
   base : @cad.Point
   entities : Array[DxfEntity]
 }
@@ -38,7 +38,7 @@ priv struct DxfDrawing {
   styles : Map[String, DxfEntity]
   blocks : Map[String, DxfBlock]
   entities : Array[DxfEntity]
-  encoding : String
+  _encoding : String
 }
 
 ///|
@@ -140,7 +140,7 @@ fn dxf_u64_le(data : Bytes, offset : Int32) -> Int64 raise {
 
 ///|
 fn dxf_f64_le(data : Bytes, offset : Int32) -> Double raise {
-  dxf_u64_le(data, offset).to_uint64().reinterpret_as_double()
+  dxf_u64_le(data, offset).reinterpret_as_uint64().reinterpret_as_double()
 }
 
 ///|
@@ -597,7 +597,7 @@ fn parse_dxf(tags : Array[DxfTag]) -> DxfDrawing {
     Some(values) => if !values.is_empty() { encoding = values[0].s.to_lower() }
     None => ()
   }
-  { header, layers, ltypes, styles, blocks, entities, encoding, }
+  { header, layers, ltypes, styles, blocks, entities, _encoding: encoding, }
 }
 
 ///|
@@ -668,7 +668,7 @@ fn parse_blocks(
       if index < tags.length() {
         index += 1
       }
-      blocks[name.to_upper()] = { name, base, entities: list, }
+      blocks[name.to_upper()] = { _name: name, base, entities: list, }
     } else {
       index += 1
     }

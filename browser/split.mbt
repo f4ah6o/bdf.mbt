@@ -177,7 +177,7 @@ async fn mount_split(
 ) -> Int32 {
   let loader = shared_split_loader(loader)
   let cache : Map[String, Bytes] = Map([])
-  let split = @core.open_split(manifest, fn(hash, _) {
+  let split = @core.open_split(manifest, (hash, _) => {
     match cache.get(hash) {
       Some(data) => data
       None => raise BadFormat("split part not loaded")
@@ -305,7 +305,7 @@ async fn mount_split(
   }
   let doc : BrowserDocument = {
     manifest: split.manifest,
-    load: fn(hash) { split.part(hash) },
+    load: (hash) => { split.part(hash) },
   }
   let resources = new_resources()
   let mut handed_off = false

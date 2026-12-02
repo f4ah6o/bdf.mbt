@@ -89,7 +89,7 @@ fn check_docx_sections(
         item.page_format,
         item.grid_type,
         item.line_pitch,
-        item.char_space,
+        item._char_space,
         item.vertical,
         item.column_sep,
         item.columns,

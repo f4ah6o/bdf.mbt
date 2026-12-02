@@ -419,7 +419,7 @@ fn print_dwt_level_trace(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} level=\{level} w=\{width} h=\{height} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} level=\{level} w=\{width} h=\{height} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{@debug.to_string(preview)}",
   )
 }
 
@@ -453,7 +453,7 @@ fn print_dwt_level_trace_f32bits(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} level=\{level} w=\{width} h=\{height} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} level=\{level} w=\{width} h=\{height} len=\{samples.length()} min=\{min_v} max=\{max_v} first=\{@debug.to_string(preview)}",
   )
 }
 
@@ -475,7 +475,7 @@ fn print_dwt_1d_trace_f32bits(
     }
   }
   println(
-    "\{kind}:label=\{audit_label} c=\{comp} level=\{level} dir=\{dir} vec=\{vec} stage=\{stage} len=\{samples.length()} first=\{preview}",
+    "\{kind}:label=\{audit_label} c=\{comp} level=\{level} dir=\{dir} vec=\{vec} stage=\{stage} len=\{samples.length()} first=\{@debug.to_string(preview)}",
   )
 }
 
@@ -978,7 +978,7 @@ pub fn apply_inverse_dwt(
     qcd.quantization_style == 0
   }
   // Fast path: qstyle=0 with 5/3 filter → pure integer IDWT
-  if not(needs_dequantization) && use_53_filter {
+  if !(needs_dequantization) && use_53_filter {
     return apply_inverse_dwt_53(
       coeffs,
       width,
@@ -1096,7 +1096,7 @@ pub fn apply_inverse_dwt_float(
   if coeffs.length() != width * height {
     return Err("coefficient count mismatch")
   }
-  if not(needs_dequantization) && use_53_filter {
+  if !(needs_dequantization) && use_53_filter {
     let int_v = apply_inverse_dwt_53(
       coeffs,
       width,

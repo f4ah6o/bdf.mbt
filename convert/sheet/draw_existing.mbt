@@ -1278,7 +1278,7 @@ pub fn draw_sized_grid_no_fonts(
         object: tile.object.encode(), drawn: tile.drawn, end_language: tile.lang })
     }
   }
-  let tiles = if region_sink is Some(_) { [] } else { context.tiles.map(fn(tile) {
+  let tiles = if region_sink is Some(_) { [] } else { context.tiles.map((tile) => {
     { x: tile.x, y: tile.y, object: tile.object.encode(), drawn: tile.drawn, }
   })
   }
@@ -1687,14 +1687,14 @@ fn GridDrawContext::sized_grid_data_bars(
         }
         if bar.gradient {
           let ox = tile.origin_x
-          let oy = tile.origin_y
+          let _oy = tile.origin_y
           let index = tile.object.add_paint(
             @core.Gradient(
               0,
               [x - ox, 0.0, x + width - ox, 0.0],
               [
-                { offset: 0.0, color: color.to_int() },
-                { offset: 1.0, color: grid_data_bar_lighten(color).to_int() },
+                { offset: 0.0, color: color.reinterpret_as_int() },
+                { offset: 1.0, color: grid_data_bar_lighten(color).reinterpret_as_int() },
               ],
             ),
           )

@@ -1,13 +1,14 @@
 ///|
 /// A wrapped line. Trailing spaces are retained in text but excluded from
 /// width, as the BDF text painter does.
+#derive(Debug)
 pub(all) struct WrappedLine {
   text : String
   width : Double
   explicit : Bool
   wrapped : Bool
   cjk_wrap : Bool
-} derive(Debug)
+}
 
 ///|
 priv struct WrapItem {

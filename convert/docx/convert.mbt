@@ -151,31 +151,6 @@ fn docx_png_size(data : Bytes) -> (Int32, Int32)? {
 }
 
 ///|
-fn docx_wrap_note(
-  text : String,
-  width : Double,
-  size : Double,
-) -> Array[String] {
-  let lines : Array[String] = []
-  let current = StringBuilder()
-  let mut current_width = 0.0
-  for c in text {
-    let advance = docx_text_width(c.to_string(), size)
-    if current_width + advance > width && current.to_string() != "" {
-      lines.push(current.to_string())
-      current.reset()
-      current_width = 0.0
-    }
-    current.write_char(c)
-    current_width += advance
-  }
-  if current.to_string() != "" {
-    lines.push(current.to_string())
-  }
-  lines
-}
-
-///|
 fn docx_round_up(value : Double) -> Double {
   let whole = value.to_int().to_double()
   if value > whole {

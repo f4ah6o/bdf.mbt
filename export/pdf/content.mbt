@@ -1,16 +1,16 @@
 ///|
 /// The graphics state that Canvas save/restore keeps.
-struct PdfGState {
+priv struct PdfGState {
   mut matrix : @render.Matrix
   mut conic_transform_exact : Bool
   mut fill_color : Int32
   mut stroke_color : Int32
   mut fill_paint : Int32?
   mut stroke_paint : Int32?
-  mut line_width : Double
-  mut line_cap : Int32
-  mut line_join : Int32
-  mut miter : Double
+
+
+
+
   mut dash : String
   mut alpha : Double
   mut smooth : Bool
@@ -29,10 +29,10 @@ fn PdfGState::new() -> PdfGState {
     stroke_color: 0x000000ffU.reinterpret_as_int(),
     fill_paint: None,
     stroke_paint: None,
-    line_width: 1.0,
-    line_cap: 0,
-    line_join: 0,
-    miter: 10.0,
+
+
+
+
     dash: "[] 0 d",
     alpha: 1.0,
     smooth: true,
@@ -44,7 +44,7 @@ fn PdfGState::new() -> PdfGState {
 }
 
 ///|
-struct ContentState {
+priv struct ContentState {
   out : StringBuilder
   document : @core.Document
   resources : PdfResources
@@ -150,7 +150,7 @@ fn paint_last_color(paint : @core.Paint) -> Int32? {
         let mut best_luminance = 4.0
         for stop in stops {
           let value = stop.color.reinterpret_as_uint()
-          let alpha = (value & 0xffU).to_int()
+          let alpha = (value & 0xffU).reinterpret_as_int()
           if alpha == 0 {
             continue
           }
@@ -804,7 +804,7 @@ fn draw_text_command(
   } else {
     None
   }
-  let (name, encoded, width, index) = state.resources.encode_text(
+  let (name, encoded, _width, index) = state.resources.encode_text(
     state.document,
     font,
     text,
@@ -1133,10 +1133,10 @@ fn write_object(
       @render.FillPaint(index) => state.gs.fill_paint = Some(index)
       @render.StrokePaint(index) => state.gs.stroke_paint = Some(index)
       @render.Line(width, cap, join, miter) => {
-        state.gs.line_width = width
-        state.gs.line_cap = cap
-        state.gs.line_join = join
-        state.gs.miter = miter
+
+
+
+
         state.op(num(width) + " w")
         state.op(cap.to_string() + " J")
         state.op(join.to_string() + " j")
@@ -1285,7 +1285,7 @@ fn write_object(
 }
 
 ///|
-struct PageContent {
+priv struct PageContent {
   stream : String
   annots : Array[Int32]
   warnings : Array[String]

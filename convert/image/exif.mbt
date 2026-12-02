@@ -2,7 +2,7 @@
 // Raw TIFF directory values used by the image metadata readers. Entries
 // retain their encoded byte order so SHORT, LONG and text tags can be decoded
 // according to the TIFF header.
-struct ExifFields {
+priv struct ExifFields {
   little : Bool
   primary : Map[Int32, Bytes]
   exif : Map[Int32, Bytes]
@@ -64,7 +64,7 @@ fn exif_ifd(data : Bytes, offset : Int64, little : Bool) -> Map[Int32, Bytes]? {
       exif_u32(data, entry + 8, little)
     }
     if at + length <= data.length().to_int64() {
-      entries[tag] = data[at.to_int():(at + length).to_int()].to_bytes()
+      entries[tag] = data[at.to_int():(at + length).to_int()].to_owned()
     }
   }
   Some(entries)
@@ -73,7 +73,7 @@ fn exif_ifd(data : Bytes, offset : Int64, little : Bool) -> Map[Int32, Bytes]? {
 ///|
 fn exif_fields(input : Bytes) -> ExifFields? {
   let data = if input.length() >= 6 && input[:6] == b"Exif\x00\x00"[:] {
-    input[6:].to_bytes()
+    input[6:].to_owned()
   } else {
     input
   }

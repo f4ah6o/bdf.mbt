@@ -22,7 +22,7 @@ fn XlsxWorkbook::xlsx_color_scales(
   self : XlsxWorkbook,
   part : String,
 ) -> Array[XlsxColorScale] raise {
-  let bytes = self.package.read(part) catch { _ => return [] }
+  let bytes = self.ooxml_package.read(part) catch { _ => return [] }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return []
@@ -131,33 +131,6 @@ fn xlsx_color_scale_rgb(colors : Array[UInt32], t : Double) -> UInt32 {
     (channel(16).to_uint() << 16) |
     (channel(8).to_uint() << 8) |
     0xffU)
-}
-
-///|
-fn xlsx_color_scale_stop_value(
-  stop : XlsxColorScaleStop,
-  min : Double,
-  max : Double,
-  values : Array[Double],
-) -> Double {
-  match stop.kind {
-    "min" => min
-    "max" => max
-    "num" => stop.value
-    "percent" => min + (max - min) * stop.value / 100.0
-    "percentile" => {
-      let sorted = values.copy()
-      sorted.sort()
-      let p = Double::min(1.0, Double::max(0.0, stop.value / 100.0))
-      let position = p * (sorted.length() - 1).to_double()
-      let lower = position.to_int()
-      let fraction = position - lower.to_double()
-      let low = sorted[lower]
-      let high = if lower + 1 < sorted.length() { sorted[lower + 1] } else { low }
-      low + (high - low) * fraction
-    }
-    _ => min
-  }
 }
 
 ///|

@@ -83,20 +83,3 @@ fn decode_samples(data : Bytes) -> Result[DecodeSamplesResult, String] {
     Err(msg) => Err(msg)
   }
 }
-
-///|
-fn decode_samples_audit(
-  data : Bytes,
-  packet_audit_limit? : Int = 300,
-  force_relocated_ppt? : Bool = false,
-) -> Result[DecodeSamplesResult, String] {
-  match
-    @decoder.decode_samples_audit(
-      data,
-      packet_audit_limit~,
-      force_relocated_ppt~,
-    ) {
-    Ok(result) => Ok(wrap_decode_samples_result(result))
-    Err(msg) => Err(msg)
-  }
-}

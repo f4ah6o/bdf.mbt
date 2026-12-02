@@ -50,5 +50,5 @@ pub fn hkdf_sha256(
     }
     counter += 1
   }
-  Bytes::from_array(output[:length].to_array())
+  Bytes::from_array(output[:length].to_owned())
 }

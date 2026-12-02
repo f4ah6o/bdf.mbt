@@ -804,21 +804,21 @@ fn HpglConverter::raster_fill(self : HpglConverter, values : Array[Double]) -> U
 ///|
 fn HpglConverter::screened_vectors(self : HpglConverter, values : Array[Double]) -> Unit {
   self.gl.flush()
-  self.gl.fill.sv = 0
+  self.gl.fill._sv = 0
   if values.is_empty() {
     return
   }
   match values[0].to_int() {
     0 => ()
     1 => {
-      self.gl.fill.sv = 1
+      self.gl.fill._sv = 1
       if values.length() > 1 && hpgl_valid([values[1]]) {
-        self.gl.fill.sv_shade = Double::max(0.0, Double::min(100.0, values[1]))
+        self.gl.fill._sv_shade = Double::max(0.0, Double::min(100.0, values[1]))
       }
     }
     2 | 21 | 22 => {
-      self.gl.fill.sv = 1
-      self.gl.fill.sv_shade = 50.0
+      self.gl.fill._sv = 1
+      self.gl.fill._sv_shade = 50.0
       self.warn_once("SV", "vectors screened with patterns are drawn half shaded")
     }
     _ => ()

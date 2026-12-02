@@ -470,7 +470,7 @@ pub fn collect_tile_part_poc_by_tile(
   stream : @core.Codestream,
   csiz : Int,
 ) -> Map[Int, Array[@core.PocMetadata]] {
-  let grouped : Map[Int, Array[@core.PocMetadata]] = {}
+  let grouped : Map[Int, Array[@core.PocMetadata]] = Map([])
   let mut current_isot = -1
   let unit = if csiz < 257 { 7 } else { 9 }
   let mut poc_cursor = 0
@@ -491,7 +491,7 @@ pub fn collect_tile_part_poc_by_tile(
     }
     let entry_count = segment.payload.length() / unit
     if current_isot >= 0 && entry_count > 0 {
-      if not(grouped.contains(current_isot)) {
+      if !(grouped.contains(current_isot)) {
         grouped[current_isot] = []
       }
       if grouped.get(current_isot) is Some(acc) {

@@ -87,7 +87,7 @@ fn md_join_paragraph_lines(
         },
       )
     }
-    out.write_string(line.trim().to_string())
+    out.write_string(line.trim().to_owned())
   }
   out.to_string()
 }
@@ -182,8 +182,8 @@ fn md_ambiguous_inline_paragraph(lines : Array[String]) -> Bool {
 
 ///|
 /// One eligibility decision per paragraph, reused by both join and parser.
-fn md_promotes_paragraph(lines : Array[String], protected : Bool) -> Bool {
-  !protected &&
+fn md_promotes_paragraph(lines : Array[String], is_protected : Bool) -> Bool {
+  !is_protected &&
   md_has_two_space_boundary(lines) &&
   !lines.any(md_source_line_protected) &&
   !md_ambiguous_inline_paragraph(lines)

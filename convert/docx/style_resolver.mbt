@@ -2,14 +2,14 @@
 // A style retains its property nodes so unsupported formatting is checked only
 // when that style is actually used. Style selection here does not render text.
 priv struct DocxStyleCond {
-  tbl_pr : DocxXmlNode?
+  _tbl_pr : DocxXmlNode?
   tc_pr : DocxXmlNode?
   rpr : DocxXmlNode?
 }
 
 ///|
 priv struct DocxStyle {
-  id : String
+  _id : String
   kind : String
   based_on : String
   ppr : DocxXmlNode?
@@ -24,7 +24,7 @@ priv struct DocxStyles {
   by_id : Map[String, DocxStyle]
   mut default_paragraph : String
   mut default_character : String
-  mut default_table : String
+  mut _default_table : String
   doc_ppr : DocxXmlNode?
   doc_rpr : DocxXmlNode?
   theme_fonts : @ooxml.OoxmlThemeFonts
@@ -68,7 +68,7 @@ fn docx_styles_from_xml(
     by_id: {},
     default_paragraph: "",
     default_character: "",
-    default_table: "",
+    _default_table: "",
     doc_ppr,
     doc_rpr,
     theme_fonts,
@@ -79,19 +79,19 @@ fn docx_styles_from_xml(
     }
     let id = docx_attribute(node.element, "styleId", "")
     let kind = docx_attribute(node.element, "type", "paragraph")
-    let conds : Map[String, DocxStyleCond] = {}
+    let conds : Map[String, DocxStyleCond] = Map([])
     for cond in node.children {
       if cond.name() != "tblStylePr" {
         continue
       }
       conds[docx_attribute(cond.element, "type", "")] = {
-        tbl_pr: cond.child("tblPr"),
+        _tbl_pr: cond.child("tblPr"),
         tc_pr: cond.child("tcPr"),
         rpr: cond.child("rPr"),
       }
     }
     let style : DocxStyle = {
-      id,
+      _id: id,
       kind,
       based_on: docx_style_value(node.child("basedOn")),
       ppr: node.child("pPr"),
@@ -107,7 +107,7 @@ fn docx_styles_from_xml(
       match kind {
         "paragraph" => styles.default_paragraph = id
         "character" => styles.default_character = id
-        "table" => styles.default_table = id
+        "table" => styles._default_table = id
         _ => ()
       }
     }
@@ -118,7 +118,7 @@ fn docx_styles_from_xml(
 ///|
 fn DocxStyles::chain(self : DocxStyles, id : String) -> Array[DocxStyle] {
   let found : Array[DocxStyle] = []
-  let seen : Map[String, Bool] = {}
+  let seen : Map[String, Bool] = Map([])
   let mut current = id
   while current != "" && !seen.contains(current) && found.length() < 32 {
     seen[current] = true

@@ -78,7 +78,7 @@ async fn render_search_worker(
   match view.text_index {
     Some(hash) => doc.ensure(hash)
     None => {
-      let seen : Map[String, Bool] = {}
+      let seen : Map[String, Bool] = Map([])
       if view.kind == "sheet" {
         if view.tiles.is_empty() && view.tiles_ref is Some(hash) {
           doc.ensure(hash)
@@ -132,7 +132,7 @@ async fn render_locate_worker(
   }
   let resources = doc.resources()
   defer dispose_resources(resources)
-  let runs : Map[String, Array[@render.TextRun]] = {}
+  let runs : Map[String, Array[@render.TextRun]] = Map([])
   let measure = render_measure_context()
   let out = render_search_new()
   for i in 0..<render_hit_count(request) {

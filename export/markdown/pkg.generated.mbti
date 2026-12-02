@@ -16,8 +16,6 @@ pub suberror MarkdownError {
 }
 
 // Types and methods
-type ImagePlacement
-
 pub(all) struct MarkdownFile {
   name : String
   bytes : Bytes

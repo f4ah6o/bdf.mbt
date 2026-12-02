@@ -6,7 +6,10 @@ import {
   "LL728/moon_encoding" @encoding,
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/math",
-  "moonbitlang/core/encoding/base64",
 }
 
 supported_targets = "+js+wasm-gc+native"
+
+import {
+  "moonbitlang/core/encoding/base64",
+} for "wbtest"

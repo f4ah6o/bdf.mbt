@@ -72,9 +72,9 @@ fn select_prefix_groups(
   min_bytes : Int32,
 ) -> Array[PrefixGroup] raise {
   let candidates = objects.map(prefix_candidates)
-  let counts : Map[String, Int32] = {}
+  let counts : Map[String, Int32] = Map([])
   for object_candidates in candidates {
-    let seen : Map[String, Bool] = {}
+    let seen : Map[String, Bool] = Map([])
     for candidate in object_candidates {
       if !seen.contains(candidate.key) {
         seen[candidate.key] = true
@@ -82,7 +82,7 @@ fn select_prefix_groups(
       }
     }
   }
-  let groups : Map[String, Array[PrefixMember]] = {}
+  let groups : Map[String, Array[PrefixMember]] = Map([])
   let keys : Array[String] = []
   for object, object_candidates in candidates {
     for candidate in object_candidates {

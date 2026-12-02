@@ -1,12 +1,12 @@
 ///|
-struct XmpAttribute {
+priv struct XmpAttribute {
   space : String
   name : String
   value : String
 }
 
 ///|
-struct XmpNode {
+priv struct XmpNode {
   space : String
   name : String
   attributes : Array[XmpAttribute]
@@ -123,11 +123,6 @@ fn xmp_tree_checked(
     }
   }
   (root, if entire { closed } else { true })
-}
-
-///|
-fn xmp_tree(input : String) -> XmpNode? {
-  xmp_tree_checked(input).0
 }
 
 ///|

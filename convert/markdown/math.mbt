@@ -168,15 +168,6 @@ fn md_latex_fraction_part(text : String) -> String {
 }
 
 ///|
-fn md_latex_paren(text : String) -> String {
-  if text.length() >= 2 && text[0] == '(' && text[text.length() - 1] == ')' {
-    text
-  } else {
-    "(" + text + ")"
-  }
-}
-
-///|
 fn md_latex_normalize(text : String) -> String {
   let out = StringBuilder()
   let chars = text.to_array()
@@ -237,7 +228,7 @@ fn md_latex_normalize(text : String) -> String {
     }
     i += 1
   }
-  out.to_string().trim().to_string()
+  out.to_string().trim().to_owned()
 }
 
 ///|
@@ -334,7 +325,7 @@ fn MdLatex::render_environment(self : MdLatex, env : String) -> String {
   for row in body.split("\\\\") {
     let cells : Array[String] = []
     for cell in row.split("&") {
-      let parser : MdLatex = { chars: cell.to_string().to_array(), i: 0 }
+      let parser : MdLatex = { chars: cell.to_owned().to_array(), i: 0 }
       cells.push(parser.parse_sequence('\u0000'))
     }
     let aligned = env == "aligned" || env == "align" || env == "alignedat"
@@ -491,7 +482,7 @@ fn MdLatex::parse_sequence(self : MdLatex, stop : Char) -> String {
     if c == '^' || c == '_' {
       self.i += 1
       let arg = self.parse_script()
-      let current = out.to_string().trim_end().to_string()
+      let current = out.to_string().trim_end().to_owned()
       out.reset()
       out.write_string(current)
       out.write_char(c)

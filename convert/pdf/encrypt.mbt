@@ -77,7 +77,7 @@ fn pdf_encryption_id(file : PdfFile) -> Bytes {
 ///|
 fn pdf_encryption_password(password : String) -> Bytes {
   let raw = @utf8.encode(password)
-  let out = @buffer.Buffer(size_hint=32)
+  let out = @buffer.Buffer(capacity=32)
   let count = if raw.length() > 32 { 32 } else { raw.length() }
   out.write_bytesview(raw[:count])
   for i in count..<32 {
@@ -129,7 +129,7 @@ fn pdf_rc4(key : Bytes, data : Bytes) -> Bytes {
     state[i] = state[j]
     state[j] = temp
   }
-  let out = @buffer.Buffer(size_hint=data.length())
+  let out = @buffer.Buffer(capacity=data.length())
   let mut i = 0
   j = 0
   for byte in data {
@@ -186,7 +186,7 @@ fn pdf_object_key(
   generation : Int64,
   aes : Bool,
 ) -> Bytes {
-  let out = @buffer.Buffer(size_hint=encryption.key.length() + 9)
+  let out = @buffer.Buffer(capacity=encryption.key.length() + 9)
   out.write_bytesview(encryption.key[:])
   out.write_byte(((number >> 0) & 0xffL).to_int().to_byte())
   out.write_byte(((number >> 8) & 0xffL).to_int().to_byte())
@@ -322,7 +322,7 @@ fn pdf_legacy_file_key(
   key_length : Int32,
   encrypt_metadata : Bool,
 ) -> Bytes {
-  let input = @buffer.Buffer(size_hint=password.length() + owner.length() + id.length() + 9)
+  let input = @buffer.Buffer(capacity=password.length() + owner.length() + id.length() + 9)
   input.write_bytesview(password[:])
   input.write_bytesview(owner[:])
   let p = permissions & 0xffffffffL
@@ -351,7 +351,7 @@ fn pdf_legacy_user_hash(
   if revision == 2 {
     pdf_rc4(key, pdf_encryption_padding)
   } else {
-    let input = @buffer.Buffer(size_hint=pdf_encryption_padding.length() + id.length())
+    let input = @buffer.Buffer(capacity=pdf_encryption_padding.length() + id.length())
     input.write_bytesview(pdf_encryption_padding[:])
     input.write_bytesview(id[:])
     let mut hash = pdf_md5_bytes(input.to_bytes())
@@ -418,19 +418,19 @@ fn pdf_legacy_owner_password(
 
 ///|
 fn pdf_r6_hash(password : Bytes, salt : Bytes, user_key : Bytes) -> Bytes {
-  let seed = @buffer.Buffer(size_hint=password.length() + salt.length() + user_key.length())
+  let seed = @buffer.Buffer(capacity=password.length() + salt.length() + user_key.length())
   seed.write_bytesview(password[:])
   seed.write_bytesview(salt[:])
   seed.write_bytesview(user_key[:])
   let mut key = pdf_sha256_bytes(seed.to_bytes())
   let mut round = 0
   while true {
-    let block = @buffer.Buffer(size_hint=password.length() + key.length() + user_key.length())
+    let block = @buffer.Buffer(capacity=password.length() + key.length() + user_key.length())
     block.write_bytesview(password[:])
     block.write_bytesview(key[:])
     block.write_bytesview(user_key[:])
     let unit = block.to_bytes()
-    let repeated = @buffer.Buffer(size_hint=unit.length() * 64)
+    let repeated = @buffer.Buffer(capacity=unit.length() * 64)
     for _ in 0..<64 {
       repeated.write_bytesview(unit[:])
     }
@@ -461,7 +461,7 @@ fn pdf_r6_hash(password : Bytes, salt : Bytes, user_key : Bytes) -> Bytes {
 ///|
 fn pdf_r5_hash(password : Bytes, salt : Bytes, user_key : Bytes) -> Bytes {
   let seed = @buffer.Buffer(
-    size_hint=password.length() + salt.length() + user_key.length(),
+    capacity=password.length() + salt.length() + user_key.length(),
   )
   seed.write_bytesview(password[:])
   seed.write_bytesview(salt[:])

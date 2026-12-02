@@ -36,12 +36,12 @@ fn subset_glyph_data(font : Font, glyph : Int32) -> BytesView {
   let start = if long {
     u32(loca, glyph * 4)
   } else {
-    u16(loca, glyph * 2).to_uint() * 2U
+    u16(loca, glyph * 2).reinterpret_as_uint() * 2U
   }
   let end = if long {
     u32(loca, (glyph + 1) * 4)
   } else {
-    u16(loca, (glyph + 1) * 2).to_uint() * 2U
+    u16(loca, (glyph + 1) * 2).reinterpret_as_uint() * 2U
   }
   if start > end || end > glyf.length().reinterpret_as_uint() {
     return glyf[0:0]

@@ -204,7 +204,7 @@ test "idwt_53_spec_constant_input_cas1" {
 // Test roundtrip: forward DWT -> inverse DWT should recover original
 test "idwt_53_spec_roundtrip_cas0" {
   // Original signal
-  let original = [10, 20, 30, 40]
+  let _original = [10, 20, 30, 40]
 
   // Forward DWT (simulated): predict then update
   // This is a simplified version - real forward DWT would use lifting

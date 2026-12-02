@@ -1582,7 +1582,7 @@ fn drawio_page_bounds(
             ) * em,
           )
         }
-        let height = em * 1.2 * text.split("\n").length().to_double()
+        let height = em * 1.2 * text.split("\n").count().to_double()
         grow(
           anchor.0 - width / 2.0,
           anchor.1 - height / 2.0,

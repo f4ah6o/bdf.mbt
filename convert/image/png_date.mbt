@@ -48,7 +48,7 @@ fn png_creation_date(value : String) -> String raise {
   let parts : Array[String] = []
   for item in xmp_collapse(cleaned).split(" ") {
     if item.length() > 0 {
-      parts.push(item.to_string())
+      parts.push(item.to_owned())
     }
   }
   if parts.length() == 0 {
@@ -101,7 +101,7 @@ fn png_creation_date(value : String) -> String raise {
     year = png_integer(parts[3]).unwrap_or(-1)
   } else if weekday_style == 2 && parts[0].contains("-") && parts.length() == 3 {
     let date : Array[String] = [
-      for field in parts[0].split("-") => field.to_string()
+      for field in parts[0].split("-") => field.to_owned()
     ]
     if date.length() != 3 ||
       date[0].length() != 2 ||
@@ -168,7 +168,7 @@ fn png_creation_date(value : String) -> String raise {
     return ""
   }
   let time : Array[String] = [
-    for field in clock.split(":") => field.to_string()
+    for field in clock.split(":") => field.to_owned()
   ]
   if time.length() < 2 || time.length() > 3 {
     return ""

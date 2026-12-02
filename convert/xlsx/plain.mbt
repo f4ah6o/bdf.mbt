@@ -32,11 +32,11 @@ fn XlsxWorkbook::xlsx_nonformatting_table_style(
   self : XlsxWorkbook,
   wanted : String,
 ) -> Bool raise {
-  let rel = match self.package.relationship_of_type(self.part, "/styles") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
     Some(value) => value
     None => return false
   }
-  let data = self.package.read(rel.target) catch { _ => return false }
+  let data = self.ooxml_package.read(rel.target) catch { _ => return false }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return false
@@ -162,11 +162,11 @@ fn XlsxWorkbook::xlsx_table_style(
   self : XlsxWorkbook,
   wanted : String,
 ) -> (Int32, Int32, Int64, Int32, Int64, Int32) raise {
-  let rel = match self.package.relationship_of_type(self.part, "/styles") {
+  let rel = match self.ooxml_package.relationship_of_type(self.part, "/styles") {
     Some(value) => value
     None => return (-1, 0, 1L, -1, 1L, -1)
   }
-  let data = self.package.read(rel.target) catch {
+  let data = self.ooxml_package.read(rel.target) catch {
     _ => return (-1, 0, 1L, -1, 1L, -1)
   }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
@@ -855,11 +855,11 @@ fn XlsxWorkbook::xlsx_plain_table_area(
     ),
   ],
 ) -> Int64 raise {
-  if !self.package.has(part) {
+  if !self.ooxml_package.has(part) {
     table_events.push(("", "table " + part + ": missing part " + part))
     return -3L
   }
-  let data = self.package.read(part) catch { _ => return -1L }
+  let data = self.ooxml_package.read(part) catch { _ => return -1L }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return -1L
@@ -1208,7 +1208,7 @@ fn XlsxWorkbook::xlsx_plain_table_filters(
   self : XlsxWorkbook,
   part : String,
 ) -> Array[(Int32, Int32)] raise {
-  let data = self.package.read(part) catch { _ => return [] }
+  let data = self.ooxml_package.read(part) catch { _ => return [] }
   let table = match xlsx_read_list_table(data) {
     Some(value) => value
     None => return []
@@ -1294,7 +1294,7 @@ fn XlsxWorkbook::xlsx_empty_drawing(
   self : XlsxWorkbook,
   part : String,
 ) -> Bool raise {
-  let data = self.package.read(part) catch { _ => return false }
+  let data = self.ooxml_package.read(part) catch { _ => return false }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     return false
@@ -1375,7 +1375,7 @@ fn XlsxWorkbook::xlsx_scan_plain_sheet(
   part : String,
   shared_runs : Array[XlsxPlainRun?],
 ) -> XlsxPlainSheetScan raise {
-  let bytes = self.package.read(part) catch {
+  let bytes = self.ooxml_package.read(part) catch {
     @ooxml.InvalidOoxml(message) => raise InvalidXlsxInput(message)
   }
   let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
@@ -1481,11 +1481,11 @@ fn XlsxWorkbook::xlsx_scan_plain_sheet(
             drawing_target = if id == "" {
               None
             } else {
-              self.package.target(part, id).map(rel => rel.target)
+              self.ooxml_package.target(part, id).map(rel => rel.target)
             }
           } else if name == "legacyDrawing" {
             let id = xlsx_rel_id(element, "id")
-            if self.package.target(part, id) is Some(rel) && !rel.external &&
+            if self.ooxml_package.target(part, id) is Some(rel) && !rel.external &&
               rel.kind.has_suffix("/vmlDrawing") {
               legacy_drawing_target = Some(rel.target)
             }
@@ -1635,7 +1635,7 @@ fn XlsxWorkbook::xlsx_scan_plain_sheet(
           let rels = match relationships {
             Some(rels) => rels
             None => {
-              let rels = self.package.relationships(part)
+              let rels = self.ooxml_package.relationships(part)
               relationships = Some(rels)
               rels
             }
@@ -1812,7 +1812,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
   let links = scan.links
   let table_filters : Array[(Int32, Int32)] = []
   for id in scan.table_part_ids {
-    if self.package.target(part, id) is Some(rel) {
+    if self.ooxml_package.target(part, id) is Some(rel) {
       let area = self.xlsx_plain_table_area(
         rel.target,
         table_rows,
@@ -1851,12 +1851,12 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
     }
   }
   if drawing_target is Some(target) {
-    if !self.package.has(target) {
+    if !self.ooxml_package.has(target) {
       table_events.push(("", "drawing " + target + ": missing part " + target))
     } else {
       let empty = self.xlsx_empty_drawing(target) catch {
         @xml.At(error~, span~) => {
-          let bytes = self.package.read(target) catch {
+          let bytes = self.ooxml_package.read(target) catch {
             _ => raise InvalidXlsxInput("xlsx: unable to read drawing part")
           }
           let text = @utf8.decode_lossy(bytes[:], ignore_bom=true)
@@ -1899,7 +1899,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
               shape_extra_adjustments.push(extra_adjustments)
             }
           None => {
-            let alphas = self.xlsx_shape_theme_alphas() catch { _ => None }
+            let alphas = self.xlsx_shape_theme_alphas()
             let theme_alphas = match alphas {
               Some(value) => value
               None => Map([])
@@ -1914,7 +1914,7 @@ fn XlsxWorkbook::xlsx_check_plain_sheet(
                 for index, (frame, clip_vertical) in extended.text_frames {
                   shape_text_frames[offset + index] = frame
                   if clip_vertical {
-                    shape_text_vertical_clips.add(offset + index)
+                    shape_text_vertical_clips.insert(offset + index)
                   }
                 }
                 for index, arrows in extended.arrows {
@@ -2152,11 +2152,11 @@ fn xlsx_url_hex(b : Byte) -> Bool {
 ///|
 fn XlsxWorkbook::xlsx_check_plain_strings(self : XlsxWorkbook) -> Unit raise {
   let rel = match
-    self.package.relationship_of_type(self.part, "/sharedStrings") {
+    self.ooxml_package.relationship_of_type(self.part, "/sharedStrings") {
     Some(r) => r
     None => return
   }
-  let data = self.package.read(rel.target) catch { _ => return }
+  let data = self.ooxml_package.read(rel.target) catch { _ => return }
   let text = @utf8.decode_lossy(data[:], ignore_bom=true)
   if text.contains("<!ENTITY") {
     raise InvalidXlsxInput("xlsx: the part declares entities")
@@ -2374,8 +2374,6 @@ pub fn convert_plain_with_font(
   data : Bytes,
   font_data : Bytes,
   font_index~ : Int32 = 0,
-  no_subset~ : Bool = false,
-  no_woff2~ : Bool = false,
   file_name~ : String = "",
   views~ : String = "",
   paper~ : String = "",
@@ -2395,8 +2393,6 @@ pub fn convert_plain_with_font(
     no_text_index~,
     font_data=Some(font_data),
     font_index~,
-    no_subset~,
-    no_woff2~,
   )
 }
 
@@ -2412,11 +2408,9 @@ fn convert_plain_impl(
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
   font_index~ : Int32 = 0,
-  no_subset~ : Bool = false,
-  no_woff2~ : Bool = false,
 ) -> XlsxPlainResult raise {
   xlsx_plain_session(data, file_name~, views~, paper~, pages~, include_hidden~,
-    data_mode~, no_text_index~, font_data~, font_index~, no_subset~, no_woff2~).finish()
+    data_mode~, no_text_index~, font_data~, font_index~).finish()
 }
 
 ///|
@@ -2432,8 +2426,6 @@ fn xlsx_plain_session(
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
   font_index~ : Int32 = 0,
-  no_subset~ : Bool = false,
-  no_woff2~ : Bool = false,
 ) -> XlsxSession raise {
   if data_mode != "" &&
     data_mode != "default" &&
@@ -2461,7 +2453,7 @@ fn xlsx_plain_session(
       file_name,
       names: xlsx_read_print_names(
         @utf8.decode_lossy(
-          workbook.package.read(workbook.part)[:],
+          workbook.ooxml_package.read(workbook.part)[:],
           ignore_bom=true,
         ),
       ),
@@ -2473,7 +2465,7 @@ fn xlsx_plain_session(
     None
   }
   let selected = xlsx_selected_sheets(workbook.sheets, pages, include_hidden)
-  let metadata = workbook.package.core_properties()
+  let metadata = workbook.ooxml_package.core_properties()
   let locale = workbook.locale()
   let styles = workbook.styles()
   let theme_colors = workbook.xlsx_plain_theme_colors()
@@ -2528,7 +2520,7 @@ fn xlsx_plain_session(
   let doc_language = metadata.language.get(0).unwrap_or("")
   let mut sheet_bytes = 0L
   for sheet_ref in selected {
-    let size = workbook.package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
+    let size = workbook.ooxml_package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
     sheet_bytes += Int64::min(size, 2097152L - sheet_bytes)
   }
   let batched = selected.length() > 1 && sheet_bytes >= 2097152L
@@ -2660,7 +2652,7 @@ fn xlsx_plain_session(
       frozen_columns: Int32::min(geo.frozen_columns, 16384),
     })
     if batched {
-      let size = workbook.package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
+      let size = workbook.ooxml_package.part_size(sheet_ref.part).unwrap_or(0).to_int64()
       batch_bytes += Int64::min(size, 1048576L - batch_bytes)
       if batch_bytes >= 1048576L {
         while pending < grids.length() {
@@ -2717,8 +2709,8 @@ fn xlsx_plain_session(
   }
   fn snapshot(i : Int) -> Bytes raise {
     let temp = @core.DocumentWriter::new(meta=writer.meta)
-    let ref = selected[i]
-    if ref.chart {
+    let reference = selected[i]
+    if reference.chart {
       let n = positions[i]
       chart_view(temp, chart_views[n])
       return temp.write_single()
@@ -3447,7 +3439,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   if styled_runs {
     rows = xlsx_apply_plain_run_fonts(rows, styles, rich_cells)
   }
-  let theme = workbook.package.theme_fonts(workbook.part)
+  let theme = workbook.ooxml_package.theme_fonts(workbook.part)
   let mdw = xlsx_default_font_mdw(styles, theme, locale.script, font)
   let visible_cols = xlsx_column_runs(geo, col_count, mdw)
   let all_cols = xlsx_column_runs(geo, 16384, mdw)
@@ -4242,9 +4234,9 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
             }
             let chars = text.to_array()
             if first_fill is Some(ch) && at <= chars.length() {
-              pieces.push(Text(String::from_array(chars[:at].to_array())))
+              pieces.push(Text(String::from_array(chars[:at].to_owned())))
               pieces.push(Fill(ch))
-              pieces.push(Text(String::from_array(chars[at:].to_array())))
+              pieces.push(Text(String::from_array(chars[at:].to_owned())))
             } else {
               pieces.push(Text(text))
             }
@@ -4413,7 +4405,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   }
   if print_request is Some(request) {
     let xml = @utf8.decode_lossy(
-      workbook.package.read(sheet_ref.part)[:],
+      workbook.ooxml_package.read(sheet_ref.part)[:],
       ignore_bom=true,
     )
     let setup = xlsx_read_print_setup(xml)
@@ -4499,7 +4491,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     let sink = regions.sink(used_row, used_column, merge_regions)
     let first_child = children.length()
     ignore(draw(Some(sink)))
-    let print_children = children[first_child:].to_array()
+    let print_children = children[first_child:].to_owned()
     while children.length() > first_child {
       ignore(children.pop())
     }
@@ -5788,9 +5780,9 @@ fn xlsx_plain_pattern_png(
         bg
       }
       let offset = (y * 8 + x) * 4
-      rgba[offset] = (color >> 24).to_int().to_byte()
-      rgba[offset + 1] = (color >> 16).to_int().to_byte()
-      rgba[offset + 2] = (color >> 8).to_int().to_byte()
+      rgba[offset] = (color >> 24).reinterpret_as_int().to_byte()
+      rgba[offset + 1] = (color >> 16).reinterpret_as_int().to_byte()
+      rgba[offset + 2] = (color >> 8).reinterpret_as_int().to_byte()
       rgba[offset + 3] = b'\xff'
     }
   }

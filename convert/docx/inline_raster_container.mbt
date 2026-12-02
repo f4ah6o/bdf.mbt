@@ -32,11 +32,11 @@ fn docx_inline_png_eligible(
   guard width > 0U && width <= 1024U && height > 0U && height <= 1024U else {
     return false
   }
-  let row = 1 + width.to_int() * 3
-  let expected = row * height.to_int()
+  let row = 1 + width.reinterpret_as_int() * 3
+  let expected = row * height.reinterpret_as_int()
   guard expected <= max_decoded else { return false }
   let end = length - 16 // IDAT CRC begins here.
-  guard docx_png_u32(bytes, 33) == (end - 41).to_uint() &&
+  guard docx_png_u32(bytes, 33) == (end - 41).reinterpret_as_uint() &&
     docx_png_crc(bytes[12:29]) == docx_png_u32(bytes, 29) &&
     docx_png_crc(bytes[37:end]) == docx_png_u32(bytes, end) &&
     docx_png_crc(bytes[length - 8:length - 4]) == docx_png_u32(bytes, length - 4) else {
@@ -46,7 +46,7 @@ fn docx_inline_png_eligible(
     _ => return false
   }
   guard scanlines.length() == expected else { return false }
-  for y in 0..<height.to_int() {
+  for y in 0..<height.reinterpret_as_int() {
     if scanlines[y * row].to_int() > 4 { return false }
   }
   true
@@ -60,7 +60,7 @@ fn docx_png_u32(bytes : Bytes, offset : Int) -> UInt {
 
 ///|
 let docx_png_crc_table : FixedArray[UInt] = FixedArray::makei(256, i => {
-  let mut v = i.to_uint()
+  let mut v = i.reinterpret_as_uint()
   for _ in 0..<8 {
     v = if (v & 1U) != 0U { (v >> 1) ^ 0xedb88320U } else { v >> 1 }
   }
@@ -71,7 +71,7 @@ let docx_png_crc_table : FixedArray[UInt] = FixedArray::makei(256, i => {
 fn docx_png_crc(bytes : BytesView) -> UInt {
   let mut crc = 0xffffffffU
   for byte in bytes {
-    crc = (crc >> 8) ^ docx_png_crc_table[((crc ^ byte.to_uint()) & 255U).to_int()]
+    crc = (crc >> 8) ^ docx_png_crc_table[((crc ^ byte.to_uint()) & 255U).reinterpret_as_int()]
   }
   crc ^ 0xffffffffU
 }

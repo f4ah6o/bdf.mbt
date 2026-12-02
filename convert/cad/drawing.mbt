@@ -125,24 +125,6 @@ priv struct Item {
 }
 
 ///|
-/// The string of a text item.
-fn item_text(item : Item) -> String {
-  match item.kind {
-    TextItem =>
-      match item.text {
-        Some(text) => text.s
-        None => ""
-      }
-    StrokeTextItem =>
-      match item.stroke_text {
-        Some(text) => text.s
-        None => ""
-      }
-    _ => ""
-  }
-}
-
-///|
 priv struct GroupFrame {
   clip : CadPath?
   items : Array[Item]

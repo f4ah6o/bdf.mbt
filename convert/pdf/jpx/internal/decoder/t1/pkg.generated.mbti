@@ -39,13 +39,6 @@ pub fn tier1_staged_pass_trace(Int32, Int32) -> Result[String, String]
 // Errors
 
 // Types and methods
-pub struct Tier1MiniBlockState {
-  width : Int32
-  height : Int32
-  coeffs : Array[Tier1MiniCoeffState]
-  consumed_bits : Int32
-}
-
 pub struct Tier1MiniCoeffState {
   significant : Bool
   sign : Int32

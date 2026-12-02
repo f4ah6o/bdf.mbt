@@ -349,7 +349,7 @@ fn text_trim(cells : Array[TextCell]) -> Array[TextCell] {
   while end > 0 && cells[end - 1].text == " " {
     end -= 1
   }
-  cells[:end].to_array()
+  cells[:end].to_owned()
 }
 
 ///|
@@ -502,8 +502,8 @@ fn TextFiller::value(
           w += rest[n].cols()
           n += 1
         }
-        pieces.push(text_pad(rest[:n].to_array(), token, attrs))
-        rest = rest[n:].to_array()
+        pieces.push(text_pad(rest[:n].to_owned(), token, attrs))
+        rest = rest[n:].to_owned()
       }
       if rest.is_empty() && (pieces.is_empty() || para == "") {
         pieces.push(text_pad([], token, attrs))
@@ -515,7 +515,7 @@ fn TextFiller::value(
         w += cs[n].cols()
         n += 1
       }
-      pieces.push(text_pad(cs[:n].to_array(), token, attrs))
+      pieces.push(text_pad(cs[:n].to_owned(), token, attrs))
     } else {
       if cells_cols(cs) > token.width {
         let warning = line.at() +
@@ -757,7 +757,7 @@ fn TextFiller::image(self : TextFiller, pages : Array[TextPage]) -> @textpart.Im
         lines.push(@textpart.Line::new(""))
       }
     }
-    image.pages.push({ lines })
+    image.pages.push({ lines, })
   }
   image
 }
@@ -854,4 +854,3 @@ pub fn fill_sources(
   }
   fill_result(data, template)
 }
-

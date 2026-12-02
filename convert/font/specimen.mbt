@@ -1,7 +1,7 @@
 ///|
 /// Build the unsubsetted sample font for this face, or None when it exceeds
 /// upstream's size limits. The caller checks embedding permissions.
-pub fn FileFace::sample_whole_program(self : FileFace) -> Bytes? raise {
+pub fn FileFace::sample_whole_program(self : FileFace) -> Bytes? {
   self.font.specimen_whole_sample(self.size)
 }
 
@@ -11,7 +11,7 @@ pub fn FileFace::sample_whole_program(self : FileFace) -> Bytes? raise {
 pub fn FileFace::sample_pruned_truetype(
   self : FileFace,
   glyphs : Array[Int32],
-) -> Bytes? raise {
+) -> Bytes? {
   self.font.specimen_pruned_truetype(glyphs, self.size)
 }
 
@@ -22,14 +22,14 @@ pub fn FileFace::sample_pruned_truetype(
 pub fn FileFace::sample_truetype(
   self : FileFace,
   text : String,
-) -> Bytes? raise {
+) -> Bytes? {
   self.font.specimen_sample_truetype(text, self.size)
 }
 
 ///|
 /// Build a specimen sample for text, following GSUB substitutions and
 /// retaining original TrueType or CFF glyph IDs. The caller checks licensing.
-pub fn FileFace::sample_program(self : FileFace, text : String) -> Bytes? raise {
+pub fn FileFace::sample_program(self : FileFace, text : String) -> Bytes? {
   self.font.specimen_sample(text, self.size)
 }
 
@@ -38,6 +38,6 @@ pub fn FileFace::sample_program(self : FileFace, text : String) -> Bytes? raise 
 pub fn FileFace::sample_pruned(
   self : FileFace,
   glyphs : Array[Int32],
-) -> Bytes? raise {
+) -> Bytes? {
   self.font.specimen_pruned(glyphs, self.size)
 }
