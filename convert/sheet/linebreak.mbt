@@ -22,8 +22,7 @@ pub fn line_break_allowed(a : Char, b : Char) -> Bool {
   if break_space(b) || a == '\u{a0}' || b == '\u{a0}' {
     return false
   }
-  if no_line_start.contains(b.to_string()) ||
-    no_line_end.contains(a.to_string()) {
+  if no_line_start.contains_char(b) || no_line_end.contains_char(a) {
     return false
   }
   if is_cjk(a.to_int()) || is_cjk(b.to_int()) {
