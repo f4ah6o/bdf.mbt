@@ -1081,7 +1081,7 @@ fn pptx_render_page(
   fonts : @canvas.Fonts,
   missing : Map[Int32, Bool],
 ) -> PptxRenderedPage raise {
-  let context = pptx_slide_context(pptx_package, slide_part)
+  let context = pptx_slide_context(pptx_package, slide_part, slide_root)
   let layout_part = context.layout_part
   let master_part = context.master_part
   let layout_root = if context.draw_layout && layout_part != "" {
