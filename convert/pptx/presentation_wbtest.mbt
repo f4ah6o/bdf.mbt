@@ -52,7 +52,8 @@ fn check_pptx_manifest(
       }
       pptx_placeholders(pptx_package, part).map(fn(ph) { (ph.kind, ph.index) })
     }
-    let context = pptx_slide_context(pptx_package, slide_part)
+    let slide_root = pptx_read_xml(pptx_package, slide_part)
+    let context = pptx_slide_context(pptx_package, slide_part, slide_root)
     let (layout_part, master_part, draw_layout, draw_master, colors) = contexts[i]
     assert_eq(
       load_ph(slide_part),
@@ -95,6 +96,25 @@ fn check_pptx_manifest(
       msg="\{name} slide \{i}",
     )
   }
+}
+
+///|
+test "PPTX slide context honors visibility and color overrides from the parsed slide" {
+  let pptx_package = @ooxml.open_ooxml(pptx_test_internal_deck())
+  let slide_xml =
+    #|<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+    #|       xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" showMasterSp="0">
+    #|  <p:clrMapOvr><a:overrideClrMapping accent1="accent2"/></p:clrMapOvr>
+    #|</p:sld>
+  let slide_root = pptx_parse_xml(slide_xml)
+  let context = pptx_slide_context(
+    pptx_package, "ppt/slides/slide1.xml", slide_root,
+  )
+  assert_eq(context.layout_part, "ppt/slideLayouts/layout1.xml")
+  assert_eq(context.master_part, "ppt/slideMasters/master1.xml")
+  assert_false(context.draw_layout)
+  assert_false(context.draw_master)
+  assert_eq(context.color_map, [("accent1", "accent2")])
 }
 
 ///|

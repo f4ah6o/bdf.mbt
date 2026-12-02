@@ -14,7 +14,14 @@ fn pptx_read_slide_source(
   part : String,
   master : Bool,
 ) -> (Bool, Array[(String, String)]) raise {
-  let root = pptx_read_xml(pptx_package, part)
+  pptx_slide_source(pptx_read_xml(pptx_package, part), master)
+}
+
+///|
+fn pptx_slide_source(
+  root : PptxXmlNode,
+  master : Bool,
+) -> (Bool, Array[(String, String)]) {
   let value = pptx_trim(pptx_attribute(root.element, "showMasterSp", ""))
   let show = value != "0" && value != "false" && value != "off"
   let source = if master {
@@ -37,8 +44,9 @@ fn pptx_read_slide_source(
 fn pptx_slide_context(
   pptx_package : @ooxml.OoxmlPackage,
   part : String,
-) -> PptxSlideContext raise {
-  let (show, slide_colors) = pptx_read_slide_source(pptx_package, part, false)
+  slide_root : PptxXmlNode,
+) -> PptxSlideContext {
+  let (show, slide_colors) = pptx_slide_source(slide_root, false)
   let layout_colors : Array[(String, String)] = []
   let master_colors : Array[(String, String)] = []
   let mut layout_part = ""
