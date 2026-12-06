@@ -13,6 +13,7 @@ For the Japanese demo site and its documentation pages, see [site/README.md](../
 | [browser.md](browser.md) | Browser Canvas mounting, Worker-backed viewer, converter Worker, region rendering, split/encrypted BDF, interactive search/selection, progressive previews, audio/MIDI, and PNG thumbnails |
 | [format-plugin-api.md](format-plugin-api.md) | Versioned JavaScript file-format plugin API (v1): registry, host, worker installer, descriptor/options/result contracts, and trust model |
 | [diagram-plugins.md](diagram-plugins.md) | Excalidraw and Mermaid diagram plugins and the shared `encodeDiagram` / `encodeDiagramDocument` encoder |
+| [plugin-domain-notes.md](plugin-domain-notes.md) | Concise domain-specific judgment notes for format plugin implementations |
 | [font-files.md](font-files.md) | Passing caller-supplied font bytes (`options.fontFiles`) into the native converter Worker |
 | [local-fonts-ui.md](local-fonts-ui.md) | Viewer Local Font Access UI (`site/assets/local-fonts.js`), desktop setup, and output limitations |
 | [cli.md](cli.md) | Experimental read-only linear-wasm BDF CLI (`cmd/bdf`) build, moonrun policy, and safety boundaries |
