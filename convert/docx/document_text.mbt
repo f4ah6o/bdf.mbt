@@ -359,6 +359,34 @@ fn docx_text_ppr(props : DocxParagraphProps, node : DocxXmlNode) -> Bool raise {
         }
         props.sort_tabs()
       }
+      "wordWrap" | "textAlignment" => {
+        // Upstream Go's applyPPr ignores these properties. Validate the
+        // leaves and use the same fallback to the converter's default layout.
+        let uri = child.element.name.namespace_uri
+        let valid_value = match child.element.attributes {
+          [] => name == "wordWrap"
+          [attribute] if attribute.name.namespace_uri == uri &&
+            attribute.name.local_name == "val" =>
+            match attribute.value {
+              "0" | "1" | "false" | "true" | "off" | "on" => name == "wordWrap"
+              "bottom" | "center" | "top" | "baseline" | "auto" =>
+                name == "textAlignment"
+              _ => false
+            }
+          _ => false
+        }
+        let wordml = match uri {
+          Some("http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+          | Some("http://purl.oclc.org/ooxml/wordprocessingml/main") => true
+          _ => false
+        }
+        if !wordml ||
+          !child.children.is_empty() ||
+          child.text.to_string().trim() != "" ||
+          !valid_value {
+          docx_text_unsupported(name)
+        }
+      }
       "keepNext"
       | "keepLines"
       | "pageBreakBefore"
