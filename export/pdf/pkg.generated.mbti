@@ -17,6 +17,7 @@ pub(all) struct PdfOptions {
   views : Array[String]
   tagged : Bool
   compress : Bool
+  pdfa : String
   fallback_font : Bytes?
 }
 pub fn PdfOptions::new() -> Self

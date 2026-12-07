@@ -150,3 +150,39 @@ test "embedded font subtypes are PDF names for CFF and TrueType" {
   assert_eq(cid_font_subtype(true), "/CIDFontType0")
   assert_eq(cid_font_subtype(false), "/CIDFontType2")
 }
+
+///|
+test "tagged PDF writes StructTreeRoot, MarkInfo, and marked content without warning" {
+  let result = write_bytes(
+    sample_pdf_document(),
+    { ..PdfOptions::new(), tagged: true },
+  )
+  assert_eq(result.warnings.length(), 0)
+  let text = @utf8.decode_lossy(result.bytes[:])
+  assert_true(text.contains("/StructTreeRoot"), msg="missing StructTreeRoot")
+  assert_true(text.contains("/MarkInfo << /Marked true >>"), msg="missing MarkInfo")
+  assert_true(text.contains("/StructParents 0"), msg="missing StructParents")
+  assert_true(text.contains("/P << /MCID 0 >> BDC"), msg="missing BDC")
+}
+
+///|
+test "PDF/A-2b, 2u, and 2a write XMP metadata, sRGB OutputIntent, and trailer ID" {
+  for pair in [("2b", "B", false), ("2u", "U", false), ("2a", "A", true)] {
+    let (level, conf, expect_tagged) = pair
+    let result = write_bytes(
+      sample_pdf_document(),
+      { ..PdfOptions::new(), pdfa: level },
+    )
+    assert_eq(result.warnings.length(), 0)
+    let text = @utf8.decode_lossy(result.bytes[:])
+    assert_true(text.contains("<pdfaid:part>2</pdfaid:part>"), msg=level)
+    assert_true(
+      text.contains("<pdfaid:conformance>" + conf + "</pdfaid:conformance>"),
+      msg=level,
+    )
+    assert_true(text.contains("/OutputIntents"), msg=level)
+    assert_true(text.contains("/GTS_PDFA1"), msg=level)
+    assert_true(text.contains("/ID [<"), msg=level)
+    assert_eq(text.contains("/StructTreeRoot"), expect_tagged)
+  }
+}

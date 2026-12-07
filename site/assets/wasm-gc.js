@@ -41,6 +41,9 @@ export async function createWasm(url) {
     exportPdfWithFont(base64, tagged, font) {
       return JSON.parse(call('bdf_wasm_export_pdf_font', base64, tagged ? 1 : 0, font));
     },
+    exportPdfWithOptions(base64, tagged, pdfa, font) {
+      return JSON.parse(call('bdf_wasm_export_pdf_options', base64, tagged ? 1 : 0, pdfa, font));
+    },
     markdown(base64, images = 'zip') {
       return JSON.parse(call('bdf_wasm_markdown', base64, images));
     },

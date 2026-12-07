@@ -602,9 +602,57 @@ pub fn missing_required(pdf_bytes : Bytes, data_bytes : Bytes) -> Array[String] 
 }
 
 ///|
+fn pdf_scan_objects(text : String) -> (Map[Int, (Int, Int)], (Int, Int)?) {
+  let table : Map[Int, (Int, Int)] = Map([])
+  let mut catalog : (Int, Int)? = None
+  let mut pos = 0
+  while pos < text.length() {
+    let at = match text[pos:].find(" obj") {
+      Some(index) => pos + index + 1
+      None => break
+    }
+    match object_header(text, at) {
+      Some((number, generation)) => {
+        // Walk back from `at` to the start of the object header digits
+        let mut h = at - 1
+        while h > 0 && (text[h - 1] == ' ' || text[h - 1] == '\t') {
+          h -= 1
+        }
+        while h > 0 && text[h - 1] >= '0' && text[h - 1] <= '9' {
+          h -= 1
+        }
+        while h > 0 && (text[h - 1] == ' ' || text[h - 1] == '\t') {
+          h -= 1
+        }
+        while h > 0 && text[h - 1] >= '0' && text[h - 1] <= '9' {
+          h -= 1
+        }
+        table[number] = (generation, h)
+        let body_start = at + 3
+        match text[body_start:].find("endobj") {
+          Some(rel) => {
+            let body = text[body_start:body_start + rel].to_owned()
+            if catalog is None &&
+              (body.contains("/Type /Catalog") || body.contains("/Type/Catalog")) {
+              catalog = Some((number, generation))
+            }
+            pos = body_start + rel + 6
+          }
+          None => break
+        }
+      }
+      None => pos = at + 3
+    }
+  }
+  (table, catalog)
+}
+
+///|
 /// Write field values into a classic PDF with an incremental update. The
 /// original bytes stay untouched; new object versions, an xref section and
-/// a trailer that points to the previous xref are appended.
+/// a trailer that points to the previous xref are appended. When the input
+/// PDF has no cross-reference section, all indirect objects are scanned and a
+/// complete cross-reference table is appended.
 pub fn fill_pdf(
   pdf_bytes : Bytes,
   data_bytes : Bytes,
@@ -625,27 +673,39 @@ pub fn fill_pdf(
     }
   }
   let text = @utf8.decode_lossy(pdf_bytes[:])
-  let old_xref = match pdf_startxref(text) {
-    Some(offset) => offset
-    None => raise PdfFillError("form/pdf: the PDF has no startxref")
+  let old_xref_opt = match pdf_startxref(text) {
+    Some(offset) =>
+      if offset >= 0 && offset < text.length() {
+        let classic_xref = offset + 4 <= text.length() &&
+          text[offset:offset + 4] == "xref"
+        let tail_end = if offset + 512 < text.length() {
+          offset + 512
+        } else {
+          text.length()
+        }
+        let xref_stream = text[offset:tail_end].contains("/XRef")
+        if classic_xref || xref_stream {
+          Some(offset)
+        } else {
+          None
+        }
+      } else {
+        None
+      }
+    None => None
   }
-  if old_xref < 0 || old_xref >= text.length() {
-    raise PdfFillError("form/pdf: the startxref offset is invalid")
-  }
-  let classic_xref = old_xref + 4 <= text.length() &&
-    text[old_xref:old_xref + 4] == "xref"
-  let tail_end = if old_xref + 512 < text.length() {
-    old_xref + 512
+  let (scanned_table, scanned_root) = if old_xref_opt is None {
+    pdf_scan_objects(text)
   } else {
-    text.length()
-  }
-  let xref_stream = text[old_xref:tail_end].contains("/XRef")
-  if !classic_xref && !xref_stream {
-    raise PdfFillError("form/pdf: the PDF has no cross-reference section")
+    (Map([]), None)
   }
   let root = match pdf_root(text) {
     Some(root) => root
-    None => raise PdfFillError("form/pdf: the PDF has no Root")
+    None =>
+      match scanned_root {
+        Some(root) => root
+        None => raise PdfFillError("form/pdf: the PDF has no Root")
+      }
   }
   let updates : Array[(Int, Int, String)] = []
   let mut pos = 0
@@ -763,7 +823,7 @@ pub fn fill_pdf(
       }
     None => ()
   }
-  if updates.is_empty() {
+  if updates.is_empty() && old_xref_opt is Some(_) {
     return pdf_bytes
   }
   let out = pdf_bytes.to_array()
@@ -795,31 +855,73 @@ pub fn fill_pdf(
     }
   }
   let xref_at = out.length()
-  for byte in @utf8.encode("xref\n") {
-    out.push(byte)
-  }
-  let mut max_number = 0
-  for entry in new_entries {
-    max_number = Int::max(max_number, entry.0)
-    for byte in @utf8.encode(entry.0.to_string() + " 1\n") {
-      out.push(byte)
+  match old_xref_opt {
+    Some(old_xref) => {
+      for byte in @utf8.encode("xref\n") {
+        out.push(byte)
+      }
+      let mut max_number = 0
+      for entry in new_entries {
+        max_number = Int::max(max_number, entry.0)
+        for byte in @utf8.encode(entry.0.to_string() + " 1\n") {
+          out.push(byte)
+        }
+        let offset = entry.2
+        let digits = offset.to_string()
+        let mut text_offset = ""
+        for _ in 0..<(10 - digits.length()) {
+          text_offset = text_offset + "0"
+        }
+        for byte in @utf8.encode(text_offset + digits + " 00000 n \n") {
+          out.push(byte)
+        }
+      }
+      let trailer =
+        "trailer\n<< /Size " + (max_number + 1).to_string() + " /Root " +
+        root.0.to_string() + " " + root.1.to_string() + " R /Prev " +
+        old_xref.to_string() + " >>\nstartxref\n" + xref_at.to_string() + "\n%%EOF\n"
+      for byte in @utf8.encode(trailer) {
+        out.push(byte)
+      }
     }
-    let offset = entry.2
-    let digits = offset.to_string()
-    let mut text_offset = ""
-    for _ in 0..<(10 - digits.length()) {
-      text_offset = text_offset + "0"
+    None => {
+      for entry in new_entries {
+        scanned_table[entry.0] = (entry.1, entry.2)
+      }
+      let mut max_number = 0
+      for num, _ in scanned_table {
+        max_number = Int::max(max_number, num)
+      }
+      let size = max_number + 1
+      for byte in @utf8.encode("xref\n0 " + size.to_string() + "\n0000000000 65535 f \n") {
+        out.push(byte)
+      }
+      for num in 1..<=max_number {
+        match scanned_table.get(num) {
+          Some((_, offset)) => {
+            let digits = offset.to_string()
+            let mut text_offset = ""
+            for _ in 0..<(10 - digits.length()) {
+              text_offset = text_offset + "0"
+            }
+            for byte in @utf8.encode(text_offset + digits + " 00000 n \n") {
+              out.push(byte)
+            }
+          }
+          None =>
+            for byte in @utf8.encode("0000000000 65535 f \n") {
+              out.push(byte)
+            }
+        }
+      }
+      let trailer =
+        "trailer\n<< /Size " + size.to_string() + " /Root " +
+        root.0.to_string() + " " + root.1.to_string() + " R >>\nstartxref\n" +
+        xref_at.to_string() + "\n%%EOF\n"
+      for byte in @utf8.encode(trailer) {
+        out.push(byte)
+      }
     }
-    for byte in @utf8.encode(text_offset + digits + " 00000 n \n") {
-      out.push(byte)
-    }
-  }
-  let trailer =
-    "trailer\n<< /Size " + (max_number + 1).to_string() + " /Root " +
-    root.0.to_string() + " " + root.1.to_string() + " R /Prev " +
-    old_xref.to_string() + " >>\nstartxref\n" + xref_at.to_string() + "\n%%EOF\n"
-  for byte in @utf8.encode(trailer) {
-    out.push(byte)
   }
   Bytes::from_array(out)
 }

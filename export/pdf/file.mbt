@@ -68,8 +68,32 @@ fn pad10(value : Int32) -> String {
   out.to_string()
 }
 
+fn pdf_hex_id(bytes : Bytes) -> String {
+  let mut h1 = 0xcbf29ce484222325UL
+  let mut h2 = 0x84222325cbf29ce4UL
+  for b in bytes {
+    let v = b.to_uint64()
+    h1 = (h1 ^ v) * 0x100000001b3UL
+    h2 = (h2 ^ (v ^ 0x5aUL)) * 0x100000001b3UL
+  }
+  let out = StringBuilder()
+  for word in [h1, h2] {
+    for shift_i in 0..<16 {
+      let shift = (15 - shift_i) * 4
+      let nib = ((word >> shift) & 0xfUL).to_int()
+      out.write_char(hex_digit(nib))
+    }
+  }
+  out.to_string()
+}
+
 ///|
-fn PdfWriter::write(self : PdfWriter, root : Int32, info : Int32?) -> Bytes {
+fn PdfWriter::write(
+  self : PdfWriter,
+  root : Int32,
+  info : Int32?,
+  write_id~ : Bool = false,
+) -> Bytes {
   let out = @buffer.Buffer()
   out.write_bytesview(@utf8.encode("%PDF-1.7\n%\u{e2}\u{e3}\u{cf}\u{d3}\n"))
   let offsets : Array[Int32] = []
@@ -98,6 +122,10 @@ fn PdfWriter::write(self : PdfWriter, root : Int32, info : Int32?) -> Bytes {
   match info {
     Some(id) => trailer = trailer + " /Info " + id.to_string() + " 0 R"
     None => ()
+  }
+  if write_id {
+    let id_hex = pdf_hex_id(out.to_bytes())
+    trailer = trailer + " /ID [<" + id_hex + "> <" + id_hex + ">]"
   }
   trailer = trailer + " >>"
   out.write_bytesview(

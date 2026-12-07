@@ -316,6 +316,7 @@ fn drawing_render_paragraph(
     blocks: [],
     rows: [],
     row_of: [],
+    cell_of: [],
     block_of_tok: Array::make(tokens.length(), 0),
     container_of_tok: Array::make(tokens.length(), -1),
   }

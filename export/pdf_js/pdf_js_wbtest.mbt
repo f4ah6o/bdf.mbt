@@ -162,22 +162,41 @@ test "pdf_js writes only the selected views" {
   assert_eq(every.pages, 5)
 }
 
+fn pdf_js_bytes_contains(haystack : Bytes, needle : Bytes) -> Bool {
+  if needle.length() == 0 {
+    return true
+  }
+  if haystack.length() < needle.length() {
+    return false
+  }
+  let limit = haystack.length() - needle.length()
+  for i in 0..<=limit {
+    let mut ok = true
+    for j in 0..<needle.length() {
+      if haystack[i + j] != needle[j] {
+        ok = false
+        break
+      }
+    }
+    if ok {
+      return true
+    }
+  }
+  false
+}
+
 test "pdf_js passes the writer's warnings through unchanged" {
   let input = pdf_js_document([("a", 1, "Hello"), ("empty", 0, "")])
   let report = pdf_js_report_ok(input, "{\"tagged\":true}", b"")
   assert_true(report.ok)
   assert_eq(report.pages, 1)
-  let mut saw_tagged = false
+  assert_true(pdf_js_bytes_contains(report.pdf, b"/StructTreeRoot"))
   let mut saw_empty = false
   for warning in report.warnings {
-    if warning == "tagged PDF structure is not written yet" {
-      saw_tagged = true
-    }
     if warning == "view empty has no pages" {
       saw_empty = true
     }
   }
-  assert_true(saw_tagged)
   assert_true(saw_empty)
 }
 
@@ -323,10 +342,6 @@ test "pdf_js keeps its contract over drawn options" {
     let report = pdf_js_report_ok(input, options, fallback)
     let ok_expected = valid && expected > 0
     assert_eq(report.ok, ok_expected)
-    let saw_tagged = pdf_js_has_warning(
-        report.warnings,
-        "tagged PDF structure is not written yet",
-      )
     let saw_empty_view = pdf_js_has_warning(
         report.warnings,
         "view sheet has no pages",
@@ -341,7 +356,10 @@ test "pdf_js keeps its contract over drawn options" {
       assert_eq(report.pages, expected)
       assert_true(report.pdf.has_prefix(b"%PDF"))
       assert_eq(report.error, "")
-      assert_eq(saw_tagged, tagged)
+      assert_eq(
+        pdf_js_bytes_contains(report.pdf, b"/StructTreeRoot"),
+        tagged,
+      )
       assert_eq(saw_empty_view, sheet_requested)
       assert_eq(saw_font, garbage_font && text_requested)
     } else {

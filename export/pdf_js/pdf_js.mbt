@@ -162,6 +162,7 @@ pub fn bdf_pdf_export(
       views: options.views,
       tagged: options.tagged,
       compress: options.compress,
+      pdfa: "",
       fallback_font: fallback,
     },
   ) catch {

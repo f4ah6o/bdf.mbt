@@ -2,8 +2,11 @@ import {
   "f4ah6o/bdf/encoding/zip" @zip,
   "f4ah6o/bdf/form/tag" @tag,
   "f4ah6o/bdf/convert/xlsx" @xlsx,
+  "f4ah6o/bdf/image/barcode" @barcode,
+  "allenli178/moon-qrcode/core" @qrcode,
   "Milky2018/xml",
   "moonbitlang/core/cmp",
+  "moonbitlang/core/encoding/base64" @base64,
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
 }

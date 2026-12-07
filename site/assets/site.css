@@ -372,7 +372,22 @@ dialog.password .buttons { display: flex; justify-content: flex-end; gap: .5rem;
 .fields th { color: var(--muted); font-size: .8125rem; font-weight: 600; }
 .fields td input:not([type="checkbox"]) { min-width: 4.5rem; padding: .2rem .4rem; }
 .fields td:last-child { width: 1.75rem; padding-right: 0; }
-.fields .picture { display: flex; gap: .4rem; }
+@font-face {
+  font-family: "M PLUS 1p";
+  src: url("./forms/fonts/MPLUS1p-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "M PLUS 1 Code";
+  src: url("./forms/fonts/MPLUS1Code-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+.fields .picture { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.fields .picture > input:not([type="checkbox"]) { flex: 1 1 12rem; }
+.fields .sigpad-wrap { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .4rem; align-items: end; margin-top: .2rem; }
+.fields .sigpad { width: min(100%, 360px); aspect-ratio: 3; background: #fff; border: 1px dashed var(--border); border-radius: 6px; touch-action: none; cursor: crosshair; color-scheme: light; }
+.fields .seal-auto { display: inline-flex; gap: .35rem; align-items: center; font-size: .8125rem; font-weight: 400; color: var(--muted); }
+.panehead .actions select { padding: .35rem .5rem; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: .875rem; }
 .fields .signature { display: flex; gap: .4rem; align-items: end; }
 .fields .signature canvas { width: min(100%, 360px); aspect-ratio: 3; background: #fff; border: 1px dashed var(--border); border-radius: 6px; touch-action: none; cursor: crosshair; color-scheme: light; }
 .fields .seal { align-items: center; }

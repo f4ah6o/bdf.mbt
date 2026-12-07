@@ -52,6 +52,7 @@ priv struct Layout {
   blocks : Array[Block]
   rows : Array[Block]
   row_of : Array[Int]
+  cell_of : Array[Int]
   block_of_tok : Array[Int]
   container_of_tok : Array[Int]
 }
@@ -389,16 +390,32 @@ fn ooxml_split_tokens(
 
 ///|
 fn ooxml_layout(xml : String, kind : Int, tokens : Array[Tok]) -> (Layout, Array[Tok]) {
+  let rows_elements = if kind == 2 {
+    ooxml_elements(xml, "w:tr", 0, xml.length())
+  } else if kind == 3 {
+    ooxml_elements(xml, "a:tr", 0, xml.length())
+  } else {
+    []
+  }
+  let pptx_table_paras : Array[(Int, Int)] = []
+  if kind == 3 && !rows_elements.is_empty() {
+    for tr in rows_elements {
+      for p in ooxml_elements(xml, "a:p", tr.0, tr.1) {
+        pptx_table_paras.push(p)
+      }
+    }
+  }
   let elements = match kind {
     1 => ooxml_elements(xml, "row", 0, xml.length())
     2 => ooxml_elements(xml, "w:p", 0, xml.length())
-    3 => ooxml_elements(xml, "p:sp", 0, xml.length())
+    3 => {
+      let shapes = ooxml_elements(xml, "p:sp", 0, xml.length())
+      for p in pptx_table_paras {
+        shapes.push(p)
+      }
+      shapes
+    }
     _ => []
-  }
-  let rows_elements = if kind == 2 {
-    ooxml_elements(xml, "w:tr", 0, xml.length())
-  } else {
-    []
   }
   let all : Array[(Int, Int)] = []
   for element in elements {
@@ -450,16 +467,18 @@ fn ooxml_layout(xml : String, kind : Int, tokens : Array[Tok]) -> (Layout, Array
       _ => ()
     }
   }
-  let container_tag = match kind {
-    1 => "c"
-    2 => "w:p"
-    3 => "p:sp"
-    _ => ""
-  }
-  let containers = if container_tag == "" {
-    []
-  } else {
-    ooxml_elements(xml, container_tag, 0, xml.length())
+  let containers : Array[(Int, Int)] = match kind {
+    1 => ooxml_elements(xml, "c", 0, xml.length())
+    2 => ooxml_elements(xml, "w:p", 0, xml.length())
+    3 => {
+      let cs = ooxml_elements(xml, "p:sp", 0, xml.length())
+      for p in pptx_table_paras {
+        cs.push(p)
+      }
+      cs.sort_by(fn(a, b) { a.0.compare(b.0) })
+      cs
+    }
+    _ => []
   }
   let container_of_tok : Array[Int] = Array::make(tokens.length(), -1)
   let mut container = 0
@@ -499,7 +518,25 @@ fn ooxml_layout(xml : String, kind : Int, tokens : Array[Tok]) -> (Layout, Array
       marker_only: marker,
     })
   }
-  ({ kind, blocks, rows, row_of, block_of_tok, container_of_tok }, tokens)
+  let cell_of : Array[Int] = Array::make(ranges.length(), -1)
+  let cell_tag = if kind == 2 {
+    "w:tc"
+  } else if kind == 3 {
+    "a:tc"
+  } else {
+    ""
+  }
+  if cell_tag != "" && !rows_elements.is_empty() {
+    let cells = ooxml_elements(xml, cell_tag, 0, xml.length())
+    for ci, cell in cells {
+      for b in 0..<ranges.length() {
+        if ranges[b].0 >= cell.0 && ranges[b].1 <= cell.1 {
+          cell_of[b] = ci
+        }
+      }
+    }
+  }
+  ({ kind, blocks, rows, row_of, cell_of, block_of_tok, container_of_tok }, tokens)
 }
 
 ///|
@@ -655,7 +692,10 @@ fn ooxml_sections(
     if layout.rows.length() > 0 {
       let r0 = layout.row_of[sec.b0]
       let r1 = layout.row_of[sec.b1]
-      if r0 >= 0 && r1 >= 0 && r0 != r1 {
+      let multi_cell = layout.cell_of[sec.b0] >= 0 &&
+        layout.cell_of[sec.b1] >= 0 &&
+        layout.cell_of[sec.b0] != layout.cell_of[sec.b1]
+      if r0 >= 0 && r1 >= 0 && (r0 != r1 || multi_cell) {
         sec.row_level = true
         sec.b0 = r0
         sec.b1 = r1
@@ -802,6 +842,8 @@ fn ooxml_render_section(
   let count = items.length()
   for k in 0..<count {
     let vars = @tag.vars(k, count, sec.mode == @tag.MODE_PAGES)
+    vars["_blank"] = Json::boolean(false)
+    vars["_blank_first"] = Json::boolean(false)
     let inner = scope.item(items[k], vars)
     ooxml_render_range(ctx, sec.body_start, sec.body_end, inner, index, out)
   }
@@ -1131,47 +1173,78 @@ fn ooxml_ref_parts(cell_reference : String) -> (String, Int) {
 }
 
 ///|
-/// A cell reference with its row moved to the row of the fill. A row that a
-/// section repeats makes a range that covers it ambiguous, which is an error.
-fn ooxml_map_ref(
+/// Expand or remap one merged-cell range against the row map of a fill.
+/// - Single-row merge on a dropped row: omitted.
+/// - Single-row merge on a repeated row: emitted once per copy.
+/// - Multi-row merge: spans from the first surviving mapped row to the last
+///   surviving mapped row (omitted if collapsed to a single cell or empty).
+fn ooxml_map_merge_refs(
   cell_reference : String,
   map : Map[Int, Array[Int]],
   dropped : Map[Int, Bool],
-) -> String raise OoxmlError {
-  let out : Array[String] = []
+) -> Array[String] {
+  let parts : Array[String] = []
   for part in cell_reference.split(":") {
-    let piece = part.to_owned()
-    let (letters, row) = ooxml_ref_parts(piece)
-    if row < 0 {
-      out.push(piece)
-      continue
+    parts.push(part.to_owned())
+  }
+  if parts.length() != 2 {
+    return [cell_reference]
+  }
+  let (c0, r0) = ooxml_ref_parts(parts[0])
+  let (c1, r1) = ooxml_ref_parts(parts[1])
+  if r0 < 0 || r1 < 0 {
+    return [cell_reference]
+  }
+  if r0 == r1 {
+    if dropped.contains(r0) {
+      return []
     }
-    if dropped.contains(row) {
-      raise OoxmlError(
-        "ooxml: the merged cells " +
-        cell_reference +
-        " cover row " +
-        row.to_string() +
-        ", which a section drops; merged cells across a dropped row are not supported",
-      )
-    }
-    match map.get(row) {
-      Some(numbers) =>
-        if numbers.length() > 1 {
-          raise OoxmlError(
-            "ooxml: the merged cells " +
-            cell_reference +
-            " cover row " +
-            row.to_string() +
-            ", which a section repeats; merged cells across a repeated row are not supported",
-          )
-        } else {
-          out.push(letters + numbers[0].to_string())
+    match map.get(r0) {
+      Some(numbers) => {
+        let out : Array[String] = []
+        for n in numbers {
+          out.push(c0 + n.to_string() + ":" + c1 + n.to_string())
         }
-      None => out.push(piece)
+        return out
+      }
+      None => return [cell_reference]
     }
   }
-  out.join(":")
+  let lo = Int::min(r0, r1)
+  let hi = Int::max(r0, r1)
+  let mut min_row = -1
+  let mut max_row = -1
+  for r in lo..<=hi {
+    if dropped.contains(r) {
+      continue
+    }
+    match map.get(r) {
+      Some(numbers) =>
+        for n in numbers {
+          if min_row < 0 || n < min_row {
+            min_row = n
+          }
+          if max_row < 0 || n > max_row {
+            max_row = n
+          }
+        }
+      None => {
+        if min_row < 0 || r < min_row {
+          min_row = r
+        }
+        if max_row < 0 || r > max_row {
+          max_row = r
+        }
+      }
+    }
+  }
+  if min_row < 0 {
+    return []
+  }
+  if min_row == max_row && c0 == c1 {
+    return []
+  }
+  [c0 + min_row.to_string() + ":" + c1 + max_row.to_string()]
 }
 
 ///|
@@ -1206,10 +1279,11 @@ fn ooxml_map_span(cell_reference : String, map : Map[Int, Array[Int]]) -> String
 fn ooxml_rewrite_merges(
   xml : String,
   rows : RowMap,
-) -> String raise OoxmlError {
+) -> String {
   let out = StringBuilder()
   let chars = xml.to_array()
   let mut pos = 0
+  let mut count = 0
   while pos < xml.length() {
     let start = match ooxml_find_element_chars(chars, xml, "mergeCell", pos) {
       Some(index) => index
@@ -1230,13 +1304,43 @@ fn ooxml_rewrite_merges(
     let cell_reference = ooxml_attr_value(tag, "ref")
     if cell_reference == "" {
       out.write_string(tag)
+      count += 1
     } else {
-      let mapped = ooxml_map_ref(cell_reference, rows.map, rows.dropped)
-      out.write_string(ooxml_set_attr(tag, "ref", mapped))
+      let mapped_list = ooxml_map_merge_refs(cell_reference, rows.map, rows.dropped)
+      for mapped in mapped_list {
+        out.write_string(ooxml_set_attr(tag, "ref", mapped))
+        count += 1
+      }
     }
     pos = end + 1
   }
-  out.to_string()
+  let rewritten = out.to_string()
+  // Update <mergeCells count="..."> if present, or remove empty <mergeCells/>
+  let rchars = rewritten.to_array()
+  match ooxml_find_element_chars(rchars, rewritten, "mergeCells", 0) {
+    Some(mc_start) =>
+      match ooxml_tag_end(rewritten, mc_start) {
+        Some(mc_end) => {
+          let open = rewritten[mc_start:mc_end + 1].to_owned()
+          if count == 0 {
+            match rewritten[mc_end + 1:].find("</mergeCells>") {
+              Some(rel) =>
+                rewritten[:mc_start].to_owned() +
+                rewritten[mc_end + 1 + rel + 13:].to_owned()
+              None => rewritten
+            }
+          } else if open.contains("count=\"") {
+            rewritten[:mc_start].to_owned() +
+            ooxml_set_attr(open, "count", count.to_string()) +
+            rewritten[mc_end + 1:].to_owned()
+          } else {
+            rewritten
+          }
+        }
+        None => rewritten
+      }
+    None => rewritten
+  }
 }
 
 ///|

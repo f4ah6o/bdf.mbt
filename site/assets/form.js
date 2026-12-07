@@ -7,7 +7,7 @@
 // 作り、そのスキーマからフォームを作り、記入済みの BDF を描いて、.bdf・
 // .bdff・.bdft・PDF で保存する。読む・作る・描くは form パッケージが行い、
 // このページは Go のランタイムを使わない。
-import { bdf_form_compile, bdf_form_describe, bdf_form_fill } from "./form_api.js";
+import { bdf_form_compile, bdf_form_describe, bdf_form_fill, bdf_form_fill_xlsx_print } from "./form_api.js";
 import { bdf_create_viewer } from "./browser.js";
 import { base64ToBytes, bytesToBase64, createWasm } from "./wasm-gc.js";
 
@@ -18,6 +18,7 @@ const FORMS = url("./forms/");
 const status = $("status");
 const fieldsBox = $("fields");
 const jsonBox = $("json");
+const pdfKind = $("pdfKind");
 const savePdf = $("savePdf");
 const saveBdf = $("saveBdf");
 const saveBdft = $("saveBdft");
@@ -61,6 +62,10 @@ let blocked = false;
 let currentPage = 0;
 let wasmPromise = null;
 
+function canExportPdf() {
+  return Boolean(filled && (pdfPages > 0 || (sheetView && template?.format === "xlsx")));
+}
+
 /** 保存できるものを消す: データが変わったか、記入に失敗した。
  *
  *  記入し直すまで、.bdf・.bdff・.bdft・PDF は出さない。前のデータの
@@ -73,6 +78,7 @@ function invalidate() {
   saveBdf.removeAttribute("href");
   saveBdf.hidden = true;
   savePdf.disabled = true;
+  if (pdfKind) pdfKind.disabled = true;
   saveBdft.disabled = true;
   $("pdfNote").hidden = true;
 }
@@ -135,7 +141,7 @@ function control(s, value, set, inTable) {
     box.onchange = () => set(box.checked);
     return box;
   }
-  if (isPicture(s)) return pictureControl(value, set);
+  if (isPicture(s)) return pictureControl(value, set, s["x-bdf"]?.input ?? "");
   if (s.enum?.length) {
     const choice = document.createElement("select");
     const labels = s["x-bdf"]?.labels ?? [];
@@ -178,14 +184,48 @@ function control(s, value, set, inTable) {
   return input;
 }
 
-/** 画像の値: ファイル名かデータ URL。bdf.mbt は Office のテンプレートに
- *  画像を埋め込まないので、pdfme のテンプレートでだけ絵になる。
- *
- *  読むのは PNG・JPEG・SVG だけ（form/pdfme が読む形）。GIF や WebP は
- *  選ばせない: 読めない画像を、読めたように見せない。 */
+/** 画像の値: ファイル名かデータ URL。PNG・JPEG・SVG を読み込む。 */
 const PICTURES = ["image/png", "image/jpeg", "image/svg+xml"];
 
-function pictureControl(value, set) {
+/** 白い背景を透過にする（印影の白抜き）。 */
+async function knockoutWhiteBackground(dataUrl) {
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error("画像を読み込めませんでした"));
+    img.src = dataUrl;
+  });
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return dataUrl;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const px = imgData.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i];
+    const g = px[i + 1];
+    const b = px[i + 2];
+    const min = Math.min(r, g, b);
+    const max = Math.max(r, g, b);
+    const lum = (r * 299 + g * 587 + b * 114) / 1000;
+    const sat = max - min;
+    // 無彩色に近い明るい白背景を透過に落とす
+    if (lum > 235 && sat < 24) {
+      px[i + 3] = 0;
+    } else if (lum > 200 && sat < 36) {
+      const ratio = (235 - lum) / 35;
+      px[i + 3] = Math.round(px[i + 3] * Math.max(0, Math.min(1, ratio)));
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+function pictureControl(value, set, inputKind = "") {
   const box = document.createElement("span");
   box.className = "picture";
   const name = document.createElement("input");
@@ -207,6 +247,7 @@ function pictureControl(value, set) {
   const dataAt = dataGeneration;
   const current = (mine) =>
     mine === request && at === opening && form === formGeneration && dataAt === dataGeneration && !blocked && box.isConnected;
+  let autoKnockout = null;
   pick.onchange = async () => {
     const file = pick.files?.[0];
     pick.value = "";
@@ -224,7 +265,17 @@ function pictureControl(value, set) {
       return;
     }
     if (!current(mine)) return;
-    name.value = `data:${file.type};base64,${bytesToBase64(bytes)}`;
+    let dataUrl = `data:${file.type};base64,${bytesToBase64(bytes)}`;
+    if (inputKind === "seal" && autoKnockout?.checked) {
+      try {
+        dataUrl = await knockoutWhiteBackground(dataUrl);
+      } catch (e) {
+        if (current(mine)) setStatus(failure(e));
+        return;
+      }
+      if (!current(mine)) return;
+    }
+    name.value = dataUrl;
     set(name.value);
   };
   const button = document.createElement("button");
@@ -233,6 +284,105 @@ function pictureControl(value, set) {
   button.title = "PNG・JPEG・SVG";
   button.onclick = () => pick.click();
   box.append(name, button, pick);
+
+  if (inputKind === "seal") {
+    const knockoutBtn = document.createElement("button");
+    knockoutBtn.type = "button";
+    knockoutBtn.className = "seal-knockout";
+    knockoutBtn.textContent = "白抜き";
+    knockoutBtn.title = "画像の白い背景を透過にします";
+    knockoutBtn.onclick = async () => {
+      const src = name.value.trim();
+      if (!src.startsWith("data:image/")) {
+        setStatus("error: 白抜きする画像を先に選んでください");
+        return;
+      }
+      const mine = ++request;
+      try {
+        const result = await knockoutWhiteBackground(src);
+        if (!current(mine)) return;
+        name.value = result;
+        set(result);
+      } catch (e) {
+        if (current(mine)) setStatus(failure(e));
+      }
+    };
+    const autoLabel = document.createElement("label");
+    autoLabel.className = "seal-auto";
+    autoKnockout = document.createElement("input");
+    autoKnockout.type = "checkbox";
+    autoKnockout.checked = true;
+    autoLabel.append(autoKnockout, "読み込み時に白抜き");
+    box.append(knockoutBtn, autoLabel);
+  }
+
+  if (inputKind === "signature") {
+    const wrap = document.createElement("div");
+    wrap.className = "sigpad-wrap";
+    const canvas = document.createElement("canvas");
+    canvas.className = "sigpad";
+    canvas.width = 360;
+    canvas.height = 120;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "手書きの署名パッド");
+    const ctx = canvas.getContext("2d");
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#111";
+    let drawing = false;
+    let moved = false;
+    const point = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return [
+        ((e.clientX - rect.left) / rect.width) * canvas.width,
+        ((e.clientY - rect.top) / rect.height) * canvas.height,
+      ];
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      moved = false;
+      const [x, y] = point(e);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const [x, y] = point(e);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      moved = true;
+    });
+    const finishStroke = () => {
+      if (!drawing) return;
+      drawing = false;
+      if (!moved) {
+        ctx.fillStyle = "#111";
+        ctx.fill();
+      }
+      request += 1;
+      name.value = canvas.toDataURL("image/png");
+      set(name.value);
+    };
+    canvas.addEventListener("pointerup", finishStroke);
+    canvas.addEventListener("pointercancel", finishStroke);
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "sigpad-clear";
+    clear.textContent = "署名を消去";
+    clear.onclick = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      request += 1;
+      name.value = "";
+      set("");
+    };
+    wrap.append(canvas, clear);
+    box.append(wrap);
+  }
+
   return box;
 }
 
@@ -261,8 +411,7 @@ function field(name, s, value, set) {
   const input = s["x-bdf"]?.input;
   if (input === "signature" || input === "seal") {
     const hint = document.createElement("small");
-    hint.textContent = input === "seal" ? "印影の画像" : "署名の画像";
-    hint.title = "上流の署名パッドと印影の白抜きは移植していません。画像を選ぶか、データ URL を入れてください。";
+    hint.textContent = input === "seal" ? "印影（白抜き対応）" : "手書き署名・画像";
     text.append(" ", hint);
   }
   if (c instanceof HTMLInputElement && c.type === "checkbox") {
@@ -610,7 +759,7 @@ async function fillOnce() {
   const token = opening;
   const serial = ++filling;
   const started = performance.now();
-  const given = withoutOpen(data);
+  const given = withPresetFiles(withoutOpen(data));
   let res;
   try {
     res = JSON.parse(bdf_form_fill(t.bytes, JSON.stringify(given), JSON.stringify([...leaveOpen]), false));
@@ -642,15 +791,13 @@ async function fillOnce() {
   saveBdf.textContent = partly ? ".bdff" : ".bdf";
   saveBdf.title = partly ? `記入途中の帳票: ${res.open.join(", ")} を残しています` : "記入済みの帳票（BDF）";
   saveBdf.hidden = false;
-  // シート表示の帳票は PDF にできるページを持たない: 押させない
-  const noPdf = sheetView || pages === 0;
-  savePdf.disabled = noPdf;
+  const canPdf = pages > 0 || (sheetView && t.format === "xlsx");
+  savePdf.disabled = !canPdf;
+  if (pdfKind) pdfKind.disabled = !canPdf;
   saveBdft.disabled = false;
   const note = $("pdfNote");
-  note.hidden = !noPdf;
-  note.textContent = sheetView
-    ? "Excel のシート表示の帳票です。プレビューと BDF の保存はできますが、PDF への書き出しはまだできません。"
-    : "この帳票には PDF にできるページがありません。BDF で保存してください。";
+  note.hidden = canPdf;
+  note.textContent = "この帳票には PDF にできるページがありません。BDF で保存してください。";
   setWarnings(res.warnings);
   await draw(filled);
   if (token !== opening || serial !== filling) return;
@@ -762,38 +909,54 @@ savePdf.onclick = async () => {
   if (!t || !doc) return;
   const serial = filling;
   savePdf.disabled = true;
+  if (pdfKind) pdfKind.disabled = true;
   const label = savePdf.textContent;
   savePdf.textContent = "PDF を書いています…";
   try {
-    // シート表示と 0 ページの帳票は、PDF にできるページを持たない: 書き出さない
-    if (sheetView || pdfPages === 0) throw new Error("PDF にできるページがありません（シート表示の帳票は PDF に書き出せません）");
+    if (!canExportPdf()) throw new Error("PDF にできるページがありません");
     const started = performance.now();
+    let pdfSource = doc;
+    if (sheetView && t.format === "xlsx") {
+      const printRes = JSON.parse(
+        bdf_form_fill_xlsx_print(t.bytes, JSON.stringify(withPresetFiles(withoutOpen(data))), false),
+      );
+      if (!printRes.ok) throw new Error(printRes.error ?? "Excel の印刷ページを作れませんでした");
+      if (!printRes.pages) throw new Error("PDF にできるページがありません");
+      pdfSource = base64ToBytes(printRes.bdf);
+    }
     const wasm = await getWasm();
     const font = await formFont(t.format);
     // 待っている間にデータが変わったら、前の文書は書き出さない
     if (serial !== filling || filled !== doc) return;
-    const res = wasm.exportPdfWithFont(
-      bytesToBase64(doc),
-      false,
+    const kind = pdfKind?.value ?? "";
+    const tagged = kind === "tagged" || kind === "2a";
+    const pdfa = kind === "2b" || kind === "2u" || kind === "2a" ? kind : "";
+    const res = wasm.exportPdfWithOptions(
+      bytesToBase64(pdfSource),
+      tagged,
+      pdfa,
       bytesToBase64(font),
     );
     if (!res.ok) throw new Error(res.error ?? "PDF を書き出せませんでした");
     // 0 ページの PDF は、書けたように見えるだけの空のファイル: 出さない
-    if (!res.pages) throw new Error("PDF にできるページがありません（シート表示の帳票は PDF に書き出せません）");
+    if (!res.pages) throw new Error("PDF にできるページがありません");
     const pdf = base64ToBytes(res.pdf);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
     a.download = `${t.base}.pdf`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    const kindLabel = kind === "tagged" ? "（タグ付き PDF）" : pdfa ? `（PDF/A-${pdfa}）` : "";
     const notes = res.warnings?.length ? `; ${res.warnings.length} 件の注意: ${res.warnings.join("; ")}` : "";
-    setStatus(`${t.base}.pdf を ${(performance.now() - started).toFixed(0)} ms で書き出しました: ${res.pages} ページ、${res.fonts} フォント、${kb(pdf.length)}${notes}`);
+    setStatus(`${t.base}.pdf${kindLabel} を ${(performance.now() - started).toFixed(0)} ms で書き出しました: ${res.pages} ページ、${res.fonts} フォント、${kb(pdf.length)}${notes}`);
   } catch (e) {
     setStatus(failure(e));
   } finally {
     savePdf.textContent = label;
     // 記入し直していれば、その結果に合わせてボタンを戻す
-    savePdf.disabled = !filled || sheetView || pdfPages === 0;
+    const ok = canExportPdf();
+    savePdf.disabled = !ok;
+    if (pdfKind) pdfKind.disabled = !ok;
   }
 };
 
@@ -831,6 +994,7 @@ function suspend() {
   sheetView = false;
   pdfPages = 0;
   leaveOpen.clear();
+  presetFiles = new Map();
   invalidate();
   fieldsBox.replaceChildren();
   jsonBox.value = "";
@@ -845,11 +1009,12 @@ function suspend() {
 }
 
 /** テンプレートを開く: タグを読み、フォームを作り、サンプル（か空）で記入する。 */
-async function openTemplate(name, bytes, sample) {
+async function openTemplate(name, bytes, sample, files = new Map()) {
   const token = ++opening;
   const base = name.replace(/\.[^.]*$/, "");
   // 前のテンプレートの文書は、もう出さない
   suspend();
+  presetFiles = files;
   setStatus(`${name} を読んでいます…`);
   let res;
   try {
@@ -923,6 +1088,26 @@ async function fetchBytes(path) {
   return new Uint8Array(await r.arrayBuffer());
 }
 
+let presetFiles = new Map();
+
+function mimeForFile(name) {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  return "application/octet-stream";
+}
+
+function withPresetFiles(value) {
+  if (!presetFiles.size) return value;
+  if (typeof value === "string" && presetFiles.has(value)) return presetFiles.get(value);
+  if (Array.isArray(value)) return value.map((v) => withPresetFiles(v));
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withPresetFiles(v)]));
+  }
+  return value;
+}
+
 /** サンプルを開く: テンプレートと、その形のデータ。
  *
  *  取ってくる前に世代を進める。遅い前の選択が、新しい選択を上書きしない
@@ -933,17 +1118,23 @@ async function openPreset(p, name) {
   setStatus(`${name} を取っています…`);
   let bytes;
   let sample;
+  let loadedFiles = new Map();
   try {
-    [bytes, sample] = await Promise.all([
+    const files = Array.isArray(p.files) ? p.files : [];
+    const [tplBytes, rawSample, ...fileEntries] = await Promise.all([
       fetchBytes(name),
       fetchBytes(p.data).then((b) => JSON.parse(new TextDecoder().decode(b))),
+      ...files.map(async (f) => [f, `data:${mimeForFile(f)};base64,${bytesToBase64(await fetchBytes(f))}`]),
     ]);
+    bytes = tplBytes;
+    sample = rawSample;
+    loadedFiles = new Map(fileEntries);
   } catch (e) {
     if (token === opening) setStatus(failure(e));
     return;
   }
   if (token !== opening) return;
-  await openTemplate(name, bytes, sample);
+  await openTemplate(name, bytes, sample, loadedFiles);
 }
 
 function renderPresets(presets, style) {
