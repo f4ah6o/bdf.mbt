@@ -192,6 +192,7 @@ priv struct DocxXmlNode {
   element : @xml.NamespaceElement
   children : Array[DocxXmlNode]
   text : StringBuilder
+  mut has_text_content : Bool
 }
 
 ///|
@@ -230,6 +231,7 @@ fn docx_text_xml(content : String) -> DocxXmlNode raise {
           element,
           children: [],
           text: StringBuilder(),
+          has_text_content: false,
         }
         if stack.is_empty() {
           if root is Some(_) {
@@ -245,7 +247,9 @@ fn docx_text_xml(content : String) -> DocxXmlNode raise {
       }
       Text(value) | CData(value) =>
         if !stack.is_empty() {
-          stack[stack.length() - 1].text.write_string(value)
+          let node = stack[stack.length() - 1]
+          node.has_text_content = true
+          node.text.write_string(value)
         }
       End(_) => ignore(stack.pop())
       Decl(encoding~, ..) =>
@@ -328,6 +332,8 @@ fn docx_mark_rpr(direct : DocxXmlNode?) -> DocxXmlNode? raise {
 ///|
 fn docx_text_ppr(props : DocxParagraphProps, node : DocxXmlNode) -> Bool raise {
   let mut has_section = false
+  let mut has_word_wrap = false
+  let mut has_text_alignment = false
   for child in node.children {
     let name = child.name()
     match name {
@@ -362,27 +368,36 @@ fn docx_text_ppr(props : DocxParagraphProps, node : DocxXmlNode) -> Bool raise {
       "wordWrap" | "textAlignment" => {
         // Upstream Go's applyPPr ignores these properties. Validate the
         // leaves and use the same fallback to the converter's default layout.
+        let word_wrap = name == "wordWrap"
+        if (if word_wrap { has_word_wrap } else { has_text_alignment }) {
+          docx_text_unsupported("duplicate " + name)
+        }
+        if word_wrap {
+          has_word_wrap = true
+        } else {
+          has_text_alignment = true
+        }
         let uri = child.element.name.namespace_uri
+        let transitional = uri ==
+          Some("http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+        let strict = uri ==
+          Some("http://purl.oclc.org/ooxml/wordprocessingml/main")
         let valid_value = match child.element.attributes {
-          [] => name == "wordWrap"
+          [] => word_wrap
           [attribute] if attribute.name.namespace_uri == uri &&
             attribute.name.local_name == "val" =>
             match attribute.value {
-              "0" | "1" | "false" | "true" | "off" | "on" => name == "wordWrap"
-              "bottom" | "center" | "top" | "baseline" | "auto" =>
-                name == "textAlignment"
+              "0" | "1" | "false" | "true" => word_wrap
+              "off" | "on" => word_wrap && transitional
+              "bottom" | "center" | "top" | "baseline" | "auto" => !word_wrap
               _ => false
             }
           _ => false
         }
-        let wordml = match uri {
-          Some("http://schemas.openxmlformats.org/wordprocessingml/2006/main")
-          | Some("http://purl.oclc.org/ooxml/wordprocessingml/main") => true
-          _ => false
-        }
-        if !wordml ||
+        if !(transitional || strict) ||
+          uri != node.element.name.namespace_uri ||
           !child.children.is_empty() ||
-          child.text.to_string().trim() != "" ||
+          child.has_text_content ||
           !valid_value {
           docx_text_unsupported(name)
         }

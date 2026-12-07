@@ -162,7 +162,7 @@ fn docx_style_without_selector(
       docx_text_unsupported(selector)
     }
   }
-  { element: node.element, children, text: node.text, }
+  { ..node, children, }
 }
 
 ///|
