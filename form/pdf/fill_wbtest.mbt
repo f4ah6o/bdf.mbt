@@ -207,3 +207,14 @@ test "fill_pdf resolves appearance streams" {
   assert_true(text.contains("/AS /On"), msg=text)
 }
 
+///|
+test "fill_pdf fills a PDF without cross-reference table" {
+  let raw = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Annots [4 0 R] >>\nendobj\n4 0 obj\n<< /Type /Annot /Subtype /Widget /FT /Tx /T (note) /Rect [10 20 100 40] /P 3 0 R >>\nendobj\n%%EOF\n"
+  let filled = fill_pdf(@utf8.encode(raw), @utf8.encode("{\"note\":\"Hello\"}"))
+  let text = @utf8.decode_lossy(filled[:])
+  assert_true(text.contains("Hello"), msg=text)
+  assert_true(text.contains("xref\n0 5\n"), msg=text)
+  assert_true(text.contains("startxref\n"), msg=text)
+  assert_true(text.contains("/Root 1 0 R"), msg=text)
+}
+

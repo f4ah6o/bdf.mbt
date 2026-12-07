@@ -341,15 +341,18 @@ test "form moves the merged cells of a sheet that a section repeats" {
 }
 
 ///|
-test "form refuses merged cells across a repeated row" {
+test "form repeats horizontal merged cells across a repeated row" {
   let tpl = form_test_worksheet_xlsx(
     "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>" +
     form_test_row2(1, "{{#items}}{{name}}", "{{/items}}") +
     "</sheetData><mergeCells count=\"1\"><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>",
   )
-  let message = form_test_fill_error(tpl, Options::new(data=form_test_list_data()))
-  assert_true(message.contains("merged cells"), msg=message)
-  assert_true(message.contains("repeats"), msg=message)
+  let (filled, warnings) = @ooxml.fill_zip(tpl, form_test_list_data())
+  assert_eq(warnings.length(), 0, msg=warnings.join("; "))
+  let sheet = form_test_part(filled, "xl/worksheets/sheet1.xml")
+  assert_true(sheet.contains("<mergeCells count=\"2\">"), msg=sheet)
+  assert_true(sheet.contains("<mergeCell ref=\"A1:B1\"/>"), msg=sheet)
+  assert_true(sheet.contains("<mergeCell ref=\"A2:B2\"/>"), msg=sheet)
 }
 
 ///|

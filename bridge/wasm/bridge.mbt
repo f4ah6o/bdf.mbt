@@ -41,7 +41,12 @@ pub fn wasm_pdf(input : String, password : String) -> String {
 }
 
 ///|
-fn export_pdf_json(input : String, tagged : Int32, font : String) -> String {
+fn export_pdf_json(
+  input : String,
+  tagged : Int32,
+  pdfa : String,
+  font : String,
+) -> String {
   let data = match decode_input(input) {
     Some(data) => data
     None => return error_json("base64 を読み取れませんでした")
@@ -58,6 +63,7 @@ fn export_pdf_json(input : String, tagged : Int32, font : String) -> String {
     views: [],
     tagged: tagged != 0,
     compress: false,
+    pdfa,
     fallback_font: fallback,
   }
   let result = @export_pdf.write_bytes(data, options) catch {
@@ -76,7 +82,7 @@ fn export_pdf_json(input : String, tagged : Int32, font : String) -> String {
 /// Write a BDF file (base64) as PDF. The result is base64 in JSON.
 #export_name("bdf_wasm_export_pdf")
 pub fn wasm_export_pdf(input : String, tagged : Int32) -> String {
-  export_pdf_json(input, tagged, "")
+  export_pdf_json(input, tagged, "", "")
 }
 
 ///|
@@ -90,7 +96,20 @@ pub fn wasm_export_pdf_font(
   tagged : Int32,
   font : String,
 ) -> String {
-  export_pdf_json(input, tagged, font)
+  export_pdf_json(input, tagged, "", font)
+}
+
+///|
+/// Write a BDF file (base64) as PDF, Tagged PDF, or PDF/A-2b/2u/2a with an
+/// optional fallback font (base64).
+#export_name("bdf_wasm_export_pdf_options")
+pub fn wasm_export_pdf_options(
+  input : String,
+  tagged : Int32,
+  pdfa : String,
+  font : String,
+) -> String {
+  export_pdf_json(input, tagged, pdfa, font)
 }
 
 ///|

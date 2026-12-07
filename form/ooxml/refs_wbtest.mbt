@@ -272,7 +272,7 @@ test "ooxml keeps a formula of another sheet that names an unmoved sheet" {
 }
 
 ///|
-test "ooxml refuses a merge over a row that a section drops" {
+test "ooxml drops a merge over a row that a section drops" {
   let body = refs_sheet(
     refs_row(1, refs_cell("A1", "head")) +
     refs_row(
@@ -283,9 +283,9 @@ test "ooxml refuses a merge over a row that a section drops" {
     refs_row(4, refs_cell("A4", "tail")),
   ) + "<mergeCells count=\"1\"><mergeCell ref=\"A2:B2\"/></mergeCells>"
   let tpl = refs_xlsx([("Sheet1", body)], "")
-  let message = refs_fill_error(tpl, refs_empty())
-  assert_true(message.contains("merged cells"), msg=message)
-  assert_true(message.contains("drops"), msg=message)
+  let filled = refs_fill(tpl, refs_empty())
+  let sheet = refs_part(filled, "xl/worksheets/sheet1.xml")
+  assert_true(!sheet.contains("<mergeCell "), msg=sheet)
 }
 
 ///|

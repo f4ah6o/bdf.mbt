@@ -3,12 +3,12 @@
     "id": "fixed",
     "label": "商品明細書",
     "about": "商品の金額・支払状況・JAN コードを 1 ページにまとめた帳票",
-    "note": "Excel と Word のテンプレートでは、写真・QR コード・バーコードのタグは空のまま残ります（bdf.mbt は Office のテンプレートに画像を埋め込みません）。",
     "data": "form-fixed.json",
     "files": ["brand-mark.png"],
     "templates": [
       { "name": "form-fixed.xlsx", "label": "Excel", "style": "standard" },
       { "name": "form-fixed.docx", "label": "Word", "style": "standard" },
+      { "name": "form-fixed.pptx", "label": "PowerPoint", "style": "standard" },
       { "name": "form-fixed-modern.xlsx", "label": "Excel", "style": "modern" },
       { "name": "form-fixed-modern.docx", "label": "Word", "style": "modern" }
     ]
@@ -68,7 +68,6 @@
     "id": "contract",
     "label": "PDF の契約書",
     "about": "PDF のフォーム。2 者の名前と署名の欄に、それぞれの値を入れます",
-    "note": "署名の欄は文字の欄として入れます（上流の手書きの署名パッドと、印影の白抜きは移植していません）。",
     "data": "contract.json",
     "files": [],
     "templates": [{ "name": "contract.pdf", "label": "PDF フォーム" }]

@@ -1008,24 +1008,22 @@ try {
     assert.equal(await page.locator("#document-name").textContent(), "form-fixed.xlsx");
   });
 
-  await step("form page previews an Excel sheet and does not offer a PDF", async () => {
+  await step("form page previews an Excel sheet and exports it as a PDF", async () => {
     // サンプルのデータで開く（ローカルのファイルはサンプルを持たない）
     await fresh();
     await page.goto(base + "form/", { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#presets button[title='form-fixed.xlsx']", { timeout: 60000 });
     await page.click("#presets button[title='form-fixed.xlsx']");
     await page.waitForFunction(() => /form-fixed\.xlsx を .* で記入しました/.test(document.querySelector("#status")?.textContent ?? ""), null, { timeout: 120000 });
-    // シート表示の帳票: BDF は保存できるが、PDF にはまだ書き出せない
+    // シート表示の帳票: BDF も PDF も保存できる
     const state = await exportState();
     assert.equal(state.bdfHidden, false, "the .bdf link is not offered");
-    assert.equal(state.pdfDisabled, true, "the PDF button is enabled for a sheet view");
+    assert.equal(state.pdfDisabled, false, "the PDF button is disabled for an Excel form");
     assert.equal(state.bdftDisabled, false, "the .bdft button is disabled");
     // 「0 ページ」ではなく、シートとして数える
     assert.match(await page.locator("#status").textContent(), /シート 1 枚（明細書）/);
     assert.equal(await page.locator("#page-number").textContent(), "シート");
-    // なぜ PDF を出せないかを、画面に書く
-    assert.equal(await page.evaluate(() => document.querySelector("#pdfNote").hidden), false, "the PDF note is hidden");
-    assert.match(await page.locator("#pdfNote").textContent(), /PDF への書き出しはまだできません/);
+    assert.equal(await page.evaluate(() => document.querySelector("#pdfNote").hidden), true, "the PDF note is visible");
     // プレビューはシートを描いている（空の升目ではない）
     await page.waitForFunction(() => {
       const canvas = document.querySelector("#preview canvas");
@@ -1049,26 +1047,21 @@ try {
     const cells = bdfPart(bdf, manifest, table).toString("utf8");
     assert.match(cells, /明細書/);
     assert.match(cells, /株式会社みなと商事/);
-  });
-
-  await step("form page rejects a zero-page PDF export before download", async () => {
-    let downloaded = false;
-    const onDownload = () => { downloaded = true; };
-    page.once("download", onDownload);
-    // ボタンは無効だが、押された場合も 0 ページの PDF を出さない
-    await page.evaluate(() => {
-      const button = document.querySelector("#savePdf");
-      button.disabled = false;
-      button.click();
-    });
-    await page.waitForFunction(() => /PDF にできるページがありません/.test(document.querySelector("#status")?.textContent ?? ""), null, { timeout: 180000 });
-    assert.equal(downloaded, false, "a zero-page PDF was downloaded");
-    assert.equal(await page.locator("#savePdf").isDisabled(), true, "the PDF button is still enabled");
-    page.off("download", onDownload);
+    // Excel 帳票の PDF 書き出しが有効な PDF を返す
+    await page.click("#tabPreview");
+    const [pdfDownload] = await Promise.all([
+      page.waitForEvent("download", { timeout: 180000 }),
+      page.click("#savePdf"),
+    ]);
+    assert.equal(pdfDownload.suggestedFilename(), "form-fixed.pdf");
+    const pdfBytes = await readFile(await pdfDownload.path());
+    assert.equal(pdfBytes.subarray(0, 5).toString("latin1"), "%PDF-");
+    assert.match(pdfBytes.toString("latin1"), /\/Type \/Page\b/);
   });
 
   await step("form page refuses a picture that pdfme cannot read", async () => {
     // form-fixed.xlsx has a picture field
+    await page.click("#tabData");
     const pick = page.locator("#fields .picture input[type='file']").first();
     assert.equal(await pick.count(), 1, "the template has no picture field");
     const before = await page.locator("#fields .picture input:not([type='file'])").first().inputValue();
@@ -1083,12 +1076,12 @@ try {
 
   await step("form page shows a template that bdf.mbt cannot fill, and offers no document", async () => {
     await page.setInputFiles("#file", {
-      name: "form-fixed.pptx",
-      mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      buffer: await readFile(resolve(root, "forms/form-fixed.pptx")),
+      name: "broken.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("{{#unclosed}}\nhello\n"),
     });
     await page.waitForFunction(() => document.querySelector("#status")?.classList.contains("error"), null, { timeout: 60000 });
-    assert.match(await page.locator("#status").textContent(), /_last/);
+    assert.match(await page.locator("#status").textContent(), /unclosed|error/i);
     assert.equal(await page.locator("#saveBdf").isVisible(), false);
     assert.equal(await page.locator("#savePdf").isDisabled(), true);
     assert.equal(await page.locator("#saveBdft").isDisabled(), true);
@@ -1360,14 +1353,31 @@ try {
     assert.equal(json.photo, "data:image/png;base64,dHlwZWQ=", "the typed picture is not in the data");
   });
 
-  await step("form page offers only the PDF it can write", async () => {
+  await step("form page offers Tagged PDF, PDF/A-2, form-fixed.pptx, and signature pad", async () => {
     await fresh();
     await page.goto(base + "form/", { waitUntil: "domcontentloaded" });
-    // タグ付き PDF は書き出せないので、選ばせない
-    assert.equal(await page.locator("#pdfKind").count(), 0, "the PDF kind selector is still there");
-    assert.equal(await page.locator("#previewPanel [value='tagged']").count(), 0, "a tagged PDF option is still there");
-    assert.equal(await page.locator("#previewPanel select").count(), 0, "the preview still offers a PDF kind");
-    assert.match(await page.locator("#limits").textContent(), /タグ付き PDF も書き出せません/);
+    await page.waitForSelector("#presets button[title='form-fixed.pptx']", { timeout: 60000 });
+    const options = await page.locator("#pdfKind option").evaluateAll((els) => els.map((e) => e.value));
+    assert.deepEqual(options, ["", "tagged", "2b", "2u", "2a"]);
+    // form-fixed.pptx を開いて PDF/A-2a で書き出す
+    await page.click("#presets button[title='form-fixed.pptx']");
+    await page.waitForFunction(() => /form-fixed\.pptx を .* で記入しました/.test(document.querySelector("#status")?.textContent ?? ""), null, { timeout: 120000 });
+    await page.click("#tabPreview");
+    await page.selectOption("#pdfKind", "2a");
+    const [pdfDownload] = await Promise.all([
+      page.waitForEvent("download", { timeout: 180000 }),
+      page.click("#savePdf"),
+    ]);
+    const pdfText = (await readFile(await pdfDownload.path())).toString("latin1");
+    assert.match(pdfText, /\/StructTreeRoot/);
+    assert.match(pdfText, /\/MarkInfo << \/Marked true >>/);
+    assert.match(pdfText, /<pdfaid:conformance>A<\/pdfaid:conformance>/);
+    assert.match(pdfText, /\/OutputIntents/);
+    // contract.pdf で手書き署名パッドが使える
+    await page.click("#tabTemplate");
+    await page.click("#presets button[title='contract.pdf']");
+    await page.waitForFunction(() => /contract\.pdf を .* で記入しました/.test(document.querySelector("#status")?.textContent ?? ""), null, { timeout: 120000 });
+    assert.ok((await page.locator(".sigpad").count()) >= 1, "signature pad canvas is missing");
   });
 
 

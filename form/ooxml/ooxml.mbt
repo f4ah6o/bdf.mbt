@@ -300,6 +300,29 @@ fn part_kind(name : String) -> Int {
   }
 }
 
+fn ooxml_with_slide_vars(
+  values : Json,
+  slide_index : Int,
+  slide_total : Int,
+) -> Json {
+  match values {
+    Json::Object(obj) => {
+      let copy : Map[String, Json] = Map([])
+      for k, v in obj {
+        copy[k] = v
+      }
+      if !copy.contains("_slide") {
+        copy["_slide"] = Json::number(slide_index.to_double())
+      }
+      if !copy.contains("_slides") {
+        copy["_slides"] = Json::number(slide_total.to_double())
+      }
+      Json::object(copy)
+    }
+    _ => values
+  }
+}
+
 ///|
 /// Fill the tags of every XML part of an OOXML package and rebuild it.
 pub fn fill_zip(
@@ -316,6 +339,16 @@ pub fn fill_zip(
   let texts : Map[String, String] = Map([])
   let maps : Map[String, RowMap] = Map([])
   let warnings : Array[String] = []
+  let image_store = OoxmlImageStore::new()
+  let drawing_counter : Ref[Int] = { val: 1 }
+  let root_scope = @tag.Scope::new(values)
+  let mut slide_total = 0
+  for entry in archive.entries {
+    if part_kind(entry.name) == 3 {
+      slide_total += 1
+    }
+  }
+  let mut slide_num = 0
   for entry in archive.entries {
     if entry.name.has_suffix("/") {
       continue
@@ -335,11 +368,46 @@ pub fn fill_zip(
     } else if drawings.contains(entry.name) || entry.name.has_prefix("xl/drawings/") {
       entries.push((entry.name, raw))
     } else if entry.name.has_suffix(".xml") || entry.name.has_suffix(".rels") {
-      let text = @utf8.decode_lossy(raw[:])
+      let mut text = @utf8.decode_lossy(raw[:])
       let kind = part_kind(entry.name)
+      if kind == 2 {
+        text = ooxml_inline_pic_blocks(
+          entry.name,
+          text,
+          "w:drawing",
+          "word/media",
+          "media/",
+          root_scope,
+          image_store,
+        )
+      } else if kind == 3 {
+        text = ooxml_inline_pic_blocks(
+          entry.name,
+          text,
+          "p:pic",
+          "ppt/media",
+          "../media/",
+          root_scope,
+          image_store,
+        )
+      } else if kind == 1 {
+        text = ooxml_inline_xlsx_cell_images(
+          entry.name,
+          text,
+          root_scope,
+          image_store,
+          drawing_counter,
+        )
+      }
+      let part_values = if kind == 3 && slide_total > 0 {
+        slide_num += 1
+        ooxml_with_slide_vars(values, slide_num, slide_total)
+      } else {
+        values
+      }
       let (filled, part_warnings) = fill_part(
         text,
-        values,
+        part_values,
         strict,
         kind,
         true,
@@ -373,6 +441,7 @@ pub fn fill_zip(
   ooxml_check_references(texts, maps, parts) catch {
     OoxmlError(message) => raise OoxmlError(message)
   }
+  ooxml_apply_image_store(image_store, entries, index, texts)
   for name, at in index {
     match texts.get(name) {
       Some(text) => entries[at] = (name, @utf8.encode(text))

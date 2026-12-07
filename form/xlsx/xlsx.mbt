@@ -29,7 +29,10 @@ pub fn fill(
     data_mode~,
     no_text_index~,
     views~,
-  )
+  ) catch {
+    @source_xlsx.InvalidXlsxInput(message) => raise XlsxFormError(message)
+    err => raise err
+  }
   for warning in warnings {
     result.warnings.push(warning)
   }
