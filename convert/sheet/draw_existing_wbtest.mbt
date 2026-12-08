@@ -118,3 +118,60 @@ test "XLSX hairline borders use the upstream dotted stroke" {
   assert_true(commands.any(command => command is Line(0.5, 0, 0, 10.0)))
   assert_true(commands.any(command => command is Dash([0.75, 0.75], 0.0)))
 }
+
+///|
+test "stacked vertical text (rotation 255) centers all characters vertically in cell" {
+  let geometry : GridGeometry = {
+    columns: [{ count: 1, size: 24.0F }],
+    rows: [{ count: 1, size: 120.0F }],
+    frozen_rows: 0,
+  }
+  let rows : Array[SizedGridRow] = [
+    {
+      index: 0,
+      cells: [
+        {
+          column: 0,
+          cell: { text: "①ABCD", number: false },
+          center: false,
+          visible: true,
+          occupied: true,
+          color: 0x000000ffU,
+        },
+      ],
+    },
+  ]
+  let verticals : Map[Int32, Map[Int32, String]] = Map([
+    (0, Map([(0, "center")])),
+  ])
+  let horizontals : Map[Int32, Map[Int32, String]] = Map([
+    (0, Map([(0, "center")])),
+  ])
+  let rotations : Map[Int32, Map[Int32, Int32]] = Map([(0, Map([(0, 255)]))])
+  let result = draw_sized_grid_no_fonts(
+    rows,
+    geometry,
+    [{ count: 16384, size: 24.0F }],
+    "",
+    "",
+    verticals~,
+    horizontals~,
+    rotations~,
+  )
+  let object = @core.decode_object(result.tiles[0].object)
+  let commands = @render.compile_object(object)
+  let ys : Array[Double] = []
+  for cmd in commands {
+    match cmd {
+      @render.FillText(_, _, ty, _) => ys.push(ty)
+      _ => ()
+    }
+  }
+  assert_eq(ys.length(), 5)
+  // Top glyph must start well above the midpoint (60pt) and bottom glyph well below it,
+  // so the whole 5-char column is centered around y = 60pt.
+  let mid_y = (ys[0] + ys[4]) / 2.0
+  assert_true(ys[0] < 45.0)
+  assert_true(ys[4] > 75.0)
+  assert_true((mid_y - 60.0).abs() < 8.0)
+}

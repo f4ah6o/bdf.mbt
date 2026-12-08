@@ -846,7 +846,7 @@ pub fn draw_sized_grid_no_fonts(
       let layout = if rotation == 255 {
         sized_grid_stacked_layout(
           horizontal, horizontal_kind, vertical, col_positions[column], y, cell_width,
-          height,
+          height, advance, bold,
         )
       } else if rotation > 0 {
         sized_grid_rotated_layout(
@@ -1965,11 +1965,17 @@ fn sized_grid_stacked_layout(
   y : Double,
   width : Double,
   height : Double,
+  advance_fn : (Char, Bool) -> Double,
+  bold : Bool,
 ) -> DrawCell {
-  let total = layout.lines.fold(
-    init=0.0,
-    (sum, line) => sum + line.ascent + line.descent,
-  )
+  let mut total = 0.0
+  for line in layout.lines {
+    let mut chars = 0
+    for _ in line.text {
+      chars += 1
+    }
+    total += chars.to_double() * (line.ascent + line.descent)
+  }
   let mut top = match vertical {
     "top" => y + 0.75
     "center" | "justify" | "distributed" => y + (height - total) / 2.0
@@ -1977,9 +1983,13 @@ fn sized_grid_stacked_layout(
   }
   let lines : Array[DrawLine] = []
   for line in layout.lines {
-    let count = Double::max(line.text.length().to_double(), 1.0)
     for character in line.text {
-      let advance = line.width / count
+      let char_w = advance_fn(character, bold)
+      let advance = if char_w > 0.0 {
+        char_w
+      } else {
+        line.width / Double::max(line.text.length().to_double(), 1.0)
+      }
       let lx = match horizontal {
         "left" => x + 1.5
         "right" => x + width - 2.25 - advance
