@@ -263,3 +263,89 @@ test "layout xlsx multi-sheet scans all views and snaps merged and small cells" 
   let bg_text = wb_extract_all_text(res.bdf)
   assert_false(bg_text.contains("BDFS"))
 }
+
+///|
+test "layout xlsx mixed multi-tag cell separates tokens horizontally and skips diagonal-slash cells" {
+  let content_types =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    #|  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    #|  <Default Extension="xml" ContentType="application/xml"/>
+    #|  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+    #|  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+    #|  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+    #|</Types>
+  let root_rels =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    #|  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+    #|</Relationships>
+  let wb_xml =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+    #|  <sheets><sheet name="Main" sheetId="1" r:id="rId1"/></sheets>
+    #|</workbook>
+  let wb_rels =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    #|  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+    #|  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+    #|</Relationships>
+  let styles_xml =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+    #|  <fonts count="1"><font><sz val="11"/><name val="Arial"/></font></fonts>
+    #|  <fills count="1"><fill><patternFill patternType="none"/></fill></fills>
+    #|  <borders count="2">
+    #|    <border><left/><right/><top/><bottom/><diagonal/></border>
+    #|    <border diagonalUp="1"><left/><right/><top/><bottom/><diagonal style="thin"/></border>
+    #|  </borders>
+    #|  <cellXfs count="2">
+    #|    <xf fontId="0" fillId="0" borderId="0"/>
+    #|    <xf fontId="0" fillId="0" borderId="1" applyBorder="1"/>
+    #|  </cellXfs>
+    #|</styleSheet>
+  let sheet1 =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+    #|  <cols>
+    #|    <col min="1" max="1" width="42" customWidth="1"/>
+    #|    <col min="2" max="2" width="14" customWidth="1"/>
+    #|  </cols>
+    #|  <sheetData>
+    #|    <row r="1" ht="20" customHeight="1">
+    #|      <c r="A1" t="inlineStr"><is><t>期間：{{start_date}} ～ {{end_date}}</t></is></c>
+    #|      <c r="B1" s="1" t="inlineStr"><is><t>{{excluded_cell}}</t></is></c>
+    #|    </row>
+    #|  </sheetData>
+    #|</worksheet>
+  let xlsx = @ooxml.stored_zip([
+    ("[Content_Types].xml", @utf8.encode(content_types)),
+    ("_rels/.rels", @utf8.encode(root_rels)),
+    ("xl/workbook.xml", @utf8.encode(wb_xml)),
+    ("xl/_rels/workbook.xml.rels", @utf8.encode(wb_rels)),
+    ("xl/styles.xml", @utf8.encode(styles_xml)),
+    ("xl/worksheets/sheet1.xml", @utf8.encode(sheet1)),
+  ])
+  let res = layout(xlsx, LayoutOptions::new(xlsx_print=true))
+  let mut s_slot : @tag.FormSlot? = None
+  let mut e_slot : @tag.FormSlot? = None
+  let mut diag_slot : @tag.FormSlot? = None
+  for slot in res.slots {
+    if slot.name == "start_date" {
+      s_slot = Some(slot)
+    } else if slot.name == "end_date" {
+      e_slot = Some(slot)
+    } else if slot.name == "excluded_cell" {
+      diag_slot = Some(slot)
+    }
+  }
+  guard s_slot is Some(ss) else { fail("missing start_date slot") }
+  guard e_slot is Some(es) else { fail("missing end_date slot") }
+  // Diagonal-slashed cell must not emit an interactive slot.
+  assert_true(diag_slot is None)
+  // Both tokens align vertically to the row and never overlap horizontally.
+  assert_true((ss.y - es.y).abs() < 0.05)
+  assert_true((ss.height - es.height).abs() < 0.05)
+  assert_true(es.x > ss.x + 20.0)
+}

@@ -1007,6 +1007,18 @@ pub fn draw_sized_grid_no_fonts(
           } else {
             None
           },
+          cell_diagonal=if emit_cell_bounds {
+            match diagonals.get(i) {
+              Some(cols) =>
+                match cols.get(column) {
+                  Some(d) => d.weight > 0 && (d.up || d.down)
+                  None => false
+                }
+              None => false
+            }
+          } else {
+            false
+          },
         )
       }
     }

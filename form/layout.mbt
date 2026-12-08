@@ -60,6 +60,8 @@ priv struct GState {
   align : Int
   clip : (Double, Double, Double, Double)?
   cell_rect : (Double, Double, Double, Double)?
+  cell_text : String
+  cell_diagonal : Bool
 }
 
 ///|
@@ -70,26 +72,40 @@ fn gstate_initial() -> GState {
     align: 0,
     clip: None,
     cell_rect: None,
+    cell_text: "",
+    cell_diagonal: false,
   }
 }
 
 ///|
-fn parse_cell_box(payload : String) -> (Double, Double, Double, Double)? {
+fn parse_cell_box(payload : String) -> (Double, Double, Double, Double, Bool)? {
   let parts : Array[String] = []
   for part in payload.split(",") {
     parts.push(part.to_owned())
   }
-  if parts.length() != 4 {
+  if parts.length() != 4 && parts.length() != 5 {
     return None
   }
   let x = @string.parse_double(parts[0][:]) catch { _ => return None }
   let y = @string.parse_double(parts[1][:]) catch { _ => return None }
   let w = @string.parse_double(parts[2][:]) catch { _ => return None }
   let h = @string.parse_double(parts[3][:]) catch { _ => return None }
+  let is_diag = parts.length() == 5 && parts[4] == "D"
   if w <= 0.0 || h <= 0.0 {
     return None
   }
-  Some((x, y, w, h))
+  Some((x, y, w, h, is_diag))
+}
+
+///|
+fn is_trailing_token(full_text : String, token : String) -> Bool {
+  match full_text.find(token) {
+    Some(idx) => {
+      let after = full_text[idx + token.length():].trim()
+      after == ""
+    }
+    None => false
+  }
 }
 
 ///|
@@ -658,14 +674,21 @@ fn scan_object_slots(
           state = { ..state, font_size: size }
         }
       @render.TextStyle(align, _, _, _) => state = { ..state, align }
-      @render.Mark(2, _) => state = { ..state, cell_rect: None }
+      @render.Mark(2, _) =>
+        state = { ..state, cell_rect: None, cell_text: "", cell_diagonal: false }
       @render.Mark(13, payload) =>
         match parse_cell_box(payload) {
-          Some((bx, by, bw, bh)) =>
+          Some((bx, by, bw, bh, is_diag)) =>
             state = {
               ..state,
               cell_rect: Some(gstate_rect(state.matrix, bx, by, bw, bh)),
+              cell_diagonal: is_diag,
             }
+          None => ()
+        }
+      @render.Ext(payload) =>
+        match (@core.decode_cell_value(payload) catch { _ => None }) {
+          Some(value) => state = { ..state, cell_text: value }
           None => ()
         }
       @render.Use(child_hash) =>
@@ -711,11 +734,17 @@ fn scan_object_slots(
       }
       @render.FillText(text, tx, ty, advance)
       | @render.StrokeText(text, tx, ty, advance) => {
+        if state.cell_diagonal {
+          continue
+        }
         let hits = find_all_sentinels(text, prefix, text_map)
         if hits.is_empty() {
           continue
         }
         let size = if state.font_size > 0.0 { state.font_size } else { 10.0 }
+        let (_, _, mc, md, _, _) = state.matrix
+        let scale_y = (mc * mc + md * md).sqrt()
+        let eff_size = if scale_y > 0.01 { size * scale_y } else { size }
         let total_units = Double::max(0.5, estimate_text_units(text))
         let total_width = if advance > 0.0 { advance } else { total_units * size }
         let anchor = if state.align == 1 {
@@ -753,18 +782,41 @@ fn scan_object_slots(
           let mut x = rx
           let mut y = ry
           let mut w = Double::max(rw, min_slot_width)
-          let mut h = Double::max(rh, 14.0)
+          let mut h = Double::max(rh, 12.0)
+          let sole_cell_content = if state.cell_text != "" {
+            state.cell_text.trim() == info.token
+          } else {
+            text.trim() == info.token
+          }
           // Prefer exact worksheet cell bounds (single or merged cell) when emitted.
-          // Fall back to enclosing small clip rect for other formats; ignore large page/body clips.
-          if text.trim() == info.token {
-            match state.cell_rect {
-              Some((cx, cy, cw, ch)) => {
+          // For sole-token cells, snap all four edges to the cell.
+          // For mixed cells (labels + one or more tokens), align vertically to the cell
+          // while preserving each token's inline x position without overlapping labels.
+          match state.cell_rect {
+            Some((cx, cy, cw, ch)) =>
+              if sole_cell_content {
                 x = cx + 0.5
                 y = cy + 0.5
                 w = Double::max(8.0, cw - 1.0)
                 h = Double::max(10.0, ch - 1.0)
+              } else {
+                x = Double::max(cx + 0.5, rx)
+                y = cy + 0.5
+                h = Double::max(10.0, ch - 1.0)
+                let avail_w = Double::max(10.0, cx + cw - 0.5 - x)
+                let is_trailing = if state.cell_text != "" {
+                  is_trailing_token(state.cell_text, info.token)
+                } else {
+                  text[end:].trim() == ""
+                }
+                if is_trailing {
+                  w = avail_w
+                } else {
+                  w = Double::min(Double::max(rw, 16.0), avail_w)
+                }
               }
-              None =>
+            None =>
+              if sole_cell_content {
                 match state.clip {
                   Some((cx, cy, cw, ch)) =>
                     if cw >= 12.0 &&
@@ -782,7 +834,7 @@ fn scan_object_slots(
                     }
                   None => ()
                 }
-            }
+              }
           }
           // Clamp within page bounds.
           x = Double::max(0.0, Double::min(x, Double::max(0.0, page_w - 8.0)))
@@ -807,7 +859,7 @@ fn scan_object_slots(
                 y~,
                 width=w,
                 height=h,
-                font_size=size,
+                font_size=eff_size,
                 align=align_str,
                 options=info.options,
                 labels=info.labels,
