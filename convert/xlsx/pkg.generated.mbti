@@ -9,7 +9,7 @@ import {
 }
 
 // Values
-pub fn convert_plain_no_fonts(Bytes, file_name? : String, views? : String, paper? : String, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool) -> XlsxPlainResult raise
+pub fn convert_plain_no_fonts(Bytes, file_name? : String, views? : String, paper? : String, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool, emit_cell_bounds? : Bool) -> XlsxPlainResult raise
 
 pub fn convert_plain_with_font(Bytes, Bytes, font_index? : Int32, file_name? : String, views? : String, paper? : String, pages? : String, include_hidden? : Bool, data_mode? : String, no_text_index? : Bool) -> XlsxPlainResult raise
 

@@ -280,8 +280,26 @@ fn DrawTile::emit_cell(
   rich_scale~ : Double = 1.0,
   rich_fit_face? : @sfnt.Font,
   rich_base_size~ : Double = 0.0,
+  cell_box? : (Double, Double, Double, Double),
 ) -> Unit raise {
   self.object.mark(2, cell_ref)
+  match cell_box {
+    Some((cx0, cy0, cw, ch)) => {
+      let bx = cx0 - self.origin_x
+      let by = cy0 - self.origin_y
+      self.object.mark(
+        13,
+        bx.to_string() +
+        "," +
+        by.to_string() +
+        "," +
+        cw.to_string() +
+        "," +
+        ch.to_string(),
+      )
+    }
+    None => ()
+  }
   self.object.cell_value(value)
   if layout.lang_known {
     self.set_language(layout.lang)

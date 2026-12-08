@@ -18,12 +18,21 @@ pub fn LayoutOptions::new(
 }
 
 ///|
+/// Page dimensions of a single paged view (e.g., an Excel worksheet print view).
+pub(all) struct ViewLayout {
+  id : String
+  title : String
+  pages : Array[(Double, Double)]
+}
+
+///|
 /// Result of interactive form layout extraction across any template format.
 pub(all) struct InteractiveLayout {
   bdf : Bytes
   format : String
   view : String
   pages : Array[(Double, Double)]
+  views : Array[ViewLayout]
   slots : Array[@tag.FormSlot]
   sections : Array[@tag.SectionLayout]
   warnings : Array[String]
@@ -50,6 +59,7 @@ priv struct GState {
   font_size : Double
   align : Int
   clip : (Double, Double, Double, Double)?
+  cell_rect : (Double, Double, Double, Double)?
 }
 
 ///|
@@ -59,7 +69,27 @@ fn gstate_initial() -> GState {
     font_size: 10.0,
     align: 0,
     clip: None,
+    cell_rect: None,
   }
+}
+
+///|
+fn parse_cell_box(payload : String) -> (Double, Double, Double, Double)? {
+  let parts : Array[String] = []
+  for part in payload.split(",") {
+    parts.push(part.to_owned())
+  }
+  if parts.length() != 4 {
+    return None
+  }
+  let x = @string.parse_double(parts[0][:]) catch { _ => return None }
+  let y = @string.parse_double(parts[1][:]) catch { _ => return None }
+  let w = @string.parse_double(parts[2][:]) catch { _ => return None }
+  let h = @string.parse_double(parts[3][:]) catch { _ => return None }
+  if w <= 0.0 || h <= 0.0 {
+    return None
+  }
+  Some((x, y, w, h))
 }
 
 ///|
@@ -319,6 +349,33 @@ fn layout_paged_view(doc : @core.Document) -> @core.View? {
 }
 
 ///|
+fn layout_paged_views(doc : @core.Document) -> Array[@core.View] {
+  let fixed : Array[@core.View] = []
+  for view in doc.manifest.views {
+    if view.kind == "fixed" && !view.pages.is_empty() {
+      fixed.push(view)
+    }
+  }
+  if !fixed.is_empty() {
+    return fixed
+  }
+  let has_pages_view = doc.manifest.views.any(fn(v) {
+    v.id == "pages" && !v.pages.is_empty()
+  })
+  let paged : Array[@core.View] = []
+  for view in doc.manifest.views {
+    if view.pages.is_empty() {
+      continue
+    }
+    if has_pages_view && view.id == "scroll" {
+      continue
+    }
+    paged.push(view)
+  }
+  paged
+}
+
+///|
 fn layout_view_pages(view : @core.View) -> Array[(Double, Double)] {
   view.pages.map(fn(page) { (page.width, page.height) })
 }
@@ -532,7 +589,7 @@ fn scan_object_slots(
   min_slot_width : Double,
   initial_state : GState,
   slots : Array[@tag.FormSlot],
-  section_bounds : Map[String, (Int, Double, Double, Double, Double)],
+  section_bounds : Map[String, (String, Int, Double, Double, Double, Double)],
   serial : Ref[Int],
   depth : Int,
 ) -> Unit {
@@ -549,20 +606,22 @@ fn scan_object_slots(
     if sec == "" {
       return
     }
-    match section_bounds.get(sec) {
-      Some((p, x0, y0, x1, y1)) =>
-        if p == page_index {
-          section_bounds[sec] = (
+    let key = view_id + "\u{0}" + sec
+    match section_bounds.get(key) {
+      Some((v, p, x0, y0, x1, y1)) =>
+        if v == view_id && p == page_index {
+          section_bounds[key] = (
+            v,
             p,
             Double::min(x0, x),
             Double::min(y0, y),
             Double::max(x1, x + w),
             Double::max(y1, y + h),
           )
-        } else if page_index > p {
-          section_bounds[sec] = (page_index, x, y, x + w, y + h)
+        } else if v == view_id && page_index > p {
+          section_bounds[key] = (v, page_index, x, y, x + w, y + h)
         }
-      None => section_bounds[sec] = (page_index, x, y, x + w, y + h)
+      None => section_bounds[key] = (view_id, page_index, x, y, x + w, y + h)
     }
   }
 
@@ -599,6 +658,16 @@ fn scan_object_slots(
           state = { ..state, font_size: size }
         }
       @render.TextStyle(align, _, _, _) => state = { ..state, align }
+      @render.Mark(2, _) => state = { ..state, cell_rect: None }
+      @render.Mark(13, payload) =>
+        match parse_cell_box(payload) {
+          Some((bx, by, bw, bh)) =>
+            state = {
+              ..state,
+              cell_rect: Some(gstate_rect(state.matrix, bx, by, bw, bh)),
+            }
+          None => ()
+        }
       @render.Use(child_hash) =>
         scan_object_slots(
           doc,
@@ -685,24 +754,34 @@ fn scan_object_slots(
           let mut y = ry
           let mut w = Double::max(rw, min_slot_width)
           let mut h = Double::max(rh, 14.0)
-          // Snap to enclosing cell clip rect when token is sole content; ignore large page/body clips.
+          // Prefer exact worksheet cell bounds (single or merged cell) when emitted.
+          // Fall back to enclosing small clip rect for other formats; ignore large page/body clips.
           if text.trim() == info.token {
-            match state.clip {
-              Some((cx, cy, cw, ch)) =>
-                if cw >= 12.0 &&
-                  cw <= Double::min(page_w * 0.75, Double::max(rw * 4.0, 240.0)) &&
-                  ch >= 10.0 &&
-                  ch <= Double::max(rh * 3.0, 42.0) &&
-                  rx >= cx - 4.0 &&
-                  rx <= cx + cw + 4.0 &&
-                  ry >= cy - 4.0 &&
-                  ry <= cy + ch + 4.0 {
-                  x = cx + 1.0
-                  y = cy + 1.0
-                  w = Double::max(10.0, cw - 2.0)
-                  h = Double::max(12.0, ch - 2.0)
+            match state.cell_rect {
+              Some((cx, cy, cw, ch)) => {
+                x = cx + 0.5
+                y = cy + 0.5
+                w = Double::max(8.0, cw - 1.0)
+                h = Double::max(10.0, ch - 1.0)
+              }
+              None =>
+                match state.clip {
+                  Some((cx, cy, cw, ch)) =>
+                    if cw >= 12.0 &&
+                      cw <= Double::min(page_w * 0.75, Double::max(rw * 4.0, 240.0)) &&
+                      ch >= 10.0 &&
+                      ch <= Double::max(rh * 3.0, 42.0) &&
+                      rx >= cx - 4.0 &&
+                      rx <= cx + cw + 4.0 &&
+                      ry >= cy - 4.0 &&
+                      ry <= cy + ch + 4.0 {
+                      x = cx + 1.0
+                      y = cy + 1.0
+                      w = Double::max(10.0, cw - 2.0)
+                      h = Double::max(12.0, ch - 2.0)
+                    }
+                  None => ()
                 }
-              None => ()
             }
           }
           // Clamp within page bounds.
@@ -1018,6 +1097,7 @@ pub fn layout(
       format,
       view: "pages",
       pages: res.pages,
+      views: [{ id: "pages", title: "", pages: res.pages }],
       slots: res.slots,
       sections: res.sections,
       warnings: res.warnings,
@@ -1043,6 +1123,7 @@ pub fn layout(
       format,
       view: view.id,
       pages,
+      views: [{ id: view.id, title: view.title, pages }],
       slots,
       sections: [],
       warnings: converted.warnings,
@@ -1061,57 +1142,68 @@ pub fn layout(
     sentinel_json,
     false,
     xlsx_print=options.xlsx_print && format == FORMAT_XLSX,
+    emit_cell_bounds=format == FORMAT_XLSX,
   )
   let doc = @core.open_single(filled.bdf) catch {
     err => raise FormError("form: " + err.to_string())
   }
-  let view = match layout_paged_view(doc) {
-    Some(v) => v
-    None => raise FormError("form: the template has no fixed page view")
+  let target_views = layout_paged_views(doc)
+  if target_views.is_empty() {
+    raise FormError("form: the template has no fixed page view")
   }
-  let pages = layout_view_pages(view)
+  let primary_view = target_views[0]
+  let primary_pages = layout_view_pages(primary_view)
+  let view_layouts : Array[ViewLayout] = []
   let slots : Array[@tag.FormSlot] = []
-  let section_bounds : Map[String, (Int, Double, Double, Double, Double)] = Map([])
+  let section_bounds : Map[String, (String, Int, Double, Double, Double, Double)] = Map([])
   let serial : Ref[Int] = { val: 0 }
-  for page_index, page in view.pages {
-    for layer in page.layers {
-      scan_object_slots(
-        doc,
-        layer.object,
-        view.id,
-        page_index,
-        page.width,
-        page.height,
-        prefix,
-        text_map,
-        image_map,
-        options.min_slot_width,
-        gstate_initial(),
-        slots,
-        section_bounds,
-        serial,
-        0,
-      )
+  for view in target_views {
+    let v_pages = layout_view_pages(view)
+    view_layouts.push({ id: view.id, title: view.title, pages: v_pages })
+    for page_index, page in view.pages {
+      for layer in page.layers {
+        scan_object_slots(
+          doc,
+          layer.object,
+          view.id,
+          page_index,
+          page.width,
+          page.height,
+          prefix,
+          text_map,
+          image_map,
+          options.min_slot_width,
+          gstate_initial(),
+          slots,
+          section_bounds,
+          serial,
+          0,
+        )
+      }
     }
   }
   let sections : Array[@tag.SectionLayout] = []
   for sec_name, meta in section_info {
     let (row_count, columns, mode, max_rows) = meta
-    match section_bounds.get(sec_name) {
-      Some((page, x0, y0, x1, y1)) =>
-        sections.push({
-          name: sec_name,
-          mode,
-          row_count,
-          max_rows,
-          page,
-          x: x0,
-          y: y0,
-          width: Double::max(0.0, x1 - x0),
-          height: Double::max(0.0, y1 - y0),
-          columns,
-        })
-      None => ()
+    for view in target_views {
+      let key = view.id + "\u{0}" + sec_name
+      match section_bounds.get(key) {
+        Some((v_id, page, x0, y0, x1, y1)) =>
+          sections.push({
+            name: sec_name,
+            mode,
+            row_count,
+            max_rows,
+            view: v_id,
+            page,
+            x: x0,
+            y: y0,
+            width: Double::max(0.0, x1 - x0),
+            height: Double::max(0.0, y1 - y0),
+            columns,
+          })
+        None => ()
+      }
     }
   }
   let display_bdf = if options.hide_interactive {
@@ -1122,8 +1214,9 @@ pub fn layout(
   {
     bdf: display_bdf,
     format,
-    view: view.id,
-    pages,
+    view: primary_view.id,
+    pages: primary_pages,
+    views: view_layouts,
     slots,
     sections,
     warnings: filled.warnings,

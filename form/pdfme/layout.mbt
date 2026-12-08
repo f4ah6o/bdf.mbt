@@ -151,6 +151,7 @@ fn pdfme_table_layout(
     mode: @tag.MODE_ROWS,
     row_count,
     max_rows: 0,
+    view: "pages",
     page: page_index,
     x,
     y: y_top,

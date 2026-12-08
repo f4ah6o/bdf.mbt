@@ -261,6 +261,7 @@ pub fn draw_sized_grid_no_fonts(
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
   region_sink~ : GridRegionSink? = None,
+  emit_cell_bounds~ : Bool = false,
 ) -> DrawnGrid raise {
   let region_rows : Map[Int32, Map[Int32, GridMergeRegion]] = Map([])
   let mut region_room = 4194304L
@@ -1001,6 +1002,11 @@ pub fn draw_sized_grid_no_fonts(
           rich_scale=scale,
           rich_fit_face?,
           rich_base_size=original_size,
+          cell_box?=if emit_cell_bounds {
+            Some((col_positions[column], y, cell_width, height))
+          } else {
+            None
+          },
         )
       }
     }

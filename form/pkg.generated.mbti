@@ -68,6 +68,7 @@ pub(all) struct InteractiveLayout {
   format : String
   view : String
   pages : Array[(Double, Double)]
+  views : Array[ViewLayout]
   slots : Array[@tag.FormSlot]
   sections : Array[@tag.SectionLayout]
   warnings : Array[String]
@@ -113,6 +114,12 @@ pub(all) struct Template {
 pub fn Template::from_json(@json.Json) -> Self raise FormError
 pub fn Template::is_partial(Self) -> Bool
 pub fn Template::to_json(Self) -> @json.Json
+
+pub(all) struct ViewLayout {
+  id : String
+  title : String
+  pages : Array[(Double, Double)]
+}
 
 // Type aliases
 

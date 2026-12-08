@@ -2353,6 +2353,7 @@ pub fn convert_plain_no_fonts(
   include_hidden~ : Bool = false,
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
+  emit_cell_bounds~ : Bool = false,
 ) -> XlsxPlainResult raise {
   convert_plain_impl(
     data,
@@ -2363,6 +2364,7 @@ pub fn convert_plain_no_fonts(
     include_hidden~,
     data_mode~,
     no_text_index~,
+    emit_cell_bounds~,
   )
 }
 
@@ -2408,9 +2410,10 @@ fn convert_plain_impl(
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
   font_index~ : Int32 = 0,
+  emit_cell_bounds~ : Bool = false,
 ) -> XlsxPlainResult raise {
   xlsx_plain_session(data, file_name~, views~, paper~, pages~, include_hidden~,
-    data_mode~, no_text_index~, font_data~, font_index~).finish()
+    data_mode~, no_text_index~, font_data~, font_index~, emit_cell_bounds~).finish()
 }
 
 ///|
@@ -2426,6 +2429,7 @@ fn xlsx_plain_session(
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
   font_index~ : Int32 = 0,
+  emit_cell_bounds~ : Bool = false,
 ) -> XlsxSession raise {
   if data_mode != "" &&
     data_mode != "default" &&
@@ -2611,6 +2615,7 @@ fn xlsx_plain_session(
       font=font_face,
       hash=font_hash,
       print_request~,
+      emit_cell_bounds~,
     )
     picture_children.push(children)
     chart_index_children.push(index_objects)
@@ -2791,6 +2796,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
   print_request~ : XlsxPrintRequest? = None,
+  emit_cell_bounds~ : Bool = false,
 ) -> (@sheet.DrawnGrid, XlsxSheetGeometry, Int32) raise {
   let parsed = scan.parsed
   let rich_cells = scan.rich_cells
@@ -4382,6 +4388,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       ),
       font~,
       hash~,
+      emit_cell_bounds~,
     ) catch {
       @sheet.InvalidArgument(message) => raise InvalidXlsxInput(message)
       error => raise error

@@ -33,6 +33,7 @@ pub(all) struct SectionLayout {
   mode : String
   row_count : Int
   max_rows : Int
+  view : String
   page : Int
   x : Double
   y : Double
@@ -149,6 +150,9 @@ pub fn SectionLayout::to_json(self : SectionLayout) -> Json {
   out["rowCount"] = Json::number(self.row_count.to_double())
   if self.max_rows > 0 {
     out["maxRows"] = Json::number(self.max_rows.to_double())
+  }
+  if self.view != "" {
+    out["view"] = Json::string(self.view)
   }
   out["page"] = Json::number(self.page.to_double())
   out["x"] = Json::number(self.x)

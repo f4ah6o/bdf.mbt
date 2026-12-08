@@ -19,6 +19,7 @@ pub fn fill(
   no_text_index~ : Bool = false,
   strict~ : Bool = false,
   views~ : String = "",
+  emit_cell_bounds~ : Bool = false,
 ) -> @source_xlsx.XlsxPlainResult raise {
   let values = form_values(data)
   let (filled, warnings) = @ooxml.fill_zip(template, values, strict~) catch {
@@ -29,6 +30,7 @@ pub fn fill(
     data_mode~,
     no_text_index~,
     views~,
+    emit_cell_bounds~,
   ) catch {
     @source_xlsx.InvalidXlsxInput(message) => raise XlsxFormError(message)
     err => raise err

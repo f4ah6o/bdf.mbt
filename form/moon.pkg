@@ -16,6 +16,7 @@ import {
   "f4ah6o/bdf/form/textform" @textform,
   "f4ah6o/bdf/convert/textform" @textform_convert,
   "moonbitlang/core/json",
+  "moonbitlang/core/string",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/encoding/base64" @base64,
 }

@@ -340,11 +340,26 @@ pub fn bdf_form_layout(
       "h": Json::number(p.1),
     })
   })
+  let views_json = res.views.map(fn(v) {
+    Json::object({
+      "id": Json::string(v.id),
+      "title": Json::string(v.title),
+      "pages": Json::array(
+        v.pages.map(fn(p) {
+          Json::object({
+            "w": Json::number(p.0),
+            "h": Json::number(p.1),
+          })
+        }),
+      ),
+    })
+  })
   Json::object({
     "ok": Json::boolean(true),
     "format": Json::string(res.format),
     "view": Json::string(res.view),
     "pages": Json::array(pages_json),
+    "views": Json::array(views_json),
     "slots": Json::array(res.slots.map(fn(s) { s.to_json() })),
     "sections": Json::array(res.sections.map(fn(s) { s.to_json() })),
     "bdf": Json::string(@base64.encode(res.bdf)),
