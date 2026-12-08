@@ -13,6 +13,8 @@ pub fn fill(Bytes, Bytes, strict? : Bool) -> FillResult raise PdfmeError
 
 pub fn inspect(Bytes) -> Array[@tag.Field] raise PdfmeError
 
+pub fn layout(Bytes, Bytes, hide_interactive? : Bool) -> LayoutResult raise PdfmeError
+
 // Errors
 pub suberror PdfmeError {
   PdfmeError(String)
@@ -22,6 +24,14 @@ pub suberror PdfmeError {
 pub(all) struct FillResult {
   bdf : Bytes
   pages : Int32
+  warnings : Array[String]
+}
+
+pub(all) struct LayoutResult {
+  bdf : Bytes
+  pages : Array[(Double, Double)]
+  slots : Array[@tag.FormSlot]
+  sections : Array[@tag.SectionLayout]
   warnings : Array[String]
 }
 

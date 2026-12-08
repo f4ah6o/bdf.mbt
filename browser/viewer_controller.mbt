@@ -159,6 +159,7 @@ fn ViewerController::set_layout(
 ///|
 fn ViewerController::set_zoom(self : ViewerController, zoom : Double) -> Unit {
   self.viewer.zoom = zoom
+  viewer_dom_set_zoom(self.dom, zoom)
   if self.provisional_document {
     viewer_preserve_scroll(self.dom, () => self.draw())
   } else {
@@ -242,6 +243,7 @@ fn ViewerController::draw(self : ViewerController) -> Unit {
       )
     }
   }
+  viewer_dom_layout_event(self.dom)
 }
 
 ///|

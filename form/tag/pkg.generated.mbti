@@ -98,6 +98,33 @@ pub(all) struct Field {
 pub fn Field::from_json(@json.Json) -> Self raise TagError
 pub fn Field::to_json(Self) -> @json.Json
 
+#derive(Eq, @debug.Debug)
+pub(all) struct FormSlot {
+  id : String
+  name : String
+  path : Array[String]
+  section : String
+  row_index : Int32
+  kind : String
+  view : String
+  page : Int32
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+  font_size : Double
+  align : String
+  options : Array[String]
+  labels : Array[String]
+  label : String
+  read_only : Bool
+  required : Bool
+  max_len : Int32
+  option_value : String
+}
+pub fn FormSlot::new(id~ : String, name~ : String, path~ : Array[String], section? : String, row_index? : Int32, kind? : String, view? : String, page? : Int32, x~ : Double, y~ : Double, width~ : Double, height~ : Double, font_size? : Double, align? : String, options? : Array[String], labels? : Array[String], label? : String, read_only? : Bool, required? : Bool, max_len? : Int32, option_value? : String) -> Self
+pub fn FormSlot::to_json(Self) -> @json.Json
+
 pub struct Scope {
   parent : Scope?
   value : @json.Json
@@ -110,6 +137,21 @@ pub fn Scope::item(Self, @json.Json, Map[String, @json.Json]) -> Self
 pub fn Scope::lookup(Self, Array[String]) -> @json.Json?
 pub fn Scope::new(@json.Json) -> Self
 pub fn Scope::value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SectionLayout {
+  name : String
+  mode : String
+  row_count : Int32
+  max_rows : Int32
+  page : Int32
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+  columns : Array[String]
+}
+pub fn SectionLayout::to_json(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TagKind {

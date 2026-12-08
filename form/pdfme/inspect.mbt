@@ -126,10 +126,19 @@ fn pdfme_inspect_field(
         value.default = Json::string(content)
       }
     }
-    "image" | "svg" => value.kind = @tag.FIELD_IMAGE
+    "image" | "svg" => {
+      value.kind = @tag.FIELD_IMAGE
+      if text_of(json_field(field, "input"), "") == "seal" {
+        value.input = @tag.INPUT_SEAL
+      }
+    }
     "signature" => {
       value.kind = @tag.FIELD_IMAGE
       value.input = @tag.INPUT_SIGNATURE
+    }
+    "seal" => {
+      value.kind = @tag.FIELD_IMAGE
+      value.input = @tag.INPUT_SEAL
     }
     "checkbox" => {
       value.value_type = "boolean"
@@ -225,9 +234,13 @@ fn pdfme_inspect_field(
       }
       return
     }
-    "text" | "select" | "date" | "time" | "dateTime" => {
+    "text" | "multiline" | "number" | "select" | "date" | "time" | "dateTime" => {
       value.value_type = "string"
-      if typ == "date" {
+      if typ == "number" {
+        value.value_type = "number"
+      } else if typ == "multiline" {
+        value.multiline = true
+      } else if typ == "date" {
         value.value_type = "date"
       } else if typ == "dateTime" {
         value.value_type = "date-time"
@@ -235,6 +248,9 @@ fn pdfme_inspect_field(
         for option in pdfme_strings(field, "options") {
           value.options.push(option)
         }
+      }
+      if json_field(field, "multiline") is Some(Json::True) {
+        value.multiline = true
       }
     }
     "circleMark" => {

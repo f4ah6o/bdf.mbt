@@ -1,0 +1,156 @@
+///|
+fn wb_extract_all_text(bdf : Bytes) -> String raise {
+  let doc = @core.open_single(bdf)
+  let out = StringBuilder()
+  for view in doc.manifest.views {
+    for page in view.pages {
+      for layer in page.layers {
+        let res = @core.decode_object_resources(doc.part(layer.object))
+        let content = @render.extract_text(res, (hash) => {
+          Some(@core.decode_object_resources(doc.part(hash)))
+        })
+        out.write_string(@render.join_text(content.runs))
+        out.write_char('\n')
+      }
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn wb_make_docx(body_xml : String) -> Bytes raise {
+  let content_types =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    #|  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    #|  <Default Extension="xml" ContentType="application/xml"/>
+    #|  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+    #|</Types>
+  let root_rels =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    #|  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+    #|</Relationships>
+  let doc_rels =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>
+  let head =
+    #|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    #|<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    #|  <w:body>
+  let tail =
+    #|    <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+    #|  </w:body>
+    #|</w:document>
+  let document_xml = head + body_xml + tail
+  @ooxml.stored_zip([
+    ("[Content_Types].xml", @utf8.encode(content_types)),
+    ("_rels/.rels", @utf8.encode(root_rels)),
+    ("word/_rels/document.xml.rels", @utf8.encode(doc_rels)),
+    ("word/document.xml", @utf8.encode(document_xml)),
+  ])
+}
+
+///|
+test "layout pdfme extracts exact pt coordinates, expanded kinds, and table slots" {
+  let template =
+    #|{
+    #|  "basePdf": { "width": 210, "height": 297, "padding": [10, 10, 10, 10] },
+    #|  "schemas": [[
+    #|    { "name": "static_title", "type": "text", "readOnly": true, "content": "Invoice", "position": { "x": 10, "y": 10 }, "width": 50, "height": 8, "fontSize": 14 },
+    #|    { "name": "customer", "type": "text", "content": "SampleCorp", "position": { "x": 20, "y": 30 }, "width": 60, "height": 8, "fontSize": 12 },
+    #|    { "name": "notes", "type": "multiline", "position": { "x": 20, "y": 45 }, "width": 80, "height": 20, "fontSize": 10 },
+    #|    { "name": "amount", "type": "number", "position": { "x": 20, "y": 70 }, "width": 40, "height": 8, "fontSize": 10 },
+    #|    { "name": "approved", "type": "checkbox", "position": { "x": 110, "y": 30 }, "width": 6, "height": 8 },
+    #|    { "name": "sig", "type": "signature", "position": { "x": 120, "y": 60 }, "width": 40, "height": 15 },
+    #|    { "name": "stamp", "type": "seal", "position": { "x": 165, "y": 60 }, "width": 15, "height": 15 },
+    #|    { "name": "items", "type": "table", "position": { "x": 20, "y": 100 }, "width": 160, "height": 40, "head": ["item", "qty"], "headWidthPercentages": [70, 30], "rowHeight": 10 }
+    #|  ]]
+    #|}
+  let data = @json.parse("{\"items\":[{\"item\":\"A\",\"qty\":\"1\"},{\"item\":\"B\",\"qty\":\"2\"}]}")
+  let res = layout(@utf8.encode(template), LayoutOptions::new(data~))
+  assert_eq(res.format, FORMAT_PDFME)
+  assert_eq(res.pages.length(), 1)
+  // 6 scalar slots + 2 rows * 2 cols = 10 slots
+  assert_eq(res.slots.length(), 10)
+  assert_eq(res.slots[0].name, "customer")
+  assert_eq(res.slots[0].kind, "text")
+  assert_true((res.slots[0].x - 20.0 * 72.0 / 25.4).abs() < 0.05)
+  assert_true((res.slots[0].y - 30.0 * 72.0 / 25.4).abs() < 0.05)
+  assert_eq(res.slots[1].kind, "multiline")
+  assert_eq(res.slots[2].kind, "number")
+  assert_eq(res.slots[3].kind, "checkbox")
+  assert_eq(res.slots[4].kind, "signature")
+  assert_eq(res.slots[5].kind, "seal")
+  assert_eq(res.sections.length(), 1)
+  assert_eq(res.sections[0].name, "items")
+  assert_eq(res.sections[0].row_count, 2)
+  assert_eq(res.sections[0].columns, ["item", "qty"])
+  // Static readOnly label remains in background BDF, dynamic content is hidden.
+  let bg_text = wb_extract_all_text(res.bdf)
+  assert_true(bg_text.contains("Invoice"))
+  assert_false(bg_text.contains("SampleCorp"))
+}
+
+///|
+test "layout docx locates scalar and subtable slots and blanks sentinels" {
+  let body =
+    #|    <w:p><w:r><w:t>Customer: {{customer}} End</w:t></w:r></w:p>
+    #|    <w:tbl>
+    #|      <w:tr>
+    #|        <w:tc><w:p><w:r><w:t>{{#items}}{{item_name}}</w:t></w:r></w:p></w:tc>
+    #|        <w:tc><w:p><w:r><w:t>{{qty}}{{/items}}</w:t></w:r></w:p></w:tc>
+    #|      </w:tr>
+    #|    </w:tbl>
+  let docx = wb_make_docx(body)
+  let data = @json.parse("{\"items\":[{},{}]}")
+  let res = layout(docx, LayoutOptions::new(data~))
+  assert_eq(res.format, FORMAT_DOCX)
+  assert_true(res.pages.length() >= 1)
+  // customer + 2 rows * 2 cols = 5 slots
+  assert_eq(res.slots.length(), 5)
+  assert_eq(res.slots[0].name, "customer")
+  assert_true(res.slots[0].width >= 36.0)
+  assert_eq(res.sections.length(), 1)
+  assert_eq(res.sections[0].name, "items")
+  assert_eq(res.sections[0].row_count, 2)
+  // Background BDF must preserve static text and contain zero sentinel tokens.
+  let bg_text = wb_extract_all_text(res.bdf)
+  assert_true(bg_text.contains("Customer:"))
+  assert_true(bg_text.contains("End"))
+  assert_false(bg_text.contains("BDFS"))
+}
+
+///|
+test "layout docx with empty subtable still emits section anchor without row slots" {
+  let body =
+    #|    <w:p><w:r><w:t>Title: {{title}}</w:t></w:r></w:p>
+    #|    <w:tbl>
+    #|      <w:tr>
+    #|        <w:tc><w:p><w:r><w:t>{{#items}}{{item_name}}{{/items}}</w:t></w:r></w:p></w:tc>
+    #|      </w:tr>
+    #|    </w:tbl>
+  let docx = wb_make_docx(body)
+  let data = @json.parse("{\"items\":[]}")
+  let res = layout(docx, LayoutOptions::new(data~))
+  assert_eq(res.slots.length(), 1)
+  assert_eq(res.slots[0].name, "title")
+  assert_eq(res.sections.length(), 1)
+  assert_eq(res.sections[0].name, "items")
+  assert_eq(res.sections[0].row_count, 0)
+  let bg_text = wb_extract_all_text(res.bdf)
+  assert_false(bg_text.contains("BDFS"))
+}
+
+///|
+test "layout xlsx print locates cell slots and blanks sentinels" {
+  let xlsx = form_test_fixed_xlsx()
+  let data = @json.parse("{\"items\":[{},{}]}")
+  let res = layout(xlsx, LayoutOptions::new(data~, xlsx_print=true))
+  assert_eq(res.format, FORMAT_XLSX)
+  assert_true(res.pages.length() >= 1)
+  assert_true(res.slots.length() >= 1)
+  assert_true(res.slots[0].height <= 48.0)
+  let bg_text = wb_extract_all_text(res.bdf)
+  assert_false(bg_text.contains("BDFS"))
+}

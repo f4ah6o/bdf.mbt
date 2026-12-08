@@ -722,3 +722,44 @@ test "form page prints raw XLSX and compiled BDFT without changing sheet fill" {
   )
   assert_true(error.contains("Excel template"), msg=error)
 }
+
+///|
+test "bdf_form_layout returns slots, sections, pages, and clean background bdf" {
+  let pdfme_src =
+    #|{
+    #|  "basePdf": { "width": 210, "height": 297, "padding": [10, 10, 10, 10] },
+    #|  "schemas": [[
+    #|    { "name": "customer", "type": "text", "position": { "x": 20, "y": 30 }, "width": 60, "height": 8, "fontSize": 12 },
+    #|    { "name": "agree", "type": "checkbox", "position": { "x": 90, "y": 30 }, "width": 6, "height": 8 }
+    #|  ]]
+    #|}
+  let compiled_json = bdf_form_compile(
+    @utf8.encode(pdfme_src),
+    "fixed-layout.json",
+    "{\"customer\":\"\",\"agree\":false}",
+  )
+  let compiled_obj = match @json.parse(compiled_json) {
+    Json::Object(o) => o
+    _ => fail("expected object")
+  }
+  let bdft_b64 = match compiled_obj.get("bdft") {
+    Some(Json::String(s)) => s
+    _ => fail("expected bdft")
+  }
+  let bdft = @base64.decode(bdft_b64)
+  let layout_json = bdf_form_layout(bdft, "{}", "{}")
+  let parsed = match @json.parse(layout_json) {
+    Json::Object(o) => o
+    _ => fail("expected layout object")
+  }
+  assert_eq(parsed.get("ok"), Some(Json::boolean(true)))
+  assert_eq(parsed.get("format"), Some(Json::string("pdfme")))
+  let slots = match parsed.get("slots") {
+    Some(Json::Array(arr)) => arr
+    _ => fail("expected slots array")
+  }
+  assert_eq(slots.length(), 2)
+  assert_true(parsed.get("bdf") is Some(Json::String(_)))
+  let bad = form_page_test_error(bdf_form_layout(bdft, "{not-json", "{}"))
+  assert_true(bad.contains("not JSON"), msg=bad)
+}
