@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn extract_layout(Bytes, Array[(Double, Double)], view? : String) -> Array[@tag.FormSlot] raise PdfFillError
+
 pub fn fill_overlay(Bytes, Bytes, title? : String, skip_read_only? : Bool) -> Bytes raise PdfFillError
 
 pub fn fill_pdf(Bytes, Bytes, skip_read_only? : Bool, strict? : Bool) -> Bytes raise PdfFillError

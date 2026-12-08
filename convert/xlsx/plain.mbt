@@ -2353,6 +2353,7 @@ pub fn convert_plain_no_fonts(
   include_hidden~ : Bool = false,
   data_mode~ : String = "",
   no_text_index~ : Bool = false,
+  emit_cell_bounds~ : Bool = false,
 ) -> XlsxPlainResult raise {
   convert_plain_impl(
     data,
@@ -2363,6 +2364,7 @@ pub fn convert_plain_no_fonts(
     include_hidden~,
     data_mode~,
     no_text_index~,
+    emit_cell_bounds~,
   )
 }
 
@@ -2408,9 +2410,10 @@ fn convert_plain_impl(
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
   font_index~ : Int32 = 0,
+  emit_cell_bounds~ : Bool = false,
 ) -> XlsxPlainResult raise {
   xlsx_plain_session(data, file_name~, views~, paper~, pages~, include_hidden~,
-    data_mode~, no_text_index~, font_data~, font_index~).finish()
+    data_mode~, no_text_index~, font_data~, font_index~, emit_cell_bounds~).finish()
 }
 
 ///|
@@ -2426,6 +2429,7 @@ fn xlsx_plain_session(
   no_text_index~ : Bool = false,
   font_data~ : Bytes? = None,
   font_index~ : Int32 = 0,
+  emit_cell_bounds~ : Bool = false,
 ) -> XlsxSession raise {
   if data_mode != "" &&
     data_mode != "default" &&
@@ -2611,6 +2615,7 @@ fn xlsx_plain_session(
       font=font_face,
       hash=font_hash,
       print_request~,
+      emit_cell_bounds~,
     )
     picture_children.push(children)
     chart_index_children.push(index_objects)
@@ -2791,6 +2796,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
   font~ : @sfnt.Font? = None,
   hash~ : String? = None,
   print_request~ : XlsxPrintRequest? = None,
+  emit_cell_bounds~ : Bool = false,
 ) -> (@sheet.DrawnGrid, XlsxSheetGeometry, Int32) raise {
   let parsed = scan.parsed
   let rich_cells = scan.rich_cells
@@ -3479,6 +3485,12 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
     xlsx_default_font_line_height(default_size, font),
     fitted,
   ).map(run => { count: run.count, size: run.size, })
+  let row_heights : Array[Double] = []
+  for run in heights {
+    for _ in 0..<run.count {
+      row_heights.push(run.size.to_double())
+    }
+  }
   let geometry : @sheet.GridGeometry = {
     columns,
     rows: heights,
@@ -3818,7 +3830,29 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
           }
           let available = Double::max(cell_width - 3.75 - indent, 0.0)
           let mut measured_rich = false
-          let scale = if rich_cells.get(row.index) is Some(columns) &&
+          let scale = if rotation == 255 {
+            let mut cell_height = if row.index >= 0 &&
+              row.index < row_heights.length() {
+              row_heights[row.index]
+            } else {
+              0.0
+            }
+            if span is Some(region) && row.index == region.row_start {
+              cell_height = 0.0
+              for r in region.row_start..<=region.row_end {
+                if r >= 0 && r < row_heights.length() {
+                  cell_height += row_heights[r]
+                }
+              }
+            }
+            xlsx_stacked_shrink_scale(
+              text,
+              available,
+              Double::max(cell_height - 1.5, 0.0),
+              drawn_size,
+              supplied_face,
+            )
+          } else if rich_cells.get(row.index) is Some(columns) &&
             columns.get(cell.column) is Some(run) &&
             !run.segments.is_empty() {
             let base_size = match run_base_sizes.get(row.index) {
@@ -4382,6 +4416,7 @@ fn XlsxWorkbook::xlsx_draw_plain_sheet(
       ),
       font~,
       hash~,
+      emit_cell_bounds~,
     ) catch {
       @sheet.InvalidArgument(message) => raise InvalidXlsxInput(message)
       error => raise error
@@ -5480,7 +5515,10 @@ fn xlsx_plain_fitted_rows(
             } else {
               size * (2.0 / 3.0)
             }
-            let scale = if rich_cells.get(row.index) is Some(columns) &&
+            let scale = if styles.cell_formats[format_index].alignment.rotation ==
+              255 {
+              1.0
+            } else if rich_cells.get(row.index) is Some(columns) &&
               columns.get(cell.column) is Some(run) &&
               !run.segments.is_empty() {
               let base_size = match layout_base_sizes.get(row.index) {
@@ -5697,6 +5735,48 @@ fn xlsx_plain_shrink_scale(
   } else {
     1.0
   }
+}
+
+///|
+fn xlsx_stacked_shrink_scale(
+  text : String,
+  available_w : Double,
+  available_h : Double,
+  size : Double,
+  font : @sfnt.Font?,
+) -> Double {
+  let mut max_char_w = 0.0
+  let mut shown = 0
+  for c in text {
+    if c == '\n' {
+      shown += 1
+    } else {
+      let ch = if c == '\t' { ' ' } else { c }
+      if ch.to_int() < 0x20 {
+        continue
+      }
+      max_char_w = Double::max(
+        max_char_w,
+        xlsx_fitted_advance(ch, false, size, font),
+      )
+      shown += 1
+    }
+    if shown >= 1024 {
+      break
+    }
+  }
+  let w_scale = if max_char_w > available_w + 0.01 && max_char_w > 0.0 {
+    available_w / max_char_w
+  } else {
+    1.0
+  }
+  let total_h = shown.to_double() * xlsx_fitted_line_height(size, font)
+  let h_scale = if available_h > 0.0 && total_h > available_h + 0.01 {
+    available_h / total_h
+  } else {
+    1.0
+  }
+  Double::min(w_scale, h_scale)
 }
 
 ///|

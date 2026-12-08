@@ -19,7 +19,7 @@ include the PDF export, `sheetClipboard`, and JavaScript/Wasm GC export bridges)
 | `bdf.mbt/workers/native` | Self-installing native builtin converter Worker. |
 | `bdf.mbt/workers/render` | Page rasterizing Worker. |
 | `bdf.mbt/workers/plugin` | Prebuilt plugin Worker with the builtin DocuWorks adapter and the Excalidraw and Mermaid diagram adapters registered. |
-| `bdf.mbt/forms` | `bdf_form_describe`, `bdf_form_fill`, `bdf_form_compile`, `bdf_form_fill_xlsx_print`. |
+| `bdf.mbt/forms` | `bdf_form_describe`, `bdf_form_fill`, `bdf_form_compile`, `bdf_form_fill_xlsx_print`, `bdf_form_layout`. |
 | `bdf.mbt/pdf` | `exportPdf`: write BDF bytes as PDF bytes with pages count, fonts count and warnings. |
 | `bdf.mbt/export.js` | JavaScript bridge for conversion and PDF, Markdown, and search text export. |
 | `bdf.mbt/wasm-gc.wasm` | The same bridge as a WebAssembly GC binary. Resolve it as a file to serve. |

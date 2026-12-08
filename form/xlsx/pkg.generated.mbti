@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn fill(Bytes, Bytes, data_mode? : String, no_text_index? : Bool, strict? : Bool, views? : String) -> @f4ah6o/bdf/convert/xlsx.XlsxPlainResult raise
+pub fn fill(Bytes, Bytes, data_mode? : String, no_text_index? : Bool, strict? : Bool, views? : String, emit_cell_bounds? : Bool) -> @f4ah6o/bdf/convert/xlsx.XlsxPlainResult raise
 
 pub fn fill_bytes(Bytes, Bytes, strict? : Bool) -> Bytes raise
 

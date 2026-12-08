@@ -45,6 +45,8 @@ pub fn fill(Bytes, Options) -> Result raise FormError
 
 pub fn fill_xlsx_print(Bytes, Options) -> Result raise FormError
 
+pub fn layout(Bytes, LayoutOptions) -> InteractiveLayout raise FormError
+
 pub fn read_template(Bytes) -> (Template, Bytes) raise FormError
 
 pub fn schema_of(Bytes, @json.Json?) -> String raise FormError
@@ -60,6 +62,25 @@ pub(all) struct Compiled {
   template : Template
   warnings : Array[String]
 }
+
+pub(all) struct InteractiveLayout {
+  bdf : Bytes
+  format : String
+  view : String
+  pages : Array[(Double, Double)]
+  views : Array[ViewLayout]
+  slots : Array[@tag.FormSlot]
+  sections : Array[@tag.SectionLayout]
+  warnings : Array[String]
+}
+
+pub(all) struct LayoutOptions {
+  data : @json.Json?
+  xlsx_print : Bool
+  hide_interactive : Bool
+  min_slot_width : Double
+}
+pub fn LayoutOptions::new(data? : @json.Json, xlsx_print? : Bool, hide_interactive? : Bool, min_slot_width? : Double) -> Self
 
 pub(all) struct Options {
   data : @json.Json?
@@ -93,6 +114,12 @@ pub(all) struct Template {
 pub fn Template::from_json(@json.Json) -> Self raise FormError
 pub fn Template::is_partial(Self) -> Bool
 pub fn Template::to_json(Self) -> @json.Json
+
+pub(all) struct ViewLayout {
+  id : String
+  title : String
+  pages : Array[(Double, Double)]
+}
 
 // Type aliases
 

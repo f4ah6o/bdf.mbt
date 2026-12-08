@@ -17,7 +17,7 @@ extern "js" fn viewer_facade(
   #|(dom,open,openFile,setView,setLayout,setZoom,setMusic,find,clearFind,openFind,destroy) => {
   #| const api=new EventTarget();dom.api=api;api.host=dom.host;api.stage=dom.stage;api.surface=dom.surface;api.renderer=dom.renderer;
   #| api.supportsDocxBoth=()=>typeof api.renderer.addPage==='function' && typeof api.renderer.replace==='function' && api.renderer.supportsDocxBoth?.();
-  #| Object.defineProperties(api,{document:{get:()=>dom.manifest,configurable:true},view:{get:()=>dom.view,configurable:true},pageLayout:{get:()=>dom.layout,configurable:true}});
+  #| Object.defineProperties(api,{document:{get:()=>dom.manifest,configurable:true},view:{get:()=>dom.view,configurable:true},pageLayout:{get:()=>dom.layout,configurable:true},zoom:{get:()=>dom.zoom,configurable:true}});
   #| const restore=promise=>promise.catch(value=>{if(dom.errors.has(value)){const error=dom.errors.get(value);dom.errors.delete(value);throw error}throw value instanceof Error?value:new Error(String(value))});
   #| api.open=(source,password)=>restore(open(source,password));api.openFile=(converter,data,options)=>restore(openFile(converter,data,options));api.setView=id=>setView(id??'');api.setLayout=layout=>setLayout(layout);
   #| api.setZoom=zoom=>{if(!Number.isFinite(zoom)||zoom<=0||zoom>8)throw new RangeError('zoom must be in (0, 8]');setZoom(zoom)};
@@ -50,6 +50,7 @@ extern "js" fn viewer_facade(
   #|   if(link.dataset.bdfPage===String(page)&&scrollToPage(page-1))event.preventDefault();
   #| };
   #| dom.stage.addEventListener('click',followPageLink);
+  #| api.pageFrame=index=>pageFrame(index);
   #| api.scrollToPage=index=>{scrollToPage(index)};
   #| api.destroy=()=>{dom.stage.removeEventListener('click',followPageLink);return destroy()};
   #| return api;
@@ -141,7 +142,7 @@ extern "js" fn viewer_install_class(
   ctor : (BrowserHost, BrowserViewerOptions) -> BrowserViewer,
 ) -> Unit =
   #|(ctor) => {
-  #| const key=Symbol.for('f4ah6o.bdf.viewer.methods'),installed=Symbol.for('f4ah6o.bdf.viewer.prototype'),methods=['show','hide','open','openFile','setView','setLayout','setMusicMode','setZoom','scrollToPage','find','openFind','clearFind','destroy'],getters=['document','view','pageLayout'];
+  #| const key=Symbol.for('f4ah6o.bdf.viewer.methods'),installed=Symbol.for('f4ah6o.bdf.viewer.prototype'),methods=['show','hide','open','openFile','setView','setLayout','setMusicMode','setZoom','pageFrame','scrollToPage','find','openFind','clearFind','destroy'],getters=['document','view','pageLayout','zoom'];
   #| const impl={
   #|  show:function show(){return this[key].methods.show()},
   #|  hide:function hide(){return this[key].methods.hide()},
@@ -151,6 +152,7 @@ extern "js" fn viewer_install_class(
   #|  setLayout:function setLayout(layout){return this[key].methods.setLayout(layout)},
   #|  setMusicMode:function setMusicMode(mode){return this[key].methods.setMusicMode(mode)},
   #|  setZoom:function setZoom(zoom){return this[key].methods.setZoom(zoom)},
+  #|  pageFrame:function pageFrame(index){return this[key].methods.pageFrame(index)},
   #|  scrollToPage:function scrollToPage(index){return this[key].methods.scrollToPage(index)},
   #|  find:function find(query){return this[key].methods.find(query,arguments[1])},
   #|  openFind:function openFind(){return this[key].methods.openFind()},
@@ -172,7 +174,7 @@ extern "js" fn viewer_class_prototype(
   ctor : (BrowserHost, BrowserViewerOptions) -> BrowserViewer,
 ) -> Unit =
   #|(api,ctor) => {
-  #| const key=Symbol.for('f4ah6o.bdf.viewer.methods'),methods=['open','openFile','setView','setLayout','setZoom','setMusicMode','find','clearFind','openFind','show','hide','scrollToPage','destroy'],getters=['document','view','pageLayout'];
+  #| const key=Symbol.for('f4ah6o.bdf.viewer.methods'),methods=['open','openFile','setView','setLayout','setZoom','setMusicMode','find','clearFind','openFind','show','hide','pageFrame','scrollToPage','destroy'],getters=['document','view','pageLayout','zoom'];
   #| const saved={methods:{},getters:{}};for(const name of methods){saved.methods[name]=api[name];delete api[name]}for(const name of getters){saved.getters[name]=Object.getOwnPropertyDescriptor(api,name).get;delete api[name]}Object.defineProperty(api,key,{value:saved});Object.setPrototypeOf(api,ctor.prototype)
   #|}
 

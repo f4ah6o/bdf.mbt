@@ -348,7 +348,14 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
   let y_top = mm_to_pt(y_mm)
   let width = mm_to_pt(width_mm)
   let height = mm_to_pt(height_mm)
-  if typ == "text" || typ == "multiVariableText" || typ == "select" || typ == "date" {
+  if typ == "text" ||
+    typ == "multiline" ||
+    typ == "number" ||
+    typ == "multiVariableText" ||
+    typ == "select" ||
+    typ == "date" ||
+    typ == "time" ||
+    typ == "dateTime" {
     match json_field(field, "backgroundColor") {
       Some(value) => {
         self.builder.fill_color(color_of(Some(value), 0xffffffff))
@@ -462,7 +469,7 @@ fn FieldPainter::draw_field(self : FieldPainter, field : Json, data : Json) -> U
     self.builder.alpha(Float::from_double(opacity))
     self.draw_radio_group(field, data, x, y_top, width, height)
     self.builder.restore()
-  } else if typ == "signature" {
+  } else if typ == "signature" || typ == "seal" {
     let opacity = Double::max(0.0, Double::min(1.0, number_of(json_field(field, "opacity"), 1.0)))
     self.builder.save()
     self.builder.alpha(Float::from_double(opacity))
@@ -2628,9 +2635,9 @@ fn pdfme_page_json(
 /// sections, the pictures and the codes (converter/pdfme of upstream).
 fn pdfme_fills_data(typ : String) -> Bool {
   match typ {
-    "text" | "select" | "date" | "time" | "dateTime" => true
+    "text" | "multiline" | "number" | "select" | "date" | "time" | "dateTime" => true
     "checkbox" | "radioGroup" | "circleMark" => true
-    "table" | "list" | "multiVariableText" | "image" | "signature" | "svg" => true
+    "table" | "list" | "multiVariableText" | "image" | "signature" | "seal" | "svg" => true
     "qrcode" | "ean13" | "ean8" | "code39" | "code128" | "nw7" | "itf14" | "upca" => true
     "japanpost" | "upce" | "gs1datamatrix" | "pdf417" => true
     _ => false

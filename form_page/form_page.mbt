@@ -267,3 +267,102 @@ pub fn bdf_form_compile(template : Bytes, name : String, data : String) -> Strin
     "format": Json::string(compiled.template.format),
   }).stringify()
 }
+
+///|
+/// Extract interactive overlay field slots, repeating section metadata, and a
+/// display-ready background BDF for any supported template (pdfme, pdf, docx,
+/// pptx, xlsx, text, or compiled .bdft).
+#export_name("bdf_form_layout")
+pub fn bdf_form_layout(
+  template : Bytes,
+  data : String,
+  options : String,
+) -> String {
+  let parsed_data : Json? = if data.trim() == "" {
+    None
+  } else {
+    let parsed = @json.parse(data) catch {
+      _ => return form_page_error("the data is not JSON")
+    }
+    Some(parsed)
+  }
+  let mut xlsx_print = true
+  let mut hide_interactive = true
+  let mut min_slot_width = 36.0
+  if options.trim() != "" {
+    let parsed_opts = @json.parse(options) catch {
+      _ => return form_page_error("the options are not JSON")
+    }
+    match parsed_opts {
+      Json::Object(obj) => {
+        match obj.get("xlsxPrint") {
+          Some(Json::False) => xlsx_print = false
+          Some(Json::True) => xlsx_print = true
+          _ => ()
+        }
+        match obj.get("hideInteractive") {
+          Some(Json::False) => hide_interactive = false
+          Some(Json::True) => hide_interactive = true
+          _ => ()
+        }
+        match obj.get("minSlotWidth") {
+          Some(Json::Number(n, ..)) =>
+            if n > 0.0 {
+              min_slot_width = n
+            }
+          _ => ()
+        }
+      }
+      _ => return form_page_error("the options must be a JSON object")
+    }
+  }
+  let layout_options = match parsed_data {
+    Some(value) =>
+      @form.LayoutOptions::new(
+        data=value,
+        xlsx_print~,
+        hide_interactive~,
+        min_slot_width~,
+      )
+    None =>
+      @form.LayoutOptions::new(
+        xlsx_print~,
+        hide_interactive~,
+        min_slot_width~,
+      )
+  }
+  let res = @form.layout(template, layout_options) catch {
+    @form.FormError(message) => return form_page_error(message)
+  }
+  let pages_json = res.pages.map(fn(p) {
+    Json::object({
+      "w": Json::number(p.0),
+      "h": Json::number(p.1),
+    })
+  })
+  let views_json = res.views.map(fn(v) {
+    Json::object({
+      "id": Json::string(v.id),
+      "title": Json::string(v.title),
+      "pages": Json::array(
+        v.pages.map(fn(p) {
+          Json::object({
+            "w": Json::number(p.0),
+            "h": Json::number(p.1),
+          })
+        }),
+      ),
+    })
+  })
+  Json::object({
+    "ok": Json::boolean(true),
+    "format": Json::string(res.format),
+    "view": Json::string(res.view),
+    "pages": Json::array(pages_json),
+    "views": Json::array(views_json),
+    "slots": Json::array(res.slots.map(fn(s) { s.to_json() })),
+    "sections": Json::array(res.sections.map(fn(s) { s.to_json() })),
+    "bdf": Json::string(@base64.encode(res.bdf)),
+    "warnings": form_page_warnings(res.warnings),
+  }).stringify()
+}

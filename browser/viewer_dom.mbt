@@ -66,7 +66,7 @@ extern "js" fn viewer_dom_new(
   #| surface.style.cssText=mode==='lightbox'?'position:fixed;inset:0;z-index:2147483647;background:#000b;display:none;padding:3vmin;box-sizing:border-box':'width:100%;height:100%;min-height:0;box-sizing:border-box';
   #| stage.style.cssText='width:100%;height:100%;overflow:auto;box-sizing:border-box;overscroll-behavior:contain';stage.setAttribute('role','region');stage.setAttribute('aria-label','Document pages');stage.tabIndex=0;
   #| box.style.cssText='position:relative;width:100%;height:100%;min-height:0';box.append(stage);surface.append(box);host.append(surface);
-  #| return {host,options:options??{},renderer,owned,mode,surface,stage,box,observer:null,resize:null,frame:0,near:new Set(),pageFrames:new Map(),pageUpdates:new Set(),errors:new Map(),errorSerial:0,manifest:undefined,view:undefined,layout:options?.layout??'single'};
+  #| return {host,options:options??{},renderer,owned,mode,surface,stage,box,observer:null,resize:null,frame:0,near:new Set(),pageFrames:new Map(),pageUpdates:new Set(),errors:new Map(),errorSerial:0,manifest:undefined,view:undefined,layout:options?.layout??'single',zoom:options?.zoom??1};
   #|}
 
 ///|
@@ -91,6 +91,14 @@ extern "js" fn viewer_dom_event(
 ///|
 extern "js" fn viewer_dom_view_event(dom : ViewerDom) -> Unit =
   #|(dom) => {dom.api.dispatchEvent(new CustomEvent('viewchange',{detail:dom.view}))}
+
+///|
+extern "js" fn viewer_dom_set_zoom(dom : ViewerDom, zoom : Double) -> Unit =
+  #|(dom,zoom) => {dom.zoom=zoom}
+
+///|
+extern "js" fn viewer_dom_layout_event(dom : ViewerDom) -> Unit =
+  #|(dom) => {dom.api.dispatchEvent(new CustomEvent('layoutchange',{detail:{view:dom.view,zoom:dom.zoom,layout:dom.layout,pageCount:dom.view?.pages?.length??0}}))}
 
 ///|
 extern "js" fn viewer_dom_failure(dom : ViewerDom, message : String) -> Unit =

@@ -255,12 +255,19 @@ fn fill_format(
   data : Json,
   strict : Bool,
   xlsx_print~ : Bool = false,
+  emit_cell_bounds~ : Bool = false,
 ) -> Result raise FormError {
   let data_bytes = @utf8.encode(data.stringify())
   match format {
     FORMAT_XLSX => {
       let views = if xlsx_print { "print" } else { "" }
-      let result = @xlsx.fill(source, data_bytes, strict~, views~) catch {
+      let result = @xlsx.fill(
+        source,
+        data_bytes,
+        strict~,
+        views~,
+        emit_cell_bounds~,
+      ) catch {
         @xlsx.XlsxFormError(message) => raise FormError(message)
         _ => raise FormError("form: the workbook cannot be filled")
       }

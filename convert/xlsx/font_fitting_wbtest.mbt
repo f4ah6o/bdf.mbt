@@ -62,6 +62,16 @@ test "XLSX shrink and General fitting use supplied font advances" {
 }
 
 ///|
+test "XLSX stacked shrinkToFit (rotation 255) fits single-char width and stacked height" {
+  // 8 full-width characters stacked in an 18pt-wide, 140pt-tall cell at 9pt should NOT shrink.
+  let fits = xlsx_stacked_shrink_scale("①あいうえおかき", 14.25, 140.0, 9.0, None)
+  assert_eq(fits, 1.0)
+  // Stacked height exceeding available cell height shrinks proportionally.
+  let tight_h = xlsx_stacked_shrink_scale("①あいうえおかき", 14.25, 45.0, 9.0, None)
+  assert_true(tight_h > 0.3 && tight_h < 0.7)
+}
+
+///|
 // Two shrink-to-fit runs with different sizes and a raised second baseline.
 let fit_rich_metrics_workbook = "UEsDBBQAAAAIAAAAIVxVm1sOiQAAANYAAAAPAAAAeGwvd29ya2Jvb2sueG1sjY9BDoJADEWvQnoACy5cTICVN/AEIxRnAp1O2iF6fFFk7+r/5v+85rdP0fkuMlcvXpJ1EErJDtGGQOztJJnSlkyi7Mt26gMtK/nRAlHhBc91fUH2McFOcPoPQ6YpDnSVYWVKZYcoLb5ESRZiNujb7wf7aZU8Uwe3j2+gUhfHDrQB7Fs8inhs6d9QSwMEFAAAAAgAAAAhXJG+OlFXAAAAqAAAABoAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFQWXVOakFisphFQWpNoqVegXw/iJRempJbZKEL5eRW6Okj42/YYIreX5RdnFGampJQjdcKFifTBlCDNIH9VhAFBLAwQUAAAACAAAACFceiJjtpUAAAD0AAAADQAAAHhsL3N0eWxlcy54bWx9TzEOwjAM/IqVD5QwJ5FYIjEwwcAaBYdGJGnVOKjl9bQNRUws9p3PPp1FpinguUUkJVyXKIPtSiLJOKsDJZKJCE8TJDshDd5m0H6kMiBrlMivKnG+sKZerC0rYTGEq/ta7mfL0UEqUUc63iTbMVg2K2z+iWD6PkyH4O8p4hbPbBRyO/j0uHTar9KSZHRz+QSY0c+fb1BLAwQUAAAACAAAACFc0ag3ZwQBAADLAQAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbG2RzWrDMAyAX8X4AaY03coYSaCk9DzYYWcn9RrT2A6ykpQ9/aR0hMAmjK3fT5ZdzBFvqbOW1N33IZW6IxreAFLbWW/SUxxs4MhXRG+ITbxCGtCay1Lke8iz7ADeuKCroo19WnblXSj1Titv7ss5uwt1rO21asdE0X/+OjRUBTzqFuLJkKkKjLNCiTJNlCMj0gKiUrvQu2A/CDnquA55vfOWvtVkes56FSgzIyq8NqU+n+s6YxH3KP2WdKqMSAEknn8w+R+MQOpa3JNFOvbuGh65aRwsphbdQBJNhO5mWWk23RqRtRvIzaEVI87rwPk6sGhTtcv3zy+HAqZtLmweCtb/q34AUEsBAhQDFAAAAAgAAAAhXFWbWw6JAAAA1gAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAIAAAAIVyRvjpRVwAAAKgAAAAaAAAAAAAAAAAAAACAAbYAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAIAAAAIVx6ImO2lQAAAPQAAAANAAAAAAAAAAAAAACAAUUBAAB4bC9zdHlsZXMueG1sUEsBAhQDFAAAAAgAAAAhXNGoN2cEAQAAywEAABgAAAAAAAAAAAAAAIABBQIAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLBQYAAAAABAAEAAYBAAA/AwAAAAA="
 
