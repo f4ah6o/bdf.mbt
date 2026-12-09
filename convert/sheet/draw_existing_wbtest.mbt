@@ -175,3 +175,11 @@ test "stacked vertical text (rotation 255) centers all characters vertically in 
   assert_true(ys[4] > 75.0)
   assert_true((mid_y - 60.0).abs() < 8.0)
 }
+
+///|
+test "fullwidth East Asian symbols use 1.0em fallback advance" {
+  for ch in ['●', '○', '■', '□', '⑤', '①', '※', '★'] {
+    assert_eq(fallback_advance(ch, false), 11.0)
+  }
+  assert_eq(fallback_advance('0', false), 0.55 * 11.0)
+}

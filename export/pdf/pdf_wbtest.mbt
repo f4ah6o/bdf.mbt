@@ -186,3 +186,56 @@ test "PDF/A-2b, 2u, and 2a write XMP metadata, sRGB OutputIntent, and trailer ID
     assert_eq(text.contains("/StructTreeRoot"), expect_tagged)
   }
 }
+
+///|
+test "PDF text scales horizontally via Tz when embedded font advance exceeds BDF advance" {
+  let font_bytes = cff_pdf_fixture()
+  let writer = @core.DocumentWriter::new()
+  let object = @core.ObjectBuilder::new()
+  let font = object.add_font({
+    hash: None,
+    family: "FallbackTest",
+    weight: 400,
+    style: 0,
+  })
+  object.font(font, 10.0F)
+  // Two 1.0em glyphs = 20pt natural width; squeeze into 10pt advance -> 50 Tz
+  object.fill_text("日本", 10.0F, 30.0F, 10.0F)
+  // Same two glyphs with generous 25pt advance -> no Tz emitted
+  object.fill_text("日本", 10.0F, 50.0F, 25.0F)
+  let hash = writer.add_part("obj", object.encode())
+  writer.add_view(
+    Json::object({
+      "id": Json::string("page"),
+      "kind": Json::string("fixed"),
+      "pages": Json::array([
+        Json::object({
+          "w": Json::number(200.0),
+          "h": Json::number(200.0),
+          "layers": Json::array([
+            Json::object({
+              "role": Json::string("body"),
+              "obj": Json::string(hash),
+            }),
+          ]),
+        }),
+      ]),
+    }),
+  )
+  let bdf = writer.write_single()
+  let result = write_bytes(
+    bdf,
+    { ..PdfOptions::new(), fallback_font: Some(font_bytes) },
+  )
+  let pdf = @utf8.decode_lossy(result.bytes[:])
+  let tz_lines : Array[String] = []
+  for line in pdf.split("\n") {
+    if line.has_suffix(" Tz") {
+      tz_lines.push(line.to_owned())
+    }
+  }
+  // Exactly one shrink + reset pair (the generous run emits no Tz).
+  assert_eq(tz_lines.length(), 2)
+  assert_true(tz_lines[0] != "100 Tz", msg=tz_lines[0])
+  assert_eq(tz_lines[1], "100 Tz")
+}
