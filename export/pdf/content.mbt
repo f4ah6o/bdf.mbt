@@ -804,7 +804,7 @@ fn draw_text_command(
   } else {
     None
   }
-  let (name, encoded, _width, index) = state.resources.encode_text(
+  let (name, encoded, width, index) = state.resources.encode_text(
     state.document,
     font,
     text,
@@ -867,6 +867,19 @@ fn draw_text_command(
     // the byte stream for the common zero-spacing case.
     let spacing = tracking_operand(state.gs.spacing)
     let tracked = !state.grid_text && spacing != "0"
+    let natural_width = if width > 0 {
+      width.to_double() / 1000.0 * state.gs.font_size
+    } else {
+      0.0
+    }
+    let fit_scale = if !tracked &&
+      advance > 0.0 &&
+      natural_width > advance * 1.005 {
+      Double::max(advance / natural_width, 0.1)
+    } else {
+      1.0
+    }
+    let scaled = fit_scale < 0.999
     if tracked {
       state.op("q")
     }
@@ -876,8 +889,14 @@ fn draw_text_command(
     }
     state.op(if stroke { "1 Tr" } else { "0 Tr" })
     state.op("/" + name + " " + num(state.gs.font_size) + " Tf")
+    if scaled {
+      state.op(num(fit_scale * 100.0) + " Tz")
+    }
     state.op("1 0 0 -1 " + num(aligned_x) + " " + num(y) + " Tm")
     state.op(encoded + " Tj")
+    if scaled {
+      state.op("100 Tz")
+    }
     state.op("ET")
     if tracked {
       state.op("Q")

@@ -24,6 +24,10 @@ pub fn fallback_advance(character : Char, _bold : Bool) -> Double {
 ///|
 fn is_cjk(code : Int32) -> Bool {
   (code >= 0x1100 && code <= 0x11ff) ||
+  code == 0x203b ||
+  (code >= 0x2460 && code <= 0x24ff) ||
+  (code >= 0x25a0 && code <= 0x25ff) ||
+  (code >= 0x2605 && code <= 0x2606) ||
   (code >= 0x2e80 && code <= 0x2fdf) ||
   (code >= 0x2ff0 && code <= 0x303f) ||
   (code >= 0x3040 && code <= 0x33ff) ||
